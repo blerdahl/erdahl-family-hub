@@ -1,0 +1,438 @@
+import SwiftUI
+
+/// Default Reminders list names. The house list uses a curly apostrophe (U+2019),
+/// which is how the shared list is named in Reminders.
+enum ListDefaults {
+    static let groceries = "Groceries"
+    static let house = "Erdahl House To Do\u{2019}s"
+    static let tasks = "Tasks"
+
+    /// Compares list names without caring about apostrophe style or capitalization.
+    static func normalizeListName(_ name: String) -> String {
+        let apostrophes = ["\u{2019}", "\u{2018}", "\u{02BC}", "`"]
+        var replaced = name
+        for mark in apostrophes {
+            replaced = replaced.replacingOccurrences(of: mark, with: "'")
+        }
+        let collapsed = replaced.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return collapsed.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+    }
+}
+
+enum HubAccess: Equatable {
+    case notDetermined
+    case granted
+    case denied
+    case restricted
+    case writeOnly
+}
+
+enum ReminderBucket: String, Hashable, Codable {
+    case groceries
+    case house
+    case tasks
+}
+
+enum TodoFilter: String, CaseIterable, Identifiable {
+    case all = "All"
+    case house = "Erdahl House"
+    case tasks = "Tasks"
+    case overdue = "Overdue"
+
+    var id: String { rawValue }
+}
+
+enum ScheduleMode: String, CaseIterable, Identifiable {
+    case day = "Day"
+    case week = "Week"
+
+    var id: String { rawValue }
+}
+
+enum FamilySource: String, Codable, CaseIterable, Identifiable {
+    case group
+    case people
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .group: "Contact Group"
+        case .people: "Selected People"
+        }
+    }
+}
+
+enum CareRole: String, Codable, CaseIterable, Identifiable {
+    case doctor
+    case pediatrician
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .doctor: "Doctor"
+        case .pediatrician: "Pediatrician"
+        }
+    }
+
+    var pluralTitle: String {
+        switch self {
+        case .doctor: "Doctors"
+        case .pediatrician: "Pediatricians"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .doctor: "stethoscope"
+        case .pediatrician: "cross.case.fill"
+        }
+    }
+}
+
+struct ReminderItem: Identifiable, Hashable {
+    var id: String
+    var title: String
+    var notes: String
+    var isCompleted: Bool
+    var dueDate: Date?
+    var dueHasTime: Bool
+    var createdAt: Date
+    var listID: String
+    var listName: String
+    var bucket: ReminderBucket
+
+    var displayTitle: String {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "Untitled" : trimmed
+    }
+
+    var isOverdue: Bool {
+        guard !isCompleted, let dueDate else { return false }
+        let calendar = Calendar.current
+        if dueHasTime {
+            return dueDate < Date()
+        }
+        return calendar.startOfDay(for: dueDate) < calendar.startOfDay(for: Date())
+    }
+
+    var dueDescription: String? {
+        guard let dueDate else { return nil }
+        let calendar = Calendar.current
+        if dueHasTime {
+            if calendar.isDateInToday(dueDate) {
+                return "Today \(dueDate.formatted(date: .omitted, time: .shortened))"
+            }
+            if calendar.isDateInTomorrow(dueDate) {
+                return "Tomorrow \(dueDate.formatted(date: .omitted, time: .shortened))"
+            }
+            if calendar.isDateInYesterday(dueDate) {
+                return "Yesterday \(dueDate.formatted(date: .omitted, time: .shortened))"
+            }
+            return dueDate.formatted(date: .abbreviated, time: .shortened)
+        }
+        if calendar.isDateInToday(dueDate) { return "Today" }
+        if calendar.isDateInTomorrow(dueDate) { return "Tomorrow" }
+        if calendar.isDateInYesterday(dueDate) { return "Yesterday" }
+        return dueDate.formatted(date: .abbreviated, time: .omitted)
+    }
+}
+
+extension Array where Element == ReminderItem {
+    /// Newest incomplete items first, then completed items.
+    func sortedForShopping() -> [ReminderItem] {
+        sorted { lhs, rhs in
+            if lhs.isCompleted != rhs.isCompleted {
+                return !lhs.isCompleted && rhs.isCompleted
+            }
+            if lhs.createdAt != rhs.createdAt {
+                return lhs.createdAt > rhs.createdAt
+            }
+            return lhs.displayTitle.localizedCaseInsensitiveCompare(rhs.displayTitle) == .orderedAscending
+        }
+    }
+
+    /// Incomplete first, overdue first, then soonest due date, then title.
+    func sortedForTodos() -> [ReminderItem] {
+        sorted { lhs, rhs in
+            if lhs.isCompleted != rhs.isCompleted {
+                return !lhs.isCompleted && rhs.isCompleted
+            }
+            if lhs.isOverdue != rhs.isOverdue {
+                return lhs.isOverdue && !rhs.isOverdue
+            }
+            switch (lhs.dueDate, rhs.dueDate) {
+            case let (left?, right?) where left != right:
+                return left < right
+            case (.some, .none):
+                return true
+            case (.none, .some):
+                return false
+            default:
+                break
+            }
+            let titleOrder = lhs.displayTitle.localizedCaseInsensitiveCompare(rhs.displayTitle)
+            if titleOrder != .orderedSame {
+                return titleOrder == .orderedAscending
+            }
+            return lhs.createdAt < rhs.createdAt
+        }
+    }
+}
+
+struct TodoDraft: Equatable {
+    var id: String?
+    var title: String
+    var notes: String
+    var bucket: ReminderBucket
+    var hasDueDate: Bool
+    var dueDate: Date
+    var dueHasTime: Bool
+
+    static func create(bucket: ReminderBucket) -> TodoDraft {
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date()
+        return TodoDraft(
+            id: nil,
+            title: "",
+            notes: "",
+            bucket: bucket == .groceries ? .house : bucket,
+            hasDueDate: false,
+            dueDate: tomorrow,
+            dueHasTime: false
+        )
+    }
+
+    init(item: ReminderItem) {
+        id = item.id
+        title = item.title
+        notes = item.notes
+        bucket = item.bucket == .groceries ? .house : item.bucket
+        hasDueDate = item.dueDate != nil
+        dueDate = item.dueDate ?? Date()
+        dueHasTime = item.dueHasTime
+    }
+}
+
+struct ReminderListInfo: Identifiable {
+    let id: String
+    var title: String
+    var source: String
+    var allowsModifications: Bool
+    var tint: Color
+}
+
+struct CalendarInfo: Identifiable {
+    let id: String
+    var title: String
+    var source: String
+    var allowsModifications: Bool
+    var tint: Color
+}
+
+struct CalendarEventItem: Identifiable {
+    /// Unique per occurrence so a repeating event can appear more than once in a week.
+    let id: String
+    let calendarItemIdentifier: String
+    var title: String
+    var location: String
+    var notes: String
+    var start: Date
+    var end: Date
+    var isAllDay: Bool
+    var calendarID: String
+    var calendarTitle: String
+    var tint: Color
+    var isRecurring: Bool
+
+    var displayTitle: String {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "Untitled" : trimmed
+    }
+
+    var timeRangeLabel: String {
+        if isAllDay { return "All day" }
+        let startText = start.formatted(date: .omitted, time: .shortened)
+        let endText = end.formatted(date: .omitted, time: .shortened)
+        return "\(startText) – \(endText)"
+    }
+
+    /// All-day `end` is the inclusive last day. Timed `end` is the real end date.
+    func occurs(on day: Date, calendar: Calendar = .current) -> Bool {
+        let dayStart = calendar.startOfDay(for: day)
+        guard let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart) else { return false }
+        if isAllDay {
+            let first = calendar.startOfDay(for: start)
+            let last = calendar.startOfDay(for: end)
+            return first < dayEnd && last >= dayStart
+        }
+        return end > dayStart && start < dayEnd
+    }
+}
+
+struct EventDraft: Hashable {
+    /// EventKit calendar-item identifier. Nil for an event that has not been saved.
+    var id: String?
+    /// Start used to find this occurrence. Stays put while the user edits `start`.
+    var occurrenceStart: Date
+    var title: String
+    var location: String
+    var notes: String
+    var start: Date
+    var end: Date
+    var isAllDay: Bool
+    var calendarID: String
+    var isRecurring: Bool
+
+    static func create(on day: Date, calendarID: String) -> EventDraft {
+        let calendar = Calendar.current
+        let start: Date
+        if calendar.isDateInToday(day) {
+            let nextHour = calendar.date(byAdding: .hour, value: 1, to: Date()) ?? Date()
+            start = calendar.date(
+                bySettingHour: calendar.component(.hour, from: nextHour),
+                minute: 0,
+                second: 0,
+                of: nextHour
+            ) ?? nextHour
+        } else {
+            start = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: day) ?? day
+        }
+        let end = calendar.date(byAdding: .hour, value: 1, to: start) ?? start.addingTimeInterval(3600)
+        return EventDraft(
+            id: nil,
+            occurrenceStart: start,
+            title: "",
+            location: "",
+            notes: "",
+            start: start,
+            end: end,
+            isAllDay: false,
+            calendarID: calendarID,
+            isRecurring: false
+        )
+    }
+
+    init(item: CalendarEventItem) {
+        id = item.calendarItemIdentifier
+        occurrenceStart = item.start
+        title = item.title
+        location = item.location
+        notes = item.notes
+        start = item.start
+        end = item.end
+        isAllDay = item.isAllDay
+        calendarID = item.calendarID
+        isRecurring = item.isRecurring
+    }
+}
+
+struct LabeledPhone: Identifiable, Hashable {
+    let id: String
+    var label: String
+    var number: String
+}
+
+struct FamilyContact: Identifiable, Hashable {
+    let id: String
+    var givenName: String
+    var familyName: String
+    var organization: String
+    var phoneNumbers: [LabeledPhone]
+    var thumbnail: Data?
+
+    var displayName: String {
+        let personal = "\(givenName) \(familyName)".trimmingCharacters(in: .whitespacesAndNewlines)
+        if !personal.isEmpty { return personal }
+        if !organization.isEmpty { return organization }
+        return "No Name"
+    }
+
+    var initials: String {
+        var characters: [Character] = []
+        if let first = givenName.first { characters.append(first) }
+        if let first = familyName.first { characters.append(first) }
+        if characters.isEmpty, let first = organization.first {
+            characters.append(first)
+        }
+        let text = String(characters).uppercased()
+        return text.isEmpty ? "?" : text
+    }
+
+    var primaryPhone: LabeledPhone? {
+        phoneNumbers.first
+    }
+}
+
+struct ContactGroupInfo: Identifiable, Hashable {
+    let id: String
+    var name: String
+}
+
+struct WiFiNetwork: Identifiable, Codable, Hashable {
+    var id: UUID
+    var name: String
+    var password: String
+    var note: String
+
+    var displayName: String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "Untitled network" : trimmed
+    }
+
+    var shareText: String {
+        var lines = ["Wi-Fi: \(displayName)"]
+        if !password.isEmpty {
+            lines.append("Password: \(password)")
+        }
+        if let trimmedNote = note.nilIfBlank {
+            lines.append(trimmedNote)
+        }
+        return lines.joined(separator: "\n")
+    }
+}
+
+enum ListCreateResult {
+    case created(id: String, name: String, source: String)
+    case alreadyExists(id: String, name: String)
+}
+
+enum ListShareCopy {
+    static func message(name: String, source: String) -> String {
+        if source.localizedCaseInsensitiveContains("icloud") {
+            return "“\(name)” is in iCloud Reminders. Open the Reminders app, open that list, tap the share button, and invite your wife. Items you add here then show up on her phone."
+        }
+        return "“\(name)” was created in “\(source)”. A list stored only on this iPhone does not sync. Turn on iCloud Reminders, move the list in the Reminders app if you need to, then share it with your wife."
+    }
+}
+
+struct HubError: LocalizedError {
+    var message: String
+    var errorDescription: String? { message }
+}
+
+extension String {
+    var nilIfBlank: String? {
+        let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+}
+
+enum WeekCalendar {
+    static func startOfWeek(containing date: Date, calendar: Calendar = .current) -> Date {
+        let components = calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: date)
+        let resolved = calendar.date(from: components) ?? date
+        return calendar.startOfDay(for: resolved)
+    }
+
+    static func days(containing date: Date, calendar: Calendar = .current) -> [Date] {
+        let start = startOfWeek(containing: date, calendar: calendar)
+        return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
+    }
+
+    static func interval(containing date: Date, calendar: Calendar = .current) -> DateInterval {
+        let start = startOfWeek(containing: date, calendar: calendar)
+        let end = calendar.date(byAdding: .day, value: 7, to: start) ?? start.addingTimeInterval(7 * 24 * 3600)
+        return DateInterval(start: start, end: end)
+    }
+}
