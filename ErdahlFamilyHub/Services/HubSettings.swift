@@ -1,0 +1,151 @@
+import Foundation
+import Observation
+
+/// Per-device preferences. Reminder and calendar changes themselves live in
+/// EventKit, so they sync through shared iCloud lists. These mappings do not.
+@MainActor
+@Observable
+final class HubSettings {
+    private let defaults: UserDefaults
+
+    private(set) var groceriesListID: String?
+    private(set) var groceriesListName: String
+    private(set) var houseListID: String?
+    private(set) var houseListName: String
+    private(set) var tasksListID: String?
+    private(set) var tasksListName: String
+    private(set) var defaultCalendarID: String?
+    private(set) var familySource: FamilySource
+    private(set) var familyGroupID: String?
+    private(set) var familyContactIDs: [String]
+    private(set) var careRoles: [String: CareRole]
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        groceriesListID = defaults.string(forKey: Key.groceriesListID)
+        groceriesListName = defaults.string(forKey: Key.groceriesListName) ?? ListDefaults.groceries
+        houseListID = defaults.string(forKey: Key.houseListID)
+        houseListName = defaults.string(forKey: Key.houseListName) ?? ListDefaults.house
+        tasksListID = defaults.string(forKey: Key.tasksListID)
+        tasksListName = defaults.string(forKey: Key.tasksListName) ?? ListDefaults.tasks
+        defaultCalendarID = defaults.string(forKey: Key.defaultCalendarID)
+        if let raw = defaults.string(forKey: Key.familySource), let source = FamilySource(rawValue: raw) {
+            familySource = source
+        } else {
+            familySource = .people
+        }
+        familyGroupID = defaults.string(forKey: Key.familyGroupID)
+        familyContactIDs = defaults.stringArray(forKey: Key.familyContactIDs) ?? []
+        if let data = defaults.data(forKey: Key.careRoles),
+           let decoded = try? JSONDecoder().decode([String: CareRole].self, from: data) {
+            careRoles = decoded
+        } else {
+            careRoles = [:]
+        }
+    }
+
+    func setGroceriesList(id: String, name: String) {
+        groceriesListID = id
+        groceriesListName = name
+        defaults.set(id, forKey: Key.groceriesListID)
+        defaults.set(name, forKey: Key.groceriesListName)
+    }
+
+    func setHouseList(id: String, name: String) {
+        houseListID = id
+        houseListName = name
+        defaults.set(id, forKey: Key.houseListID)
+        defaults.set(name, forKey: Key.houseListName)
+    }
+
+    func setTasksList(id: String, name: String) {
+        tasksListID = id
+        tasksListName = name
+        defaults.set(id, forKey: Key.tasksListID)
+        defaults.set(name, forKey: Key.tasksListName)
+    }
+
+    func resetListMappings() {
+        groceriesListID = nil
+        groceriesListName = ListDefaults.groceries
+        houseListID = nil
+        houseListName = ListDefaults.house
+        tasksListID = nil
+        tasksListName = ListDefaults.tasks
+        defaults.removeObject(forKey: Key.groceriesListID)
+        defaults.removeObject(forKey: Key.groceriesListName)
+        defaults.removeObject(forKey: Key.houseListID)
+        defaults.removeObject(forKey: Key.houseListName)
+        defaults.removeObject(forKey: Key.tasksListID)
+        defaults.removeObject(forKey: Key.tasksListName)
+    }
+
+    func setDefaultCalendar(id: String?) {
+        defaultCalendarID = id
+        if let id {
+            defaults.set(id, forKey: Key.defaultCalendarID)
+        } else {
+            defaults.removeObject(forKey: Key.defaultCalendarID)
+        }
+    }
+
+    func setFamilySource(_ source: FamilySource) {
+        familySource = source
+        defaults.set(source.rawValue, forKey: Key.familySource)
+    }
+
+    func setFamilyGroup(id: String?) {
+        familyGroupID = id
+        if let id {
+            defaults.set(id, forKey: Key.familyGroupID)
+        } else {
+            defaults.removeObject(forKey: Key.familyGroupID)
+        }
+    }
+
+    func containsFamilyMember(_ id: String) -> Bool {
+        familyContactIDs.contains(id)
+    }
+
+    func toggleFamilyMember(_ id: String) {
+        var updated = familyContactIDs
+        if let index = updated.firstIndex(of: id) {
+            updated.remove(at: index)
+        } else {
+            updated.append(id)
+        }
+        familyContactIDs = updated
+        defaults.set(updated, forKey: Key.familyContactIDs)
+    }
+
+    func setCareRole(_ role: CareRole?, for contactID: String) {
+        var updated = careRoles
+        if let role {
+            updated[contactID] = role
+        } else {
+            updated.removeValue(forKey: contactID)
+        }
+        careRoles = updated
+        if let data = try? JSONEncoder().encode(careRoles) {
+            defaults.set(data, forKey: Key.careRoles)
+        }
+    }
+
+    func role(for contactID: String) -> CareRole? {
+        careRoles[contactID]
+    }
+
+    private enum Key {
+        static let groceriesListID = "groceriesListID"
+        static let groceriesListName = "groceriesListName"
+        static let houseListID = "houseListID"
+        static let houseListName = "houseListName"
+        static let tasksListID = "tasksListID"
+        static let tasksListName = "tasksListName"
+        static let defaultCalendarID = "defaultCalendarID"
+        static let familySource = "familySource"
+        static let familyGroupID = "familyGroupID"
+        static let familyContactIDs = "familyContactIDs"
+        static let careRoles = "careRoles"
+    }
+}
