@@ -202,15 +202,20 @@ struct TodoDraft: Equatable {
             dueHasTime: false
         )
     }
+}
 
+extension TodoDraft {
+    /// Kept in an extension so the memberwise initializer used by `create` stays available.
     init(item: ReminderItem) {
-        id = item.id
-        title = item.title
-        notes = item.notes
-        bucket = item.bucket == .groceries ? .house : item.bucket
-        hasDueDate = item.dueDate != nil
-        dueDate = item.dueDate ?? Date()
-        dueHasTime = item.dueHasTime
+        self.init(
+            id: item.id,
+            title: item.title,
+            notes: item.notes,
+            bucket: item.bucket == .groceries ? .house : item.bucket,
+            hasDueDate: item.dueDate != nil,
+            dueDate: item.dueDate ?? Date(),
+            dueHasTime: item.dueHasTime
+        )
     }
 }
 
@@ -226,8 +231,31 @@ struct CalendarInfo: Identifiable {
     let id: String
     var title: String
     var source: String
+    var sourceID: String
     var allowsModifications: Bool
     var tint: Color
+    /// EventKit’s Birthdays calendar, as opposed to a calendar the family named themselves.
+    var isBirthdayCalendar: Bool
+
+    var sourceTitle: String {
+        source.nilIfBlank ?? "Other"
+    }
+
+    var selectionSnapshot: ScheduleCalendarSnapshot {
+        ScheduleCalendarSnapshot(
+            id: id,
+            title: title,
+            isBirthdayCalendar: isBirthdayCalendar,
+            allowsModifications: allowsModifications
+        )
+    }
+}
+
+struct EventCalendarBadge: Identifiable {
+    var id: String
+    var title: String
+    var tint: Color
+    var allowsModifications: Bool
 }
 
 struct CalendarEventItem: Identifiable {
@@ -244,6 +272,9 @@ struct CalendarEventItem: Identifiable {
     var calendarTitle: String
     var tint: Color
     var isRecurring: Bool
+    /// Every calendar this row came from. One badge when the event is only on
+    /// one calendar. The first badge is the copy that opens in the editor.
+    var badges: [EventCalendarBadge] = []
 
     var displayTitle: String {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -255,6 +286,13 @@ struct CalendarEventItem: Identifiable {
         let startText = start.formatted(date: .omitted, time: .shortened)
         let endText = end.formatted(date: .omitted, time: .shortened)
         return "\(startText) – \(endText)"
+    }
+
+    /// Calendar names for this row, editable copy first when the same time was on two calendars.
+    var calendarLabel: String {
+        let titles = badges.map(\.title).filter { !$0.isEmpty }
+        if titles.isEmpty { return calendarTitle }
+        return titles.joined(separator: " · ")
     }
 
     /// All-day `end` is the inclusive last day. Timed `end` is the real end date.
@@ -283,6 +321,8 @@ struct EventDraft: Hashable {
     var isAllDay: Bool
     var calendarID: String
     var isRecurring: Bool
+    /// Other calendars that had this same title, start, and end. Saving still changes `calendarID` only.
+    var alsoOnCalendarTitles: [String] = []
 
     static func create(on day: Date, calendarID: String) -> EventDraft {
         let calendar = Calendar.current
@@ -312,18 +352,24 @@ struct EventDraft: Hashable {
             isRecurring: false
         )
     }
+}
 
+extension EventDraft {
+    /// Kept in an extension so the memberwise initializer used by `create` stays available.
     init(item: CalendarEventItem) {
-        id = item.calendarItemIdentifier
-        occurrenceStart = item.start
-        title = item.title
-        location = item.location
-        notes = item.notes
-        start = item.start
-        end = item.end
-        isAllDay = item.isAllDay
-        calendarID = item.calendarID
-        isRecurring = item.isRecurring
+        self.init(
+            id: item.calendarItemIdentifier,
+            occurrenceStart: item.start,
+            title: item.title,
+            location: item.location,
+            notes: item.notes,
+            start: item.start,
+            end: item.end,
+            isAllDay: item.isAllDay,
+            calendarID: item.calendarID,
+            isRecurring: item.isRecurring,
+            alsoOnCalendarTitles: item.badges.dropFirst().map(\.title)
+        )
     }
 }
 

@@ -15,6 +15,7 @@ final class HubSettings {
     private(set) var tasksListID: String?
     private(set) var tasksListName: String
     private(set) var defaultCalendarID: String?
+    private(set) var scheduleCalendarChoices: ScheduleCalendarChoices
     private(set) var familySource: FamilySource
     private(set) var familyGroupID: String?
     private(set) var familyContactIDs: [String]
@@ -29,6 +30,11 @@ final class HubSettings {
         tasksListID = defaults.string(forKey: Key.tasksListID)
         tasksListName = defaults.string(forKey: Key.tasksListName) ?? ListDefaults.tasks
         defaultCalendarID = defaults.string(forKey: Key.defaultCalendarID)
+        scheduleCalendarChoices = ScheduleCalendarChoices(
+            enabledIDs: Set(defaults.stringArray(forKey: Key.scheduleEnabledCalendarIDs) ?? []),
+            knownIDs: Set(defaults.stringArray(forKey: Key.scheduleKnownCalendarIDs) ?? []),
+            isReady: defaults.bool(forKey: Key.scheduleCalendarChoicesReady)
+        )
         if let raw = defaults.string(forKey: Key.familySource), let source = FamilySource(rawValue: raw) {
             familySource = source
         } else {
@@ -89,6 +95,17 @@ final class HubSettings {
         }
     }
 
+    func setScheduleCalendarChoices(_ choices: ScheduleCalendarChoices) {
+        scheduleCalendarChoices = choices
+        defaults.set(choices.enabledIDs.sorted(), forKey: Key.scheduleEnabledCalendarIDs)
+        defaults.set(choices.knownIDs.sorted(), forKey: Key.scheduleKnownCalendarIDs)
+        defaults.set(choices.isReady, forKey: Key.scheduleCalendarChoicesReady)
+    }
+
+    func isScheduleCalendarEnabled(_ id: String) -> Bool {
+        scheduleCalendarChoices.enabledIDs.contains(id)
+    }
+
     func setFamilySource(_ source: FamilySource) {
         familySource = source
         defaults.set(source.rawValue, forKey: Key.familySource)
@@ -143,6 +160,9 @@ final class HubSettings {
         static let tasksListID = "tasksListID"
         static let tasksListName = "tasksListName"
         static let defaultCalendarID = "defaultCalendarID"
+        static let scheduleEnabledCalendarIDs = "scheduleEnabledCalendarIDs"
+        static let scheduleKnownCalendarIDs = "scheduleKnownCalendarIDs"
+        static let scheduleCalendarChoicesReady = "scheduleCalendarChoicesReady"
         static let familySource = "familySource"
         static let familyGroupID = "familyGroupID"
         static let familyContactIDs = "familyContactIDs"

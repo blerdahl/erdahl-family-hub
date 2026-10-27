@@ -27,6 +27,10 @@
 		EFB000000000000000000031 /* WiFiView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000030 /* WiFiView.swift */; };
 		EFB000000000000000000034 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000033 /* PrivacyInfo.xcprivacy */; };
 		EFB000000000000000000036 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000035 /* Assets.xcassets */; };
+		EFC000000000000000000002 /* ScheduleMerge.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFC000000000000000000001 /* ScheduleMerge.swift */; };
+		EFC000000000000000000004 /* CalendarSelectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFC000000000000000000003 /* CalendarSelectionView.swift */; };
+		EFC000000000000000000012 /* ScheduleMergeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFC000000000000000000011 /* ScheduleMergeTests.swift */; };
+		EFC000000000000000000014 /* ScheduleCalendarSettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFC000000000000000000013 /* ScheduleCalendarSettingsTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -52,6 +56,11 @@
 		EFB000000000000000000032 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		EFB000000000000000000033 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		EFB000000000000000000035 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		EFC000000000000000000001 /* ScheduleMerge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleMerge.swift; sourceTree = "<group>"; };
+		EFC000000000000000000003 /* CalendarSelectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarSelectionView.swift; sourceTree = "<group>"; };
+		EFC000000000000000000011 /* ScheduleMergeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleMergeTests.swift; sourceTree = "<group>"; };
+		EFC000000000000000000013 /* ScheduleCalendarSettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleCalendarSettingsTests.swift; sourceTree = "<group>"; };
+		EFC000000000000000000015 /* ErdahlFamilyHubTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ErdahlFamilyHubTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -62,7 +71,32 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		EFC000000000000000000018 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXContainerItemProxy section */
+		EFC00000000000000000001E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EFB00000000000000000003C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = EFB00000000000000000003B;
+			remoteInfo = ErdahlFamilyHub;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXTargetDependency section */
+		EFC00000000000000000001F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = EFB00000000000000000003B /* ErdahlFamilyHub */;
+			targetProxy = EFC00000000000000000001E /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXGroup section */
 		EFB000000000000000000001 /* ErdahlFamilyHub */ = {
@@ -114,6 +148,7 @@
 				EFB000000000000000000014 /* HubSettings.swift */,
 				EFB000000000000000000016 /* KeychainStore.swift */,
 				EFB000000000000000000018 /* ReminderStore.swift */,
+				EFC000000000000000000001 /* ScheduleMerge.swift */,
 				EFB00000000000000000001A /* WiFiCredentialStore.swift */,
 			);
 			path = Services;
@@ -160,6 +195,7 @@
 		EFB000000000000000000026 /* Settings */ = {
 			isa = PBXGroup;
 			children = (
+				EFC000000000000000000003 /* CalendarSelectionView.swift */,
 				EFB000000000000000000027 /* SettingsView.swift */,
 			);
 			path = Settings;
@@ -189,10 +225,20 @@
 			path = WiFi;
 			sourceTree = "<group>";
 		};
+		EFC000000000000000000016 /* ErdahlFamilyHubTests */ = {
+			isa = PBXGroup;
+			children = (
+				EFC000000000000000000011 /* ScheduleMergeTests.swift */,
+				EFC000000000000000000013 /* ScheduleCalendarSettingsTests.swift */,
+			);
+			path = ErdahlFamilyHubTests;
+			sourceTree = "<group>";
+		};
 		EFB00000000000000000003D = {
 			isa = PBXGroup;
 			children = (
 				EFB000000000000000000001 /* ErdahlFamilyHub */,
+				EFC000000000000000000016 /* ErdahlFamilyHubTests */,
 				EFB00000000000000000003E /* Products */,
 			);
 			sourceTree = "<group>";
@@ -201,6 +247,7 @@
 			isa = PBXGroup;
 			children = (
 				EFB000000000000000000037 /* ErdahlFamilyHub.app */,
+				EFC000000000000000000015 /* ErdahlFamilyHubTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -225,6 +272,24 @@
 			productReference = EFB000000000000000000037 /* ErdahlFamilyHub.app */;
 			productType = "com.apple.product-type.application";
 		};
+		EFC00000000000000000001A /* ErdahlFamilyHubTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EFC00000000000000000001D /* Build configuration list for PBXNativeTarget "ErdahlFamilyHubTests" */;
+			buildPhases = (
+				EFC000000000000000000017 /* Sources */,
+				EFC000000000000000000018 /* Frameworks */,
+				EFC000000000000000000019 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				EFC00000000000000000001F /* PBXTargetDependency */,
+			);
+			name = ErdahlFamilyHubTests;
+			productName = ErdahlFamilyHubTests;
+			productReference = EFC000000000000000000015 /* ErdahlFamilyHubTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -238,6 +303,11 @@
 					EFB00000000000000000003B = {
 						CreatedOnToolsVersion = 15.4;
 						ProvisioningStyle = Automatic;
+					};
+					EFC00000000000000000001A = {
+						CreatedOnToolsVersion = 15.4;
+						ProvisioningStyle = Automatic;
+						TestTargetID = EFB00000000000000000003B;
 					};
 				};
 			};
@@ -256,6 +326,7 @@
 			projectRoot = "";
 			targets = (
 				EFB00000000000000000003B /* ErdahlFamilyHub */,
+				EFC00000000000000000001A /* ErdahlFamilyHubTests */,
 			);
 		};
 /* End PBXProject section */
@@ -267,6 +338,13 @@
 			files = (
 				EFB000000000000000000034 /* PrivacyInfo.xcprivacy in Resources */,
 				EFB000000000000000000036 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EFC000000000000000000019 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -295,6 +373,17 @@
 				EFB00000000000000000002B /* SharedComponents.swift in Sources */,
 				EFB00000000000000000002E /* TodosView.swift in Sources */,
 				EFB000000000000000000031 /* WiFiView.swift in Sources */,
+				EFC000000000000000000002 /* ScheduleMerge.swift in Sources */,
+				EFC000000000000000000004 /* CalendarSelectionView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EFC000000000000000000017 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EFC000000000000000000012 /* ScheduleMergeTests.swift in Sources */,
+				EFC000000000000000000014 /* ScheduleCalendarSettingsTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -476,6 +565,56 @@
 			};
 			name = Release;
 		};
+		EFC00000000000000000001B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = "1.0.0";
+				PRODUCT_BUNDLE_IDENTIFIER = com.erdahl.familyhub.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ErdahlFamilyHub.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ErdahlFamilyHub";
+			};
+			name = Debug;
+		};
+		EFC00000000000000000001C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = "1.0.0";
+				PRODUCT_BUNDLE_IDENTIFIER = com.erdahl.familyhub.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ErdahlFamilyHub.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ErdahlFamilyHub";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -493,6 +632,15 @@
 			buildConfigurations = (
 				EFB000000000000000000041 /* Debug */,
 				EFB000000000000000000042 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		EFC00000000000000000001D /* Build configuration list for PBXNativeTarget "ErdahlFamilyHubTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EFC00000000000000000001B /* Debug */,
+				EFC00000000000000000001C /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
