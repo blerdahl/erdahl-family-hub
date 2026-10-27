@@ -7,6 +7,7 @@ struct RootTabView: View {
     @Environment(CalendarStore.self) private var schedule
     @Environment(FamilyStore.self) private var family
     @Environment(WiFiCredentialStore.self) private var wifi
+    @Environment(JackStore.self) private var jack
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -22,6 +23,9 @@ struct RootTabView: View {
             ScheduleView()
                 .tabItem { Label("Schedule", systemImage: "calendar") }
 
+            JackView()
+                .tabItem { Label("Jack", systemImage: "figure.and.child.holdinghands") }
+
             FamilyView()
                 .tabItem { Label("Family", systemImage: "person.2.fill") }
 
@@ -34,12 +38,16 @@ struct RootTabView: View {
                 schedule.reloadAnchor()
             }
         }
+        .task {
+            await jack.restoreIfNeeded()
+        }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
             Task {
                 await reminders.refresh()
                 schedule.reloadAnchor()
                 family.refresh()
+                await jack.refreshIfSignedIn()
             }
         }
         .alert("Something went wrong", isPresented: errorPresented) {

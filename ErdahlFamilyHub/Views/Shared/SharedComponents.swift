@@ -4,6 +4,7 @@ struct SettingsSheetModifier: ViewModifier {
     @Environment(ReminderStore.self) private var reminders
     @Environment(CalendarStore.self) private var schedule
     @Environment(FamilyStore.self) private var family
+    @Environment(JackStore.self) private var jack
     @State private var showSettings = false
 
     func body(content: Content) -> some View {
@@ -23,6 +24,7 @@ struct SettingsSheetModifier: ViewModifier {
                     await reminders.refresh()
                     schedule.reloadAnchor()
                     family.refresh()
+                    await jack.refreshIfSignedIn()
                 }
             }) {
                 NavigationStack {

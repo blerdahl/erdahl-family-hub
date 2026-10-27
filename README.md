@@ -13,6 +13,7 @@ The Xcode project is `ErdahlFamilyHub.xcodeproj`. The app target is **Erdahl Fam
 | Schedule | The calendar you pick for each event | Yes, when that calendar is an iCloud calendar she can see |
 | Family | The Contacts app on this iPhone | No. Choose the family and care contacts on each phone |
 | Wi-Fi | This iPhone’s Keychain | No. Use **Share** on the Wi-Fi tab to send a network to her |
+| Jack | Huckleberry, read-only | The same Huckleberry account, after each phone signs in. Logging stays in the Huckleberry app |
 
 The app cannot send a Reminders or Calendar share invite. Sharing is done in Apple’s Reminders and Calendar apps, with the same Apple ID that owns the list or calendar.
 
@@ -42,6 +43,8 @@ You need a Mac. Xcode does not run on Windows or Linux, and the iPhone cannot in
 4. In the toolbar, set the run destination to a connected iPhone, or to any iPhone simulator, if you only want to look at the layout. The simulator has no real iCloud Reminders, so the shared-list features need a real iPhone signed into iCloud.
 
 The project uses automatic signing and does not commit a development team. Xcode asks you to pick one.
+
+The first build also downloads the Firebase iOS SDK (Auth and Firestore) with Swift Package Manager. The Mac needs a network connection for that. The package is pinned to Firebase **11.11.0**, which resolves in Xcode 15.2 and later. Firebase 11.12 and newer need Xcode 16.2, so leave the pin in place if the Mac is still on Xcode 15.
 
 ## Sign with a free Apple ID
 
@@ -111,6 +114,44 @@ The gear on every tab opens Settings.
 - **Schedule.** Day view shows one day with a week strip. Week view shows seven columns. Add an event with the plus button, or tap an event to edit it. Pick the calendar before saving. Repeating events change or delete the one occurrence you opened.
 - **Family.** In Settings, show either a Contacts group or a hand-picked set of people. Tap a person to call or text. Doctors and pediatricians are chosen from contacts and listed in their own section. Removing someone there only clears the label in this app.
 - **Wi-Fi.** Add the network name and password. Show or hide it, copy it, or share it through the system share sheet. Deleting a row removes it from this iPhone’s Keychain.
+- **Jack.** A read-only summary of Jack’s diapers and feeds from Huckleberry. See below.
+
+## Jack and Huckleberry
+
+Jack was born October 23, 2026. Ben and Jordyn log his diaper changes and feeds in the [Huckleberry](https://huckleberrycare.com/) app. The Jack tab shows a summary of that data. It does not log anything. A new diaper or feed is still entered in Huckleberry, and this app only reads it.
+
+The summary shows:
+
+- how long since the last diaper, and whether it was pee, poo, or both
+- how many diapers were logged today
+- how long since the last feed, and whether it was nursing, a bottle, or solids
+- today’s bottle total, in the ounces or milliliters saved on the Huckleberry account
+- how many feeds were logged today
+- a short list of today’s recent diapers, feeds, and pumps
+
+“Today” follows the iPhone’s time zone. On their phones that is America/Chicago. Pull to refresh, bring the app back to the front, or leave it open. A live listener also updates the tab when Huckleberry changes. The “12 min ago” labels tick forward about once a minute while the tab is open.
+
+### Sign in
+
+1. Open **Jack**, or the gear on any tab, and find **Jack · Huckleberry**.
+2. Enter the email and password for the Huckleberry account that has Jack.
+3. Tap **Sign In**.
+
+The email, password, refresh token, and ID token are stored in this iPhone’s Keychain. They are not stored in UserDefaults and they are not in this repo. **Sign Out** removes that Keychain item and the Firebase session. His and her phones each sign in on their own. The Hub does not sync the Huckleberry password through iCloud.
+
+### This connection is unofficial
+
+Huckleberry does not offer a public API. The Hub talks to Huckleberry’s Firebase project (`simpleintervals`) the way the community clients do: email and password sign-in, then read-only Firestore reads through the official iOS SDK. Plain REST reads are blocked by Huckleberry’s security rules, so the SDK is required. The field names for diapers (`pee`, `poo`, `both`, `dry`), nursing, bottles (`amount` and `units`), and pumps come from those clients and can change whenever Huckleberry ships an update.
+
+If sign-in fails, the network drops, or the data no longer matches, the Jack tab shows the problem and the rest of the Hub keeps working. Groceries, to-dos, the schedule, family, and Wi-Fi do not depend on Huckleberry.
+
+There is no `GoogleService-Info.plist`. The Firebase API key, project id, and app id are the public client values already published by the Huckleberry apps, and they are hardcoded in `HuckleberryFirebaseConfig.swift`. They are not secrets. The iOS SDK refuses an app id whose platform segment is `android`, which is the id the other clients publish, so this app passes the same project number and hash with an `ios` segment. If Huckleberry starts requiring a registered iOS app id, or restricts the API key to their own bundle id, sign-in will fail until that config is updated. No Huckleberry password belongs in the repo.
+
+An in-progress nursing or pump timer shows up here after it is saved in Huckleberry, not while the timer is still running.
+
+The day’s totals, the time-since labels, and the ounce/milliliter conversion are covered by the **ErdahlFamilyHubTests** target. On a Mac, **Product → Test** runs them.
+
+## List names
 
 The house list default is the name `Erdahl House To Do’s`, including the curly apostrophe (Unicode U+2019). Matching ignores capitalization and treats a straight apostrophe the same way. If the list was renamed, choose it under Settings → Reminders. **Reset to default names** clears a saved choice and looks up the original names again.
 
@@ -129,5 +170,7 @@ The house list default is the name `Erdahl House To Do’s`, including the curly
 **She does not see a grocery item or event.** Confirm the list or calendar is shared with her Apple ID and that both phones have iCloud Reminders or Calendars turned on. Items added to an unshared or local list stay on one phone. Pull to refresh on Groceries or To-Dos after the other person edits.
 
 **Call or text does nothing.** The contact needs a phone number, and the iPhone needs a carrier plan or Wi-Fi Calling for phone calls. Messages needs to be signed in.
+
+**Jack won’t sign in, or the summary is empty.** Use the same email and password as the Huckleberry app, and confirm the phone is online. A wrong password stays on the Jack tab. The other tabs still work. If Huckleberry has changed its data, the Jack tab says so. Sign out and back in after a password change. Logging a diaper still happens in Huckleberry. Pull to refresh after saving it there.
 
 **Dark mode.** The app follows the iPhone’s appearance. No separate theme switch.
