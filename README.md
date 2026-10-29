@@ -20,7 +20,7 @@ Use these exact values when App Store Connect asks:
 ### One-time setup
 
 1. Sign in to [App Store Connect](https://appstoreconnect.apple.com) with the Apple ID enrolled in the Apple Developer Program.
-2. The API key has to be an **Admin** team key. Cloud signing creates the distribution certificate from the workflow, and Apple only lets an Admin key do that. An App Manager key can upload a finished build, but this workflow also registers the bundle ID and creates the certificate, so App Manager stops the job before the compile. Check **Users and Access → Integrations → Team Keys**. If the key says App Manager, generate a new one with Access set to **Admin**, download the `.p8` once, and update `ASC_KEY_ID` and `ASC_API_KEY_P8`. Update `ASC_ISSUER_ID` too if Apple shows a different issuer. The team secret stays `R6WDL985SY`. Revoke the old key after the new secrets are saved.
+2. The API key has to be an **Admin** team key. The workflow creates the distribution certificate and the App Store profile, and Apple only lets an Admin key do that. An App Manager key can upload a finished build, but it cannot create the certificate, so the job stops before the compile. Check **Users and Access → Integrations → Team Keys**. If the key says App Manager, generate a new one with Access set to **Admin**, download the `.p8` once, and update `ASC_KEY_ID` and `ASC_API_KEY_P8`. Update `ASC_ISSUER_ID` too if Apple shows a different issuer. The team secret stays `R6WDL985SY`. Revoke the old key after the new secrets are saved.
 3. Confirm the four repository secrets exist. On GitHub open the repo, then **Settings → Secrets and variables → Actions**. The names are:
    - `ASC_ISSUER_ID` — the issuer ID on the Integrations page
    - `ASC_KEY_ID` — the 10-character key ID
@@ -36,12 +36,14 @@ The **Run workflow** button is on the Actions tab once this file is on `main`.
 
 1. Open [the TestFlight workflow](https://github.com/blerdahl/erdahl-family-hub/actions/workflows/testflight.yml) in the phone’s browser, or in the GitHub app under **Actions**.
 2. Tap **TestFlight**, then **Run workflow**. Leave the branch on **main** and start it.
-3. The job uses a GitHub-hosted Mac, Xcode 26.6, automatic signing, and the API key. The build number goes up on every run (the GitHub run number, times 100, plus the attempt). The version on the phone stays **1.0.0** until someone changes Marketing Version in the Xcode project.
+3. The job uses a GitHub-hosted Mac (macOS 15 with Xcode 26) and the API key. It signs with an App Store distribution profile, which does not need any iPhone registered to the Apple account. The build number goes up on every run (the GitHub run number, times 100, plus the attempt). The version on the phone stays **1.0.0** until someone changes Marketing Version in the Xcode project.
 4. When the job is green, wait for Apple to finish processing. The build usually shows under the app’s **TestFlight** tab 10 to 30 minutes later.
 
 Merging to `main` leaves the phones as they are. Run the workflow when a change should go to TestFlight. The same workflow downloads Swift packages, so it still builds after the Huckleberry tab adds the Firebase package.
 
 The workflow also runs by itself at 16:00 UTC on the 1st of January, March, May, July, September, and November. That is about every two months. GitHub runs that schedule only if the repository has had a commit, issue, or pull request in the last 60 days, and a quiet repo can skip it. The **Run workflow** button is the reliable backup, and it works from a phone.
+
+If the run fails immediately and says no Mac runner was free, open the run and tap **Re-run jobs**. That happens before the build starts, so it is safe to try again.
 
 ### Add Jordyn as an internal tester
 
@@ -57,7 +59,7 @@ Internal testers skip Apple’s beta review.
 
 A TestFlight build stops opening 90 days after upload. The every-other-month run uploads a fresh build about every 60 days, before that cutoff. Jordyn opens TestFlight and updates. If a scheduled run fails, or GitHub skips it, run the workflow from the Actions tab before day 90. The current build keeps working until it expires.
 
-Each run deletes the Apple Distribution certificates left by earlier runs, then Xcode creates a new one. The private key only exists on the temporary Mac that created it, and Apple only allows a few of these certificates. Leave distribution certificates to this workflow. The next run replaces whatever is already there.
+Each run creates a fresh Apple Distribution certificate and an App Store provisioning profile. An App Store profile does not list iPhones, so Ben does not register a device. The private key exists only on that temporary Mac. Apple only allows a few distribution certificates, so the next run deletes the previous one and makes another. Leave distribution certificates to this workflow.
 
 If TestFlight shows **Missing Compliance** on a build, open the build and answer that the app does not use non-exempt encryption. The project already sets that. The app uses the Keychain and ordinary HTTPS, which are exempt.
 

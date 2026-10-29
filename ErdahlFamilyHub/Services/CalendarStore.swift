@@ -219,7 +219,9 @@ final class CalendarStore: HubErrorReporting {
 
         let event: EKEvent
         if draft.id != nil {
-            guard let existing = event(matching: draft) else {
+            // `event` above is the value being edited, so the lookup method
+            // has to be called on self. Xcode 26 treats the bare name as the value.
+            guard let existing = self.event(matching: draft) else {
                 throw HubError(message: "That event is no longer on the calendar.")
             }
             event = existing
@@ -254,7 +256,7 @@ final class CalendarStore: HubErrorReporting {
     }
 
     func delete(_ draft: EventDraft) throws {
-        guard draft.id != nil, let event = event(matching: draft) else { return }
+        guard draft.id != nil, let event = self.event(matching: draft) else { return }
         guard event.calendar?.allowsContentModifications != false else {
             throw HubError(message: "“\(event.calendar?.title ?? "This calendar")” is read-only.")
         }
