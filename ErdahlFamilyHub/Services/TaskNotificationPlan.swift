@@ -1,0 +1,219 @@
+import Foundation
+
+/// A reminder the notification planner can see without EventKit.
+struct NotifiableTask: Equatable {
+    var id: String
+    var title: String
+    var listName: String
+    var isCompleted: Bool
+    var dueDate: Date?
+    var dueHasTime: Bool
+    var assignee: HouseholdPerson?
+    var hasAlarm: Bool
+}
+
+struct PlannedAlert: Equatable, Identifiable {
+    var id: String
+    var title: String
+    var body: String
+    /// Absolute fire date for a one-shot alert. For the daily digest this is the
+    /// next Central-time occurrence; the trigger itself repeats on the clock time.
+    var fireDate: Date
+    var repeatsDaily: Bool
+    var hour: Int?
+    var minute: Int?
+    var timeZoneIdentifier: String?
+}
+
+/// Decides which local notifications to schedule. It does not talk to iOS.
+///
+/// A due alert is for an incomplete reminder assigned to this phone, or to
+/// nobody, that has a due date and does not already have a Reminders alarm.
+/// The daily digest lists overdue and due-today reminders assigned to this phone.
+enum TaskNotificationPlan {
+    static let duePrefix = "hub-due-"
+    static let digestID = "hub-digest"
+    static let refreshIdentifier = "com.erdahl.familyhub.task-refresh"
+    static let fireTimestampKey = "fire"
+    static let centralTimeZoneID = "America/Chicago"
+    /// A date-only reminder has no clock time. 9:00 AM on that day is the alert.
+    static let dateOnlyHour = 9
+    static let maxDueAlerts = 60
+
+    static func make(
+        tasks: [NotifiableTask],
+        identity: HouseholdPerson?,
+        dueAlertsEnabled: Bool,
+        digestEnabled: Bool,
+        digestHour: Int,
+        digestMinute: Int,
+        now: Date,
+        calendar: Calendar
+    ) -> [PlannedAlert] {
+        guard let identity else { return [] }
+        var alerts: [PlannedAlert] = []
+        if dueAlertsEnabled {
+            let due = tasks.compactMap { task -> PlannedAlert? in
+                dueAlert(for: task, identity: identity, now: now, calendar: calendar)
+            }
+            .sorted { $0.fireDate < $1.fireDate }
+            alerts.append(contentsOf: due.prefix(maxDueAlerts))
+        }
+        if digestEnabled, let digest = digestAlert(
+            tasks: tasks,
+            identity: identity,
+            hour: clamp(digestHour, 0, 23),
+            minute: clamp(digestMinute, 0, 59),
+            now: now,
+            calendar: calendar
+        ) {
+            alerts.append(digest)
+        }
+        return alerts
+    }
+
+    static func isOverdue(dueDate: Date, dueHasTime: Bool, now: Date, calendar: Calendar) -> Bool {
+        if dueHasTime {
+            return dueDate < now
+        }
+        return calendar.startOfDay(for: dueDate) < calendar.startOfDay(for: now)
+    }
+
+    static func isDueToday(dueDate: Date, now: Date, calendar: Calendar) -> Bool {
+        calendar.isDate(dueDate, inSameDayAs: now)
+    }
+
+    static func alertDate(dueDate: Date, dueHasTime: Bool, calendar: Calendar) -> Date? {
+        if dueHasTime { return dueDate }
+        if let morning = calendar.date(bySettingHour: dateOnlyHour, minute: 0, second: 0, of: dueDate) {
+            return morning
+        }
+        let start = calendar.startOfDay(for: dueDate)
+        return calendar.date(byAdding: .hour, value: dateOnlyHour, to: start)
+    }
+
+    static func nextDigestDate(after now: Date, hour: Int, minute: Int, timeZone: TimeZone) -> Date? {
+        var clock = Calendar(identifier: .gregorian)
+        clock.timeZone = timeZone
+        var parts = clock.dateComponents([.year, .month, .day], from: now)
+        parts.hour = hour
+        parts.minute = minute
+        parts.second = 0
+        parts.timeZone = timeZone
+        guard let today = clock.date(from: parts) else { return nil }
+        if today > now { return today }
+        return clock.date(byAdding: .day, value: 1, to: today)
+    }
+
+    private static func dueAlert(
+        for task: NotifiableTask,
+        identity: HouseholdPerson,
+        now: Date,
+        calendar: Calendar
+    ) -> PlannedAlert? {
+        guard !task.isCompleted, let dueDate = task.dueDate, !task.hasAlarm else { return nil }
+        guard task.assignee == nil || task.assignee == identity else { return nil }
+        guard let fireDate = alertDate(dueDate: dueDate, dueHasTime: task.dueHasTime, calendar: calendar) else {
+            return nil
+        }
+        guard fireDate > now else { return nil }
+        var detail = [task.dueHasTime ? "Due now" : "Due today"]
+        if task.assignee == nil {
+            detail.append("Unassigned")
+        }
+        if !task.listName.isEmpty {
+            detail.append(task.listName)
+        }
+        return PlannedAlert(
+            id: duePrefix + task.id,
+            title: task.title.nilIfBlank ?? "Untitled",
+            body: detail.joined(separator: " · "),
+            fireDate: fireDate,
+            repeatsDaily: false,
+            hour: nil,
+            minute: nil,
+            timeZoneIdentifier: nil
+        )
+    }
+
+    private static func digestAlert(
+        tasks: [NotifiableTask],
+        identity: HouseholdPerson,
+        hour: Int,
+        minute: Int,
+        now: Date,
+        calendar: Calendar
+    ) -> PlannedAlert? {
+        guard let timeZone = TimeZone(identifier: centralTimeZoneID),
+              let fireDate = nextDigestDate(after: now, hour: hour, minute: minute, timeZone: timeZone) else {
+            return nil
+        }
+        var overdue: [NotifiableTask] = []
+        var dueToday: [NotifiableTask] = []
+        for task in tasks {
+            guard !task.isCompleted, task.assignee == identity, let dueDate = task.dueDate else { continue }
+            if isOverdue(dueDate: dueDate, dueHasTime: task.dueHasTime, now: now, calendar: calendar) {
+                overdue.append(task)
+            } else if isDueToday(dueDate: dueDate, now: now, calendar: calendar) {
+                dueToday.append(task)
+            }
+        }
+        guard !overdue.isEmpty || !dueToday.isEmpty else { return nil }
+        return PlannedAlert(
+            id: digestID,
+            title: "Tasks for \(identity.rawValue)",
+            body: digestBody(overdue: overdue, dueToday: dueToday),
+            fireDate: fireDate,
+            repeatsDaily: true,
+            hour: hour,
+            minute: minute,
+            timeZoneIdentifier: centralTimeZoneID
+        )
+    }
+
+    private static func digestBody(overdue: [NotifiableTask], dueToday: [NotifiableTask]) -> String {
+        var lines: [String] = []
+        var shown = 0
+        let limit = 8
+        if !overdue.isEmpty {
+            lines.append("Overdue")
+            for task in overdue {
+                guard shown < limit else { break }
+                lines.append("• \(task.title.nilIfBlank ?? "Untitled")")
+                shown += 1
+            }
+        }
+        if !dueToday.isEmpty, shown < limit {
+            lines.append("Due today")
+            for task in dueToday {
+                guard shown < limit else { break }
+                lines.append("• \(task.title.nilIfBlank ?? "Untitled")")
+                shown += 1
+            }
+        }
+        let extra = overdue.count + dueToday.count - shown
+        if extra > 0 {
+            lines.append("and \(extra) more")
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    private static func clamp(_ value: Int, _ lower: Int, _ upper: Int) -> Int {
+        min(max(value, lower), upper)
+    }
+}
+
+extension ReminderItem {
+    func notifiableTask() -> NotifiableTask {
+        NotifiableTask(
+            id: id,
+            title: displayTitle,
+            listName: listName,
+            isCompleted: isCompleted,
+            dueDate: dueDate,
+            dueHasTime: dueHasTime,
+            assignee: assignee,
+            hasAlarm: hasAlarm
+        )
+    }
+}

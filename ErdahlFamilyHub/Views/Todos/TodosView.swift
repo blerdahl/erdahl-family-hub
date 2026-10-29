@@ -3,8 +3,11 @@ import SwiftUI
 struct TodosView: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(HubSettings.self) private var settings
+    @Environment(TaskNotificationScheduler.self) private var notifications
 
-    @State private var filter: TodoFilter = .all
+    @State private var listFilter: TodoFilter = .all
+    @State private var assigneeFilter: AssigneeFilter = .all
+    @State private var showOverdueOnly = false
     @State private var search = ""
     @State private var showingAdd = false
     @State private var editing: ReminderItem?
@@ -96,22 +99,45 @@ struct TodosView: View {
     }
 
     private var filterBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(TodoFilter.allCases) { item in
-                    FilterChip(
-                        title: item.rawValue,
-                        isSelected: filter == item,
-                        badge: item == .overdue ? reminders.overdueCount : nil
-                    ) {
-                        filter = item
+        VStack(alignment: .leading, spacing: 8) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(TodoFilter.allCases) { item in
+                        FilterChip(
+                            title: item.rawValue,
+                            isSelected: listFilter == item,
+                            badge: nil
+                        ) {
+                            listFilter = item
+                        }
+                        .accessibilityLabel(item == .house ? "Erdahl House to-dos" : item.rawValue)
                     }
-                    .accessibilityLabel(item == .house ? "Erdahl House to-dos" : item.rawValue)
+                    FilterChip(
+                        title: "Overdue",
+                        isSelected: showOverdueOnly,
+                        badge: reminders.overdueCount
+                    ) {
+                        showOverdueOnly.toggle()
+                    }
                 }
+                .padding(.horizontal, 16)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(AssigneeFilter.allCases) { item in
+                        FilterChip(
+                            title: item.rawValue,
+                            isSelected: assigneeFilter == item,
+                            badge: nil
+                        ) {
+                            assigneeFilter = item
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
         }
+        .padding(.vertical, 10)
         .background(Color(.systemGroupedBackground))
     }
 
@@ -146,11 +172,22 @@ struct TodosView: View {
                 )
             }
 
-            if incomplete.isEmpty && completed.isEmpty && reminders.resolvedHouse != nil && reminders.resolvedTasks != nil {
+            if needsIdentity {
+                Section {
+                    HouseholdIdentityPrompt(
+                        message: "Choose who uses this phone so Mine can match your to-dos."
+                    ) { person in
+                        Task {
+                            await notifications.choosePerson(person, settings: settings, reminders: reminders)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+            } else if incomplete.isEmpty && completed.isEmpty && reminders.resolvedHouse != nil && reminders.resolvedTasks != nil {
                 ContentUnavailableView(
-                    search.isEmpty ? "Nothing to do" : "No matches",
+                    search.isEmpty ? emptyTitle : "No matches",
                     systemImage: "checklist",
-                    description: Text(search.isEmpty ? "Add a to-do with the plus button." : "Try a different search.")
+                    description: Text(search.isEmpty ? emptyDetail : "Try a different search.")
                 )
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
@@ -166,7 +203,7 @@ struct TodosView: View {
                 }
             }
 
-            if !completed.isEmpty, filter != .overdue {
+            if !completed.isEmpty, !showOverdueOnly {
                 Section("Completed") {
                     ForEach(completed) { item in
                         row(item)
@@ -212,7 +249,7 @@ struct TodosView: View {
                         .strikethrough(item.isCompleted, color: .secondary)
                         .foregroundStyle(item.isCompleted ? Color.secondary : Color.primary)
                         .multilineTextAlignment(.leading)
-                    if let notes = item.notes.nilIfBlank {
+                    if let notes = item.notesBody.nilIfBlank {
                         Text(notes)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
@@ -220,7 +257,15 @@ struct TodosView: View {
                             .multilineTextAlignment(.leading)
                     }
                     HStack(spacing: 8) {
-                        if filter == .all || filter == .overdue {
+                        if let assignee = item.assignee {
+                            Text(assignee.rawValue)
+                                .font(.caption2.weight(.semibold))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(Color.accentColor.opacity(0.16), in: Capsule())
+                                .foregroundStyle(Color.accentColor)
+                        }
+                        if listFilter == .all {
                             listBadge(item)
                         }
                         if let due = item.dueDescription {
@@ -245,6 +290,13 @@ struct TodosView: View {
                 Label("Delete", systemImage: "trash")
             }
         }
+        .contextMenu {
+            Button("Assign to Ben") { assign(item, to: .ben) }
+            Button("Assign to Jordyn") { assign(item, to: .jordyn) }
+            if item.assignee != nil {
+                Button("Clear assignment") { assign(item, to: nil) }
+            }
+        }
     }
 
     private func listBadge(_ item: ReminderItem) -> some View {
@@ -265,12 +317,24 @@ struct TodosView: View {
     }
 
     private var incompleteHeader: String {
-        switch filter {
+        if showOverdueOnly { return "Overdue" }
+        switch listFilter {
         case .all: "Open"
         case .house: reminders.resolvedHouse?.title ?? "Erdahl House"
         case .tasks: reminders.resolvedTasks?.title ?? "Tasks"
-        case .overdue: "Overdue"
         }
+    }
+
+    private var needsIdentity: Bool {
+        assigneeFilter == .mine && settings.householdPerson == nil
+    }
+
+    private var emptyTitle: String {
+        showOverdueOnly ? "Nothing overdue" : "Nothing to do"
+    }
+
+    private var emptyDetail: String {
+        showOverdueOnly ? "Overdue to-dos will show up here." : "Add a to-do with the plus button."
     }
 
     private var bothListsMissing: Bool {
@@ -279,23 +343,25 @@ struct TodosView: View {
 
     private var filtered: [ReminderItem] {
         let base: [ReminderItem]
-        switch filter {
+        switch listFilter {
         case .all:
             base = reminders.todos
         case .house:
             base = reminders.todos.filter { $0.bucket == .house }
         case .tasks:
             base = reminders.todos.filter { $0.bucket == .tasks }
-        case .overdue:
-            base = reminders.todos.filter(\.isOverdue)
         }
-        let sorted = base.sortedForTodos()
+        let assigned = base.filter { assigneeFilter.matches($0, identity: settings.householdPerson) }
+        let overdue = showOverdueOnly ? assigned.filter(\.isOverdue) : assigned
+        let sorted = overdue.sortedForTodos()
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return sorted }
         return sorted.filter {
             $0.displayTitle.localizedStandardContains(query)
                 || $0.notes.localizedStandardContains(query)
+                || $0.notesBody.localizedStandardContains(query)
                 || $0.listName.localizedStandardContains(query)
+                || $0.assignee?.rawValue.localizedStandardContains(query) == true
         }
     }
 
@@ -308,10 +374,17 @@ struct TodosView: View {
     }
 
     private var defaultBucket: ReminderBucket {
-        switch filter {
+        switch listFilter {
         case .tasks: .tasks
         case .house: .house
-        default: reminders.resolvedHouse != nil ? .house : .tasks
+        case .all: reminders.resolvedHouse != nil ? .house : .tasks
+        }
+    }
+
+    private func assign(_ item: ReminderItem, to person: HouseholdPerson?) {
+        Task {
+            do { try await reminders.setAssignee(person, id: item.id) }
+            catch { reminders.report(error) }
         }
     }
 
@@ -363,6 +436,13 @@ struct TodoEditorSheet: View {
                         .lineLimit(1...4)
                     TextField("Notes", text: $draft.notes, axis: .vertical)
                         .lineLimit(2...6)
+                    Picker("Assigned to", selection: $draft.assignee) {
+                        Text("Nobody").tag(HouseholdPerson?.none)
+                        Text("Ben").tag(HouseholdPerson?.some(.ben))
+                        Text("Jordyn").tag(HouseholdPerson?.some(.jordyn))
+                    }
+                } footer: {
+                    Text("Assignment is saved as a line in the notes, such as “Assigned: Ben”, so it syncs with the shared list. The title stays as you wrote it.")
                 }
 
                 Section {

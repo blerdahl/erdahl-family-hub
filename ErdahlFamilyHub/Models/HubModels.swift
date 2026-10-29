@@ -37,7 +37,6 @@ enum TodoFilter: String, CaseIterable, Identifiable {
     case all = "All"
     case house = "Erdahl House"
     case tasks = "Tasks"
-    case overdue = "Overdue"
 
     var id: String { rawValue }
 }
@@ -102,10 +101,22 @@ struct ReminderItem: Identifiable, Hashable {
     var listID: String
     var listName: String
     var bucket: ReminderBucket
+    /// True when the Reminders app already has an alarm on this item.
+    var hasAlarm: Bool
 
     var displayTitle: String {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? "Untitled" : trimmed
+    }
+
+    /// Parsed from an `Assigned:` line in the notes. The title is not used.
+    var assignee: HouseholdPerson? {
+        AssigneeTag.person(in: notes)
+    }
+
+    /// Notes with the assignment line removed, for display and editing.
+    var notesBody: String {
+        AssigneeTag.body(in: notes)
     }
 
     var isOverdue: Bool {
@@ -185,6 +196,7 @@ struct TodoDraft: Equatable {
     var id: String?
     var title: String
     var notes: String
+    var assignee: HouseholdPerson?
     var bucket: ReminderBucket
     var hasDueDate: Bool
     var dueDate: Date
@@ -196,6 +208,7 @@ struct TodoDraft: Equatable {
             id: nil,
             title: "",
             notes: "",
+            assignee: nil,
             bucket: bucket == .groceries ? .house : bucket,
             hasDueDate: false,
             dueDate: tomorrow,
@@ -210,7 +223,8 @@ extension TodoDraft {
         self.init(
             id: item.id,
             title: item.title,
-            notes: item.notes,
+            notes: item.notesBody,
+            assignee: item.assignee,
             bucket: item.bucket == .groceries ? .house : item.bucket,
             hasDueDate: item.dueDate != nil,
             dueDate: item.dueDate ?? Date(),

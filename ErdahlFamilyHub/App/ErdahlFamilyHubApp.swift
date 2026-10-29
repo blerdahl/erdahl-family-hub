@@ -11,6 +11,8 @@ final class AppGraph {
     let family: FamilyStore
     let wifi: WiFiCredentialStore
     let jack: JackStore
+    let navigation: HubNavigation
+    let notifications: TaskNotificationScheduler
 
     init(defaults: UserDefaults = .standard) {
         let eventStore = EKEventStore()
@@ -20,6 +22,8 @@ final class AppGraph {
         family = FamilyStore(settings: settings)
         wifi = WiFiCredentialStore()
         jack = JackStore(client: HuckleberryFirebaseClient(), credentials: HuckleberryCredentialStore())
+        navigation = HubNavigation()
+        notifications = TaskNotificationScheduler()
     }
 }
 
@@ -28,7 +32,13 @@ struct ErdahlFamilyHubApp: App {
     @State private var graph: AppGraph
 
     init() {
-        _graph = State(initialValue: AppGraph())
+        let graph = AppGraph()
+        _graph = State(initialValue: graph)
+        graph.notifications.start(
+            reminders: graph.reminders,
+            settings: graph.settings,
+            navigation: graph.navigation
+        )
     }
 
     var body: some Scene {
@@ -49,6 +59,8 @@ struct RootView: View {
             .environment(graph.family)
             .environment(graph.wifi)
             .environment(graph.jack)
+            .environment(graph.navigation)
+            .environment(graph.notifications)
             .tint(.accentColor)
             .fontDesign(.rounded)
     }
