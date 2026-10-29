@@ -319,9 +319,12 @@ struct TodosView: View {
     private var incompleteHeader: String {
         if showOverdueOnly { return "Overdue" }
         switch listFilter {
-        case .all: "Open"
-        case .house: reminders.resolvedHouse?.title ?? "Erdahl House"
-        case .tasks: reminders.resolvedTasks?.title ?? "Tasks"
+        case .all:
+            return "Open"
+        case .house:
+            return reminders.resolvedHouse?.title ?? "Erdahl House"
+        case .tasks:
+            return reminders.resolvedTasks?.title ?? "Tasks"
         }
     }
 
