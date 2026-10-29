@@ -97,7 +97,7 @@ struct AddTaskIntent: AppIntent {
 
 struct LastFeedIntent: AppIntent {
     static var title: LocalizedStringResource = "When Did Jack Last Eat"
-    static var description = IntentDescription("Reads Jack’s last feed from the latest Huckleberry summary on this iPhone.")
+    static var description = IntentDescription("Reads Jack’s last feed from the latest Huckleberry summary.")
     static var openAppWhenRun = false
 
     func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<String> {
