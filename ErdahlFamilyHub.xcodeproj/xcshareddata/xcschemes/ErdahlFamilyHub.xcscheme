@@ -28,7 +28,7 @@
             buildForAnalyzing = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "EFC00000000000000000001A"
+               BlueprintIdentifier = "EFB000000000000000000070"
                BuildableName = "ErdahlFamilyHubTests.xctest"
                BlueprintName = "ErdahlFamilyHubTests"
                ReferencedContainer = "container:ErdahlFamilyHub.xcodeproj">
@@ -43,11 +43,10 @@
       shouldUseLaunchSchemeArgsEnv = "YES">
       <Testables>
          <TestableReference
-            skipped = "NO"
-            parallelizable = "YES">
+            skipped = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "EFC00000000000000000001A"
+               BlueprintIdentifier = "EFB000000000000000000070"
                BuildableName = "ErdahlFamilyHubTests.xctest"
                BlueprintName = "ErdahlFamilyHubTests"
                ReferencedContainer = "container:ErdahlFamilyHub.xcodeproj">

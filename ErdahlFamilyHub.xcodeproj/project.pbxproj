@@ -27,10 +27,23 @@
 		EFB000000000000000000031 /* WiFiView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000030 /* WiFiView.swift */; };
 		EFB000000000000000000034 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000033 /* PrivacyInfo.xcprivacy */; };
 		EFB000000000000000000036 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000035 /* Assets.xcassets */; };
+		EFB000000000000000000046 /* JackModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000045 /* JackModels.swift */; };
+		EFB000000000000000000049 /* HuckleberryDecoding.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000048 /* HuckleberryDecoding.swift */; };
+		EFB00000000000000000004B /* HuckleberryFirebaseConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB00000000000000000004A /* HuckleberryFirebaseConfig.swift */; };
+		EFB00000000000000000004D /* HuckleberryClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB00000000000000000004C /* HuckleberryClient.swift */; };
+		EFB00000000000000000004F /* HuckleberryCredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB00000000000000000004E /* HuckleberryCredentialStore.swift */; };
+		EFB000000000000000000051 /* HuckleberryFirebaseClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000050 /* HuckleberryFirebaseClient.swift */; };
+		EFB000000000000000000053 /* JackStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000052 /* JackStore.swift */; };
+		EFB000000000000000000056 /* JackView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000055 /* JackView.swift */; };
+		EFB000000000000000000058 /* HuckleberrySignInForm.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000057 /* HuckleberrySignInForm.swift */; };
+		EFB000000000000000000073 /* JackSummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000072 /* JackSummaryTests.swift */; };
 		EFC000000000000000000002 /* ScheduleMerge.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFC000000000000000000001 /* ScheduleMerge.swift */; };
 		EFC000000000000000000004 /* CalendarSelectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFC000000000000000000003 /* CalendarSelectionView.swift */; };
 		EFC000000000000000000012 /* ScheduleMergeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFC000000000000000000011 /* ScheduleMergeTests.swift */; };
 		EFC000000000000000000014 /* ScheduleCalendarSettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFC000000000000000000013 /* ScheduleCalendarSettingsTests.swift */; };
+		EFB000000000000000000084 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = EFB000000000000000000081 /* FirebaseCore */; };
+		EFB000000000000000000085 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = EFB000000000000000000082 /* FirebaseAuth */; };
+		EFB000000000000000000086 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = EFB000000000000000000083 /* FirebaseFirestore */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -56,11 +69,21 @@
 		EFB000000000000000000032 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		EFB000000000000000000033 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		EFB000000000000000000035 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		EFB000000000000000000045 /* JackModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackModels.swift; sourceTree = "<group>"; };
+		EFB000000000000000000048 /* HuckleberryDecoding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuckleberryDecoding.swift; sourceTree = "<group>"; };
+		EFB00000000000000000004A /* HuckleberryFirebaseConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuckleberryFirebaseConfig.swift; sourceTree = "<group>"; };
+		EFB00000000000000000004C /* HuckleberryClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuckleberryClient.swift; sourceTree = "<group>"; };
+		EFB00000000000000000004E /* HuckleberryCredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuckleberryCredentialStore.swift; sourceTree = "<group>"; };
+		EFB000000000000000000050 /* HuckleberryFirebaseClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuckleberryFirebaseClient.swift; sourceTree = "<group>"; };
+		EFB000000000000000000052 /* JackStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackStore.swift; sourceTree = "<group>"; };
+		EFB000000000000000000055 /* JackView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackView.swift; sourceTree = "<group>"; };
+		EFB000000000000000000057 /* HuckleberrySignInForm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuckleberrySignInForm.swift; sourceTree = "<group>"; };
+		EFB000000000000000000071 /* ErdahlFamilyHubTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ErdahlFamilyHubTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		EFB000000000000000000072 /* JackSummaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackSummaryTests.swift; sourceTree = "<group>"; };
 		EFC000000000000000000001 /* ScheduleMerge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleMerge.swift; sourceTree = "<group>"; };
 		EFC000000000000000000003 /* CalendarSelectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarSelectionView.swift; sourceTree = "<group>"; };
 		EFC000000000000000000011 /* ScheduleMergeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleMergeTests.swift; sourceTree = "<group>"; };
 		EFC000000000000000000013 /* ScheduleCalendarSettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleCalendarSettingsTests.swift; sourceTree = "<group>"; };
-		EFC000000000000000000015 /* ErdahlFamilyHubTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ErdahlFamilyHubTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -68,10 +91,13 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				EFB000000000000000000084 /* FirebaseCore in Frameworks */,
+				EFB000000000000000000085 /* FirebaseAuth in Frameworks */,
+				EFB000000000000000000086 /* FirebaseFirestore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		EFC000000000000000000018 /* Frameworks */ = {
+		EFB000000000000000000079 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -79,24 +105,6 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
-
-/* Begin PBXContainerItemProxy section */
-		EFC00000000000000000001E /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = EFB00000000000000000003C /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = EFB00000000000000000003B;
-			remoteInfo = ErdahlFamilyHub;
-		};
-/* End PBXContainerItemProxy section */
-
-/* Begin PBXTargetDependency section */
-		EFC00000000000000000001F /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = EFB00000000000000000003B /* ErdahlFamilyHub */;
-			targetProxy = EFC00000000000000000001E /* PBXContainerItemProxy */;
-		};
-/* End PBXTargetDependency section */
 
 /* Begin PBXGroup section */
 		EFB000000000000000000001 /* ErdahlFamilyHub */ = {
@@ -135,6 +143,7 @@
 			isa = PBXGroup;
 			children = (
 				EFB00000000000000000000B /* HubModels.swift */,
+				EFB000000000000000000045 /* JackModels.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -150,14 +159,29 @@
 				EFB000000000000000000018 /* ReminderStore.swift */,
 				EFC000000000000000000001 /* ScheduleMerge.swift */,
 				EFB00000000000000000001A /* WiFiCredentialStore.swift */,
+				EFB000000000000000000087 /* Huckleberry */,
 			);
 			path = Services;
+			sourceTree = "<group>";
+		};
+		EFB000000000000000000087 /* Huckleberry */ = {
+			isa = PBXGroup;
+			children = (
+				EFB000000000000000000048 /* HuckleberryDecoding.swift */,
+				EFB00000000000000000004A /* HuckleberryFirebaseConfig.swift */,
+				EFB00000000000000000004C /* HuckleberryClient.swift */,
+				EFB00000000000000000004E /* HuckleberryCredentialStore.swift */,
+				EFB000000000000000000050 /* HuckleberryFirebaseClient.swift */,
+				EFB000000000000000000052 /* JackStore.swift */,
+			);
+			path = Huckleberry;
 			sourceTree = "<group>";
 		};
 		EFB00000000000000000001C /* Views */ = {
 			isa = PBXGroup;
 			children = (
 				EFB00000000000000000001D /* Family */,
+				EFB000000000000000000088 /* Jack */,
 				EFB000000000000000000020 /* Groceries */,
 				EFB000000000000000000023 /* Schedule */,
 				EFB000000000000000000026 /* Settings */,
@@ -217,6 +241,15 @@
 			path = Todos;
 			sourceTree = "<group>";
 		};
+		EFB000000000000000000088 /* Jack */ = {
+			isa = PBXGroup;
+			children = (
+				EFB000000000000000000055 /* JackView.swift */,
+				EFB000000000000000000057 /* HuckleberrySignInForm.swift */,
+			);
+			path = Jack;
+			sourceTree = "<group>";
+		};
 		EFB00000000000000000002F /* WiFi */ = {
 			isa = PBXGroup;
 			children = (
@@ -225,20 +258,11 @@
 			path = WiFi;
 			sourceTree = "<group>";
 		};
-		EFC000000000000000000016 /* ErdahlFamilyHubTests */ = {
-			isa = PBXGroup;
-			children = (
-				EFC000000000000000000011 /* ScheduleMergeTests.swift */,
-				EFC000000000000000000013 /* ScheduleCalendarSettingsTests.swift */,
-			);
-			path = ErdahlFamilyHubTests;
-			sourceTree = "<group>";
-		};
 		EFB00000000000000000003D = {
 			isa = PBXGroup;
 			children = (
 				EFB000000000000000000001 /* ErdahlFamilyHub */,
-				EFC000000000000000000016 /* ErdahlFamilyHubTests */,
+				EFB000000000000000000089 /* ErdahlFamilyHubTests */,
 				EFB00000000000000000003E /* Products */,
 			);
 			sourceTree = "<group>";
@@ -247,9 +271,19 @@
 			isa = PBXGroup;
 			children = (
 				EFB000000000000000000037 /* ErdahlFamilyHub.app */,
-				EFC000000000000000000015 /* ErdahlFamilyHubTests.xctest */,
+				EFB000000000000000000071 /* ErdahlFamilyHubTests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		EFB000000000000000000089 /* ErdahlFamilyHubTests */ = {
+			isa = PBXGroup;
+			children = (
+				EFB000000000000000000072 /* JackSummaryTests.swift */,
+				EFC000000000000000000011 /* ScheduleMergeTests.swift */,
+				EFC000000000000000000013 /* ScheduleCalendarSettingsTests.swift */,
+			);
+			path = ErdahlFamilyHubTests;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -268,26 +302,31 @@
 			dependencies = (
 			);
 			name = ErdahlFamilyHub;
+			packageProductDependencies = (
+				EFB000000000000000000081 /* FirebaseCore */,
+				EFB000000000000000000082 /* FirebaseAuth */,
+				EFB000000000000000000083 /* FirebaseFirestore */,
+			);
 			productName = ErdahlFamilyHub;
 			productReference = EFB000000000000000000037 /* ErdahlFamilyHub.app */;
 			productType = "com.apple.product-type.application";
 		};
-		EFC00000000000000000001A /* ErdahlFamilyHubTests */ = {
+		EFB000000000000000000070 /* ErdahlFamilyHubTests */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = EFC00000000000000000001D /* Build configuration list for PBXNativeTarget "ErdahlFamilyHubTests" */;
+			buildConfigurationList = EFB00000000000000000007D /* Build configuration list for PBXNativeTarget "ErdahlFamilyHubTests" */;
 			buildPhases = (
-				EFC000000000000000000017 /* Sources */,
-				EFC000000000000000000018 /* Frameworks */,
-				EFC000000000000000000019 /* Resources */,
+				EFB000000000000000000078 /* Sources */,
+				EFB000000000000000000079 /* Frameworks */,
+				EFB00000000000000000007A /* Resources */,
 			);
 			buildRules = (
 			);
 			dependencies = (
-				EFC00000000000000000001F /* PBXTargetDependency */,
+				EFB00000000000000000007E /* PBXTargetDependency */,
 			);
 			name = ErdahlFamilyHubTests;
 			productName = ErdahlFamilyHubTests;
-			productReference = EFC000000000000000000015 /* ErdahlFamilyHubTests.xctest */;
+			productReference = EFB000000000000000000071 /* ErdahlFamilyHubTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
@@ -304,9 +343,8 @@
 						CreatedOnToolsVersion = 15.4;
 						ProvisioningStyle = Automatic;
 					};
-					EFC00000000000000000001A = {
+					EFB000000000000000000070 = {
 						CreatedOnToolsVersion = 15.4;
-						ProvisioningStyle = Automatic;
 						TestTargetID = EFB00000000000000000003B;
 					};
 				};
@@ -322,11 +360,14 @@
 			mainGroup = EFB00000000000000000003D;
 			minimizedProjectReferenceProxies = 1;
 			productRefGroup = EFB00000000000000000003E /* Products */;
+			packageReferences = (
+				EFB000000000000000000080 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+			);
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
 				EFB00000000000000000003B /* ErdahlFamilyHub */,
-				EFC00000000000000000001A /* ErdahlFamilyHubTests */,
+				EFB000000000000000000070 /* ErdahlFamilyHubTests */,
 			);
 		};
 /* End PBXProject section */
@@ -341,7 +382,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		EFC000000000000000000019 /* Resources */ = {
+		EFB00000000000000000007A /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -373,21 +414,49 @@
 				EFB00000000000000000002B /* SharedComponents.swift in Sources */,
 				EFB00000000000000000002E /* TodosView.swift in Sources */,
 				EFB000000000000000000031 /* WiFiView.swift in Sources */,
+				EFB000000000000000000046 /* JackModels.swift in Sources */,
+				EFB000000000000000000049 /* HuckleberryDecoding.swift in Sources */,
+				EFB00000000000000000004B /* HuckleberryFirebaseConfig.swift in Sources */,
+				EFB00000000000000000004D /* HuckleberryClient.swift in Sources */,
+				EFB00000000000000000004F /* HuckleberryCredentialStore.swift in Sources */,
+				EFB000000000000000000051 /* HuckleberryFirebaseClient.swift in Sources */,
+				EFB000000000000000000053 /* JackStore.swift in Sources */,
+				EFB000000000000000000056 /* JackView.swift in Sources */,
+				EFB000000000000000000058 /* HuckleberrySignInForm.swift in Sources */,
 				EFC000000000000000000002 /* ScheduleMerge.swift in Sources */,
 				EFC000000000000000000004 /* CalendarSelectionView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		EFC000000000000000000017 /* Sources */ = {
+		EFB000000000000000000078 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				EFB000000000000000000073 /* JackSummaryTests.swift in Sources */,
 				EFC000000000000000000012 /* ScheduleMergeTests.swift in Sources */,
 				EFC000000000000000000014 /* ScheduleCalendarSettingsTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXContainerItemProxy section */
+		EFB00000000000000000007F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EFB00000000000000000003C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = EFB00000000000000000003B;
+			remoteInfo = ErdahlFamilyHub;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXTargetDependency section */
+		EFB00000000000000000007E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = EFB00000000000000000003B /* ErdahlFamilyHub */;
+			targetProxy = EFB00000000000000000007F /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		EFB00000000000000000003F /* Debug */ = {
@@ -517,6 +586,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = R6WDL985SY;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -544,6 +614,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = R6WDL985SY;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -565,7 +636,7 @@
 			};
 			name = Release;
 		};
-		EFC00000000000000000001B /* Debug */ = {
+		EFB00000000000000000007B /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
@@ -578,7 +649,7 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				MARKETING_VERSION = "1.0.0";
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.erdahl.familyhub.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -586,11 +657,11 @@
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ErdahlFamilyHub.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ErdahlFamilyHub";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ErdahlFamilyHub.app/ErdahlFamilyHub";
 			};
 			name = Debug;
 		};
-		EFC00000000000000000001C /* Release */ = {
+		EFB00000000000000000007C /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
@@ -603,7 +674,7 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				MARKETING_VERSION = "1.0.0";
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.erdahl.familyhub.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -611,7 +682,7 @@
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ErdahlFamilyHub.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ErdahlFamilyHub";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ErdahlFamilyHub.app/ErdahlFamilyHub";
 			};
 			name = Release;
 		};
@@ -636,16 +707,45 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		EFC00000000000000000001D /* Build configuration list for PBXNativeTarget "ErdahlFamilyHubTests" */ = {
+		EFB00000000000000000007D /* Build configuration list for PBXNativeTarget "ErdahlFamilyHubTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				EFC00000000000000000001B /* Debug */,
-				EFC00000000000000000001C /* Release */,
+				EFB00000000000000000007B /* Debug */,
+				EFB00000000000000000007C /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		EFB000000000000000000080 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
+			requirement = {
+				kind = exactVersion;
+				version = 11.11.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		EFB000000000000000000081 /* FirebaseCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = EFB000000000000000000080 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCore;
+		};
+		EFB000000000000000000082 /* FirebaseAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = EFB000000000000000000080 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAuth;
+		};
+		EFB000000000000000000083 /* FirebaseFirestore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = EFB000000000000000000080 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseFirestore;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = EFB00000000000000000003C /* Project object */;
 }

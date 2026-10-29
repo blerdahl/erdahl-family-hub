@@ -1,0 +1,404 @@
+import Foundation
+
+/// Display units for a bottle. Huckleberry stores `ml` or `oz` on each entry
+/// and remembers the last choice on `feed/{child}.prefs.bottleUnits`.
+enum VolumeUnit: String, Equatable, Codable, Sendable {
+    case ml
+    case oz
+
+    /// US fluid ounce. Huckleberry stores each bottle in one unit and does not
+    /// publish a conversion, so the total is converted here for display.
+    static let millilitersPerOunce = 29.5735295625
+
+    var label: String { rawValue }
+
+    func amount(_ value: Double, convertedFrom source: VolumeUnit) -> Double {
+        switch (source, self) {
+        case (.ml, .ml), (.oz, .oz):
+            return value
+        case (.oz, .ml):
+            return value * Self.millilitersPerOunce
+        case (.ml, .oz):
+            return value / Self.millilitersPerOunce
+        }
+    }
+
+    static func parse(_ raw: String?) -> VolumeUnit? {
+        guard let raw else { return nil }
+        return VolumeUnit(rawValue: raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+    }
+}
+
+enum VolumeText {
+    static func string(_ value: Double, unit: VolumeUnit, maximumFractionDigits: Int = 2) -> String {
+        let formatter = NumberFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.numberStyle = .decimal
+        formatter.usesGroupingSeparator = false
+        formatter.minimumFractionDigits = 0
+        formatter.maximumFractionDigits = maximumFractionDigits
+        let number = formatter.string(from: NSNumber(value: value)) ?? String(value)
+        return "\(number) \(unit.label)"
+    }
+}
+
+enum JackFeedKind: String, Equatable, Sendable {
+    case breast
+    case bottle
+    case solids
+}
+
+struct JackFeedEvent: Equatable, Identifiable, Sendable {
+    var id: String
+    var start: Date
+    var kind: JackFeedKind
+    var bottleAmount: Double?
+    var bottleUnit: VolumeUnit?
+    var bottleType: String?
+    var leftSeconds: Double?
+    var rightSeconds: Double?
+}
+
+enum JackDiaperKind: String, Equatable, Sendable {
+    case pee
+    case poo
+    case both
+    case dry
+
+    var title: String {
+        switch self {
+        case .pee: "Pee"
+        case .poo: "Poo"
+        case .both: "Pee and poo"
+        case .dry: "Dry"
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .pee: "drop.fill"
+        case .poo: "circle.fill"
+        case .both: "drop.circle.fill"
+        case .dry: "drop"
+        }
+    }
+}
+
+struct JackDiaperEvent: Equatable, Identifiable, Sendable {
+    var id: String
+    var start: Date
+    var kind: JackDiaperKind
+}
+
+struct JackPumpEvent: Equatable, Identifiable, Sendable {
+    var id: String
+    var start: Date
+    /// Left plus right. Huckleberry stores a "total" entry split across the two sides.
+    var amount: Double?
+    var unit: VolumeUnit?
+}
+
+struct JackTimelineEntry: Identifiable, Equatable, Sendable {
+    var id: String
+    var title: String
+    var timeLabel: String
+    var symbolName: String
+    var start: Date
+}
+
+struct JackSummary: Equatable, Sendable {
+    var childName: String
+    var ageText: String?
+    var diaperCountToday: Int
+    var lastDiaperText: String?
+    var lastDiaperAgo: String?
+    var feedCountToday: Int
+    var bottleTotalText: String?
+    var lastFeedText: String?
+    var lastFeedAgo: String?
+    var recent: [JackTimelineEntry]
+    var skippedRecords: Int
+
+    static let recentLimit = 8
+
+    static func make(
+        childName: String,
+        birthdate: Date?,
+        preferredUnits: String?,
+        feeds: [JackFeedEvent],
+        diapers: [JackDiaperEvent],
+        pumps: [JackPumpEvent],
+        skippedRecords: Int,
+        now: Date,
+        calendar: Calendar,
+        locale: Locale = .current
+    ) -> JackSummary {
+        let window = JackCalendar.reportingWindow(containing: now, calendar: calendar)
+        let feeds = feeds
+            .filter { window.contains($0.start) }
+            .sorted { $0.start < $1.start }
+        let diapers = diapers
+            .filter { window.contains($0.start) }
+            .sorted { $0.start < $1.start }
+        let pumps = pumps
+            .filter { window.contains($0.start) }
+            .sorted { $0.start < $1.start }
+
+        let diapersToday = diapers.filter { calendar.isDate($0.start, inSameDayAs: now) }
+        let feedsToday = feeds.filter { calendar.isDate($0.start, inSameDayAs: now) }
+        let pumpsToday = pumps.filter { calendar.isDate($0.start, inSameDayAs: now) }
+
+        let lastDiaper = diapers.last
+        let lastFeed = feeds.last
+        let displayUnit = preferredUnit(
+            explicit: preferredUnits,
+            bottles: feeds.filter { $0.kind == .bottle },
+            locale: locale
+        )
+        let bottleTotal = bottleTotalText(feeds: feedsToday, unit: displayUnit)
+
+        return JackSummary(
+            childName: childName,
+            ageText: birthdate.flatMap { ageText(birthdate: $0, now: now, calendar: calendar) },
+            diaperCountToday: diapersToday.count,
+            lastDiaperText: lastDiaper?.kind.title,
+            lastDiaperAgo: lastDiaper.map { timeSince(from: $0.start, to: now) },
+            feedCountToday: feedsToday.count,
+            bottleTotalText: bottleTotal,
+            lastFeedText: lastFeed.map(feedTitle),
+            lastFeedAgo: lastFeed.map { timeSince(from: $0.start, to: now) },
+            recent: recentEntries(
+                feeds: feedsToday,
+                diapers: diapersToday,
+                pumps: pumpsToday,
+                calendar: calendar
+            ),
+            skippedRecords: skippedRecords
+        )
+    }
+
+    /// Elapsed time, not calendar-day labels, so a change just before midnight
+    /// still reads as "1 hr ago" at 1:00.
+    static func timeSince(from start: Date, to now: Date) -> String {
+        let seconds = now.timeIntervalSince(start)
+        if seconds < 60 { return "Just now" }
+        let minutes = Int(seconds / 60)
+        if minutes < 60 {
+            return minutes == 1 ? "1 min ago" : "\(minutes) min ago"
+        }
+        let hours = minutes / 60
+        let remain = minutes % 60
+        if hours < 24 {
+            let hourPart = hours == 1 ? "1 hr" : "\(hours) hr"
+            if remain == 0 { return "\(hourPart) ago" }
+            return "\(hourPart) \(remain) min ago"
+        }
+        let days = hours / 24
+        if days == 1 { return "Yesterday" }
+        return "\(days) days ago"
+    }
+
+    static func ageText(birthdate: Date, now: Date, calendar: Calendar) -> String? {
+        let birthDay = calendar.startOfDay(for: birthdate)
+        let today = calendar.startOfDay(for: now)
+        guard birthDay <= today else { return nil }
+        let days = calendar.dateComponents([.day], from: birthDay, to: today).day ?? 0
+        if days == 0 { return "Born today" }
+        if days == 1 { return "1 day old" }
+        if days < 28 { return "\(days) days old" }
+        let weeks = days / 7
+        return weeks == 1 ? "1 week old" : "\(weeks) weeks old"
+    }
+
+    static func timeLabel(_ date: Date, calendar: Calendar) -> String {
+        let hour24 = calendar.component(.hour, from: date)
+        let minute = calendar.component(.minute, from: date)
+        if uses24HourClock(calendar) {
+            return String(format: "%02d:%02d", hour24, minute)
+        }
+        let hour12 = hour24 % 12 == 0 ? 12 : hour24 % 12
+        let suffix = hour24 < 12 ? "AM" : "PM"
+        return String(format: "%d:%02d %@", hour12, minute, suffix)
+    }
+
+    static func feedTitle(_ feed: JackFeedEvent) -> String {
+        switch feed.kind {
+        case .breast:
+            if let duration = durationText(left: feed.leftSeconds, right: feed.rightSeconds) {
+                return "Nursing · \(duration)"
+            }
+            return "Nursing"
+        case .bottle:
+            var parts = ["Bottle"]
+            if let amount = finiteAmount(feed.bottleAmount), let unit = feed.bottleUnit {
+                parts.append(VolumeText.string(amount, unit: unit))
+            }
+            if let type = feed.bottleType?.nilIfBlank {
+                parts.append(type)
+            }
+            return parts.joined(separator: " · ")
+        case .solids:
+            return "Solids"
+        }
+    }
+
+    static func pumpTitle(_ pump: JackPumpEvent) -> String {
+        guard let amount = finiteAmount(pump.amount), let unit = pump.unit else {
+            return "Pump"
+        }
+        return "Pump · \(VolumeText.string(amount, unit: unit))"
+    }
+
+    private static func preferredUnit(
+        explicit: String?,
+        bottles: [JackFeedEvent],
+        locale: Locale
+    ) -> VolumeUnit {
+        if let parsed = VolumeUnit.parse(explicit) {
+            return parsed
+        }
+        if let latest = bottles.reversed().compactMap(\.bottleUnit).first {
+            return latest
+        }
+        if locale.measurementSystem == .us {
+            return .oz
+        }
+        return .ml
+    }
+
+    private static func bottleTotalText(feeds: [JackFeedEvent], unit: VolumeUnit) -> String? {
+        var total = 0.0
+        var counted = false
+        for feed in feeds where feed.kind == .bottle {
+            guard let amount = finiteAmount(feed.bottleAmount), let source = feed.bottleUnit else { continue }
+            total += unit.amount(amount, convertedFrom: source)
+            counted = true
+        }
+        guard counted else { return nil }
+        let digits = unit == .ml ? 0 : 2
+        return VolumeText.string(total, unit: unit, maximumFractionDigits: digits)
+    }
+
+    private static func recentEntries(
+        feeds: [JackFeedEvent],
+        diapers: [JackDiaperEvent],
+        pumps: [JackPumpEvent],
+        calendar: Calendar
+    ) -> [JackTimelineEntry] {
+        var entries: [JackTimelineEntry] = []
+        entries += feeds.map { feed in
+            JackTimelineEntry(
+                id: "feed-\(feed.id)",
+                title: feedTitle(feed),
+                timeLabel: timeLabel(feed.start, calendar: calendar),
+                symbolName: symbolName(for: feed.kind),
+                start: feed.start
+            )
+        }
+        entries += diapers.map { diaper in
+            JackTimelineEntry(
+                id: "diaper-\(diaper.id)",
+                title: diaper.kind.title,
+                timeLabel: timeLabel(diaper.start, calendar: calendar),
+                symbolName: diaper.kind.symbolName,
+                start: diaper.start
+            )
+        }
+        entries += pumps.map { pump in
+            JackTimelineEntry(
+                id: "pump-\(pump.id)",
+                title: pumpTitle(pump),
+                timeLabel: timeLabel(pump.start, calendar: calendar),
+                symbolName: "timer",
+                start: pump.start
+            )
+        }
+        return entries
+            .sorted { lhs, rhs in
+                if lhs.start != rhs.start { return lhs.start > rhs.start }
+                return lhs.id < rhs.id
+            }
+            .prefix(recentLimit)
+            .map { $0 }
+    }
+
+    private static func symbolName(for kind: JackFeedKind) -> String {
+        switch kind {
+        case .breast: "heart.fill"
+        case .bottle: "waterbottle.fill"
+        case .solids: "fork.knife"
+        }
+    }
+
+    private static func durationText(left: Double?, right: Double?) -> String? {
+        guard left != nil || right != nil else { return nil }
+        let total = (left ?? 0) + (right ?? 0)
+        guard total > 0, total.isFinite else { return nil }
+        let minutes = Int((total / 60).rounded())
+        if minutes < 1 { return "under 1 min" }
+        if minutes == 1 { return "1 min" }
+        return "\(minutes) min"
+    }
+
+    private static func finiteAmount(_ value: Double?) -> Double? {
+        guard let value, value.isFinite, value >= 0 else { return nil }
+        return value
+    }
+
+    private static func uses24HourClock(_ calendar: Calendar) -> Bool {
+        let locale = calendar.locale ?? .current
+        switch locale.hourCycle {
+        case .zeroToTwentyThree, .oneToTwentyFour:
+            return true
+        case .zeroToEleven, .oneToTwelve:
+            return false
+        @unknown default:
+            let format = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: locale) ?? ""
+            return !format.contains("a")
+        }
+    }
+}
+
+enum JackCalendar {
+    /// Last 7 local days through the end of tomorrow. Tomorrow is included so a
+    /// listener attached in the morning still matches a log made after midnight.
+    static func reportingWindow(containing now: Date, calendar: Calendar) -> DateInterval {
+        let startOfToday = calendar.startOfDay(for: now)
+        let start = calendar.date(byAdding: .day, value: -7, to: startOfToday)
+            ?? startOfToday.addingTimeInterval(-7 * 24 * 60 * 60)
+        let end = calendar.date(byAdding: .day, value: 2, to: startOfToday)
+            ?? startOfToday.addingTimeInterval(2 * 24 * 60 * 60)
+        return DateInterval(start: start, end: end)
+    }
+}
+
+struct HuckleberryChildChoice: Equatable, Sendable {
+    var id: String
+    var nickname: String?
+}
+
+enum HuckleberryChildPicker {
+    /// Prefer a child whose nickname or profile name contains "Jack", then the
+    /// account's last-opened child, then the first child.
+    static func pick(
+        children: [HuckleberryChildChoice],
+        namesByID: [String: String] = [:],
+        lastChildID: String?
+    ) -> String? {
+        if let match = children.first(where: { containsJack($0.nickname) }) {
+            return match.id
+        }
+        if let match = children.first(where: { containsJack(namesByID[$0.id]) }) {
+            return match.id
+        }
+        if let lastChildID, children.contains(where: { $0.id == lastChildID }) {
+            return lastChildID
+        }
+        return children.first?.id
+    }
+
+    private static func containsJack(_ name: String?) -> Bool {
+        guard let name else { return false }
+        return name.range(of: "jack", options: [.caseInsensitive, .diacriticInsensitive]) != nil
+    }
+}
