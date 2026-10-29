@@ -13,3 +13,5 @@ build/
 private_keys/
 .swiftpm/
 .idea/
+__pycache__/
+*.pyc
