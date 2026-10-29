@@ -881,6 +881,14 @@ def self_test() -> None:
         die("The workflow must create an App Store profile, which does not list devices.")
     if "echo \"$ASC_API_KEY_P8\"" in workflow or "echo $ASC_API_KEY_P8" in workflow:
         die("The workflow must not print ASC_API_KEY_P8.")
+    if "iTMSTransporter" in workflow:
+        die("Upload must use altool. The iTMSTransporter command on Xcode 26 is a stub.")
+    if "xcrun altool --upload-app" not in workflow or 'API_PRIVATE_KEYS_DIR="$ASC_KEY_DIR"' not in workflow:
+        die("Upload must call altool with API_PRIVATE_KEYS_DIR pointing at the AuthKey file.")
+    if "No suitable application records" not in workflow:
+        die("The upload step should explain a missing App Store Connect app record.")
+    if "GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT" not in workflow:
+        die("Build numbers must keep increasing from the GitHub run number.")
 
     generated = subprocess.run(
         ["openssl", "genpkey", "-algorithm", "EC", "-pkeyopt", "ec_paramgen_curve:P-256"],

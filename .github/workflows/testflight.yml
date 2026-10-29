@@ -160,6 +160,8 @@ jobs:
       - name: Archive the release build
         run: |
           set -euo pipefail
+          # Run 4 attempt 1 was build 401. A new run has a higher run number
+          # (501, 601, ...). Re-running the same run has a higher attempt (402, 403, ...).
           build_number=$(( GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT ))
           echo "BUILD_NUMBER=$build_number" >> "$GITHUB_ENV"
           echo "Marketing version stays 1.0.0. Build number is $build_number."
@@ -234,24 +236,18 @@ jobs:
         run: |
           set -euo pipefail
           unset ASC_API_KEY_P8
+          # altool looks for AuthKey_<id>.p8 in this directory. The same file
+          # is also copied to ~/.appstoreconnect/private_keys when the key is written.
+          export API_PRIVATE_KEYS_DIR="$ASC_KEY_DIR"
           log="$RUNNER_TEMP/upload.log"
           set +o pipefail
-          if xcrun --find iTMSTransporter >/dev/null 2>&1; then
-            xcrun iTMSTransporter -m upload \
-              -assetFile "$IPA_PATH" \
-              -apiKey "$ASC_KEY_ID" \
-              -apiIssuer "$ASC_ISSUER_ID" \
-              2>&1 | tee "$log"
-            code=${PIPESTATUS[0]}
-          else
-            xcrun altool --upload-app \
-              -f "$IPA_PATH" \
-              -t ios \
-              --apiKey "$ASC_KEY_ID" \
-              --apiIssuer "$ASC_ISSUER_ID" \
-              2>&1 | tee "$log"
-            code=${PIPESTATUS[0]}
-          fi
+          xcrun altool --upload-app \
+            -f "$IPA_PATH" \
+            -t ios \
+            --apiKey "$ASC_KEY_ID" \
+            --apiIssuer "$ASC_ISSUER_ID" \
+            2>&1 | tee "$log"
+          code=${PIPESTATUS[0]}
           set -o pipefail
           if [ "$code" -ne 0 ]; then
             if grep -q -i "No suitable application records" "$log"; then
