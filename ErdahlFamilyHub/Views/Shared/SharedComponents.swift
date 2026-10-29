@@ -40,3 +40,24 @@ extension View {
         modifier(SettingsSheetModifier())
     }
 }
+
+struct HouseholdIdentityPrompt: View {
+    var message: String
+    var choose: (HouseholdPerson) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(message)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                Button("I’m Ben") { choose(.ben) }
+                    .buttonStyle(.borderedProminent)
+                Button("I’m Jordyn") { choose(.jordyn) }
+                    .buttonStyle(.bordered)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}

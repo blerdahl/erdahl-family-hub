@@ -3,9 +3,13 @@ import SwiftUI
 struct GroceriesView: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(HubSettings.self) private var settings
+    @Environment(TaskNotificationScheduler.self) private var notifications
 
     @State private var newItem = ""
     @State private var search = ""
+    @State private var assigneeFilter: AssigneeFilter = .all
+    @State private var showingRecipe = false
+    @State private var recipeMessage: String?
     @State private var renameTarget: ReminderItem?
     @State private var renameText = ""
     @State private var confirmClear = false
@@ -18,6 +22,28 @@ struct GroceriesView: View {
                 .navigationBarTitleDisplayMode(.large)
                 .hubSettings()
                 .infoAlert($infoMessage)
+                .toolbar {
+                    if canEdit {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button {
+                                showingRecipe = true
+                            } label: {
+                                Image(systemName: "fork.knife")
+                            }
+                            .accessibilityLabel("Add from recipe")
+                        }
+                    }
+                }
+                .sheet(isPresented: $showingRecipe, onDismiss: {
+                    if let recipeMessage {
+                        infoMessage = recipeMessage
+                        self.recipeMessage = nil
+                    }
+                }) {
+                    RecipeImportSheet { result in
+                        recipeMessage = result.message
+                    }
+                }
         }
         .onAppear {
             Task { await reminders.prepare() }
@@ -107,7 +133,10 @@ struct GroceriesView: View {
     }
 
     private var groceryBrowser: some View {
-        groceryList
+        VStack(spacing: 0) {
+            assigneeFilterBar
+            groceryList
+        }
             .searchable(text: $search, prompt: "Search groceries")
             .refreshable { await reminders.refresh() }
             .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -127,7 +156,18 @@ struct GroceriesView: View {
                 }
             }
 
-            if incomplete.isEmpty && completed.isEmpty {
+            if needsIdentity {
+                Section {
+                    HouseholdIdentityPrompt(
+                        message: "Choose who uses this phone so Mine can match your groceries."
+                    ) { person in
+                        Task {
+                            await notifications.choosePerson(person, settings: settings, reminders: reminders)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+            } else if incomplete.isEmpty && completed.isEmpty {
                 ContentUnavailableView {
                     Label(search.isEmpty ? "Nothing on the list" : "No matches", systemImage: "cart")
                 } description: {
@@ -188,11 +228,28 @@ struct GroceriesView: View {
             Button {
                 beginRename(item)
             } label: {
-                Text(item.displayTitle)
-                    .strikethrough(item.isCompleted, color: .secondary)
-                    .foregroundStyle(item.isCompleted ? Color.secondary : Color.primary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .multilineTextAlignment(.leading)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(item.displayTitle)
+                        .strikethrough(item.isCompleted, color: .secondary)
+                        .foregroundStyle(item.isCompleted ? Color.secondary : Color.primary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .multilineTextAlignment(.leading)
+                    if let notes = item.notesBody.nilIfBlank {
+                        Text(notes)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                    }
+                    if let assignee = item.assignee {
+                        Text(assignee.rawValue)
+                            .font(.caption2.weight(.semibold))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(Color.accentColor.opacity(0.16), in: Capsule())
+                            .foregroundStyle(Color.accentColor)
+                    }
+                }
             }
             .buttonStyle(.plain)
         }
@@ -213,8 +270,32 @@ struct GroceriesView: View {
         }
         .contextMenu {
             Button("Rename", systemImage: "pencil") { beginRename(item) }
+            Button("Assign to Ben") { assign(item, to: .ben) }
+            Button("Assign to Jordyn") { assign(item, to: .jordyn) }
+            if item.assignee != nil {
+                Button("Clear assignment") { assign(item, to: nil) }
+            }
             Button("Delete", systemImage: "trash", role: .destructive) { remove(item) }
         }
+    }
+
+    private var assigneeFilterBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(AssigneeFilter.allCases) { item in
+                    FilterChip(
+                        title: item.rawValue,
+                        isSelected: assigneeFilter == item,
+                        badge: nil
+                    ) {
+                        assigneeFilter = item
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+        }
+        .background(Color(.systemGroupedBackground))
     }
 
     private var addBar: some View {
@@ -256,11 +337,29 @@ struct GroceriesView: View {
         filtered.filter(\.isCompleted)
     }
 
+    private var needsIdentity: Bool {
+        assigneeFilter == .mine && settings.householdPerson == nil
+    }
+
     private var filtered: [ReminderItem] {
-        let items = reminders.groceryItems.sortedForShopping()
+        let items = reminders.groceryItems
+            .sortedForShopping()
+            .filter { assigneeFilter.matches($0, identity: settings.householdPerson) }
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return items }
-        return items.filter { $0.displayTitle.localizedStandardContains(query) }
+        return items.filter {
+            $0.displayTitle.localizedStandardContains(query)
+                || $0.notesBody.localizedStandardContains(query)
+                || $0.assignee?.rawValue.localizedStandardContains(query) == true
+        }
+    }
+
+    private func assign(_ item: ReminderItem, to person: HouseholdPerson?) {
+        guard canEdit else { return }
+        Task {
+            do { try await reminders.setAssignee(person, id: item.id) }
+            catch { reminders.report(error) }
+        }
     }
 
     private var renamePresented: Binding<Bool> {

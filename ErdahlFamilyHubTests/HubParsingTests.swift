@@ -1,0 +1,514 @@
+import XCTest
+@testable import ErdahlFamilyHub
+
+final class AssigneeTagTests: XCTestCase {
+    func testReadsASingleAssignmentLine() {
+        XCTAssertEqual(AssigneeTag.person(in: "Assigned: Ben"), .ben)
+        XCTAssertEqual(AssigneeTag.person(in: "  assigned: JORDYN  "), .jordyn)
+        XCTAssertEqual(AssigneeTag.person(in: "Buy milk\r\nAssigned: Jordyn\r\nOrganic"), .jordyn)
+    }
+
+    func testIgnoresNamesThatAreNotBenOrJordyn() {
+        XCTAssertNil(AssigneeTag.person(in: "Assigned: Benjamin"))
+        XCTAssertNil(AssigneeTag.person(in: "Assigned: Ben extra"))
+        XCTAssertNil(AssigneeTag.person(in: "See Assigned: Ben today"))
+        XCTAssertNil(AssigneeTag.person(in: "Assigned:"))
+        XCTAssertNil(AssigneeTag.person(in: ""))
+    }
+
+    func testFirstAssignmentWinsUntilItIsRewritten() {
+        XCTAssertEqual(AssigneeTag.person(in: "Assigned: Jordyn\nAssigned: Ben"), .jordyn)
+    }
+
+    func testApplyingAPersonLeavesTheOtherLinesIntact() {
+        XCTAssertEqual(
+            AssigneeTag.notes(applying: .ben, to: "Buy milk\nAssigned: Jordyn\nOrganic"),
+            "Buy milk\nOrganic\nAssigned: Ben"
+        )
+        XCTAssertEqual(AssigneeTag.body(in: "Buy milk\nOrganic\nAssigned: Ben"), "Buy milk\nOrganic")
+    }
+
+    func testClearingTheAssignmentRemovesOnlyThatLine() {
+        XCTAssertEqual(
+            AssigneeTag.notes(applying: nil, to: "Hello\nAssigned: Ben\n"),
+            "Hello"
+        )
+        XCTAssertEqual(AssigneeTag.notes(applying: .jordyn, to: "Hello"), "Hello\nAssigned: Jordyn")
+        XCTAssertEqual(AssigneeTag.notes(applying: nil, to: "Assigned: Ben"), "")
+    }
+}
+
+final class IngredientLineParserTests: XCTestCase {
+    func testCleansQuantitiesBulletsFractionsAndEntities() {
+        XCTAssertEqual(IngredientLineParser.cleanIngredient("2 cups all-purpose flour"), "2 cups all-purpose flour")
+        XCTAssertEqual(IngredientLineParser.cleanIngredient("  1/2 tsp salt  "), "1/2 tsp salt")
+        XCTAssertEqual(IngredientLineParser.cleanIngredient("  1½ tbsp olive oil  "), "1½ tbsp olive oil")
+        XCTAssertEqual(IngredientLineParser.cleanIngredient("• 3 large eggs"), "3 large eggs")
+        XCTAssertEqual(IngredientLineParser.cleanIngredient("- 1 (14 oz) can diced tomatoes"), "1 (14 oz) can diced tomatoes")
+        XCTAssertEqual(IngredientLineParser.cleanIngredient("2 cups flour &amp; sugar"), "2 cups flour & sugar")
+        XCTAssertEqual(IngredientLineParser.cleanIngredient("Salt and pepper to taste"), "Salt and pepper to taste")
+        XCTAssertEqual(IngredientLineParser.cleanIngredient("Mix of greens"), "Mix of greens")
+        XCTAssertEqual(IngredientLineParser.cleanIngredient("10 eggs"), "10 eggs")
+    }
+
+    func testDropsStepsAndSectionHeaders() {
+        XCTAssertNil(IngredientLineParser.cleanIngredient("Ingredients"))
+        XCTAssertNil(IngredientLineParser.cleanIngredient("For the sauce"))
+        XCTAssertNil(IngredientLineParser.cleanIngredient("Directions:"))
+        XCTAssertNil(IngredientLineParser.cleanIngredient("Preheat the oven to 400 degrees."))
+        XCTAssertNil(IngredientLineParser.cleanIngredient("1. Mix the chicken with the yogurt."))
+        XCTAssertNil(IngredientLineParser.cleanIngredient("Add the garlic"))
+        XCTAssertNil(IngredientLineParser.cleanIngredient("   "))
+    }
+
+    func testNumberedIngredientLinesKeepTheQuantity() {
+        XCTAssertEqual(IngredientLineParser.cleanIngredient("1. 2 cups milk"), "2 cups milk")
+        XCTAssertEqual(IngredientLineParser.cleanIngredient("1. Salt"), "Salt")
+        XCTAssertEqual(IngredientLineParser.cleanIngredient("2) 3 large eggs"), "3 large eggs")
+    }
+
+    func testPastedRecipeUsesTheTitleAndStopsBeforeInstructions() {
+        let text = """
+        Chicken Tikka
+
+        Ingredients
+        1 lb chicken
+        1 cup yogurt
+        • 2 tsp garam masala
+
+        Instructions
+        1. Mix the chicken and yogurt.
+        2. Bake for 25 minutes.
+        """
+        let parsed = IngredientLineParser.parsePasted(text)
+        XCTAssertEqual(parsed.name, "Chicken Tikka")
+        XCTAssertEqual(parsed.ingredients, [
+            "1 lb chicken",
+            "1 cup yogurt",
+            "2 tsp garam masala"
+        ])
+    }
+
+    func testPastedSubsectionHeaderDoesNotEndTheList() {
+        let text = """
+        Ingredients
+        For the sauce
+        1 cup yogurt
+        2 tsp cumin
+        Instructions
+        Bake for 20 minutes.
+        1 cup leftover that should not be included
+        """
+        let parsed = IngredientLineParser.parsePasted(text)
+        XCTAssertEqual(parsed.name, "")
+        XCTAssertEqual(parsed.ingredients, ["1 cup yogurt", "2 tsp cumin"])
+    }
+
+    func testPastedTitleWhenTheFirstLineHasNoQuantity() {
+        let parsed = IngredientLineParser.parsePasted("Chicken Tikka\n1 lb chicken\n1 cup yogurt")
+        XCTAssertEqual(parsed.name, "Chicken Tikka")
+        XCTAssertEqual(parsed.ingredients, ["1 lb chicken", "1 cup yogurt"])
+    }
+
+    func testPastedLinesWithoutAHeaderKeepQuantitiesAndSkipSteps() {
+        let parsed = IngredientLineParser.parsePasted("2 cups flour\nPreheat the oven to 400 degrees.\n1/2 tsp salt\nSalt and pepper to taste")
+        XCTAssertEqual(parsed.name, "")
+        XCTAssertEqual(parsed.ingredients, [
+            "2 cups flour",
+            "1/2 tsp salt",
+            "Salt and pepper to taste"
+        ])
+    }
+
+    func testMatchKeyIgnoresCaseWhitespaceAndATrailingPeriod() {
+        XCTAssertEqual(IngredientLineParser.matchKey("  Flour "), IngredientLineParser.matchKey("flour"))
+        XCTAssertEqual(IngredientLineParser.matchKey("2 cups flour."), IngredientLineParser.matchKey("2 cups flour"))
+        XCTAssertNotEqual(IngredientLineParser.matchKey("almond milk"), IngredientLineParser.matchKey("milk"))
+    }
+}
+
+final class RecipeJSONLDTests: XCTestCase {
+    func testExtractsARecipeScript() {
+        let html = """
+        <html><head>
+        <script type="application/ld+json">
+        {"@context":"https://schema.org","@type":"Recipe","name":"Chicken Tikka","recipeIngredient":["1 lb chicken","2 cups yogurt"]}
+        </script>
+        </head></html>
+        """
+        let recipe = RecipeJSONLD.firstRecipe(in: html)
+        XCTAssertEqual(recipe?.name, "Chicken Tikka")
+        XCTAssertEqual(recipe?.ingredients, ["1 lb chicken", "2 cups yogurt"])
+    }
+
+    func testReadsRecipeInsideGraphAndIgnoresOtherTypes() {
+        let html = """
+        <script type="application/ld+json">
+        {"@context":"https://schema.org","@graph":[{"@type":"WebPage","name":"Blog"},{"@type":"Recipe","name":"Pie","recipeIngredient":["2 cups flour &amp; sugar"]}]}
+        </script>
+        """
+        let recipe = RecipeJSONLD.firstRecipe(in: html)
+        XCTAssertEqual(recipe?.name, "Pie")
+        XCTAssertEqual(recipe?.ingredients, ["2 cups flour & sugar"])
+    }
+
+    func testAcceptsTypeArraysSchemaURLsAndNestedRecipes() {
+        let arrayType = """
+        <script type='application/ld+json'>
+        {"@type":["Recipe","Thing"],"name":"Soup","recipeIngredient":["1 onion"]}
+        </script>
+        """
+        XCTAssertEqual(RecipeJSONLD.firstRecipe(in: arrayType)?.name, "Soup")
+
+        let nested = """
+        <script type="application/ld+json">
+        {"@type":"WebPage","mainEntity":{"@type":"https://schema.org/Recipe","name":"Bread","recipeIngredient":["3 cups flour"]}}
+        </script>
+        """
+        XCTAssertEqual(RecipeJSONLD.firstRecipe(in: nested)?.ingredients, ["3 cups flour"])
+    }
+
+    func testReadsIngredientObjectsAndSkipsHowToPages() {
+        let html = """
+        <script type="application/ld+json">
+        {"@type":"HowTo","name":"Not a recipe","step":[{"text":"Stir"}]}
+        </script>
+        <script type="application/ld+json">
+        {"@type":"Recipe","name":"Stew","recipeIngredient":[{"@type":"PropertyValue","name":"beef","value":"1 lb"},{"text":"2 carrots"}]}
+        </script>
+        """
+        let recipe = RecipeJSONLD.firstRecipe(in: html)
+        XCTAssertEqual(recipe?.name, "Stew")
+        XCTAssertEqual(recipe?.ingredients, ["1 lb beef", "2 carrots"])
+    }
+
+    func testDecodesHTMLEscapedJSONLD() {
+        let html = """
+        <script type="application/ld+json">
+        {&quot;@type&quot;:&quot;Recipe&quot;,&quot;name&quot;:&quot;Pie&quot;,&quot;recipeIngredient&quot;:[&quot;salt&quot;]}
+        </script>
+        """
+        let recipe = RecipeJSONLD.firstRecipe(in: html)
+        XCTAssertEqual(recipe?.name, "Pie")
+        XCTAssertEqual(recipe?.ingredients, ["salt"])
+    }
+
+    func testPageWithoutARecipeReturnsNothing() {
+        let html = """
+        <script type="application/ld+json">{"@type":"Article","headline":"News"}</script>
+        """
+        XCTAssertNil(RecipeJSONLD.firstRecipe(in: html))
+    }
+}
+
+final class TaskNotificationPlanTests: XCTestCase {
+    private var calendar: Calendar!
+    private var now: Date!
+
+    override func setUp() {
+        super.setUp()
+        calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Chicago")!
+        now = chicago(2026, 10, 29, 15, 0)
+    }
+
+    func testUnassignedFutureTaskGetsADueAlertButNotTheDigest() {
+        let alerts = plan(tasks: [
+            task(id: "milk", title: "Buy milk", due: chicago(2026, 10, 29, 17, 0), hasTime: true, assignee: nil)
+        ])
+        XCTAssertEqual(alerts.map(\.id), ["hub-due-milk"])
+        XCTAssertEqual(alerts[0].title, "Buy milk")
+        XCTAssertTrue(alerts[0].body.contains("Unassigned"))
+        XCTAssertEqual(alerts[0].fireDate, chicago(2026, 10, 29, 17, 0))
+        XCTAssertFalse(alerts[0].repeatsDaily)
+    }
+
+    func testAssignedTaskIsInTheDigestAndTheDueAlert() {
+        let alerts = plan(tasks: [
+            task(id: "call", title: "Call school", due: chicago(2026, 10, 29, 17, 0), hasTime: true, assignee: .ben)
+        ])
+        XCTAssertTrue(alerts.contains { $0.id == "hub-due-call" })
+        let digest = alerts.first { $0.id == TaskNotificationPlan.digestID }
+        XCTAssertEqual(digest?.title, "Tasks for Ben")
+        XCTAssertEqual(digest?.hour, 18)
+        XCTAssertEqual(digest?.minute, 0)
+        XCTAssertEqual(digest?.timeZoneIdentifier, "America/Chicago")
+        XCTAssertTrue(digest?.repeatsDaily == true)
+        XCTAssertTrue(digest?.body.contains("Due today") == true)
+        XCTAssertTrue(digest?.body.contains("Call school") == true)
+        XCTAssertEqual(digest?.fireDate, chicago(2026, 10, 29, 18, 0))
+    }
+
+    func testOverdueAssignedTaskIsOnlyInTheDigest() {
+        let alerts = plan(tasks: [
+            task(id: "late", title: "Pay the bill", due: chicago(2026, 10, 28, 9, 0), hasTime: true, assignee: .ben)
+        ])
+        XCTAssertEqual(alerts.map(\.id), [TaskNotificationPlan.digestID])
+        XCTAssertTrue(alerts[0].body.contains("Overdue"))
+        XCTAssertTrue(alerts[0].body.contains("Pay the bill"))
+    }
+
+    func testTheOtherPersonsTaskIsSilent() {
+        let alerts = plan(tasks: [
+            task(id: "hers", title: "Jordyn’s errand", due: chicago(2026, 10, 29, 17, 0), hasTime: true, assignee: .jordyn)
+        ])
+        XCTAssertTrue(alerts.isEmpty)
+    }
+
+    func testDateOnlyReminderFiresAtNineOnThatMorning() {
+        let tomorrow = plan(tasks: [
+            task(id: "form", title: "Sign the form", due: chicago(2026, 10, 30, 0, 0), hasTime: false, assignee: .ben)
+        ])
+        let due = tomorrow.first { $0.id == "hub-due-form" }
+        XCTAssertEqual(due?.fireDate, chicago(2026, 10, 30, 9, 0))
+        XCTAssertNil(tomorrow.first { $0.id == TaskNotificationPlan.digestID })
+
+        let today = plan(tasks: [
+            task(id: "today", title: "Sign the form", due: chicago(2026, 10, 29, 0, 0), hasTime: false, assignee: .ben)
+        ])
+        XCTAssertNil(today.first { $0.id == "hub-due-today" })
+        XCTAssertTrue(today.contains { $0.id == TaskNotificationPlan.digestID && $0.body.contains("Due today") })
+    }
+
+    func testAnExistingReminderAlarmSkipsTheDueAlert() {
+        let alerts = plan(tasks: [
+            task(id: "alarm", title: "Trash", due: chicago(2026, 10, 29, 17, 0), hasTime: true, assignee: .ben, hasAlarm: true)
+        ])
+        XCTAssertNil(alerts.first { $0.id == "hub-due-alarm" })
+        XCTAssertNotNil(alerts.first { $0.id == TaskNotificationPlan.digestID })
+    }
+
+    func testNoIdentityOrAFinishedTaskSchedulesNothing() {
+        let task = task(id: "x", title: "X", due: chicago(2026, 10, 29, 17, 0), hasTime: true, assignee: .ben)
+        XCTAssertTrue(plan(tasks: [task], identity: nil).isEmpty)
+        var done = task
+        done.isCompleted = true
+        XCTAssertTrue(plan(tasks: [done]).isEmpty)
+    }
+
+    func testDigestCanBeOnWhileDueAlertsAreOff() {
+        let alerts = plan(
+            tasks: [task(id: "late", title: "Pay the bill", due: chicago(2026, 10, 28, 9, 0), hasTime: true, assignee: .ben)],
+            dueAlertsEnabled: false
+        )
+        XCTAssertEqual(alerts.map(\.id), [TaskNotificationPlan.digestID])
+    }
+
+    func testDigestMovesToTomorrowAfterSixCentral() {
+        let early = TaskNotificationPlan.nextDigestDate(
+            after: chicago(2026, 10, 29, 17, 0),
+            hour: 18,
+            minute: 0,
+            timeZone: TimeZone(identifier: "America/Chicago")!
+        )
+        let late = TaskNotificationPlan.nextDigestDate(
+            after: chicago(2026, 10, 29, 19, 0),
+            hour: 18,
+            minute: 0,
+            timeZone: TimeZone(identifier: "America/Chicago")!
+        )
+        XCTAssertEqual(early, chicago(2026, 10, 29, 18, 0))
+        XCTAssertEqual(late, chicago(2026, 10, 30, 18, 0))
+    }
+
+    private func plan(
+        tasks: [NotifiableTask],
+        identity: HouseholdPerson? = .ben,
+        dueAlertsEnabled: Bool = true,
+        digestEnabled: Bool = true
+    ) -> [PlannedAlert] {
+        TaskNotificationPlan.make(
+            tasks: tasks,
+            identity: identity,
+            dueAlertsEnabled: dueAlertsEnabled,
+            digestEnabled: digestEnabled,
+            digestHour: 18,
+            digestMinute: 0,
+            now: now,
+            calendar: calendar
+        )
+    }
+
+    private func task(
+        id: String,
+        title: String,
+        due: Date?,
+        hasTime: Bool,
+        assignee: HouseholdPerson?,
+        hasAlarm: Bool = false
+    ) -> NotifiableTask {
+        NotifiableTask(
+            id: id,
+            title: title,
+            listName: "Erdahl House To Do’s",
+            isCompleted: false,
+            dueDate: due,
+            dueHasTime: hasTime,
+            assignee: assignee,
+            hasAlarm: hasAlarm
+        )
+    }
+
+    private func chicago(_ year: Int, _ month: Int, _ day: Int, _ hour: Int, _ minute: Int) -> Date {
+        var parts = DateComponents()
+        parts.calendar = calendar
+        parts.timeZone = calendar.timeZone
+        parts.year = year
+        parts.month = month
+        parts.day = day
+        parts.hour = hour
+        parts.minute = minute
+        return parts.date!
+    }
+}
+
+final class JackDashboardDataTests: XCTestCase {
+    private var calendar: Calendar!
+    private var now: Date!
+
+    override func setUp() {
+        super.setUp()
+        calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Chicago")!
+        calendar.locale = Locale(identifier: "en_US")
+        now = chicago(2026, 10, 27, 15, 0)
+    }
+
+    func testMilkChartUsesBottleAmountsAndSkipsNursing() {
+        let data = JackDashboardData.make(
+            feeds: [
+                bottle("morning", at: chicago(2026, 10, 27, 8, 0), amount: 2, units: "oz"),
+                breast("nurse", at: chicago(2026, 10, 27, 10, 0)),
+                bottle("noon", at: chicago(2026, 10, 27, 13, 0), amount: 60, units: "ml"),
+                bottle("old", at: chicago(2026, 10, 20, 9, 0), amount: 9, units: "oz")
+            ],
+            diapers: [],
+            preferredUnits: "oz",
+            now: now,
+            calendar: calendar,
+            locale: Locale(identifier: "en_US")
+        )
+        XCTAssertEqual(data.days.count, 7)
+        XCTAssertEqual(data.days.last?.start, calendar.startOfDay(for: now))
+        XCTAssertTrue(data.showsMilk)
+        XCTAssertEqual(data.milkUnit, .oz)
+        XCTAssertEqual(data.days.last?.feedCount, 3)
+        let expected = 2 + 60 / VolumeUnit.millilitersPerOunce
+        XCTAssertEqual(data.days.last?.milk ?? -1, expected, accuracy: 0.001)
+        XCTAssertEqual(data.days.dropLast().map(\.feedCount), Array(repeating: 0, count: 6))
+        XCTAssertEqual(data.averageFeedInterval ?? 0, 9000, accuracy: 1)
+        XCTAssertEqual(data.averageFeedIntervalText, "2 hr 30 min")
+    }
+
+    func testMilkChartStaysHiddenWithoutARealAmount() {
+        let data = JackDashboardData.make(
+            feeds: [
+                bottle("empty", at: chicago(2026, 10, 27, 9, 0), amount: nil, units: "oz"),
+                bottle("negative", at: chicago(2026, 10, 27, 11, 0), amount: -1, units: "oz"),
+                breast("nurse", at: chicago(2026, 10, 27, 12, 0))
+            ],
+            diapers: [],
+            preferredUnits: "oz",
+            now: now,
+            calendar: calendar,
+            locale: Locale(identifier: "en_US")
+        )
+        XCTAssertFalse(data.showsMilk)
+        XCTAssertNil(data.milkUnit)
+        XCTAssertEqual(data.days.last?.feedCount, 3)
+        XCTAssertEqual(data.averageFeedInterval ?? 0, 5400, accuracy: 1)
+
+        let single = JackDashboardData.make(
+            feeds: [breast("only", at: chicago(2026, 10, 27, 12, 0))],
+            diapers: [],
+            preferredUnits: "oz",
+            now: now,
+            calendar: calendar,
+            locale: Locale(identifier: "en_US")
+        )
+        XCTAssertNil(single.averageFeedInterval)
+    }
+
+    func testDiapersAreCountedOnceByType() {
+        let data = JackDashboardData.make(
+            feeds: [],
+            diapers: [
+                diaper("wet", at: chicago(2026, 10, 27, 8, 0), mode: "pee"),
+                diaper("dirty", at: chicago(2026, 10, 27, 9, 0), mode: "poo"),
+                diaper("both", at: chicago(2026, 10, 27, 10, 0), mode: "both"),
+                diaper("dry", at: chicago(2026, 10, 27, 11, 0), mode: "dry")
+            ],
+            preferredUnits: nil,
+            now: now,
+            calendar: calendar,
+            locale: Locale(identifier: "en_US")
+        )
+        let today = data.days.last
+        XCTAssertEqual(today?.wet, 1)
+        XCTAssertEqual(today?.dirty, 1)
+        XCTAssertEqual(today?.both, 1)
+        XCTAssertEqual(today?.dry, 1)
+        XCTAssertTrue(data.includesDry)
+        XCTAssertEqual(data.diaperBars.filter { $0.type == "Dry" }.map(\.count).reduce(0, +), 1)
+        XCTAssertFalse(data.showsMilk)
+    }
+
+    private func chicago(_ year: Int, _ month: Int, _ day: Int, _ hour: Int, _ minute: Int) -> Date {
+        var parts = DateComponents()
+        parts.calendar = calendar
+        parts.timeZone = calendar.timeZone
+        parts.year = year
+        parts.month = month
+        parts.day = day
+        parts.hour = hour
+        parts.minute = minute
+        return parts.date!
+    }
+
+    private func bottle(_ id: String, at date: Date, amount: Double?, units: String) -> JackFeedEvent {
+        JackFeedEvent(
+            id: id,
+            start: date,
+            kind: .bottle,
+            bottleAmount: amount,
+            bottleUnit: VolumeUnit(rawValue: units),
+            bottleType: nil,
+            leftSeconds: nil,
+            rightSeconds: nil
+        )
+    }
+
+    private func breast(_ id: String, at date: Date) -> JackFeedEvent {
+        JackFeedEvent(
+            id: id,
+            start: date,
+            kind: .breast,
+            bottleAmount: nil,
+            bottleUnit: nil,
+            bottleType: nil,
+            leftSeconds: 300,
+            rightSeconds: 300
+        )
+    }
+
+    private func diaper(_ id: String, at date: Date, mode: String) -> JackDiaperEvent {
+        JackDiaperEvent(id: id, start: date, kind: JackDiaperKind(rawValue: mode)!)
+    }
+}
+
+final class HubInfoPlistTests: XCTestCase {
+    func testInfoPlistDeclaresCaptureAndBackgroundRefresh() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let url = root.appendingPathComponent("ErdahlFamilyHub/Info.plist")
+        let data = try Data(contentsOf: url)
+        let plist = try XCTUnwrap(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
+        XCTAssertFalse(((plist["NSCameraUsageDescription"] as? String) ?? "").isEmpty)
+        XCTAssertFalse(((plist["NSPhotoLibraryUsageDescription"] as? String) ?? "").isEmpty)
+        let modes = try XCTUnwrap(plist["UIBackgroundModes"] as? [String])
+        XCTAssertTrue(modes.contains("fetch"))
+        let identifiers = try XCTUnwrap(plist["BGTaskSchedulerPermittedIdentifiers"] as? [String])
+        XCTAssertEqual(identifiers, [TaskNotificationPlan.refreshIdentifier])
+    }
+}

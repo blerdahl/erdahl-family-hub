@@ -526,6 +526,7 @@ final class JackStoreTests: XCTestCase {
 
         XCTAssertFalse(store.isSignedIn)
         XCTAssertNil(store.summary)
+        XCTAssertNil(store.dashboard)
         XCTAssertNil(credentials.secret)
         XCTAssertNil(store.accountEmail)
         XCTAssertFalse(client.isSignedIn)
