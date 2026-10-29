@@ -8,5 +8,10 @@ build/
 *.ipa
 *.dSYM
 *.dSYM.zip
+*.xcarchive
+*.p8
+private_keys/
 .swiftpm/
 .idea/
+__pycache__/
+*.pyc
