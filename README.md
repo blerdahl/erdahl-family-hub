@@ -2,7 +2,70 @@
 
 Erdahl Family Hub is a native SwiftUI app for iPhone (iOS 17 and later). It is a front end for the lists and calendars Ben Erdahl and his wife already share. Apple Reminders and Calendar stay the source of truth, so a change on one iPhone shows up on the other through iCloud.
 
-The Xcode project is `ErdahlFamilyHub.xcodeproj`. The app target is **Erdahl Family Hub**, bundle identifier `com.erdahl.familyhub`, deployment target iOS 17.0.
+The Xcode project is `ErdahlFamilyHub.xcodeproj`. The app target is **Erdahl Family Hub**, bundle identifier `com.erdahl.familyhub`, deployment target iOS 17.0. The phones get the app through TestFlight. GitHub Actions supplies the Mac that builds it.
+
+## Install with TestFlight (no Mac)
+
+Ben can start a build from his phone. Jordyn installs it with Apple’s TestFlight app. The workflow file is `.github/workflows/testflight.yml`.
+
+Use these exact values when App Store Connect asks:
+
+| Field | Value |
+| --- | --- |
+| App name | Erdahl Family Hub |
+| Bundle ID | `com.erdahl.familyhub` |
+| SKU | `erdahl-family-hub` |
+| Apple team | `R6WDL985SY` |
+
+### One-time setup
+
+1. Sign in to [App Store Connect](https://appstoreconnect.apple.com) with the Apple ID enrolled in the Apple Developer Program.
+2. The API key has to be an **Admin** team key. Cloud signing creates the distribution certificate from the workflow, and Apple only lets an Admin key do that. An App Manager key can upload a finished build, but this workflow also registers the bundle ID and creates the certificate, so App Manager stops the job before the compile. Check **Users and Access → Integrations → Team Keys**. If the key says App Manager, generate a new one with Access set to **Admin**, download the `.p8` once, and update `ASC_KEY_ID` and `ASC_API_KEY_P8`. Update `ASC_ISSUER_ID` too if Apple shows a different issuer. The team secret stays `R6WDL985SY`. Revoke the old key after the new secrets are saved.
+3. Confirm the four repository secrets exist. On GitHub open the repo, then **Settings → Secrets and variables → Actions**. The names are:
+   - `ASC_ISSUER_ID` — the issuer ID on the Integrations page
+   - `ASC_KEY_ID` — the 10-character key ID
+   - `ASC_TEAM_ID` — `R6WDL985SY`
+   - `ASC_API_KEY_P8` — the full `.p8` text, including the `BEGIN PRIVATE KEY` and `END PRIVATE KEY` lines
+   If the private key was pasted as one long line, the workflow puts the line breaks back before it writes `AuthKey_<key id>.p8` in a private folder. The log does not print the key. Keep the `.p8` out of pull requests, issues, and chat.
+4. Create the app record. The workflow registers the bundle ID, and it cannot create the App Store Connect app itself. Choose **Apps → Add Apps** (the + button) and enter: platform **iOS**, name **Erdahl Family Hub**, primary language **English (U.S.)**, bundle ID **com.erdahl.familyhub**, SKU **erdahl-family-hub**, full access. The App Store listing can stay blank. TestFlight does not need a public release.
+   The first workflow run registers the bundle ID if it is missing. You can also register it yourself at [Identifiers](https://developer.apple.com/account/resources/identifiers/list) with the same ID and the name **Erdahl Family Hub**, then create the app record. Create the app record before the upload step, or the upload stops and asks for it.
+
+### Run a build from a phone
+
+The **Run workflow** button is on the Actions tab once this file is on `main`.
+
+1. Open [the TestFlight workflow](https://github.com/blerdahl/erdahl-family-hub/actions/workflows/testflight.yml) in the phone’s browser, or in the GitHub app under **Actions**.
+2. Tap **TestFlight**, then **Run workflow**. Leave the branch on **main** and start it.
+3. The job uses a GitHub-hosted Mac, Xcode 26.6, automatic signing, and the API key. The build number goes up on every run (the GitHub run number, times 100, plus the attempt). The version on the phone stays **1.0.0** until someone changes Marketing Version in the Xcode project.
+4. When the job is green, wait for Apple to finish processing. The build usually shows under the app’s **TestFlight** tab 10 to 30 minutes later.
+
+Merging to `main` leaves the phones as they are. Run the workflow when a change should go to TestFlight. The same workflow downloads Swift packages, so it still builds after the Huckleberry tab adds the Firebase package.
+
+The workflow also runs by itself at 16:00 UTC on the 1st of January, March, May, July, September, and November. That is about every two months. GitHub runs that schedule only if the repository has had a commit, issue, or pull request in the last 60 days, and a quiet repo can skip it. The **Run workflow** button is the reliable backup, and it works from a phone.
+
+### Add Jordyn as an internal tester
+
+Internal testers skip Apple’s beta review.
+
+1. App Store Connect → **Users and Access** → **People** → **+**. Invite Jordyn’s email. Developer, Marketing, App Manager, or Admin is enough. She accepts the email.
+2. Open **Apps → Erdahl Family Hub → TestFlight → Internal Testing**.
+3. Open the internal group. Create one named **Family** if the list is empty. Add Jordyn. Turn on automatic distribution for that group when the switch is there, so each new build reaches her on its own.
+4. On her iPhone, install **TestFlight** from the App Store, open the invite, accept it, and install **Erdahl Family Hub**.
+5. The first launch asks for Calendars, Reminders, and Contacts. Shared lists are still shared from the Reminders and Calendar apps, as described in **Before you build**.
+
+### Builds last 90 days
+
+A TestFlight build stops opening 90 days after upload. The every-other-month run uploads a fresh build about every 60 days, before that cutoff. Jordyn opens TestFlight and updates. If a scheduled run fails, or GitHub skips it, run the workflow from the Actions tab before day 90. The current build keeps working until it expires.
+
+Each run deletes the Apple Distribution certificates left by earlier runs, then Xcode creates a new one. The private key only exists on the temporary Mac that created it, and Apple only allows a few of these certificates. Leave distribution certificates to this workflow. The next run replaces whatever is already there.
+
+If TestFlight shows **Missing Compliance** on a build, open the build and answer that the app does not use non-exempt encryption. The project already sets that. The app uses the Keychain and ordinary HTTPS, which are exempt.
+
+### If the workflow fails
+
+- **HTTP 403** while registering the bundle ID or the certificates: the API key is not an Admin key. Generate an Admin team key and update the secrets, then run the workflow again.
+- **No suitable application records**: the app record is missing. Add it with the name, bundle ID, and SKU above, then run the workflow again.
+- **Bundle ID is unavailable**: `com.erdahl.familyhub` belongs to another developer account. Pick a new ID before creating the app record, and use that same ID in the Xcode project.
 
 ## What stays in sync
 
@@ -34,14 +97,16 @@ If a list name on the phone is different, leave it. The app’s Settings screen 
 
 ## Open the project on a Mac
 
-You need a Mac. Xcode does not run on Windows or Linux, and the iPhone cannot install this project by itself.
+A Mac is optional. TestFlight is how the phones get the app. Use this section when a phone is plugged into a Mac.
+
+Xcode does not run on Windows or Linux.
 
 1. Install **Xcode** from the Mac App Store. The project opens in Xcode 15.4 or any later Xcode. Use a current Xcode if the iPhone is on a new iOS version; older Xcode builds often cannot install onto a newer phone. Installing Command Line Tools alone is not enough.
 2. Copy this folder onto the Mac (clone the repo, or copy the whole directory).
 3. Double-click `ErdahlFamilyHub.xcodeproj`. Xcode opens the **Erdahl Family Hub** scheme.
 4. In the toolbar, set the run destination to a connected iPhone, or to any iPhone simulator, if you only want to look at the layout. The simulator has no real iCloud Reminders, so the shared-list features need a real iPhone signed into iCloud.
 
-The project uses automatic signing and does not commit a development team. Xcode asks you to pick one.
+The project uses automatic signing. The team is `R6WDL985SY`, the same team the TestFlight workflow signs with. On a Mac signed into a different Apple ID, pick that team instead. Leave the bundle ID as `com.erdahl.familyhub` so the build stays the TestFlight app.
 
 ## Sign with a free Apple ID
 
@@ -70,9 +135,11 @@ After the membership is active:
 2. On the target’s **Signing & Capabilities** tab, select that paid team instead of the Personal Team. Leave **Automatically manage signing** on.
 3. Keep the bundle identifier, or change it once and leave it. The identifier you archive with is the one App Store Connect uses.
 
-Paid signing does not expire every 7 days. This is also the only path to TestFlight.
+The paid membership is what TestFlight uses. The GitHub workflow signs with team `R6WDL985SY` and refreshes the build before the 90-day TestFlight limit. The steps are in **Install with TestFlight** above.
 
 ## Install on his iPhone
+
+TestFlight is the install path for both phones. The steps below are for a phone plugged into a Mac.
 
 1. Complete the signing steps above.
 2. Connect the iPhone, select it in the Xcode toolbar, and press **Run**.
@@ -84,23 +151,13 @@ Paid signing does not expire every 7 days. This is also the only path to TestFli
 
 If an alert was denied, the tab offers **Open Settings**. Turn the matching switch on under **Settings → Privacy & Security**, then return to the app.
 
-## Share the app with his wife through TestFlight
+## Share the app with Jordyn
 
-TestFlight needs the paid Developer Program. She installs Apple’s free **TestFlight** app from the App Store. She does not need Xcode.
+Follow **Install with TestFlight** above. That is the build she installs. On a Mac already signed into team `R6WDL985SY`, **Product → Archive → Distribute App → App Store Connect** still uploads, and the project already answers the export-compliance question.
 
-1. Sign the app with the paid team, as above.
-2. In Xcode’s toolbar, set the destination to **Any iOS Device (arm64)**. A connected phone is fine too, as long as you archive the device build and not a simulator.
-3. Choose **Product → Archive**. Wait until the Organizer window opens. Fix any signing error there before continuing.
-4. Select the archive and click **Distribute App → App Store Connect → Upload**. Leave the default options. The project already sets `ITSAppUsesNonExemptEncryption` to false. If App Store Connect still asks about export compliance, answer that the app does **not** use non-exempt encryption.
-5. In [App Store Connect](https://appstoreconnect.apple.com), create an app with the same bundle identifier if this is the first upload. You can leave the App Store listing incomplete. TestFlight does not require a public App Store release.
-6. Wait until the build finishes processing (an email arrives, or the build appears under **TestFlight**).
-7. Add her as a tester:
-   - **Internal testing:** add her Apple ID as a user on the App Store Connect team (Account Holder, Admin, App Manager, Developer, or Marketing). Internal builds are available without Beta App Review. This is the fastest option for one person.
-   - **External testing:** create an external group, add her email, and submit the build for Beta App Review. The first external build is reviewed by Apple. Later builds of the same version are usually faster.
-8. She opens the invite on her iPhone, installs **TestFlight**, and installs **Erdahl Family Hub** from there.
-9. On her phone, accept the shared Reminders lists and the shared calendar, then allow Reminders, Calendars, and Contacts when the app asks. In **Settings** (the gear on any tab), point Groceries, House to-dos, and Tasks at the shared lists if the names differ, and choose the family contacts again. Wi-Fi passwords are per phone; use **Share** from his phone or type them on hers.
+On her phone, accept the shared Reminders lists and the shared calendar, then allow Reminders, Calendars, and Contacts when the app asks. In **Settings** (the gear on any tab), point Groceries, House to-dos, and Tasks at the shared lists if the names differ, and choose the family contacts again. Wi-Fi passwords are per phone; use **Share** from his phone or type them on hers.
 
-When you ship a fix, bump **Marketing Version** or **Current Project Version** on the target (General tab), archive, and upload again. She updates inside TestFlight.
+A new build is a new run of the TestFlight workflow. The workflow raises the build number. She updates inside TestFlight.
 
 ## Using the app
 
@@ -120,7 +177,7 @@ The house list default is the name `Erdahl House To Do’s`, including the curly
 
 **The phone says the developer is not trusted, or Developer Mode is off.** Trust the Apple ID under **Settings → General → VPN & Device Management**, and enable **Developer Mode** under **Privacy & Security**.
 
-**The app opens and then refuses to launch a week later.** The free profile expired. Connect the phone and press Run again. TestFlight builds from a paid account do not do this.
+**The app opens and then refuses to launch a week later.** The free profile expired. Connect the phone and press Run again. A TestFlight build lasts 90 days. Run the TestFlight workflow again and update inside the TestFlight app.
 
 **Reminders or Calendar says access is denied.** Open iOS Settings from the button on that tab and allow full access. Write-only Reminders access is not enough, because the app has to read the lists.
 
