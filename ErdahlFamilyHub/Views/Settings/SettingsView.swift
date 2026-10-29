@@ -96,6 +96,11 @@ struct SettingsView: View {
     private var calendarSection: some View {
         Section {
             if schedule.access == .granted {
+                NavigationLink {
+                    CalendarSelectionView()
+                } label: {
+                    LabeledContent("On the schedule", value: schedule.scheduleCalendarSummary)
+                }
                 Picker("New events", selection: calendarSelection) {
                     Text("Calendar default").tag("")
                     ForEach(schedule.writableCalendars) { calendar in
@@ -114,7 +119,7 @@ struct SettingsView: View {
         } header: {
             Text("Calendar")
         } footer: {
-            Text("New events use this calendar unless you pick a different one while editing. The Schedule tab still shows every calendar you can see.")
+            Text("The schedule shows events from the calendars you turn on. Birthdays, and read-only calendars with “holiday” in the name, stay off until you turn them on. A calendar shared with you, or one from an account you add later, turns on by itself. New events use the calendar below unless you pick a different one while editing.")
         }
     }
 

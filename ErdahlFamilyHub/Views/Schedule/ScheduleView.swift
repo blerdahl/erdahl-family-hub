@@ -70,6 +70,16 @@ struct ScheduleView: View {
         case .granted:
             if !schedule.hasLoaded {
                 LoadingState(title: "Loading your calendar")
+            } else if schedule.calendars.isEmpty {
+                refreshablePlaceholder(
+                    "No calendars yet",
+                    message: "A shared calendar or an account you add in iOS Settings shows up here. Pull to refresh after it appears."
+                )
+            } else if schedule.includedCalendars.isEmpty {
+                refreshablePlaceholder(
+                    "No calendars selected",
+                    message: "Turn on the calendars you want under Settings. The gear is at the top of this screen."
+                )
             } else {
                 VStack(spacing: 0) {
                     controlBar
@@ -255,17 +265,22 @@ struct ScheduleView: View {
                 Button {
                     editingRoute = EventRoute(event)
                 } label: {
-                    Text(event.isAllDay ? event.displayTitle : "\(event.start.formatted(date: .omitted, time: .shortened)) \(event.displayTitle)")
+                    Text(weekChipText(event))
                         .font(.caption2.weight(.semibold))
                         .multilineTextAlignment(.leading)
-                        .lineLimit(4)
+                        .lineLimit(5)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(4)
+                        .padding(.leading, stripeWidth(event))
                         .background(event.tint.opacity(0.22), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .overlay(alignment: .leading) {
+                            calendarStripes(event)
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                         .foregroundStyle(Color.primary)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(event.displayTitle), \(event.timeRangeLabel)")
+                .accessibilityLabel("\(event.displayTitle), \(event.timeRangeLabel), \(event.calendarLabel)")
             }
         }
         .frame(maxWidth: .infinity, alignment: .top)
@@ -276,9 +291,8 @@ struct ScheduleView: View {
             editingRoute = EventRoute(event)
         } label: {
             HStack(alignment: .top, spacing: 12) {
-                RoundedRectangle(cornerRadius: 2, style: .continuous)
-                    .fill(event.tint)
-                    .frame(width: 4)
+                calendarStripes(event)
+                    .frame(width: stripeWidth(event))
                 VStack(alignment: .leading, spacing: 4) {
                     Text(event.displayTitle)
                         .font(.headline)
@@ -292,9 +306,7 @@ struct ScheduleView: View {
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
-                    Text(event.calendarTitle)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(event.tint)
+                    calendarNames(event)
                 }
                 Spacer(minLength: 0)
             }
@@ -302,6 +314,55 @@ struct ScheduleView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("\(event.displayTitle), \(event.timeRangeLabel), \(event.calendarLabel)")
+    }
+
+    private func refreshablePlaceholder(_ title: String, message: String) -> some View {
+        List {
+            ContentUnavailableView(title, systemImage: "calendar", description: Text(message))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+        }
+        .refreshable { schedule.load(containing: selectedDay) }
+        .background(Color(.systemGroupedBackground))
+    }
+
+    private func weekChipText(_ event: CalendarEventItem) -> String {
+        let title = event.isAllDay
+            ? event.displayTitle
+            : "\(event.start.formatted(date: .omitted, time: .shortened)) \(event.displayTitle)"
+        return "\(title)\n\(event.calendarLabel)"
+    }
+
+    private func stripeWidth(_ event: CalendarEventItem) -> CGFloat {
+        let count = max(event.badges.count, 1)
+        return CGFloat(count) * 4 + CGFloat(max(count - 1, 0)) * 2
+    }
+
+    private func calendarNames(_ event: CalendarEventItem) -> some View {
+        let badges = event.badges.isEmpty
+            ? [EventCalendarBadge(id: event.calendarID, title: event.calendarTitle, tint: event.tint, allowsModifications: false)]
+            : event.badges
+        var text = Text("")
+        for (index, badge) in badges.enumerated() {
+            if index > 0 {
+                text = text + Text(" · ").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            }
+            text = text + Text(badge.title).font(.caption.weight(.semibold)).foregroundStyle(badge.tint)
+        }
+        return text.accessibilityHidden(true)
+    }
+
+    private func calendarStripes(_ event: CalendarEventItem) -> some View {
+        let colors = event.badges.isEmpty ? [event.tint] : event.badges.map(\.tint)
+        return HStack(spacing: 2) {
+            ForEach(Array(colors.enumerated()), id: \.offset) { _, color in
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    .fill(color)
+                    .frame(width: 4)
+            }
+        }
+        .accessibilityHidden(true)
     }
 
     private var weekDays: [Date] {
@@ -374,8 +435,15 @@ struct EventEditorSheet: View {
                         displayedComponents: draft.isAllDay ? [.date] : [.date, .hourAndMinute]
                     )
                 } footer: {
-                    if draft.isRecurring {
-                        Text("This is part of a repeating event. Saving or deleting changes this occurrence only.")
+                    if draft.isRecurring || !draft.alsoOnCalendarTitles.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            if draft.isRecurring {
+                                Text("This is part of a repeating event. Saving or deleting changes this occurrence only.")
+                            }
+                            if !draft.alsoOnCalendarTitles.isEmpty {
+                                Text("The same time is also on \(draft.alsoOnCalendarTitles.formatted(.list(type: .and))). Saving or deleting changes this calendar’s copy.")
+                            }
+                        }
                     }
                 }
 

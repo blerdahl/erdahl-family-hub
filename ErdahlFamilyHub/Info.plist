@@ -30,9 +30,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Erdahl Family Hub shows your calendars and saves events you add or edit. Events go to the calendar you choose so they can sync through iCloud.</string>
+	<string>Erdahl Family Hub shows the calendars you turn on, including calendars shared with you, and saves events you add or edit.</string>
 	<key>NSCalendarsUsageDescription</key>
-	<string>Erdahl Family Hub shows your calendars and saves events you add or edit. Events go to the calendar you choose so they can sync through iCloud.</string>
+	<string>Erdahl Family Hub shows the calendars you turn on, including calendars shared with you, and saves events you add or edit.</string>
 	<key>NSContactsUsageDescription</key>
 	<string>Erdahl Family Hub shows the family contacts you choose, including doctors and your pediatrician, so you can call or text them. Your contacts stay on this iPhone.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
