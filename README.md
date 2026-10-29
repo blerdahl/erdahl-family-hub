@@ -74,14 +74,15 @@ If TestFlight shows **Missing Compliance** on a build, open the build and answer
 | Tab | Stored in | Reaches her phone |
 | --- | --- | --- |
 | Home | Not stored. It summarizes the other tabs | The lists and calendars underneath do |
-| Groceries | Reminders list **Groceries**. Who an item is assigned to is a line in the notes (`Assigned: Ben` or `Assigned: Jordyn`) | Yes, once that list is shared in the Reminders app. The assignment line syncs with the notes |
-| To-Dos | Reminders lists **Erdahl House To Do’s** and **Tasks**, with the same assignment line in the notes | Yes, once those lists are shared |
+| Groceries | Reminders list **Groceries**. Who an item is assigned to is a line in the notes (`Assigned: Ben` or `Assigned: Jordyn`). An aisle override is a line such as `Aisle: Produce` | Yes, once that list is shared in the Reminders app. The assignment and aisle lines sync with the notes. The grouped-or-flat switch stays on this iPhone |
+| To-Dos | Reminders lists **Erdahl House To Do’s** and **Tasks**, with the same assignment line in the notes. Repeating chores are reminders on the house list, with a repeat rule and notes lines such as `Chore-ID` and `Rotate: alternate` | Yes, once those lists are shared |
+| Jack milestones | Reminders list **Jack Milestones**. Each entry is a completed reminder with structured notes. A doctor visit is also a calendar event | Yes, once that list is shared, and once the calendar for the visit is shared |
 | Schedule | Every calendar turned on in Settings | Yes, once that calendar is on the iPhone (a shared iCloud calendar, or an account such as Google) |
 | Family | The Contacts app on this iPhone | No. Choose the family and care contacts on each phone |
 | Wi-Fi | This iPhone’s Keychain | No. Use **Share** on the Wi-Fi tab to send a network to her |
-| Jack | Huckleberry, read-only | The same Huckleberry account, after each phone signs in. Logging stays in the Huckleberry app |
+| Jack | Huckleberry, read-only, for diapers and feeds. Milestones are separate and live in Reminders | The same Huckleberry account, after each phone signs in. Logging a diaper or feed stays in the Huckleberry app. Milestones sync through the Jack Milestones list |
 
-Who uses this phone (Ben or Jordyn), the notification switches, and the digest time stay on that iPhone. They are not the shared lists.
+Who uses this phone (Ben or Jordyn), night mode, the grocery aisle grouping switch, the notification switches, and the digest time stay on that iPhone. They are not the shared lists.
 
 The app cannot send a Reminders or Calendar share invite. Sharing is done in Apple’s Reminders and Calendar apps, with the same Apple ID that owns the list or calendar.
 
@@ -96,6 +97,7 @@ On the iPhone that already has the household lists:
    - `Groceries`
    - `Erdahl House To Do’s` (the apostrophe in **To Do’s** is the curly one, ’)
    - `Tasks`
+   - `Jack Milestones` (created from Jack’s page the first time you log one; share it the same way)
 3. Open each list, tap the share button, and invite his wife’s Apple ID. She accepts the invite in Reminders on her iPhone.
 4. In **Calendar**, share Jordyn’s calendar with Ben, or add her account on his iPhone. The steps are in the next section, **Jordyn’s calendar**. Events saved on “On My iPhone” do not sync.
 
@@ -188,13 +190,14 @@ A new build is a new run of the TestFlight workflow. The workflow raises the bui
 The gear on every tab opens Settings.
 
 - **Home.** The first tab. Today and the next few days of events, open to-dos by person, how many are overdue, how many groceries are left, and a short look at Jack. Tap a card to open that tab. If a permission is missing or a list is empty, the card says so.
-- **Groceries.** Items come from the Groceries list. Add from the bottom field, check an item off, swipe or use the menu to delete, and clear completed items. Checked items are completed reminders, so they complete on her phone too. Assign an item to Ben, Jordyn, or nobody from the menu, and filter with All, Mine, Ben, Jordyn, or Unassigned. **Add from recipe** (the fork and knife) takes a recipe link, pasted text, or a photo. A link has to include a schema.org Recipe with `recipeIngredient`. The photo is read on the iPhone. Review the lines, uncheck pantry staples, edit any line, and add the rest. Items already on the open list are skipped. Each new item’s notes say which recipe it is for, for example `For: Chicken Tikka`.
-- **To-Dos.** Shows **Erdahl House To Do’s** and **Tasks**. Filter by list (All, Erdahl House, Tasks), by person (All, Mine, Ben, Jordyn, Unassigned), and with Overdue, in any combination. Add a to-do, set a due date with or without a time, assign it, edit, or check it off. A date-only reminder becomes overdue after that calendar day. A timed reminder becomes overdue at that time. Assignment is a line in the notes, `Assigned: Ben` or `Assigned: Jordyn`. The title is not changed. Apple doesn’t let the app set Reminders’ own shared-list assignee, so the notes line is what syncs.
+- **Groceries.** Items come from the Groceries list. Add from the bottom field, check an item off, swipe or use the menu to delete, and clear completed items. Checked items are completed reminders, so they complete on her phone too. Assign an item to Ben, Jordyn, or nobody from the menu, and filter with All, Mine, Ben, Jordyn, or Unassigned. **Aisles** groups the open items into store sections. The section is a guess from the item name. Pick a section from the menu to override it. That writes `Aisle: Produce` (or another section) into the notes, and that line syncs. Automatic removes the line and uses the guess again. Turn **Aisles** off for the old flat list. The switch stays on this iPhone. **Add from recipe** (the fork and knife) takes a recipe link, pasted text, or a photo. A link has to include a schema.org Recipe with `recipeIngredient`. The photo is read on the iPhone. Review the lines, uncheck pantry staples, edit any line, and add the rest. Items already on the open list are skipped. Each new item’s notes say which recipe it is for, for example `For: Chicken Tikka`. Those items are grouped by aisle from the name, the same way a typed item is.
+- **To-Dos.** Shows **Erdahl House To Do’s** and **Tasks**. Filter by list (All, Erdahl House, Tasks), by person (All, Mine, Ben, Jordyn, Unassigned), and with Overdue, in any combination. Add a to-do, set a due date with or without a time, assign it, edit, or check it off. A date-only reminder becomes overdue after that calendar day. A timed reminder becomes overdue at that time. Assignment is a line in the notes, `Assigned: Ben` or `Assigned: Jordyn`. The title is not changed. Apple doesn’t let the app set Reminders’ own shared-list assignee, so the notes line is what syncs. **Chores** at the top of the house list are repeating reminders. See **Recurring chores** below.
 - **Schedule.** Day view shows one day with a week strip. Week view shows seven columns. The color on an event is its calendar’s color, and the calendar name is under the title. Choose which calendars appear under Settings → On the schedule. They are grouped by account. Add an event with the plus button, or tap an event to edit it. Pick the calendar before saving. Repeating events change or delete the one occurrence you opened. If the same event is on two calendars, saving changes the copy you can edit.
 - **Family.** In Settings, show either a Contacts group or a hand-picked set of people. Tap a person to call or text. Doctors and pediatricians are chosen from contacts and listed in their own section. Removing someone there only clears the label in this app.
 - **Wi-Fi.** Add the network name and password. Show or hide it, copy it, or share it through the system share sheet. Deleting a row removes it from this iPhone’s Keychain.
-- **Jack.** A read-only dashboard of Jack’s diapers and feeds from Huckleberry. See below.
-- **Notifications.** In Settings, choose who uses this phone. Due reminders and a daily digest can each be turned off. The digest defaults to 6:00 PM Central. See **Task reminders** below.
+- **Jack.** A read-only dashboard of Jack’s diapers and feeds from Huckleberry, plus milestones you log here. See below.
+- **Siri.** Shortcuts for groceries, overdue tasks, new tasks, and Jack’s last feed. See **Siri and Shortcuts** below.
+- **Notifications.** In Settings, choose who uses this phone. Due reminders and a daily digest can each be turned off. The digest defaults to 6:00 PM Central. See **Task reminders** below. Night mode is in Settings too. See **Appearance** below.
 
 ## Jack and Huckleberry
 
@@ -233,7 +236,71 @@ There is no `GoogleService-Info.plist`. The Firebase API key, project id, and ap
 
 An in-progress nursing or pump timer shows up here after it is saved in Huckleberry, not while the timer is still running.
 
-The day’s totals, the time-since labels, the ounce/milliliter conversion, the 7-day charts, the assignment line, ingredient parsing, and recipe JSON-LD extraction are covered by the **ErdahlFamilyHubTests** target. On a Mac, **Product → Test** runs them.
+The day’s totals, the time-since labels, the ounce/milliliter conversion, the 7-day charts, the assignment line, aisle names, chore rotation, milestone notes, ingredient parsing, and recipe JSON-LD extraction are covered by the **ErdahlFamilyHubTests** target. On a Mac, **Product → Test** runs them.
+
+## Siri and Shortcuts
+
+Four shortcuts are registered with the system, so they show up in Shortcuts and Siri without a separate setup step. Each phrase includes the app name. After a new TestFlight install, iOS can take a few minutes to index them.
+
+- **Add to Groceries.** “Add milk to groceries in Erdahl Family Hub.” It writes the item on the Groceries list. A title that matches an open item, using the same comparison as recipe import, is skipped.
+- **What’s overdue.** “What’s overdue in Erdahl Family Hub” reads incomplete Erdahl House reminders whose due date has passed, including chores. “What’s overdue for me in Erdahl Family Hub” keeps only the person chosen under **Who am I** on this phone. The Only Mine switch in the Shortcuts app does the same thing. If Who am I is not set, that one asks you to set it.
+- **Add a task.** “Add wash bottles to tasks in Erdahl Family Hub” adds an Erdahl House reminder with no due date. “Add trash night for Jordyn in Erdahl Family Hub” sets the assignee. The assignee is the same `Assigned:` notes line as the To-Dos screen.
+- **When did Jack last eat.** “When did Jack last eat in Erdahl Family Hub” speaks the last feed from the Huckleberry summary this phone has loaded. Open Jack once so that summary exists. It does not log a feed, and it does not call Huckleberry at the moment you ask. Pull to refresh on Jack after a new feed in Huckleberry.
+
+Siri speaks the answer. The Shortcuts app also gets the same text back as the result. The shortcut uses this phone’s Reminders access and this phone’s Who am I. It does not change the other phone’s settings.
+
+## Grocery aisles
+
+Open groceries can be grouped into Produce, Meat & Seafood, Dairy & Eggs, Bakery, Pantry, Frozen, Beverages, Household, Baby, and Other. The group is chosen from words in the item name. “Frozen broccoli” stays in Frozen. “Chicken broth” stays in Pantry. “Eggs” are dairy and “eggplant” is produce. Anything the list doesn’t recognize goes in Other.
+
+The guess is not stored. Both phones classify the same title the same way. An override is stored, as one line in the reminder notes:
+
+```
+Aisle: Produce
+```
+
+The menu on an item writes that line, or **Aisle: Automatic** removes it. The line is kept when you change the assignee. Recipe items are classified from the ingredient line the same way. The **Aisles** chip on the Groceries tab turns grouping off and shows one flat list, with the section name under each item. That chip is saved on this iPhone only.
+
+## Recurring chores
+
+Chores are real repeating reminders on the Erdahl House list. The repeat rule is an EventKit recurrence rule, daily or weekly on a chosen weekday, so the Reminders app shows them as repeating too. Notes carry the template:
+
+```
+Chore-ID: …
+Rotate: alternate
+Assigned: Ben
+```
+
+`Rotate: alternate` is omitted when the chore does not swap. Checking a chore off in the Hub completes that occurrence and creates the next one with the same repeat rule. If alternate is on, the next occurrence is assigned to the other person. Ben goes to Jordyn, and Jordyn goes to Ben. Nobody stays nobody unless you turn alternate on in the editor, which starts the series with Ben. A line `Rotated-From:` records which completion already caused a swap, so a refresh does not swap twice. If the chore is completed in the Reminders app and the next copy still has the same person, the next time the Hub reloads it moves the assignee once.
+
+The suggestions are Wash bottles (daily), Laundry (Saturday), Trash night (Thursday at 7:00 PM), and Change crib sheets (Sunday). Add any of them, or use **New chore**. Edit a row to change the title, the day, the time, the person, or alternate. Delete removes the upcoming reminder. Completed turns stay on the list in Reminders. The chore rows are separate from the ordinary to-do list so the same bottle-washing title does not fill the completed section.
+
+A date without a time is due that day and, if it is assigned to this phone or to nobody, notifies at 9:00 AM. A time notifies at that time. That is the same rule as other to-dos.
+
+## Jack milestones
+
+Milestones are not in Huckleberry. They are completed reminders on a Reminders list named **Jack Milestones**, so they sync once that list is shared the same way Groceries is shared. The app can create the list from Jack’s page. If it lands in iCloud, share it from the Reminders app. Each reminder’s notes are the record:
+
+```
+Milestone: weight
+Date: 2026-10-29
+Value: 8 lb 6 oz
+Note: checkup
+```
+
+The kind is `weight`, `length`, `head`, `doctor`, `vaccine`, or `first`. A date is `yyyy-MM-dd`. A doctor visit uses `yyyy-MM-dd HH:mm`. The value is the weight, length, head size, visit name, vaccine, or the first. The note is optional. A doctor visit also stores `Event-ID:` after the calendar event is saved.
+
+Weight can be written as `8 lb 6 oz`, `8.4 lb`, `3.8 kg`, `3800 g`, or a bare number of pounds. The chart converts everything to pounds. 8 lb 6 oz is 8.375 lb. Length, head size, vaccines, and firsts stay as the text you typed.
+
+A doctor visit is added to the calendar chosen under Settings → New events, titled `Jack ·` plus the visit name, lasting one hour, with a Calendar alert 24 hours before the start. That alert is the Calendar app’s alarm, so calendar notifications have to be allowed. If the calendar can’t be written, the milestone is still saved and the Jack page says the event was not added. Deleting the milestone removes the reminder and, when the event id is still in the notes, the calendar event.
+
+## Appearance
+
+The palette is warm: terracotta, cream, and a dim gold, with a blue for Ben and a rose for Jordyn. Those two colors are the assignee chips, the Home to-do bars, and the stripe on a schedule event whose calendar name is Ben or Jordyn. A calendar named for both, or for neither, keeps that calendar’s own color. “Benjamin” and “Birthday” are not treated as Ben.
+
+Dark mode uses a near-black warm background, a slightly lighter card, and muted versions of the same colors, meant to be readable at 3 AM without a bright white screen. It follows the iPhone’s appearance. **Night mode** in Settings forces that dark palette even when the iPhone is set to light. Night mode stays on this phone.
+
+The app icon is a house and a heart on a terracotta field. It is a 1024×1024 PNG with no transparency.
 
 ## Task reminders
 
@@ -276,4 +343,12 @@ The house list default is the name `Erdahl House To Do’s`, including the curly
 
 **Add from recipe found nothing.** The link needs a schema.org Recipe on the page. Some sites only draw the ingredients in the layout and don’t publish that data. Paste the ingredient list, or take a clearer photo. Uncheck anything you already have, then add the rest. An item already on the open Groceries list is skipped.
 
-**Dark mode.** The app follows the iPhone’s appearance. No separate theme switch.
+**An aisle looks wrong.** Open the item’s menu and pick the section. That stores `Aisle: Produce` (or whichever section) in the notes. Automatic goes back to the guess. The other phone shows the same override after the notes sync.
+
+**A chore didn’t swap.** Alternate has to be on. Checking it off in the Hub assigns the next occurrence to the other person. Checking it off in Reminders is picked up the next time the Hub reloads, if the next reminder still has the previous person. The house list has to be the shared one.
+
+**She doesn’t see a milestone.** Share the **Jack Milestones** list from the Reminders app, the same way as Groceries. Doctor visits also need the calendar to be one she can see. The day-before alert is a Calendar alarm, so her phone notifies her if that calendar alerts her.
+
+**Siri doesn’t know the shortcut.** The phrase has to include “Erdahl Family Hub”, for example “Add milk to groceries in Erdahl Family Hub.” A new install can take a few minutes before Shortcuts lists them. Reminders access has to be allowed. “When did Jack last eat” needs Jack opened once on that phone so a Huckleberry summary has been loaded.
+
+**Dark mode.** The app follows the iPhone’s appearance. Settings → Night mode forces the dim warm dark palette. Night mode stays on this iPhone.
