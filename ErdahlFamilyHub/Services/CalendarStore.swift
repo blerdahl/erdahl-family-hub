@@ -16,11 +16,45 @@ final class CalendarStore: HubErrorReporting {
     var errorMessage: String?
 
     private var isRequestingAccess = false
+    private let changeObserverBox = StoreChangeObserver()
 
     init(eventStore: EKEventStore, settings: HubSettings) {
         self.eventStore = eventStore
         self.settings = settings
         authorization = EKEventStore.authorizationStatus(for: .event)
+        changeObserverBox.owner = self
+        NotificationCenter.default.addObserver(
+            changeObserverBox,
+            selector: #selector(StoreChangeObserver.eventStoreChanged),
+            name: .EKEventStoreChanged,
+            object: eventStore
+        )
+    }
+
+    /// Calendars currently turned on for the schedule.
+    var includedCalendars: [CalendarInfo] {
+        let enabled = settings.scheduleCalendarChoices.enabledIDs
+        return calendars.filter { enabled.contains($0.id) }
+    }
+
+    var calendarGroups: [CalendarAccountGroup] {
+        let grouped = Dictionary(grouping: calendars, by: \.sourceID)
+        return grouped.map { sourceID, items in
+            CalendarAccountGroup(
+                id: sourceID,
+                title: items.first?.sourceTitle ?? "Other",
+                calendars: items.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+            )
+        }
+        .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+    }
+
+    var scheduleCalendarSummary: String {
+        let total = calendars.count
+        guard total > 0 else { return "None yet" }
+        let shown = includedCalendars.count
+        if shown == total { return "All" }
+        return "\(shown) of \(total)"
     }
 
     var access: HubAccess {
@@ -70,14 +104,76 @@ final class CalendarStore: HubErrorReporting {
                 return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
             }
 
+        let updatedChoices = ScheduleCalendarPolicy.reconcile(
+            settings.scheduleCalendarChoices,
+            calendars: calendars.map(\.selectionSnapshot)
+        )
+        if updatedChoices != settings.scheduleCalendarChoices {
+            settings.setScheduleCalendarChoices(updatedChoices)
+        }
+
         let interval = WeekCalendar.interval(containing: date)
-        let predicate = eventStore.predicateForEvents(withStart: interval.start, end: interval.end, calendars: nil)
-        events = eventStore.events(matching: predicate).map(makeItem)
+        events = events(in: interval, choices: updatedChoices)
         hasLoaded = true
     }
 
+    /// Reloads the week already on screen. `RootTabView` calls this when EventKit
+    /// posts `EKEventStoreChanged`, and this store listens for that notice too,
+    /// so a calendar Jordyn shares or an account added in Settings shows up
+    /// without leaving the schedule.
     func reloadAnchor() {
         load(containing: anchor)
+    }
+
+    func setCalendar(_ id: String, included: Bool) {
+        var choices = settings.scheduleCalendarChoices
+        choices.isReady = true
+        choices.knownIDs.insert(id)
+        if included {
+            choices.enabledIDs.insert(id)
+        } else {
+            choices.enabledIDs.remove(id)
+        }
+        settings.setScheduleCalendarChoices(choices)
+        reloadAnchor()
+    }
+
+    func includeAllCalendars() {
+        settings.setScheduleCalendarChoices(
+            ScheduleCalendarPolicy.enablingAll(
+                settings.scheduleCalendarChoices,
+                calendars: calendars.map(\.selectionSnapshot)
+            )
+        )
+        reloadAnchor()
+    }
+
+    func hideHolidayAndBirthdayCalendars() {
+        settings.setScheduleCalendarChoices(
+            ScheduleCalendarPolicy.hidingHolidaysAndBirthdays(
+                settings.scheduleCalendarChoices,
+                calendars: calendars.map(\.selectionSnapshot)
+            )
+        )
+        reloadAnchor()
+    }
+
+    /// `calendars: nil` would search every calendar on the phone, including ones
+    /// turned off in Settings. An empty list is not the same as nil on every iOS
+    /// version, so skip the query when nothing is selected.
+    private func events(in interval: DateInterval, choices: ScheduleCalendarChoices) -> [CalendarEventItem] {
+        let selected = calendars.filter { choices.enabledIDs.contains($0.id) }
+        let selectedIDs = Set(selected.map(\.id))
+        let ekCalendars = selected.compactMap { eventStore.calendar(withIdentifier: $0.id) }
+        guard !ekCalendars.isEmpty else { return [] }
+
+        let predicate = eventStore.predicateForEvents(withStart: interval.start, end: interval.end, calendars: ekCalendars)
+        let records = eventStore.events(matching: predicate).compactMap { event -> ScheduleEventRecord? in
+            guard let calendarID = event.calendar?.calendarIdentifier, selectedIDs.contains(calendarID) else { return nil }
+            return makeRecord(event)
+        }
+        let colors = Dictionary(uniqueKeysWithValues: calendars.map { ($0.id, $0) })
+        return ScheduleEventMerger.merge(records).map { item(from: $0, colors: colors) }
     }
 
     func events(on day: Date) -> [CalendarEventItem] {
@@ -167,12 +263,16 @@ final class CalendarStore: HubErrorReporting {
     }
 
     private func makeInfo(_ calendar: EKCalendar) -> CalendarInfo {
-        CalendarInfo(
+        let sourceID = calendar.source.sourceIdentifier.nilIfBlank ?? "source:\(calendar.source.title)"
+        let birthday = calendar.type == .birthday || calendar.source.sourceType == .birthdays
+        return CalendarInfo(
             id: calendar.calendarIdentifier,
             title: calendar.title,
             source: calendar.source.title,
+            sourceID: sourceID,
             allowsModifications: calendar.allowsContentModifications,
-            tint: Color(cgColor: calendar.cgColor)
+            tint: Color(cgColor: calendar.cgColor),
+            isBirthdayCalendar: birthday
         )
     }
 
@@ -223,7 +323,7 @@ final class CalendarStore: HubErrorReporting {
         return abs(event.startDate.timeIntervalSince(draft.occurrenceStart)) < 60
     }
 
-    private func makeItem(_ event: EKEvent) -> CalendarEventItem {
+    private func makeRecord(_ event: EKEvent) -> ScheduleEventRecord {
         let isAllDay = event.isAllDay
         let start: Date
         let end: Date
@@ -237,8 +337,9 @@ final class CalendarStore: HubErrorReporting {
             end = event.endDate
         }
         let identifier = event.calendarItemIdentifier
-        return CalendarEventItem(
-            id: "\(identifier)\u{001E}\(start.timeIntervalSince1970)",
+        let calendar = event.calendar
+        return ScheduleEventRecord(
+            occurrenceID: "\(identifier)\u{001E}\(start.timeIntervalSince1970)",
             calendarItemIdentifier: identifier,
             title: event.title ?? "",
             location: event.location ?? "",
@@ -246,10 +347,54 @@ final class CalendarStore: HubErrorReporting {
             start: start,
             end: end,
             isAllDay: isAllDay,
-            calendarID: event.calendar?.calendarIdentifier ?? "",
-            calendarTitle: event.calendar?.title ?? "Calendar",
-            tint: event.calendar.map { Color(cgColor: $0.cgColor) } ?? .accentColor,
-            isRecurring: event.hasRecurrenceRules
+            calendarID: calendar?.calendarIdentifier ?? "",
+            calendarTitle: calendar?.title ?? "Calendar",
+            isRecurring: event.hasRecurrenceRules,
+            allowsModifications: calendar?.allowsContentModifications ?? false
         )
+    }
+
+    private func item(from merged: MergedScheduleEvent, colors: [String: CalendarInfo]) -> CalendarEventItem {
+        let record = merged.record
+        let badges = merged.calendars.map { ref in
+            EventCalendarBadge(
+                id: ref.id,
+                title: ref.title,
+                tint: colors[ref.id]?.tint ?? .accentColor,
+                allowsModifications: ref.allowsModifications
+            )
+        }
+        return CalendarEventItem(
+            id: record.occurrenceID,
+            calendarItemIdentifier: record.calendarItemIdentifier,
+            title: record.title,
+            location: record.location,
+            notes: record.notes,
+            start: record.start,
+            end: record.end,
+            isAllDay: record.isAllDay,
+            calendarID: record.calendarID,
+            calendarTitle: badges.first?.title ?? record.calendarTitle,
+            tint: badges.first?.tint ?? .accentColor,
+            isRecurring: record.isRecurring,
+            badges: badges
+        )
+    }
+}
+
+struct CalendarAccountGroup: Identifiable {
+    var id: String
+    var title: String
+    var calendars: [CalendarInfo]
+}
+
+/// Holds the EventKit change callback without making `CalendarStore` an `NSObject`.
+private final class StoreChangeObserver: NSObject {
+    weak var owner: CalendarStore?
+
+    @objc func eventStoreChanged() {
+        Task { @MainActor in
+            self.owner?.reloadAnchor()
+        }
     }
 }

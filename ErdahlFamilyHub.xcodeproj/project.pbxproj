@@ -37,6 +37,10 @@
 		EFB000000000000000000056 /* JackView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000055 /* JackView.swift */; };
 		EFB000000000000000000058 /* HuckleberrySignInForm.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000057 /* HuckleberrySignInForm.swift */; };
 		EFB000000000000000000073 /* JackSummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000072 /* JackSummaryTests.swift */; };
+		EFC000000000000000000002 /* ScheduleMerge.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFC000000000000000000001 /* ScheduleMerge.swift */; };
+		EFC000000000000000000004 /* CalendarSelectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFC000000000000000000003 /* CalendarSelectionView.swift */; };
+		EFC000000000000000000012 /* ScheduleMergeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFC000000000000000000011 /* ScheduleMergeTests.swift */; };
+		EFC000000000000000000014 /* ScheduleCalendarSettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFC000000000000000000013 /* ScheduleCalendarSettingsTests.swift */; };
 		EFB000000000000000000084 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = EFB000000000000000000081 /* FirebaseCore */; };
 		EFB000000000000000000085 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = EFB000000000000000000082 /* FirebaseAuth */; };
 		EFB000000000000000000086 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = EFB000000000000000000083 /* FirebaseFirestore */; };
@@ -76,6 +80,10 @@
 		EFB000000000000000000057 /* HuckleberrySignInForm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuckleberrySignInForm.swift; sourceTree = "<group>"; };
 		EFB000000000000000000071 /* ErdahlFamilyHubTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ErdahlFamilyHubTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		EFB000000000000000000072 /* JackSummaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackSummaryTests.swift; sourceTree = "<group>"; };
+		EFC000000000000000000001 /* ScheduleMerge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleMerge.swift; sourceTree = "<group>"; };
+		EFC000000000000000000003 /* CalendarSelectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarSelectionView.swift; sourceTree = "<group>"; };
+		EFC000000000000000000011 /* ScheduleMergeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleMergeTests.swift; sourceTree = "<group>"; };
+		EFC000000000000000000013 /* ScheduleCalendarSettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleCalendarSettingsTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -149,6 +157,7 @@
 				EFB000000000000000000014 /* HubSettings.swift */,
 				EFB000000000000000000016 /* KeychainStore.swift */,
 				EFB000000000000000000018 /* ReminderStore.swift */,
+				EFC000000000000000000001 /* ScheduleMerge.swift */,
 				EFB00000000000000000001A /* WiFiCredentialStore.swift */,
 				EFB000000000000000000087 /* Huckleberry */,
 			);
@@ -210,6 +219,7 @@
 		EFB000000000000000000026 /* Settings */ = {
 			isa = PBXGroup;
 			children = (
+				EFC000000000000000000003 /* CalendarSelectionView.swift */,
 				EFB000000000000000000027 /* SettingsView.swift */,
 			);
 			path = Settings;
@@ -270,6 +280,8 @@
 			isa = PBXGroup;
 			children = (
 				EFB000000000000000000072 /* JackSummaryTests.swift */,
+				EFC000000000000000000011 /* ScheduleMergeTests.swift */,
+				EFC000000000000000000013 /* ScheduleCalendarSettingsTests.swift */,
 			);
 			path = ErdahlFamilyHubTests;
 			sourceTree = "<group>";
@@ -411,6 +423,8 @@
 				EFB000000000000000000053 /* JackStore.swift in Sources */,
 				EFB000000000000000000056 /* JackView.swift in Sources */,
 				EFB000000000000000000058 /* HuckleberrySignInForm.swift in Sources */,
+				EFC000000000000000000002 /* ScheduleMerge.swift in Sources */,
+				EFC000000000000000000004 /* CalendarSelectionView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -419,6 +433,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				EFB000000000000000000073 /* JackSummaryTests.swift in Sources */,
+				EFC000000000000000000012 /* ScheduleMergeTests.swift in Sources */,
+				EFC000000000000000000014 /* ScheduleCalendarSettingsTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

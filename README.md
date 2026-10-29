@@ -73,14 +73,14 @@ If TestFlight shows **Missing Compliance** on a build, open the build and answer
 | --- | --- | --- |
 | Groceries | Reminders list **Groceries** | Yes, once that list is shared in the Reminders app |
 | To-Dos | Reminders lists **Erdahl House To Do’s** and **Tasks** | Yes, once those lists are shared |
-| Schedule | The calendar you pick for each event | Yes, when that calendar is an iCloud calendar she can see |
+| Schedule | Every calendar turned on in Settings | Yes, once that calendar is on the iPhone (a shared iCloud calendar, or an account such as Google) |
 | Family | The Contacts app on this iPhone | No. Choose the family and care contacts on each phone |
 | Wi-Fi | This iPhone’s Keychain | No. Use **Share** on the Wi-Fi tab to send a network to her |
 | Jack | Huckleberry, read-only | The same Huckleberry account, after each phone signs in. Logging stays in the Huckleberry app |
 
 The app cannot send a Reminders or Calendar share invite. Sharing is done in Apple’s Reminders and Calendar apps, with the same Apple ID that owns the list or calendar.
 
-Settings only remember which lists and people this phone should show. Those choices are not the shared data.
+Settings only remember which lists, calendars, and people this phone should show. Those choices are not the shared data.
 
 ## Before you build
 
@@ -92,9 +92,23 @@ On the iPhone that already has the household lists:
    - `Erdahl House To Do’s` (the apostrophe in **To Do’s** is the curly one, ’)
    - `Tasks`
 3. Open each list, tap the share button, and invite his wife’s Apple ID. She accepts the invite in Reminders on her iPhone.
-4. In **Calendar**, use an iCloud calendar she already shares, or share the family calendar the same way. Events saved on “On My iPhone” do not sync.
+4. In **Calendar**, share Jordyn’s calendar with Ben, or add her account on his iPhone. The steps are in the next section, **Jordyn’s calendar**. Events saved on “On My iPhone” do not sync.
 
 If a list name on the phone is different, leave it. The app’s Settings screen can point each slot at the real list.
+
+## Jordyn’s calendar
+
+The schedule can show more than one calendar. Each event keeps that calendar’s color, and the calendar name sits under the title. If the same event is on two calendars (same name, same start, and same end; extra spaces and capitalization don’t count), it is listed once and both names are shown.
+
+The first time the app runs, it turns on every calendar except Birthdays and read-only calendars whose names contain “holiday” (such as US Holidays). Those fill the week with contact birthdays and public holidays. Turn them back on in Settings if you want them. When a new calendar appears later, it turns on by itself unless it looks like holidays or birthdays, so Jordyn’s calendar does not need another visit to Settings. The choice is saved on that iPhone.
+
+The Hub cannot send a calendar invite. Her events reach his phone only after her calendar is on his phone. Either of these works. Checked against Apple’s iPhone User Guide (Share iCloud calendars, and Set up multiple calendars).
+
+**Share an iCloud calendar.** This is the one to use when her calendar is in iCloud. On her iPhone, open the **Calendar** app, tap **Calendars** at the bottom, tap the info button next to that iCloud calendar, tap **Add Person**, and enter Ben’s Apple Account email. He accepts the invite. The calendar then shows up under iCloud on his phone. **Add Person** is only there for iCloud calendars. A Google calendar does not offer it.
+
+**Add her Google account.** On his iPhone, open **Settings → Apps → Calendar → Calendar Accounts → Add Account → Google**, and sign in to her Google account. On iOS 17 the same screen is **Settings → Calendar → Accounts → Add Account → Google**. Her Google calendars then appear in the Calendar app and in the Hub. Turn off any he does not want under the gear → **On the schedule**.
+
+iCloud Calendar has to be turned on for a shared iCloud calendar. On iOS 17 and later: **Settings → [his name] → iCloud → See All** (or **Show All**) **→ iCloud Calendar**, then turn on **Use on this iPhone**.
 
 ## Open the project on a Mac
 
@@ -158,7 +172,7 @@ If an alert was denied, the tab offers **Open Settings**. Turn the matching swit
 
 Follow **Install with TestFlight** above. That is the build she installs. On a Mac already signed into team `R6WDL985SY`, **Product → Archive → Distribute App → App Store Connect** still uploads, and the project already answers the export-compliance question.
 
-On her phone, accept the shared Reminders lists and the shared calendar, then allow Reminders, Calendars, and Contacts when the app asks. In **Settings** (the gear on any tab), point Groceries, House to-dos, and Tasks at the shared lists if the names differ, and choose the family contacts again. Wi-Fi passwords are per phone; use **Share** from his phone or type them on hers.
+On her phone, accept the shared Reminders lists and the shared calendar, then allow Reminders, Calendars, and Contacts when the app asks. In **Settings** (the gear on any tab), point Groceries, House to-dos, and Tasks at the shared lists if the names differ, and choose the family contacts again. Under **On the schedule**, turn on any calendar that should show in the week. Birthdays and read-only holiday calendars start off. Wi-Fi passwords are per phone; use **Share** from his phone or type them on hers.
 
 A new build is a new run of the TestFlight workflow. The workflow raises the build number. She updates inside TestFlight.
 
@@ -168,7 +182,7 @@ The gear on every tab opens Settings.
 
 - **Groceries.** Items come from the Groceries list. Add from the bottom field, check an item off, swipe or use the menu to delete, and clear completed items. Checked items are completed reminders, so they complete on her phone too.
 - **To-Dos.** Shows **Erdahl House To Do’s** and **Tasks**. Filter with All, Erdahl House, Tasks, or Overdue. Add a to-do, set a due date with or without a time, edit, or check it off. A date-only reminder becomes overdue after that calendar day. A timed reminder becomes overdue at that time.
-- **Schedule.** Day view shows one day with a week strip. Week view shows seven columns. Add an event with the plus button, or tap an event to edit it. Pick the calendar before saving. Repeating events change or delete the one occurrence you opened.
+- **Schedule.** Day view shows one day with a week strip. Week view shows seven columns. The color on an event is its calendar’s color, and the calendar name is under the title. Choose which calendars appear under Settings → On the schedule. They are grouped by account. Add an event with the plus button, or tap an event to edit it. Pick the calendar before saving. Repeating events change or delete the one occurrence you opened. If the same event is on two calendars, saving changes the copy you can edit.
 - **Family.** In Settings, show either a Contacts group or a hand-picked set of people. Tap a person to call or text. Doctors and pediatricians are chosen from contacts and listed in their own section. Removing someone there only clears the label in this app.
 - **Wi-Fi.** Add the network name and password. Show or hide it, copy it, or share it through the system share sheet. Deleting a row removes it from this iPhone’s Keychain.
 - **Jack.** A read-only summary of Jack’s diapers and feeds from Huckleberry. See below.
@@ -224,7 +238,9 @@ The house list default is the name `Erdahl House To Do’s`, including the curly
 
 **A list is missing.** Create it in Reminders, or use the create button on that tab. A list created into iCloud still has to be shared from the Reminders app. A list created “On My iPhone” will not appear on the other phone. Then pick the shared list in Settings.
 
-**She does not see a grocery item or event.** Confirm the list or calendar is shared with her Apple ID and that both phones have iCloud Reminders or Calendars turned on. Items added to an unshared or local list stay on one phone. Pull to refresh on Groceries or To-Dos after the other person edits.
+**She does not see a grocery item or event.** Confirm the list or calendar is shared with her Apple ID and that both phones have iCloud Reminders or Calendars turned on. Items added to an unshared or local list stay on one phone. Pull to refresh on Groceries, To-Dos, or Schedule after the other person edits. The schedule also refreshes when Calendar changes on the phone.
+
+**His schedule is missing her events.** Her calendar has to be on his iPhone first: an iCloud calendar she shared with **Add Person**, or her Google account under **Settings → Apps → Calendar → Calendar Accounts** (on iOS 17, **Settings → Calendar → Accounts**). Then open the Hub’s Settings and check that her calendar is on under **On the schedule**. Birthdays and read-only holiday calendars stay off until turned on.
 
 **Call or text does nothing.** The contact needs a phone number, and the iPhone needs a carrier plan or Wi-Fi Calling for phone calls. Messages needs to be signed in.
 
