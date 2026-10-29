@@ -53,6 +53,15 @@
 		EFD000000000000000000014 /* RecipeImportSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFD000000000000000000013 /* RecipeImportSheet.swift */; };
 		EFD000000000000000000016 /* CameraPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFD000000000000000000015 /* CameraPicker.swift */; };
 		EFD000000000000000000019 /* HubParsingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFD000000000000000000018 /* HubParsingTests.swift */; };
+		EFE000000000000000000002 /* AisleTag.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE000000000000000000001 /* AisleTag.swift */; };
+		EFE000000000000000000004 /* ChoreTag.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE000000000000000000003 /* ChoreTag.swift */; };
+		EFE000000000000000000006 /* MilestoneNote.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE000000000000000000005 /* MilestoneNote.swift */; };
+		EFE000000000000000000008 /* JackLastFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE000000000000000000007 /* JackLastFeed.swift */; };
+		EFE00000000000000000000A /* ShortcutActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE000000000000000000009 /* ShortcutActions.swift */; };
+		EFE00000000000000000000C /* HubShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE00000000000000000000B /* HubShortcuts.swift */; };
+		EFE00000000000000000000E /* ChoresView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE00000000000000000000D /* ChoresView.swift */; };
+		EFE000000000000000000010 /* MilestonesSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE00000000000000000000F /* MilestonesSection.swift */; };
+		EFE000000000000000000012 /* HouseholdFeatureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE000000000000000000011 /* HouseholdFeatureTests.swift */; };
 		EFB000000000000000000084 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = EFB000000000000000000081 /* FirebaseCore */; };
 		EFB000000000000000000085 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = EFB000000000000000000082 /* FirebaseAuth */; };
 		EFB000000000000000000086 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = EFB000000000000000000083 /* FirebaseFirestore */; };
@@ -108,6 +117,15 @@
 		EFD000000000000000000013 /* RecipeImportSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeImportSheet.swift; sourceTree = "<group>"; };
 		EFD000000000000000000015 /* CameraPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraPicker.swift; sourceTree = "<group>"; };
 		EFD000000000000000000018 /* HubParsingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HubParsingTests.swift; sourceTree = "<group>"; };
+		EFE000000000000000000001 /* AisleTag.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AisleTag.swift; sourceTree = "<group>"; };
+		EFE000000000000000000003 /* ChoreTag.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChoreTag.swift; sourceTree = "<group>"; };
+		EFE000000000000000000005 /* MilestoneNote.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MilestoneNote.swift; sourceTree = "<group>"; };
+		EFE000000000000000000007 /* JackLastFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackLastFeed.swift; sourceTree = "<group>"; };
+		EFE000000000000000000009 /* ShortcutActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutActions.swift; sourceTree = "<group>"; };
+		EFE00000000000000000000B /* HubShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HubShortcuts.swift; sourceTree = "<group>"; };
+		EFE00000000000000000000D /* ChoresView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChoresView.swift; sourceTree = "<group>"; };
+		EFE00000000000000000000F /* MilestonesSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MilestonesSection.swift; sourceTree = "<group>"; };
+		EFE000000000000000000011 /* HouseholdFeatureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HouseholdFeatureTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -135,6 +153,7 @@
 			isa = PBXGroup;
 			children = (
 				EFB000000000000000000002 /* App */,
+				EFE000000000000000000013 /* Intents */,
 				EFB000000000000000000007 /* Design */,
 				EFB00000000000000000000A /* Models */,
 				EFB00000000000000000000D /* Services */,
@@ -154,6 +173,14 @@
 				EFB000000000000000000005 /* RootTabView.swift */,
 			);
 			path = App;
+			sourceTree = "<group>";
+		};
+		EFE000000000000000000013 /* Intents */ = {
+			isa = PBXGroup;
+			children = (
+				EFE00000000000000000000B /* HubShortcuts.swift */,
+			);
+			path = Intents;
 			sourceTree = "<group>";
 		};
 		EFB000000000000000000007 /* Design */ = {
@@ -182,12 +209,17 @@
 				EFB000000000000000000014 /* HubSettings.swift */,
 				EFB000000000000000000016 /* KeychainStore.swift */,
 				EFD000000000000000000003 /* AssigneeTag.swift */,
+				EFE000000000000000000001 /* AisleTag.swift */,
+				EFE000000000000000000003 /* ChoreTag.swift */,
 				EFD00000000000000000000F /* JackDashboard.swift */,
+				EFE000000000000000000007 /* JackLastFeed.swift */,
 				EFD000000000000000000005 /* IngredientParser.swift */,
+				EFE000000000000000000005 /* MilestoneNote.swift */,
 				EFD000000000000000000007 /* RecipeJSONLD.swift */,
 				EFD000000000000000000009 /* RecipePageClient.swift */,
 				EFB000000000000000000018 /* ReminderStore.swift */,
 				EFC000000000000000000001 /* ScheduleMerge.swift */,
+				EFE000000000000000000009 /* ShortcutActions.swift */,
 				EFD00000000000000000000B /* TaskNotificationPlan.swift */,
 				EFD00000000000000000000D /* TaskNotificationScheduler.swift */,
 				EFB00000000000000000001A /* WiFiCredentialStore.swift */,
@@ -280,6 +312,7 @@
 			isa = PBXGroup;
 			children = (
 				EFB00000000000000000002D /* TodosView.swift */,
+				EFE00000000000000000000D /* ChoresView.swift */,
 			);
 			path = Todos;
 			sourceTree = "<group>";
@@ -289,6 +322,7 @@
 			children = (
 				EFB000000000000000000055 /* JackView.swift */,
 				EFB000000000000000000057 /* HuckleberrySignInForm.swift */,
+				EFE00000000000000000000F /* MilestonesSection.swift */,
 			);
 			path = Jack;
 			sourceTree = "<group>";
@@ -325,6 +359,7 @@
 				EFB000000000000000000072 /* JackSummaryTests.swift */,
 				EFC000000000000000000011 /* ScheduleMergeTests.swift */,
 				EFD000000000000000000018 /* HubParsingTests.swift */,
+				EFE000000000000000000011 /* HouseholdFeatureTests.swift */,
 				EFC000000000000000000013 /* ScheduleCalendarSettingsTests.swift */,
 			);
 			path = ErdahlFamilyHubTests;
@@ -480,6 +515,14 @@
 				EFD000000000000000000012 /* HomeView.swift in Sources */,
 				EFD000000000000000000014 /* RecipeImportSheet.swift in Sources */,
 				EFD000000000000000000016 /* CameraPicker.swift in Sources */,
+				EFE000000000000000000002 /* AisleTag.swift in Sources */,
+				EFE000000000000000000004 /* ChoreTag.swift in Sources */,
+				EFE000000000000000000006 /* MilestoneNote.swift in Sources */,
+				EFE000000000000000000008 /* JackLastFeed.swift in Sources */,
+				EFE00000000000000000000A /* ShortcutActions.swift in Sources */,
+				EFE00000000000000000000C /* HubShortcuts.swift in Sources */,
+				EFE00000000000000000000E /* ChoresView.swift in Sources */,
+				EFE000000000000000000010 /* MilestonesSection.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -491,6 +534,7 @@
 				EFC000000000000000000012 /* ScheduleMergeTests.swift in Sources */,
 				EFC000000000000000000014 /* ScheduleCalendarSettingsTests.swift in Sources */,
 				EFD000000000000000000019 /* HubParsingTests.swift in Sources */,
+				EFE000000000000000000012 /* HouseholdFeatureTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -177,11 +177,42 @@ struct GroceriesView: View {
                 }
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
+            } else if settings.groceriesGroupedByAisle {
+                ForEach(aisleGroups) { group in
+                    Section {
+                        ForEach(group.items) { item in
+                            row(item, showsAisle: false)
+                        }
+                    } header: {
+                        Text("\(group.aisle.title) · \(group.items.count)")
+                    } footer: {
+                        if group.id == aisleGroups.last?.id && completed.isEmpty {
+                            syncFooter
+                        }
+                    }
+                }
+                if !completed.isEmpty {
+                    Section {
+                        ForEach(completed) { item in
+                            row(item, showsAisle: false)
+                        }
+                    } header: {
+                        HStack {
+                            Text("Completed")
+                            Spacer()
+                            Button("Clear") { confirmClear = true }
+                                .font(.subheadline.weight(.semibold))
+                                .disabled(!canEdit)
+                        }
+                    } footer: {
+                        syncFooter
+                    }
+                }
             } else {
                 if !incomplete.isEmpty {
                     Section {
                         ForEach(incomplete) { item in
-                            row(item)
+                            row(item, showsAisle: true)
                         }
                     } header: {
                         Text("\(incomplete.count) to buy")
@@ -189,11 +220,10 @@ struct GroceriesView: View {
                         if completed.isEmpty { syncFooter }
                     }
                 }
-
                 if !completed.isEmpty {
                     Section {
                         ForEach(completed) { item in
-                            row(item)
+                            row(item, showsAisle: true)
                         }
                     } header: {
                         HStack {
@@ -209,10 +239,11 @@ struct GroceriesView: View {
                 }
             }
         }
+        .hubCanvas()
         .scrollDismissesKeyboard(.interactively)
     }
 
-    private func row(_ item: ReminderItem) -> some View {
+    private func row(_ item: ReminderItem, showsAisle: Bool) -> some View {
         HStack(alignment: .center, spacing: 12) {
             Button {
                 toggle(item)
@@ -241,13 +272,17 @@ struct GroceriesView: View {
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
                     }
-                    if let assignee = item.assignee {
-                        Text(assignee.rawValue)
-                            .font(.caption2.weight(.semibold))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(Color.accentColor.opacity(0.16), in: Capsule())
-                            .foregroundStyle(Color.accentColor)
+                    if showsAisle || item.assignee != nil {
+                        HStack(spacing: 6) {
+                            if showsAisle {
+                                Text(item.aisle.title)
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                            }
+                            if let assignee = item.assignee {
+                                AssigneeChip(person: assignee)
+                            }
+                        }
                     }
                 }
             }
@@ -275,6 +310,10 @@ struct GroceriesView: View {
             if item.assignee != nil {
                 Button("Clear assignment") { assign(item, to: nil) }
             }
+            Button("Aisle: Automatic") { setAisle(item, to: nil) }
+            ForEach(GroceryAisle.allCases) { aisle in
+                Button("Aisle: \(aisle.title)") { setAisle(item, to: aisle) }
+            }
             Button("Delete", systemImage: "trash", role: .destructive) { remove(item) }
         }
     }
@@ -291,11 +330,19 @@ struct GroceriesView: View {
                         assigneeFilter = item
                     }
                 }
+                FilterChip(
+                    title: "Aisles",
+                    isSelected: settings.groceriesGroupedByAisle,
+                    badge: nil
+                ) {
+                    settings.setGroceriesGroupedByAisle(!settings.groceriesGroupedByAisle)
+                }
+                .accessibilityLabel("Group by aisle")
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
         }
-        .background(Color(.systemGroupedBackground))
+        .background(HubColor.canvas)
     }
 
     private var addBar: some View {
@@ -322,7 +369,7 @@ struct GroceriesView: View {
         let list = reminders.resolvedGroceries
         let name = list?.title ?? settings.groceriesListName
         let source = list?.source ?? "Reminders"
-        return Text("Saved to “\(name)” in \(source). Checking an item updates the shared list.")
+        return Text("Saved to “\(name)” in \(source). Checking an item updates the shared list. Aisles are a guess from the name unless the notes contain a line such as “Aisle: Produce”, which syncs.")
     }
 
     private var canEdit: Bool {
@@ -350,6 +397,7 @@ struct GroceriesView: View {
         return items.filter {
             $0.displayTitle.localizedStandardContains(query)
                 || $0.notesBody.localizedStandardContains(query)
+                || $0.aisle.title.localizedStandardContains(query)
                 || $0.assignee?.rawValue.localizedStandardContains(query) == true
         }
     }
@@ -359,6 +407,22 @@ struct GroceriesView: View {
         Task {
             do { try await reminders.setAssignee(person, id: item.id) }
             catch { reminders.report(error) }
+        }
+    }
+
+    private func setAisle(_ item: ReminderItem, to aisle: GroceryAisle?) {
+        guard canEdit else { return }
+        Task {
+            do { try await reminders.setAisle(aisle, id: item.id) }
+            catch { reminders.report(error) }
+        }
+    }
+
+    private var aisleGroups: [AisleGroup] {
+        let grouped = Dictionary(grouping: incomplete, by: \.aisle)
+        return GroceryAisle.allCases.compactMap { aisle in
+            guard let items = grouped[aisle], !items.isEmpty else { return nil }
+            return AisleGroup(aisle: aisle, items: items)
         }
     }
 
@@ -424,4 +488,10 @@ struct GroceriesView: View {
             reminders.report(error)
         }
     }
+}
+
+private struct AisleGroup: Identifiable {
+    var aisle: GroceryAisle
+    var items: [ReminderItem]
+    var id: String { aisle.id }
 }

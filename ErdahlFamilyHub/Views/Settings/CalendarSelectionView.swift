@@ -53,6 +53,7 @@ struct CalendarSelectionView: View {
                 }
             }
         }
+        .hubCanvas()
         .navigationTitle("Calendars")
         .navigationBarTitleDisplayMode(.inline)
     }

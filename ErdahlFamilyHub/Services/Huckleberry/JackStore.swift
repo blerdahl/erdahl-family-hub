@@ -145,6 +145,7 @@ final class JackStore {
         dashboard = nil
         lastSnapshot = nil
         childID = nil
+        JackLastFeedStore.clear()
     }
 
     func refresh() async {
@@ -248,6 +249,19 @@ final class JackStore {
             calendar: calendar,
             locale: calendar.locale ?? .current
         )
+        if let last = decoded.feeds.max(by: { $0.start < $1.start }) {
+            JackLastFeedStore.save(
+                JackLastFeedRecord(
+                    childName: snapshot.childName,
+                    kind: JackSummary.feedTitle(last),
+                    at: last.start
+                )
+            )
+        } else {
+            JackLastFeedStore.save(
+                JackLastFeedRecord(childName: snapshot.childName, kind: nil, at: nil)
+            )
+        }
     }
 
     private func describe(_ error: Error) -> String {
