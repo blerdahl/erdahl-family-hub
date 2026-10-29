@@ -1,11 +1,18 @@
-# Builds a signed release IPA on GitHub's macOS runner and uploads it to TestFlight.
+# Builds a signed release IPA on a GitHub-hosted Mac and uploads it to TestFlight.
 #
-# Signing is Xcode automatic cloud signing. The App Store Connect API key is
-# the only credential. No distribution certificate or provisioning profile is
-# stored in the repo. Each runner is thrown away, so the private key Xcode
-# creates dies with that runner. The revoke step deletes those leftover
-# distribution certificates first. Otherwise Apple's certificate limit would
-# stop a later refresh.
+# Signing does not use Xcode automatic signing. Automatic signing asks Apple for
+# an iOS Development profile, and that profile cannot be created unless the team
+# has a registered device. This account has no devices. The job instead creates
+# an Apple Distribution certificate and an App Store provisioning profile through
+# the App Store Connect API. An App Store profile has no device list. The private
+# key is created on this runner, used to sign, and thrown away with the runner.
+# Old distribution certificates are revoked first so Apple's certificate limit
+# does not fill up.
+#
+# macos-15 is used instead of macos-latest. The macOS 26 pool has refused jobs
+# with "not acquired by Runner". macos-15 still has Xcode 26, which App Store
+# Connect requires for an iOS upload. If a run fails before it starts because no
+# runner was free, re-run the job. Nothing was built.
 #
 # A push to main does not upload. Merging should not send Jordyn a new build.
 # Run this workflow from the Actions tab when a change should go to TestFlight.
@@ -29,7 +36,7 @@ permissions:
 jobs:
   testflight:
     name: Build and upload
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 90
     env:
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -59,20 +66,38 @@ jobs:
       - name: Select Xcode
         run: |
           set -euo pipefail
-          if [ -d /Applications/Xcode_26.6.app ]; then
-            sudo xcode-select -s /Applications/Xcode_26.6.app
-            echo "DEVELOPER_DIR=/Applications/Xcode_26.6.app/Contents/Developer" >> "$GITHUB_ENV"
-            export DEVELOPER_DIR=/Applications/Xcode_26.6.app/Contents/Developer
-          else
-            echo "Xcode 26.6 is not on this runner. Installed Xcode apps:"
+          # Newest first. macos-15's newest is 26.3. macos-26 images have 26.6.
+          selected=""
+          for app in \
+            /Applications/Xcode_26.6.app \
+            /Applications/Xcode_26.5.app \
+            /Applications/Xcode_26.4.1.app \
+            /Applications/Xcode_26.4.app \
+            /Applications/Xcode_26.3.app \
+            /Applications/Xcode_26.2.app \
+            /Applications/Xcode_26.1.1.app \
+            /Applications/Xcode_26.1.app \
+            /Applications/Xcode_26.0.1.app \
+            /Applications/Xcode_26.0.app
+          do
+            if [ -d "$app" ]; then
+              selected="$app"
+              break
+            fi
+          done
+          if [ -z "$selected" ]; then
+            echo "This runner has no Xcode 26. App Store Connect rejects iOS uploads built with an older Xcode."
             ls -d /Applications/Xcode*.app || true
-            echo "Using the image default instead."
+            exit 1
           fi
+          sudo xcode-select -s "$selected"
+          echo "DEVELOPER_DIR=$selected/Contents/Developer" >> "$GITHUB_ENV"
+          export DEVELOPER_DIR="$selected/Contents/Developer"
           xcodebuild -version
           version=$(xcodebuild -version | awk 'NR==1 { print $2 }')
           major=${version%%.*}
           if [ "$major" -lt 26 ]; then
-            echo "App Store Connect requires an iOS build from Xcode 26 or later. This runner has Xcode $version."
+            echo "App Store Connect requires an iOS build from Xcode 26 or later. This runner selected Xcode $version."
             exit 1
           fi
 
@@ -110,6 +135,12 @@ jobs:
           unset ASC_API_KEY_P8
           python3 scripts/asc_api.py revoke-distribution-certs
 
+      - name: Create the App Store certificate and profile
+        run: |
+          set -euo pipefail
+          unset ASC_API_KEY_P8
+          python3 scripts/asc_api.py prepare-app-store-signing >> "$GITHUB_ENV"
+
       - name: Resolve Swift packages
         run: |
           set -euo pipefail
@@ -133,9 +164,11 @@ jobs:
           echo "BUILD_NUMBER=$build_number" >> "$GITHUB_ENV"
           echo "Marketing version stays 1.0.0. Build number is $build_number."
           unset ASC_API_KEY_P8
+          security unlock-keychain -p "$(cat "$ASC_KEY_DIR/keychain.pass")" "$KEYCHAIN_PATH"
           mkdir -p "$RUNNER_TEMP/SourcePackages"
-          # Package flags are safe when the project has no packages yet, and they
-          # keep the Huckleberry tab's Firebase package from stopping on a plugin prompt.
+          # Signing settings stay in the app target. Putting them on this command
+          # would force Firebase and the other Swift packages to use the same
+          # profile. The App Store profile has no device list.
           xcodebuild archive \
             -project ErdahlFamilyHub.xcodeproj \
             -scheme ErdahlFamilyHub \
@@ -143,15 +176,9 @@ jobs:
             -sdk iphoneos \
             -destination "generic/platform=iOS" \
             -archivePath "$RUNNER_TEMP/ErdahlFamilyHub.xcarchive" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$ASC_KEY_PATH" \
-            -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
             -skipPackagePluginValidation \
             -skipMacroValidation \
-            DEVELOPMENT_TEAM="$ASC_TEAM_ID" \
-            CODE_SIGN_STYLE=Automatic \
             CURRENT_PROJECT_VERSION="$build_number"
 
           app="$RUNNER_TEMP/ErdahlFamilyHub.xcarchive/Products/Applications/ErdahlFamilyHub.app"
@@ -188,14 +215,11 @@ jobs:
         run: |
           set -euo pipefail
           unset ASC_API_KEY_P8
+          security unlock-keychain -p "$(cat "$ASC_KEY_DIR/keychain.pass")" "$KEYCHAIN_PATH"
           xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/ErdahlFamilyHub.xcarchive" \
             -exportPath "$RUNNER_TEMP/export" \
-            -exportOptionsPlist ci/ExportOptions.plist \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$ASC_KEY_PATH" \
-            -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+            -exportOptionsPlist "$EXPORT_OPTIONS_PATH"
           ipa=$(/usr/bin/find "$RUNNER_TEMP/export" -name '*.ipa' -type f)
           if [ -z "$ipa" ]; then
             echo "Export did not produce an IPA."
@@ -241,6 +265,9 @@ jobs:
         if: always()
         run: |
           set +e
+          if [ -n "${KEYCHAIN_PATH:-}" ]; then
+            security delete-keychain "$KEYCHAIN_PATH" >/dev/null 2>&1 || true
+          fi
           case "${ASC_KEY_DIR:-}" in
             "$RUNNER_TEMP"/*) rm -rf "$ASC_KEY_DIR" ;;
           esac
