@@ -26,7 +26,10 @@ struct AddGroceryIntent: AppIntent {
     static var description = IntentDescription("Adds an item to the Groceries list and skips duplicates.")
     static var openAppWhenRun = false
 
-    @Parameter(title: "Item")
+    @Parameter(
+        title: "Item",
+        requestValueDialog: IntentDialog("What do you want to add to groceries?")
+    )
     var item: String
 
     static var parameterSummary: some ParameterSummary {
@@ -73,7 +76,10 @@ struct AddTaskIntent: AppIntent {
     static var description = IntentDescription("Adds a task to the Erdahl House list. Assignee is optional.")
     static var openAppWhenRun = false
 
-    @Parameter(title: "Task")
+    @Parameter(
+        title: "Task",
+        requestValueDialog: IntentDialog("What's the task?")
+    )
     var task: String
 
     @Parameter(title: "Assignee")
@@ -105,9 +111,9 @@ struct ErdahlShortcuts: AppShortcutsProvider {
         AppShortcut(
             intent: AddGroceryIntent(),
             phrases: [
-                "Add \(\.$item) to groceries in \(.applicationName)",
-                "Add \(\.$item) to groceries with \(.applicationName)",
-                "Add \(\.$item) to the grocery list in \(.applicationName)"
+                "Add to groceries in \(.applicationName)",
+                "Add to groceries with \(.applicationName)",
+                "Add to the grocery list in \(.applicationName)"
             ],
             shortTitle: "Add to Groceries",
             systemImageName: "cart.badge.plus"
@@ -134,8 +140,8 @@ struct ErdahlShortcuts: AppShortcutsProvider {
         AppShortcut(
             intent: AddTaskIntent(),
             phrases: [
-                "Add \(\.$task) to tasks in \(.applicationName)",
-                "Add a task called \(\.$task) in \(.applicationName)"
+                "Add a task in \(.applicationName)",
+                "Add a task to the house list in \(.applicationName)"
             ],
             shortTitle: "Add a Task",
             systemImageName: "checklist"
@@ -143,8 +149,8 @@ struct ErdahlShortcuts: AppShortcutsProvider {
         AppShortcut(
             intent: AddTaskIntent(),
             phrases: [
-                "Add \(\.$task) for \(\.$assignee) in \(.applicationName)",
-                "Add a task called \(\.$task) for \(\.$assignee) in \(.applicationName)"
+                "Add a task for \(\.$assignee) in \(.applicationName)",
+                "Add a house task for \(\.$assignee) in \(.applicationName)"
             ],
             shortTitle: "Add a Task for Someone",
             systemImageName: "person.badge.plus"
