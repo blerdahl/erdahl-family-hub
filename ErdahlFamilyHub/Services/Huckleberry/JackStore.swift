@@ -1,0 +1,249 @@
+import Foundation
+import Observation
+
+/// Jack's read-only Huckleberry summary. Failures stay on this store so
+/// groceries, to-dos, the schedule, family, and Wi-Fi keep working.
+@MainActor
+@Observable
+final class JackStore {
+    private let client: HuckleberryClient
+    private let credentials: HuckleberryCredentialStoring
+
+    var calendar: Calendar
+    var clock: () -> Date
+
+    private(set) var accountEmail: String?
+    private(set) var isSignedIn = false
+    private(set) var isAuthenticating = false
+    private(set) var isLoading = false
+    private(set) var summary: JackSummary?
+    private(set) var statusMessage: String?
+    private(set) var statusIsError = false
+
+    private var didAttemptRestore = false
+    private var loadGeneration = 0
+    private var childID: String?
+    private var lastSnapshot: HuckleberryRawSnapshot?
+    private var observation: HuckleberryObservation?
+
+    init(
+        client: HuckleberryClient,
+        credentials: HuckleberryCredentialStoring,
+        calendar: Calendar = .current,
+        clock: @escaping () -> Date = Date.init
+    ) {
+        self.client = client
+        self.credentials = credentials
+        self.calendar = calendar
+        self.clock = clock
+    }
+
+    func restoreIfNeeded() async {
+        guard !didAttemptRestore else { return }
+        didAttemptRestore = true
+        let secret: HuckleberrySecret?
+        do {
+            secret = try credentials.load()
+        } catch {
+            statusMessage = error.localizedDescription
+            statusIsError = true
+            return
+        }
+        guard let secret else { return }
+        accountEmail = secret.email
+        isAuthenticating = true
+        defer { isAuthenticating = false }
+        do {
+            let session: HuckleberrySession
+            if let restored = try await client.restorePersistedUser() {
+                session = restored
+            } else {
+                session = try await client.signIn(email: secret.email, password: secret.password)
+            }
+            var updated = secret
+            updated.userID = session.userID
+            if let email = session.email.nilIfBlank {
+                updated.email = email
+            }
+            if let refreshToken = session.refreshToken {
+                updated.refreshToken = refreshToken
+            }
+            if let idToken = session.idToken {
+                updated.idToken = idToken
+            }
+            if let expiration = session.idTokenExpiration {
+                updated.idTokenExpiresAt = expiration
+            }
+            try? credentials.save(updated)
+            accountEmail = updated.email
+            isSignedIn = true
+            await refresh()
+        } catch {
+            statusMessage = describe(error)
+            statusIsError = true
+        }
+    }
+
+    func signIn(email: String, password: String) async {
+        let trimmedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedEmail.isEmpty, !password.isEmpty else {
+            statusMessage = HuckleberryError.invalidLogin.localizedDescription
+            statusIsError = true
+            return
+        }
+        isAuthenticating = true
+        defer { isAuthenticating = false }
+        do {
+            let session = try await client.signIn(email: trimmedEmail, password: password)
+            let secret = HuckleberrySecret(
+                email: session.email.nilIfBlank ?? trimmedEmail,
+                password: password,
+                userID: session.userID,
+                refreshToken: session.refreshToken,
+                idToken: session.idToken,
+                idTokenExpiresAt: session.idTokenExpiration
+            )
+            var saved = true
+            var saveMessage: String?
+            do {
+                try credentials.save(secret)
+            } catch {
+                saved = false
+                saveMessage = error.localizedDescription
+            }
+            accountEmail = secret.email
+            isSignedIn = true
+            await refresh()
+            if !saved, statusMessage == nil {
+                statusMessage = saveMessage
+                statusIsError = true
+            }
+        } catch {
+            isSignedIn = client.isSignedIn
+            statusMessage = describe(error)
+            statusIsError = true
+        }
+    }
+
+    func signOut() async {
+        loadGeneration += 1
+        observation?.cancel()
+        observation = nil
+        await client.signOut()
+        do {
+            try credentials.clear()
+            statusMessage = nil
+            statusIsError = false
+        } catch {
+            statusMessage = error.localizedDescription
+            statusIsError = true
+        }
+        accountEmail = nil
+        isSignedIn = false
+        summary = nil
+        lastSnapshot = nil
+        childID = nil
+    }
+
+    func refresh() async {
+        guard isSignedIn else { return }
+        loadGeneration += 1
+        let generation = loadGeneration
+        if summary == nil {
+            isLoading = true
+        }
+        defer {
+            if generation == loadGeneration {
+                isLoading = false
+            }
+        }
+        do {
+            let now = clock()
+            let window = JackCalendar.reportingWindow(containing: now, calendar: calendar)
+            let snapshot = try await client.loadSnapshot(window: window, calendar: calendar)
+            guard generation == loadGeneration else { return }
+            lastSnapshot = snapshot
+            apply(snapshot, now: now)
+            statusMessage = nil
+            statusIsError = false
+            restartObservation(for: snapshot, window: window)
+        } catch {
+            guard generation == loadGeneration else { return }
+            statusMessage = describe(error)
+            statusIsError = true
+        }
+    }
+
+    func refreshIfSignedIn() async {
+        recomputeFromCache()
+        guard isSignedIn else { return }
+        await refresh()
+    }
+
+    /// Rebuilds "today" and the time-since labels from the last read, without
+    /// talking to Huckleberry. Used once a minute and when the app wakes.
+    func recomputeFromCache() {
+        guard isSignedIn, let lastSnapshot else { return }
+        apply(lastSnapshot, now: clock())
+    }
+
+    private func restartObservation(for snapshot: HuckleberryRawSnapshot, window: DateInterval) {
+        observation?.cancel()
+        let context = HuckleberryChildContext(
+            id: snapshot.childID,
+            name: snapshot.childName,
+            birthdate: snapshot.birthdate,
+            preferredUnits: snapshot.preferredUnits
+        )
+        observation = client.observeSnapshots(context: context, window: window) { [weak self] result in
+            Task { @MainActor in
+                self?.applyListener(result)
+            }
+        }
+    }
+
+    private func applyListener(_ result: Result<HuckleberryRawSnapshot, Error>) {
+        guard isSignedIn else { return }
+        switch result {
+        case let .success(snapshot):
+            guard snapshot.childID == childID else { return }
+            lastSnapshot = snapshot
+            apply(snapshot, now: clock())
+            statusMessage = nil
+            statusIsError = false
+        case let .failure(error):
+            statusMessage = describe(error)
+            statusIsError = true
+        }
+    }
+
+    private func apply(_ snapshot: HuckleberryRawSnapshot, now: Date) {
+        let window = JackCalendar.reportingWindow(containing: now, calendar: calendar)
+        let decoded = HuckleberryDecoder.decode(
+            feedDocuments: snapshot.feedDocuments,
+            diaperDocuments: snapshot.diaperDocuments,
+            pumpDocuments: snapshot.pumpDocuments,
+            window: window
+        )
+        childID = snapshot.childID
+        summary = JackSummary.make(
+            childName: snapshot.childName,
+            birthdate: snapshot.birthdate,
+            preferredUnits: snapshot.preferredUnits,
+            feeds: decoded.feeds,
+            diapers: decoded.diapers,
+            pumps: decoded.pumps,
+            skippedRecords: decoded.skippedRecords,
+            now: now,
+            calendar: calendar,
+            locale: calendar.locale ?? .current
+        )
+    }
+
+    private func describe(_ error: Error) -> String {
+        if let error = error as? HuckleberryError {
+            return error.localizedDescription
+        }
+        return HuckleberryError.unreadable.localizedDescription
+    }
+}

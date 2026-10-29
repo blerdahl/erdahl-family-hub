@@ -3,19 +3,26 @@ import Security
 
 struct KeychainError: LocalizedError {
     var status: OSStatus
+    var purpose: String
 
     var errorDescription: String? {
         if let message = SecCopyErrorMessageString(status, nil) as String?, !message.isEmpty {
-            return "The Keychain couldn’t store this Wi-Fi password. \(message)"
+            return "The Keychain couldn’t store this \(purpose). \(message)"
         }
-        return "The Keychain couldn’t store this Wi-Fi password (error \(status))."
+        return "The Keychain couldn’t store this \(purpose) (error \(status))."
     }
 }
 
 enum KeychainStore {
     static let service = "com.erdahl.familyhub.wifi"
+    static let huckleberryService = "com.erdahl.familyhub.huckleberry"
 
-    static func write(_ data: Data, account: String) throws {
+    static func write(
+        _ data: Data,
+        account: String,
+        service: String = service,
+        purpose: String = "Wi-Fi password"
+    ) throws {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -29,11 +36,15 @@ enum KeychainStore {
 
         let status = SecItemAdd(item as CFDictionary, nil)
         guard status == errSecSuccess else {
-            throw KeychainError(status: status)
+            throw KeychainError(status: status, purpose: purpose)
         }
     }
 
-    static func read(account: String) throws -> Data? {
+    static func read(
+        account: String,
+        service: String = service,
+        purpose: String = "Wi-Fi password"
+    ) throws -> Data? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -47,8 +58,21 @@ enum KeychainStore {
             return nil
         }
         guard status == errSecSuccess else {
-            throw KeychainError(status: status)
+            throw KeychainError(status: status, purpose: purpose)
         }
         return result as? Data
+    }
+
+    static func delete(account: String, service: String = service) throws {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+        let status = SecItemDelete(query as CFDictionary)
+        if status == errSecSuccess || status == errSecItemNotFound {
+            return
+        }
+        throw KeychainError(status: status, purpose: "saved item")
     }
 }

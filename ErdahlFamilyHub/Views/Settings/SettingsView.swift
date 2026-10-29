@@ -14,6 +14,7 @@ struct SettingsView: View {
             remindersSection
             calendarSection
             familySection
+            HuckleberryAccountSection()
             wifiSection
             syncSection
             aboutSection
@@ -174,6 +175,7 @@ struct SettingsView: View {
         Section {
             Text("Groceries, to-dos, and events are written into Reminders and Calendar. When those lists and calendars are shared through iCloud, your wife sees the same changes in Reminders, Calendar, and this app on her phone.")
             Text("The family selection, care-team marks, and Wi-Fi passwords stay on this iPhone. She chooses her own contacts, and you can share a Wi-Fi password from the Wi-Fi tab.")
+            Text("Jack’s diapers and feeds are read from Huckleberry. The Hub does not log a change, and the Huckleberry sign-in stays in this iPhone’s Keychain.")
         } header: {
             Text("How syncing works")
         }
@@ -182,7 +184,7 @@ struct SettingsView: View {
     private var aboutSection: some View {
         Section {
             LabeledContent("Version", value: versionText)
-            Text("Erdahl Family Hub keeps groceries, to-dos, the calendar, family contacts, and the home Wi-Fi password in one place.")
+            Text("Erdahl Family Hub keeps groceries, to-dos, the calendar, family contacts, the home Wi-Fi password, and a read-only look at Jack’s Huckleberry day in one place.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         } header: {

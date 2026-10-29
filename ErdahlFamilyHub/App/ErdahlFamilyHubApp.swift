@@ -10,6 +10,7 @@ final class AppGraph {
     let schedule: CalendarStore
     let family: FamilyStore
     let wifi: WiFiCredentialStore
+    let jack: JackStore
 
     init(defaults: UserDefaults = .standard) {
         let eventStore = EKEventStore()
@@ -18,6 +19,7 @@ final class AppGraph {
         schedule = CalendarStore(eventStore: eventStore, settings: settings)
         family = FamilyStore(settings: settings)
         wifi = WiFiCredentialStore()
+        jack = JackStore(client: HuckleberryFirebaseClient(), credentials: HuckleberryCredentialStore())
     }
 }
 
@@ -46,6 +48,7 @@ struct RootView: View {
             .environment(graph.schedule)
             .environment(graph.family)
             .environment(graph.wifi)
+            .environment(graph.jack)
             .tint(.accentColor)
             .fontDesign(.rounded)
     }
