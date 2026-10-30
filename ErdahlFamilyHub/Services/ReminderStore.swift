@@ -397,7 +397,11 @@ final class ReminderStore: HubErrorReporting {
         calendar.title = trimmed
         calendar.source = source
         calendar.cgColor = UIColor(red: 0.106, green: 0.302, blue: 0.243, alpha: 1).cgColor
-        try eventStore.saveCalendar(calendar, commit: true)
+        do {
+            try eventStore.saveCalendar(calendar, commit: true)
+        } catch {
+            throw HubError(message: "Couldn’t create “\(trimmed)” because “\(source.title)” doesn’t support reminders. Pick a different default Reminders account in Settings and try again.")
+        }
         return .created(id: calendar.calendarIdentifier, name: calendar.title, source: source.title)
     }
 
@@ -697,20 +701,42 @@ final class ReminderStore: HubErrorReporting {
         return calendars.first { ListDefaults.normalizeListName($0.title) == target }
     }
 
+    /// Prefers the Groceries list’s own account so Pantry lands alongside it, then
+    /// the system’s default reminders account, then any account that can actually
+    /// hold reminders. Exchange, subscribed, and birthday sources never qualify.
     private func preferredReminderSource() -> EKSource? {
+        if let groceries = resolveCalendar(id: settings.groceriesListID, name: settings.groceriesListName),
+           canHoldReminders(groceries.source) {
+            return groceries.source
+        }
+        if let defaultSource = eventStore.defaultCalendarForNewReminders()?.source,
+           canHoldReminders(defaultSource) {
+            return defaultSource
+        }
         let sources = eventStore.sources
         if let iCloud = sources.first(where: { source in
-            source.sourceType == .calDAV && source.title.localizedCaseInsensitiveContains("icloud")
+            source.sourceType == .calDAV
+                && source.title.localizedCaseInsensitiveContains("icloud")
+                && canHoldReminders(source)
         }) {
             return iCloud
         }
-        if let calDAV = sources.first(where: { $0.sourceType == .calDAV }) {
-            return calDAV
-        }
-        if let local = sources.first(where: { $0.sourceType == .local }) {
+        if let local = sources.first(where: { $0.sourceType == .local && canHoldReminders($0) }) {
             return local
         }
-        return eventStore.defaultCalendarForNewReminders()?.source
+        return nil
+    }
+
+    private func canHoldReminders(_ source: EKSource) -> Bool {
+        if !source.calendars(for: .reminder).isEmpty {
+            return true
+        }
+        switch source.sourceType {
+        case .calDAV, .local:
+            return true
+        default:
+            return false
+        }
     }
 
     private func makeListInfo(_ calendar: EKCalendar) -> ReminderListInfo {

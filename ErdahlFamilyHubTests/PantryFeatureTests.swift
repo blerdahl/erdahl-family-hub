@@ -222,10 +222,11 @@ final class PhotoCandidateTests: XCTestCase {
             ("banana", 0.1),
             ("sports_car", 0.95),
             ("ice_cream", 0.5),
-            ("plate", 0.9)
+            ("plate", 0.9),
+            ("ketchup", 0.05)
         ])
-        XCTAssertEqual(labels.map(\.name), ["Banana", "Pizza", "Ice cream"])
-        XCTAssertEqual(labels.map(\.source), [.label, .label, .label])
+        XCTAssertEqual(labels.map(\.name), ["Banana", "Pizza", "Banana", "Ice cream"])
+        XCTAssertEqual(labels.map(\.source), [.label, .label, .label, .label])
     }
 
     func testAssembleDropsNutritionTextWhenTheModelIsOff() {

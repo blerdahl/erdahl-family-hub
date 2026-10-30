@@ -20,6 +20,7 @@ struct PantryIntakeSheet: View {
     @State private var isWorking = false
     @State private var status: String?
     @State private var newName = ""
+    @State private var hasAttempted = false
 
     var body: some View {
         NavigationStack {
@@ -94,7 +95,7 @@ struct PantryIntakeSheet: View {
                 }
             }
 
-            if !items.isEmpty {
+            if !items.isEmpty || hasAttempted {
                 reviewSection
             }
         }
@@ -128,6 +129,10 @@ struct PantryIntakeSheet: View {
             }
         } header: {
             Text("Review")
+        } footer: {
+            if items.isEmpty {
+                Text("Nothing was recognized automatically. Type items in above, or try another photo.")
+            }
         }
     }
 
@@ -184,10 +189,11 @@ struct PantryIntakeSheet: View {
 
     private func lookup(_ code: String) async {
         isWorking = true
+        hasAttempted = true
         defer { isWorking = false }
         do {
             guard let product = try await OpenFoodFactsClient.lookup(code: code) else {
-                status = "No name for that code."
+                status = "No name for that code. Add it below instead."
                 return
             }
             append(names: [product.name], status: product.name)
@@ -204,6 +210,7 @@ struct PantryIntakeSheet: View {
 
     private func process(_ picked: [PhotosPickerItem]) async {
         isWorking = true
+        hasAttempted = true
         defer { isWorking = false }
         var images: [UIImage] = []
         for item in picked {
@@ -213,13 +220,14 @@ struct PantryIntakeSheet: View {
             }
         }
         guard !images.isEmpty else {
-            status = "Those photos couldn’t be read."
+            status = "Those photos couldn’t be read. Add items below instead."
             return
         }
         await absorb(images: images)
     }
 
     private func absorb(images: [UIImage]) async {
+        hasAttempted = true
         var lines: [String] = []
         var codes: [String] = []
         var labels: [(identifier: String, confidence: Float)] = []
@@ -243,7 +251,7 @@ struct PantryIntakeSheet: View {
             labels: labels
         )
         if candidates.isEmpty {
-            status = "Nothing to review in those photos."
+            status = "Didn’t recognize anything in that photo. Add items below instead."
             return
         }
         append(names: candidates.map(\.name), status: nil)
