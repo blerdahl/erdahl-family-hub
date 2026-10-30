@@ -99,7 +99,7 @@ struct RecipeImportSheet: View {
                     }
                     .disabled(isWorking || urlText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 } footer: {
-                    Text("The page needs a schema.org Recipe with an ingredient list. If a site doesn’t publish that, paste the ingredients instead.")
+                    Text("Needs a recipe page with an ingredient list.")
                 }
             case .text:
                 Section {
@@ -110,7 +110,7 @@ struct RecipeImportSheet: View {
                     }
                     .disabled(isWorking || pasted.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 } footer: {
-                    Text("Paste the recipe, or just the ingredient lines. An Ingredients heading helps. Steps under Instructions are left out.")
+                    Text("Paste the ingredient lines.")
                 }
             case .photo:
                 Section {
@@ -137,7 +137,7 @@ struct RecipeImportSheet: View {
                         }
                     }
                 } footer: {
-                    Text("The photo is read on this iPhone. It isn’t uploaded. Uncheck anything you already have before adding the rest.")
+                    Text("Read on this phone.")
                 }
             }
 
@@ -156,7 +156,7 @@ struct RecipeImportSheet: View {
             Section {
                 TextField("Recipe name", text: nameBinding)
             } footer: {
-                Text("The name is saved in each new item’s notes, for example “For: Chicken Tikka”.")
+                Text("Saved as For: in the notes.")
             }
 
             Section {
@@ -186,7 +186,7 @@ struct RecipeImportSheet: View {
                     .font(.subheadline.weight(.semibold))
                 }
             } footer: {
-                Text("Uncheck pantry staples you don’t need to buy. Items already on the open list are skipped.")
+                Text("Uncheck what you already have.")
             }
 
             if let saveError {

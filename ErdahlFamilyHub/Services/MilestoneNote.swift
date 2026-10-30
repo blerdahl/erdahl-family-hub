@@ -44,6 +44,23 @@ enum MilestoneKind: String, CaseIterable, Identifiable, Equatable {
         }
     }
 
+    var symbolName: String {
+        switch self {
+        case .weight:
+            return "scalemass.fill"
+        case .length:
+            return "ruler"
+        case .head:
+            return "circle.fill"
+        case .doctor:
+            return "stethoscope"
+        case .vaccine:
+            return "cross.case.fill"
+        case .first:
+            return "star.fill"
+        }
+    }
+
     var placeholder: String {
         switch self {
         case .weight:

@@ -34,19 +34,19 @@
 		<string>com.erdahl.familyhub.task-refresh</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Erdahl Family Hub uses the camera to read a recipe photo and add the ingredients to Groceries. The photo stays on this iPhone.</string>
+	<string>Takes a photo of a recipe so its ingredients can be added to Groceries. The photo stays on this phone.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Erdahl Family Hub shows the calendars you turn on, including calendars shared with you, and saves events you add or edit, including Jack’s doctor visits.</string>
+	<string>Shows the calendars you turn on and saves events you add or edit, including doctor visits.</string>
 	<key>NSCalendarsUsageDescription</key>
-	<string>Erdahl Family Hub shows the calendars you turn on, including calendars shared with you, and saves events you add or edit, including Jack’s doctor visits.</string>
+	<string>Shows the calendars you turn on and saves events you add or edit, including doctor visits.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Erdahl Family Hub reads a recipe photo you choose so it can add the ingredients to Groceries. The photo stays on this iPhone.</string>
+	<string>Reads a recipe photo you choose so its ingredients can be added to Groceries. The photo stays on this phone.</string>
 	<key>NSContactsUsageDescription</key>
-	<string>Erdahl Family Hub shows the family contacts you choose, including doctors and your pediatrician, so you can call or text them. Your contacts stay on this iPhone.</string>
+	<string>Shows the family contacts you choose, including doctors, so you can call or text them. Contacts stay on this phone.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
-	<string>Erdahl Family Hub reads and updates your shared Groceries, House, Tasks, and Jack Milestones lists in Reminders so changes stay in sync through iCloud.</string>
+	<string>Reads and updates your shared Groceries, house to-dos, tasks, and milestone lists.</string>
 	<key>NSRemindersUsageDescription</key>
-	<string>Erdahl Family Hub reads and updates your shared Groceries, House, Tasks, and Jack Milestones lists in Reminders so changes stay in sync through iCloud.</string>
+	<string>Reads and updates your shared Groceries, house to-dos, tasks, and milestone lists.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>

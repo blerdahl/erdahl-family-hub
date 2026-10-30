@@ -10,7 +10,7 @@ enum HouseholdPerson: String, CaseIterable, Identifiable, Hashable {
 }
 
 /// Which open reminders to show. `mine` uses the person chosen on this phone.
-enum AssigneeFilter: String, CaseIterable, Identifiable {
+enum AssigneeFilter: String, CaseIterable, Identifiable, Equatable {
     case all = "All"
     case mine = "Mine"
     case ben = "Ben"

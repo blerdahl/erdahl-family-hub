@@ -87,7 +87,7 @@ struct FamilyView: View {
             AccessPrompt(
                 title: "Contacts Access Is Off",
                 systemImage: "person.2",
-                message: "Turn on Contacts access to call and text the people you choose. Contacts stay on this iPhone.",
+                message: "Turn on Contacts to call and text.",
                 access: family.access,
                 request: { Task { await family.prepare() } }
             )
@@ -95,7 +95,7 @@ struct FamilyView: View {
             AccessPrompt(
                 title: "Contacts Are Restricted",
                 systemImage: "person.2",
-                message: "This iPhone’s restrictions are blocking Contacts.",
+                message: "Contacts are restricted on this device.",
                 access: family.access,
                 request: {}
             )
@@ -111,8 +111,6 @@ struct FamilyView: View {
                     } label: {
                         Label("Add a doctor or pediatrician", systemImage: "stethoscope")
                     }
-                } footer: {
-                    Text("Pinned here so you can call them without searching the whole address book.")
                 }
             } else {
                 careSection(.doctor, contacts: doctors)
@@ -130,17 +128,19 @@ struct FamilyView: View {
 
             Section {
                 if family.isGroupMissing {
-                    Text("The selected contact group is no longer on this iPhone. Choose another one in Settings.")
+                    Text("That contact group is gone. Pick another in Settings.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 } else if visibleFamily.isEmpty {
                     if query.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(emptyFamilyMessage)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                            Button("Choose Family") { showSettings = true }
-                                .font(.subheadline.weight(.semibold))
+                            HubEmptyState(
+                                systemImage: "person.2",
+                                message: "Choose who shows up here.",
+                                actionTitle: "Choose"
+                            ) {
+                                showSettings = true
+                            }
                         }
                         .padding(.vertical, 4)
                     } else {
@@ -262,15 +262,6 @@ struct FamilyView: View {
             family.selectedGroupName ?? "Family"
         case .people:
             "Family"
-        }
-    }
-
-    private var emptyFamilyMessage: String {
-        switch settings.familySource {
-        case .group:
-            "Pick a Contacts group in Settings. Only people in that group show up here."
-        case .people:
-            "Choose the people who should show up here. The rest of your address book stays out of the list."
         }
     }
 
@@ -436,7 +427,7 @@ struct ContactDirectoryList: View {
                     AccessPrompt(
                         title: "Contacts Access",
                         systemImage: "person.crop.circle",
-                        message: "Allow Contacts access to choose people.",
+                        message: "Allow Contacts to choose people.",
                         access: family.access,
                         request: { Task { await family.prepare() } }
                     )
@@ -483,7 +474,7 @@ struct ContactDirectoryList: View {
                 ContentUnavailableView(
                     search.isEmpty ? "No contacts" : "No matches",
                     systemImage: "person.crop.circle.badge.questionmark",
-                    description: Text(search.isEmpty ? "This iPhone doesn’t have any contacts yet." : "Try a different name.")
+                    description: Text(search.isEmpty ? "No contacts yet." : "Try another name.")
                 )
                 .listRowBackground(Color.clear)
             } else {
@@ -564,4 +555,9 @@ struct ContactDirectoryList: View {
         settings.setCareRole(role, for: contact.id)
         family.refresh()
     }
+}
+
+#Preview("Family") {
+    FamilyView()
+        .hubPreview()
 }

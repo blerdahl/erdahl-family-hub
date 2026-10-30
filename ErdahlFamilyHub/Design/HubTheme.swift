@@ -188,7 +188,7 @@ struct AccessPrompt: View {
                 Button("Open Settings", action: openSystemSettings)
                     .buttonStyle(.borderedProminent)
             case .restricted:
-                Text("Access is restricted on this iPhone, for example by Screen Time.")
+                Text("Access is restricted on this device.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -282,5 +282,251 @@ extension View {
         } message: {
             Text(message.wrappedValue ?? "")
         }
+    }
+}
+
+struct HubCardModifier: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+    var radius: CGFloat = 22
+
+    func body(content: Content) -> some View {
+        content
+            .background(HubColor.card, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .shadow(
+                color: Color.black.opacity(colorScheme == .dark ? 0.32 : 0.07),
+                radius: 12,
+                y: 5
+            )
+    }
+}
+
+extension View {
+    func hubCard(radius: CGFloat = 22) -> some View {
+        modifier(HubCardModifier(radius: radius))
+    }
+}
+
+struct SymbolBadge: View {
+    var systemName: String
+    var tint: Color
+    var size: CGFloat = 36
+
+    var body: some View {
+        Image(systemName: systemName)
+            .font(.system(size: size * 0.42, weight: .semibold))
+            .foregroundStyle(tint)
+            .frame(width: size, height: size)
+            .background(tint.opacity(0.16), in: Circle())
+            .accessibilityHidden(true)
+    }
+}
+
+struct PersonMark: View {
+    var person: HouseholdPerson
+    var size: CGFloat = 26
+
+    var body: some View {
+        Text(String(person.rawValue.prefix(1)))
+            .font(.system(size: size * 0.42, weight: .bold, design: .rounded))
+            .foregroundStyle(person.color)
+            .frame(width: size, height: size)
+            .background(person.color.opacity(0.18), in: Circle())
+            .accessibilityLabel(person.rawValue)
+    }
+}
+
+struct HeroStat: View {
+    var value: String
+    var label: String
+    var tint: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value)
+                .font(.system(size: 34, weight: .bold, design: .rounded))
+                .foregroundStyle(tint)
+                .minimumScaleFactor(0.6)
+                .lineLimit(1)
+            Text(label)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct ProgressRing: View {
+    var progress: Double
+    var tint: Color
+    var lineWidth: CGFloat = 6
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(tint.opacity(0.18), lineWidth: lineWidth)
+            Circle()
+                .trim(from: 0, to: min(max(progress, 0), 1))
+                .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        }
+        .animation(.spring(response: 0.45, dampingFraction: 0.82), value: progress)
+        .accessibilityHidden(true)
+    }
+}
+
+struct CheckCircle: View {
+    var isOn: Bool
+    var accessibilityLabel: String
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
+                .font(.title2)
+                .foregroundStyle(isOn ? Color.accentColor : Color.secondary)
+                .contentTransition(.symbolEffect(.replace))
+                .symbolEffect(.bounce, value: isOn)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(accessibilityLabel)
+    }
+}
+
+struct HouseholdFilterBar: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Binding var filter: AssigneeFilter
+
+    private static let segments: [AssigneeFilter] = [.all, .mine, .ben, .jordyn]
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(Self.segments) { item in
+                segmentButton(item)
+            }
+        }
+        .padding(3)
+        .background(Color(.tertiarySystemFill), in: Capsule())
+        .animation(.easeInOut(duration: 0.18), value: filter)
+    }
+
+    private func segmentButton(_ item: AssigneeFilter) -> some View {
+        let selected = filter == item
+        return Button {
+            filter = item
+        } label: {
+            Text(item.rawValue)
+                .font(.caption.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 7)
+                .background(selected ? tint(for: item) : Color.clear, in: Capsule())
+                .foregroundStyle(selected ? selectedText : Color.primary)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func tint(for item: AssigneeFilter) -> Color {
+        switch item {
+        case .ben:
+            return HubColor.ben
+        case .jordyn:
+            return HubColor.jordyn
+        case .all, .mine, .unassigned:
+            return Color.accentColor
+        }
+    }
+
+    private var selectedText: Color {
+        colorScheme == .dark ? Color.black.opacity(0.88) : Color.white
+    }
+}
+
+struct HubEmptyState: View {
+    var systemImage: String
+    var message: String
+    var actionTitle: String?
+    var action: (() -> Void)?
+
+    var body: some View {
+        VStack(spacing: 14) {
+            SymbolBadge(systemName: systemImage, tint: Color.accentColor, size: 56)
+            Text(message)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            if let actionTitle, let action {
+                Button(actionTitle, action: action)
+                    .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+struct InfoButton: View {
+    var title: String
+    var message: String
+    @State private var show = false
+
+    var body: some View {
+        Button {
+            show = true
+        } label: {
+            Image(systemName: "info.circle")
+                .font(.body)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(title)
+        .sheet(isPresented: $show) {
+            NavigationStack {
+                ScrollView {
+                    Text(message)
+                        .font(.body)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(20)
+                }
+                .background(HubColor.canvas)
+                .navigationTitle(title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { show = false }
+                    }
+                }
+            }
+            .presentationDetents([.medium])
+            .presentationDragIndicator(.visible)
+        }
+    }
+}
+
+@MainActor
+private struct HubPreviewModifier: ViewModifier {
+    private let graph: AppGraph
+
+    init() {
+        graph = AppGraph(defaults: UserDefaults(suiteName: "ErdahlFamilyHubPreview") ?? .standard)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .environment(graph.settings)
+            .environment(graph.reminders)
+            .environment(graph.schedule)
+            .environment(graph.family)
+            .environment(graph.wifi)
+            .environment(graph.jack)
+            .environment(graph.navigation)
+            .environment(graph.notifications)
+            .tint(.accentColor)
+    }
+}
+
+extension View {
+    func hubPreview() -> some View {
+        modifier(HubPreviewModifier())
     }
 }

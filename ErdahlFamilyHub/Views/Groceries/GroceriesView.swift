@@ -1,3 +1,4 @@
+import Charts
 import SwiftUI
 
 struct GroceriesView: View {
@@ -8,12 +9,14 @@ struct GroceriesView: View {
     @State private var newItem = ""
     @State private var search = ""
     @State private var assigneeFilter: AssigneeFilter = .all
+    @State private var showCompleted = false
     @State private var showingRecipe = false
     @State private var recipeMessage: String?
     @State private var renameTarget: ReminderItem?
     @State private var renameText = ""
     @State private var confirmClear = false
     @State private var infoMessage: String?
+    @FocusState private var addFocused: Bool
 
     var body: some View {
         NavigationStack {
@@ -24,13 +27,19 @@ struct GroceriesView: View {
                 .infoAlert($infoMessage)
                 .toolbar {
                     if canEdit {
-                        ToolbarItem(placement: .topBarLeading) {
+                        ToolbarItemGroup(placement: .topBarLeading) {
                             Button {
                                 showingRecipe = true
                             } label: {
                                 Image(systemName: "fork.knife")
                             }
                             .accessibilityLabel("Add from recipe")
+                            Button {
+                                settings.setGroceriesGroupedByAisle(!settings.groceriesGroupedByAisle)
+                            } label: {
+                                Image(systemName: settings.groceriesGroupedByAisle ? "square.grid.2x2.fill" : "list.bullet")
+                            }
+                            .accessibilityLabel(settings.groceriesGroupedByAisle ? "Show a flat list" : "Group by aisle")
                         }
                     }
                 }
@@ -66,7 +75,7 @@ struct GroceriesView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This removes completed items from the shared Groceries list.")
+            Text("Removes them from the shared list.")
         }
     }
 
@@ -74,9 +83,9 @@ struct GroceriesView: View {
     private var content: some View {
         switch reminders.access {
         case .notDetermined:
-            LoadingState(title: "Waiting for Reminders access")
+            LoadingState(title: "Waiting for Reminders")
                 .overlay(alignment: .bottom) {
-                    Button("Allow Reminders Access") {
+                    Button("Allow Reminders") {
                         Task { await reminders.prepare() }
                     }
                     .buttonStyle(.borderedProminent)
@@ -94,7 +103,7 @@ struct GroceriesView: View {
             AccessPrompt(
                 title: "Reminders Access Is Off",
                 systemImage: "cart",
-                message: "Turn on Reminders access so Erdahl Family Hub can read and update the shared Groceries list.",
+                message: "Turn on Reminders to update Groceries.",
                 access: reminders.access,
                 request: { Task { await reminders.prepare() } }
             )
@@ -102,7 +111,7 @@ struct GroceriesView: View {
             AccessPrompt(
                 title: "Reminders Are Restricted",
                 systemImage: "cart",
-                message: "This iPhone’s restrictions are blocking Reminders.",
+                message: "Reminders are restricted on this device.",
                 access: reminders.access,
                 request: {}
             )
@@ -110,7 +119,7 @@ struct GroceriesView: View {
             AccessPrompt(
                 title: "Full Reminders Access",
                 systemImage: "cart",
-                message: "Write-only access can’t show the grocery list. Allow full access in Settings.",
+                message: "Full access is needed to show groceries.",
                 access: reminders.access,
                 request: {}
             )
@@ -118,39 +127,83 @@ struct GroceriesView: View {
     }
 
     private var missingList: some View {
-        ContentUnavailableView {
-            Label("No Groceries List", systemImage: "cart")
-        } description: {
-            Text("There’s no Reminders list named “\(settings.groceriesListName)”. Pick the right list with the gear button, or create one here. Share it from the Reminders app so your wife sees it too.")
-        } actions: {
-            Button("Create “\(settings.groceriesListName)”") {
-                provision(settings.groceriesListName) { id, name in
-                    settings.setGroceriesList(id: id, name: name)
-                }
+        HubEmptyState(
+            systemImage: "cart",
+            message: "No Groceries list yet.",
+            actionTitle: "Create list"
+        ) {
+            provision(settings.groceriesListName) { id, name in
+                settings.setGroceriesList(id: id, name: name)
             }
-            .buttonStyle(.borderedProminent)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(HubColor.canvas)
     }
 
     private var groceryBrowser: some View {
         VStack(spacing: 0) {
-            assigneeFilterBar
+            if !incomplete.isEmpty {
+                progressHeader
+            }
+            filterBar
             groceryList
         }
-            .searchable(text: $search, prompt: "Search groceries")
-            .refreshable { await reminders.refresh() }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if canEdit {
-                    addBar
-                }
+        .background(HubColor.canvas)
+        .searchable(text: $search, prompt: "Search")
+        .refreshable { await reminders.refresh() }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if canEdit {
+                addBar
             }
+        }
+    }
+
+    private var progressHeader: some View {
+        HStack(alignment: .center, spacing: 12) {
+            HeroStat(value: "\(incomplete.count)", label: "left", tint: Color.accentColor)
+            Spacer()
+            ProgressRing(progress: groceryProgress, tint: Color.accentColor)
+                .frame(width: 52, height: 52)
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 4)
+    }
+
+    private var filterBar: some View {
+        HStack(spacing: 10) {
+            HouseholdFilterBar(filter: $assigneeFilter)
+            Menu {
+                Button {
+                    if assigneeFilter == .unassigned {
+                        assigneeFilter = .all
+                    } else {
+                        assigneeFilter = .unassigned
+                    }
+                } label: {
+                    if assigneeFilter == .unassigned {
+                        Label("Unassigned", systemImage: "checkmark")
+                    } else {
+                        Text("Unassigned")
+                    }
+                }
+            } label: {
+                Image(systemName: assigneeFilter == .unassigned ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(assigneeFilter == .unassigned ? Color.accentColor : Color.secondary)
+                    .frame(width: 36, height: 36)
+                    .background(Color(.tertiarySystemFill), in: Circle())
+            }
+            .accessibilityLabel("Unassigned")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
     }
 
     private var groceryList: some View {
         List {
             if reminders.resolvedGroceries?.allowsModifications == false {
                 Section {
-                    Text("This list is read-only, so items can’t be changed here.")
+                    Text("Read-only.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -158,9 +211,7 @@ struct GroceriesView: View {
 
             if needsIdentity {
                 Section {
-                    HouseholdIdentityPrompt(
-                        message: "Choose who uses this phone so Mine can match your groceries."
-                    ) { person in
+                    HouseholdIdentityPrompt(message: "Who uses this phone?") { person in
                         Task {
                             await notifications.choosePerson(person, settings: settings, reminders: reminders)
                         }
@@ -168,46 +219,35 @@ struct GroceriesView: View {
                     .padding(.vertical, 4)
                 }
             } else if incomplete.isEmpty && completed.isEmpty {
-                ContentUnavailableView {
-                    Label(search.isEmpty ? "Nothing on the list" : "No matches", systemImage: "cart")
-                } description: {
-                    Text(search.isEmpty
-                         ? "Add the first item below. It is saved to the shared Groceries list."
-                         : "Try a different search.")
+                Section {
+                    HubEmptyState(
+                        systemImage: "cart",
+                        message: search.isEmpty ? "Nothing to buy." : "No matches.",
+                        actionTitle: search.isEmpty && canEdit ? "Add an item" : nil
+                    ) {
+                        addFocused = true
+                    }
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                 }
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
             } else if settings.groceriesGroupedByAisle {
+                if aisleGroups.count > 1 {
+                    Section {
+                        aisleChart
+                            .frame(height: 160)
+                            .listRowBackground(Color.clear)
+                    }
+                }
                 ForEach(aisleGroups) { group in
                     Section {
                         ForEach(group.items) { item in
                             row(item, showsAisle: false)
                         }
                     } header: {
-                        Text("\(group.aisle.title) · \(group.items.count)")
-                    } footer: {
-                        if group.id == aisleGroups.last?.id && completed.isEmpty {
-                            syncFooter
-                        }
+                        aisleHeader(group)
                     }
                 }
-                if !completed.isEmpty {
-                    Section {
-                        ForEach(completed) { item in
-                            row(item, showsAisle: false)
-                        }
-                    } header: {
-                        HStack {
-                            Text("Completed")
-                            Spacer()
-                            Button("Clear") { confirmClear = true }
-                                .font(.subheadline.weight(.semibold))
-                                .disabled(!canEdit)
-                        }
-                    } footer: {
-                        syncFooter
-                    }
-                }
+                completedSection
             } else {
                 if !incomplete.isEmpty {
                     Section {
@@ -215,46 +255,89 @@ struct GroceriesView: View {
                             row(item, showsAisle: true)
                         }
                     } header: {
-                        Text("\(incomplete.count) to buy")
-                    } footer: {
-                        if completed.isEmpty { syncFooter }
+                        Text("\(incomplete.count) left")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.secondary)
+                            .textCase(nil)
                     }
                 }
-                if !completed.isEmpty {
-                    Section {
-                        ForEach(completed) { item in
-                            row(item, showsAisle: true)
-                        }
-                    } header: {
-                        HStack {
-                            Text("Completed")
-                            Spacer()
-                            Button("Clear") { confirmClear = true }
-                                .font(.subheadline.weight(.semibold))
-                                .disabled(!canEdit)
-                        }
-                    } footer: {
-                        syncFooter
-                    }
-                }
+                completedSection
             }
         }
+        .listStyle(.insetGrouped)
         .hubCanvas()
         .scrollDismissesKeyboard(.interactively)
     }
 
+    @ViewBuilder
+    private var completedSection: some View {
+        if !completed.isEmpty {
+            Section {
+                Button {
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+                        showCompleted.toggle()
+                    }
+                } label: {
+                    HStack {
+                        Text("Completed")
+                            .font(.subheadline.weight(.semibold))
+                        Spacer()
+                        Text("\(completed.count)")
+                            .foregroundStyle(.secondary)
+                        Image(systemName: showCompleted ? "chevron.up" : "chevron.down")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+                .buttonStyle(.plain)
+                if showCompleted {
+                    ForEach(completed) { item in
+                        row(item, showsAisle: !settings.groceriesGroupedByAisle)
+                    }
+                }
+                Button("Clear", role: .destructive) { confirmClear = true }
+                    .disabled(!canEdit)
+            }
+        }
+    }
+
+    private var aisleChart: some View {
+        Chart(aisleGroups) { group in
+            SectorMark(
+                angle: .value("Items", group.items.count),
+                innerRadius: .ratio(0.62),
+                angularInset: 2
+            )
+            .foregroundStyle(aisleTint(group.aisle))
+            .cornerRadius(4)
+        }
+        .chartLegend(.hidden)
+        .accessibilityLabel("Open groceries by aisle")
+    }
+
+    private func aisleHeader(_ group: AisleGroup) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: group.aisle.symbolName)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(aisleTint(group.aisle))
+                .frame(width: 22, height: 22)
+                .background(aisleTint(group.aisle).opacity(0.16), in: Circle())
+            Text(group.aisle.title)
+            Text("\(group.items.count)")
+                .foregroundStyle(.secondary)
+        }
+        .font(.subheadline.weight(.semibold))
+        .textCase(nil)
+    }
+
     private func row(_ item: ReminderItem, showsAisle: Bool) -> some View {
         HStack(alignment: .center, spacing: 12) {
-            Button {
+            CheckCircle(
+                isOn: item.isCompleted,
+                accessibilityLabel: item.isCompleted ? "Mark \(item.displayTitle) not done" : "Mark \(item.displayTitle) done"
+            ) {
                 toggle(item)
-            } label: {
-                Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
-                    .font(.title2)
-                    .foregroundStyle(item.isCompleted ? Color.accentColor : Color.secondary)
-                    .contentTransition(.symbolEffect(.replace))
             }
-            .buttonStyle(.borderless)
-            .accessibilityLabel(item.isCompleted ? "Mark \(item.displayTitle) not done" : "Mark \(item.displayTitle) done")
 
             Button {
                 beginRename(item)
@@ -269,24 +352,20 @@ struct GroceriesView: View {
                         Text(notes)
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
+                            .lineLimit(1)
                     }
-                    if showsAisle || item.assignee != nil {
-                        HStack(spacing: 6) {
-                            if showsAisle {
-                                Text(item.aisle.title)
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(.secondary)
-                            }
-                            if let assignee = item.assignee {
-                                AssigneeChip(person: assignee)
-                            }
-                        }
+                    if showsAisle {
+                        Label(item.aisle.title, systemImage: item.aisle.symbolName)
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
             .buttonStyle(.plain)
+
+            if let person = item.assignee {
+                PersonMark(person: person)
+            }
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             Button {
@@ -318,37 +397,11 @@ struct GroceriesView: View {
         }
     }
 
-    private var assigneeFilterBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(AssigneeFilter.allCases) { item in
-                    FilterChip(
-                        title: item.rawValue,
-                        isSelected: assigneeFilter == item,
-                        badge: nil
-                    ) {
-                        assigneeFilter = item
-                    }
-                }
-                FilterChip(
-                    title: "Aisles",
-                    isSelected: settings.groceriesGroupedByAisle,
-                    badge: nil
-                ) {
-                    settings.setGroceriesGroupedByAisle(!settings.groceriesGroupedByAisle)
-                }
-                .accessibilityLabel("Group by aisle")
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-        }
-        .background(HubColor.canvas)
-    }
-
     private var addBar: some View {
         HStack(spacing: 12) {
             TextField("Add an item", text: $newItem)
                 .textFieldStyle(.plain)
+                .focused($addFocused)
                 .submitLabel(.done)
                 .onSubmit(addItem)
             Button(action: addItem) {
@@ -365,13 +418,6 @@ struct GroceriesView: View {
         .overlay(alignment: .top) { Divider() }
     }
 
-    private var syncFooter: Text {
-        let list = reminders.resolvedGroceries
-        let name = list?.title ?? settings.groceriesListName
-        let source = list?.source ?? "Reminders"
-        return Text("Saved to “\(name)” in \(source). Checking an item updates the shared list. Aisles are a guess from the name unless the notes contain a line such as “Aisle: Produce”, which syncs.")
-    }
-
     private var canEdit: Bool {
         reminders.resolvedGroceries?.allowsModifications == true
     }
@@ -386,6 +432,12 @@ struct GroceriesView: View {
 
     private var needsIdentity: Bool {
         assigneeFilter == .mine && settings.householdPerson == nil
+    }
+
+    private var groceryProgress: Double {
+        let total = filtered.count
+        guard total > 0 else { return 0 }
+        return Double(completed.count) / Double(total)
     }
 
     private var filtered: [ReminderItem] {
@@ -423,6 +475,31 @@ struct GroceriesView: View {
         return GroceryAisle.allCases.compactMap { aisle in
             guard let items = grouped[aisle], !items.isEmpty else { return nil }
             return AisleGroup(aisle: aisle, items: items)
+        }
+    }
+
+    private func aisleTint(_ aisle: GroceryAisle) -> Color {
+        switch aisle {
+        case .produce:
+            return Color.accentColor
+        case .meat:
+            return Color("HubHoney")
+        case .dairy:
+            return HubColor.ben
+        case .bakery:
+            return Color.orange
+        case .pantry:
+            return Color.brown
+        case .frozen:
+            return Color.teal
+        case .beverages:
+            return HubColor.jordyn
+        case .household:
+            return Color.accentColor.opacity(0.75)
+        case .baby:
+            return HubColor.jordyn.opacity(0.85)
+        case .other:
+            return Color.secondary
         }
     }
 
@@ -494,4 +571,9 @@ private struct AisleGroup: Identifiable {
     var aisle: GroceryAisle
     var items: [ReminderItem]
     var id: String { aisle.id }
+}
+
+#Preview("Groceries") {
+    GroceriesView()
+        .hubPreview()
 }

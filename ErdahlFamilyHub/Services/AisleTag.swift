@@ -17,6 +17,31 @@ enum GroceryAisle: String, CaseIterable, Identifiable, Equatable, Hashable {
 
     var id: String { rawValue }
     var title: String { rawValue }
+
+    var symbolName: String {
+        switch self {
+        case .produce:
+            return "leaf.fill"
+        case .meat:
+            return "fish.fill"
+        case .dairy:
+            return "cup.and.saucer.fill"
+        case .bakery:
+            return "birthday.cake.fill"
+        case .pantry:
+            return "archivebox.fill"
+        case .frozen:
+            return "snowflake"
+        case .beverages:
+            return "mug.fill"
+        case .household:
+            return "sparkles"
+        case .baby:
+            return "figure.and.child.holdinghands"
+        case .other:
+            return "square.grid.2x2"
+        }
+    }
 }
 
 /// Keyword guess for a grocery title. Recipe lines keep their quantities;

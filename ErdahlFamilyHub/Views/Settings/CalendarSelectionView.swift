@@ -9,7 +9,7 @@ struct CalendarSelectionView: View {
                 ContentUnavailableView(
                     "No calendars yet",
                     systemImage: "calendar",
-                    description: Text("Share a calendar or add an account in iOS Settings, then come back here.")
+                    description: Text("Add an account, then come back.")
                 )
             } else {
                 Section {
@@ -20,7 +20,7 @@ struct CalendarSelectionView: View {
                         schedule.hideHolidayAndBirthdayCalendars()
                     }
                 } footer: {
-                    Text("The choice is saved on this iPhone. Holiday and birthday calendars start off so the week isn’t full of public holidays and contact birthdays. Everything else starts on, including a calendar that shows up later.")
+                    Text("Saved on this phone.")
                 }
 
                 ForEach(schedule.calendarGroups) { group in
@@ -35,9 +35,7 @@ struct CalendarSelectionView: View {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(calendar.title)
                                         if !ScheduleCalendarPolicy.includeByDefault(calendar.selectionSnapshot) {
-                                            Text(calendar.isBirthdayCalendar || ScheduleCalendarPolicy.isBirthday(calendar.selectionSnapshot)
-                                                 ? "Birthdays. Off until you turn it on."
-                                                 : "Holiday calendar. Off until you turn it on.")
+                                            Text("Off until you turn it on.")
                                                 .font(.caption)
                                                 .foregroundStyle(.secondary)
                                         } else if !calendar.allowsModifications {
