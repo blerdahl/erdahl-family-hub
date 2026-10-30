@@ -41,6 +41,18 @@
 		EFC000000000000000000004 /* CalendarSelectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFC000000000000000000003 /* CalendarSelectionView.swift */; };
 		EFC000000000000000000012 /* ScheduleMergeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFC000000000000000000011 /* ScheduleMergeTests.swift */; };
 		EFC000000000000000000014 /* ScheduleCalendarSettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFC000000000000000000013 /* ScheduleCalendarSettingsTests.swift */; };
+		EFD000000000000000000002 /* HubNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFD000000000000000000001 /* HubNavigation.swift */; };
+		EFD000000000000000000004 /* AssigneeTag.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFD000000000000000000003 /* AssigneeTag.swift */; };
+		EFD000000000000000000006 /* IngredientParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFD000000000000000000005 /* IngredientParser.swift */; };
+		EFD000000000000000000008 /* RecipeJSONLD.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFD000000000000000000007 /* RecipeJSONLD.swift */; };
+		EFD00000000000000000000A /* RecipePageClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFD000000000000000000009 /* RecipePageClient.swift */; };
+		EFD00000000000000000000C /* TaskNotificationPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFD00000000000000000000B /* TaskNotificationPlan.swift */; };
+		EFD00000000000000000000E /* TaskNotificationScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFD00000000000000000000D /* TaskNotificationScheduler.swift */; };
+		EFD000000000000000000010 /* JackDashboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFD00000000000000000000F /* JackDashboard.swift */; };
+		EFD000000000000000000012 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFD000000000000000000011 /* HomeView.swift */; };
+		EFD000000000000000000014 /* RecipeImportSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFD000000000000000000013 /* RecipeImportSheet.swift */; };
+		EFD000000000000000000016 /* CameraPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFD000000000000000000015 /* CameraPicker.swift */; };
+		EFD000000000000000000019 /* HubParsingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFD000000000000000000018 /* HubParsingTests.swift */; };
 		EFB000000000000000000084 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = EFB000000000000000000081 /* FirebaseCore */; };
 		EFB000000000000000000085 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = EFB000000000000000000082 /* FirebaseAuth */; };
 		EFB000000000000000000086 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = EFB000000000000000000083 /* FirebaseFirestore */; };
@@ -84,6 +96,18 @@
 		EFC000000000000000000003 /* CalendarSelectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarSelectionView.swift; sourceTree = "<group>"; };
 		EFC000000000000000000011 /* ScheduleMergeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleMergeTests.swift; sourceTree = "<group>"; };
 		EFC000000000000000000013 /* ScheduleCalendarSettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleCalendarSettingsTests.swift; sourceTree = "<group>"; };
+		EFD000000000000000000001 /* HubNavigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HubNavigation.swift; sourceTree = "<group>"; };
+		EFD000000000000000000003 /* AssigneeTag.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssigneeTag.swift; sourceTree = "<group>"; };
+		EFD000000000000000000005 /* IngredientParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IngredientParser.swift; sourceTree = "<group>"; };
+		EFD000000000000000000007 /* RecipeJSONLD.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeJSONLD.swift; sourceTree = "<group>"; };
+		EFD000000000000000000009 /* RecipePageClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipePageClient.swift; sourceTree = "<group>"; };
+		EFD00000000000000000000B /* TaskNotificationPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskNotificationPlan.swift; sourceTree = "<group>"; };
+		EFD00000000000000000000D /* TaskNotificationScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskNotificationScheduler.swift; sourceTree = "<group>"; };
+		EFD00000000000000000000F /* JackDashboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackDashboard.swift; sourceTree = "<group>"; };
+		EFD000000000000000000011 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		EFD000000000000000000013 /* RecipeImportSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeImportSheet.swift; sourceTree = "<group>"; };
+		EFD000000000000000000015 /* CameraPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraPicker.swift; sourceTree = "<group>"; };
+		EFD000000000000000000018 /* HubParsingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HubParsingTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -126,6 +150,7 @@
 			isa = PBXGroup;
 			children = (
 				EFB000000000000000000003 /* ErdahlFamilyHubApp.swift */,
+				EFD000000000000000000001 /* HubNavigation.swift */,
 				EFB000000000000000000005 /* RootTabView.swift */,
 			);
 			path = App;
@@ -156,8 +181,15 @@
 				EFB000000000000000000012 /* FamilyStore.swift */,
 				EFB000000000000000000014 /* HubSettings.swift */,
 				EFB000000000000000000016 /* KeychainStore.swift */,
+				EFD000000000000000000003 /* AssigneeTag.swift */,
+				EFD00000000000000000000F /* JackDashboard.swift */,
+				EFD000000000000000000005 /* IngredientParser.swift */,
+				EFD000000000000000000007 /* RecipeJSONLD.swift */,
+				EFD000000000000000000009 /* RecipePageClient.swift */,
 				EFB000000000000000000018 /* ReminderStore.swift */,
 				EFC000000000000000000001 /* ScheduleMerge.swift */,
+				EFD00000000000000000000B /* TaskNotificationPlan.swift */,
+				EFD00000000000000000000D /* TaskNotificationScheduler.swift */,
 				EFB00000000000000000001A /* WiFiCredentialStore.swift */,
 				EFB000000000000000000087 /* Huckleberry */,
 			);
@@ -181,6 +213,7 @@
 			isa = PBXGroup;
 			children = (
 				EFB00000000000000000001D /* Family */,
+				EFD000000000000000000017 /* Home */,
 				EFB000000000000000000088 /* Jack */,
 				EFB000000000000000000020 /* Groceries */,
 				EFB000000000000000000023 /* Schedule */,
@@ -203,9 +236,19 @@
 		EFB000000000000000000020 /* Groceries */ = {
 			isa = PBXGroup;
 			children = (
+				EFD000000000000000000015 /* CameraPicker.swift */,
 				EFB000000000000000000021 /* GroceriesView.swift */,
+				EFD000000000000000000013 /* RecipeImportSheet.swift */,
 			);
 			path = Groceries;
+			sourceTree = "<group>";
+		};
+		EFD000000000000000000017 /* Home */ = {
+			isa = PBXGroup;
+			children = (
+				EFD000000000000000000011 /* HomeView.swift */,
+			);
+			path = Home;
 			sourceTree = "<group>";
 		};
 		EFB000000000000000000023 /* Schedule */ = {
@@ -281,6 +324,7 @@
 			children = (
 				EFB000000000000000000072 /* JackSummaryTests.swift */,
 				EFC000000000000000000011 /* ScheduleMergeTests.swift */,
+				EFD000000000000000000018 /* HubParsingTests.swift */,
 				EFC000000000000000000013 /* ScheduleCalendarSettingsTests.swift */,
 			);
 			path = ErdahlFamilyHubTests;
@@ -425,6 +469,17 @@
 				EFB000000000000000000058 /* HuckleberrySignInForm.swift in Sources */,
 				EFC000000000000000000002 /* ScheduleMerge.swift in Sources */,
 				EFC000000000000000000004 /* CalendarSelectionView.swift in Sources */,
+				EFD000000000000000000002 /* HubNavigation.swift in Sources */,
+				EFD000000000000000000004 /* AssigneeTag.swift in Sources */,
+				EFD000000000000000000006 /* IngredientParser.swift in Sources */,
+				EFD000000000000000000008 /* RecipeJSONLD.swift in Sources */,
+				EFD00000000000000000000A /* RecipePageClient.swift in Sources */,
+				EFD00000000000000000000C /* TaskNotificationPlan.swift in Sources */,
+				EFD00000000000000000000E /* TaskNotificationScheduler.swift in Sources */,
+				EFD000000000000000000010 /* JackDashboard.swift in Sources */,
+				EFD000000000000000000012 /* HomeView.swift in Sources */,
+				EFD000000000000000000014 /* RecipeImportSheet.swift in Sources */,
+				EFD000000000000000000016 /* CameraPicker.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -435,6 +490,7 @@
 				EFB000000000000000000073 /* JackSummaryTests.swift in Sources */,
 				EFC000000000000000000012 /* ScheduleMergeTests.swift in Sources */,
 				EFC000000000000000000014 /* ScheduleCalendarSettingsTests.swift in Sources */,
+				EFD000000000000000000019 /* HubParsingTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

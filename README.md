@@ -53,7 +53,7 @@ Internal testers skip Apple’s beta review.
 2. Open **Apps → Erdahl Family Hub → TestFlight → Internal Testing**.
 3. Open the internal group. Create one named **Family** if the list is empty. Add Jordyn. Turn on automatic distribution for that group when the switch is there, so each new build reaches her on its own.
 4. On her iPhone, install **TestFlight** from the App Store, open the invite, accept it, and install **Erdahl Family Hub**.
-5. The first launch asks for Calendars, Reminders, and Contacts. Shared lists are still shared from the Reminders and Calendar apps, as described in **Before you build**.
+5. The first launch asks for Calendars, Reminders, and Contacts. Shared lists are still shared from the Reminders and Calendar apps, as described in **Before you build**. Notifications, the camera, and the photo library are asked later, when a reminder or a recipe photo needs them.
 
 ### Builds last 90 days
 
@@ -73,12 +73,15 @@ If TestFlight shows **Missing Compliance** on a build, open the build and answer
 
 | Tab | Stored in | Reaches her phone |
 | --- | --- | --- |
-| Groceries | Reminders list **Groceries** | Yes, once that list is shared in the Reminders app |
-| To-Dos | Reminders lists **Erdahl House To Do’s** and **Tasks** | Yes, once those lists are shared |
+| Home | Not stored. It summarizes the other tabs | The lists and calendars underneath do |
+| Groceries | Reminders list **Groceries**. Who an item is assigned to is a line in the notes (`Assigned: Ben` or `Assigned: Jordyn`) | Yes, once that list is shared in the Reminders app. The assignment line syncs with the notes |
+| To-Dos | Reminders lists **Erdahl House To Do’s** and **Tasks**, with the same assignment line in the notes | Yes, once those lists are shared |
 | Schedule | Every calendar turned on in Settings | Yes, once that calendar is on the iPhone (a shared iCloud calendar, or an account such as Google) |
 | Family | The Contacts app on this iPhone | No. Choose the family and care contacts on each phone |
 | Wi-Fi | This iPhone’s Keychain | No. Use **Share** on the Wi-Fi tab to send a network to her |
 | Jack | Huckleberry, read-only | The same Huckleberry account, after each phone signs in. Logging stays in the Huckleberry app |
+
+Who uses this phone (Ben or Jordyn), the notification switches, and the digest time stay on that iPhone. They are not the shared lists.
 
 The app cannot send a Reminders or Calendar share invite. Sharing is done in Apple’s Reminders and Calendar apps, with the same Apple ID that owns the list or calendar.
 
@@ -166,6 +169,8 @@ TestFlight is the install path for both phones. The steps below are for a phone 
    - **Reminders** (full access) for Groceries and To-Dos
    - **Calendars** (full access) for Schedule
    - **Contacts** for Family
+   - **Notifications**, when you choose who uses this phone or turn reminders on in Settings
+   - **Camera**, if you photograph a recipe for the grocery list
 4. Wi-Fi does not ask for a location or network permission. The name and password are typed in and stored in the Keychain.
 
 If an alert was denied, the tab offers **Open Settings**. Turn the matching switch on under **Settings → Privacy & Security**, then return to the app.
@@ -182,12 +187,14 @@ A new build is a new run of the TestFlight workflow. The workflow raises the bui
 
 The gear on every tab opens Settings.
 
-- **Groceries.** Items come from the Groceries list. Add from the bottom field, check an item off, swipe or use the menu to delete, and clear completed items. Checked items are completed reminders, so they complete on her phone too.
-- **To-Dos.** Shows **Erdahl House To Do’s** and **Tasks**. Filter with All, Erdahl House, Tasks, or Overdue. Add a to-do, set a due date with or without a time, edit, or check it off. A date-only reminder becomes overdue after that calendar day. A timed reminder becomes overdue at that time.
+- **Home.** The first tab. Today and the next few days of events, open to-dos by person, how many are overdue, how many groceries are left, and a short look at Jack. Tap a card to open that tab. If a permission is missing or a list is empty, the card says so.
+- **Groceries.** Items come from the Groceries list. Add from the bottom field, check an item off, swipe or use the menu to delete, and clear completed items. Checked items are completed reminders, so they complete on her phone too. Assign an item to Ben, Jordyn, or nobody from the menu, and filter with All, Mine, Ben, Jordyn, or Unassigned. **Add from recipe** (the fork and knife) takes a recipe link, pasted text, or a photo. A link has to include a schema.org Recipe with `recipeIngredient`. The photo is read on the iPhone. Review the lines, uncheck pantry staples, edit any line, and add the rest. Items already on the open list are skipped. Each new item’s notes say which recipe it is for, for example `For: Chicken Tikka`.
+- **To-Dos.** Shows **Erdahl House To Do’s** and **Tasks**. Filter by list (All, Erdahl House, Tasks), by person (All, Mine, Ben, Jordyn, Unassigned), and with Overdue, in any combination. Add a to-do, set a due date with or without a time, assign it, edit, or check it off. A date-only reminder becomes overdue after that calendar day. A timed reminder becomes overdue at that time. Assignment is a line in the notes, `Assigned: Ben` or `Assigned: Jordyn`. The title is not changed. Apple doesn’t let the app set Reminders’ own shared-list assignee, so the notes line is what syncs.
 - **Schedule.** Day view shows one day with a week strip. Week view shows seven columns. The color on an event is its calendar’s color, and the calendar name is under the title. Choose which calendars appear under Settings → On the schedule. They are grouped by account. Add an event with the plus button, or tap an event to edit it. Pick the calendar before saving. Repeating events change or delete the one occurrence you opened. If the same event is on two calendars, saving changes the copy you can edit.
 - **Family.** In Settings, show either a Contacts group or a hand-picked set of people. Tap a person to call or text. Doctors and pediatricians are chosen from contacts and listed in their own section. Removing someone there only clears the label in this app.
 - **Wi-Fi.** Add the network name and password. Show or hide it, copy it, or share it through the system share sheet. Deleting a row removes it from this iPhone’s Keychain.
-- **Jack.** A read-only summary of Jack’s diapers and feeds from Huckleberry. See below.
+- **Jack.** A read-only dashboard of Jack’s diapers and feeds from Huckleberry. See below.
+- **Notifications.** In Settings, choose who uses this phone. Due reminders and a daily digest can each be turned off. The digest defaults to 6:00 PM Central. See **Task reminders** below.
 
 ## Jack and Huckleberry
 
@@ -200,7 +207,11 @@ The summary shows:
 - how long since the last feed, and whether it was nursing, a bottle, or solids
 - today’s bottle total, in the ounces or milliliters saved on the Huckleberry account
 - how many feeds were logged today
+- the average gap between feeds over the last 7 days, once two feeds are in that window
+- charts for the last 7 days: feeds per day, bottle milk per day when a bottle has an amount, and diapers per day as wet, dirty, or both
 - a short list of today’s recent diapers, feeds, and pumps
+
+A diaper logged as both is counted once, in both, not also as wet and dirty. Dry diapers appear on the chart only when Huckleberry logged one. Nursing has a duration, not a volume, so it is not turned into ounces. If the week has no bottle amount, the milk chart is left out.
 
 “Today” follows the iPhone’s time zone. On their phones that is America/Chicago. Pull to refresh, bring the app back to the front, or leave it open. A live listener also updates the tab when Huckleberry changes. The “12 min ago” labels tick forward about once a minute while the tab is open.
 
@@ -222,7 +233,18 @@ There is no `GoogleService-Info.plist`. The Firebase API key, project id, and ap
 
 An in-progress nursing or pump timer shows up here after it is saved in Huckleberry, not while the timer is still running.
 
-The day’s totals, the time-since labels, and the ounce/milliliter conversion are covered by the **ErdahlFamilyHubTests** target. On a Mac, **Product → Test** runs them.
+The day’s totals, the time-since labels, the ounce/milliliter conversion, the 7-day charts, the assignment line, ingredient parsing, and recipe JSON-LD extraction are covered by the **ErdahlFamilyHubTests** target. On a Mac, **Product → Test** runs them.
+
+## Task reminders
+
+Reminders are local notifications on this iPhone. There is no server.
+
+In Settings, set **Who am I** to Ben or Jordyn. **Mine** and the reminders use that choice. The other phone sets its own.
+
+- **Due reminders.** An incomplete reminder assigned to this phone, or assigned to nobody, with a due date, gets a notification at that time. A date without a time notifies at 9:00 AM on that day. If the Reminders app already has an alarm on that item, this app does not add a second one. A reminder assigned to the other person does not notify this phone. An unassigned reminder can notify both phones, because each phone treats “nobody” as its own list.
+- **Daily digest.** Once a day, at the time in Settings (6:00 PM Central unless you change it), a notification lists overdue and due-today reminders assigned to this phone. Unassigned reminders are not in the digest.
+
+The list inside those notifications is rebuilt when the app launches, when it comes back to the front, when Reminders changes, and when iOS runs a background refresh. iOS decides whether a background refresh runs. It is best-effort. A day the phone does not open the app and does not get a refresh can show a digest from the last rebuild, or skip it if nothing was scheduled. Turning the switches off removes the notifications this app scheduled. iOS allows only a limited number of pending notifications, so the soonest due reminders are the ones that get a time.
 
 ## List names
 
@@ -246,6 +268,12 @@ The house list default is the name `Erdahl House To Do’s`, including the curly
 
 **Call or text does nothing.** The contact needs a phone number, and the iPhone needs a carrier plan or Wi-Fi Calling for phone calls. Messages needs to be signed in.
 
-**Jack won’t sign in, or the summary is empty.** Use the same email and password as the Huckleberry app, and confirm the phone is online. A wrong password stays on the Jack tab. The other tabs still work. If Huckleberry has changed its data, the Jack tab says so. Sign out and back in after a password change. Logging a diaper still happens in Huckleberry. Pull to refresh after saving it there.
+**Jack won’t sign in, or the summary is empty.** Use the same email and password as the Huckleberry app, and confirm the phone is online. A wrong password stays on the Jack tab. The other tabs still work. If Huckleberry has changed its data, the Jack tab says so. Sign out and back in after a password change. Logging a diaper still happens in Huckleberry. Pull to refresh after saving it there. A missing milk chart means the feeds in the last 7 days did not include a bottle amount.
+
+**A to-do is assigned on one phone and not the other.** The assignment is the notes line `Assigned: Ben` or `Assigned: Jordyn`. Both phones need the shared list, and a pull to refresh. Editing the notes in Reminders can remove that line.
+
+**No reminder at the due time.** Set **Who am I** in Settings, leave **Due reminders** on, and allow notifications. A reminder that already has an alarm in the Reminders app is left to that alarm. A date without a time uses 9:00 AM. The daily digest is Central time. iOS may not run a background refresh every day.
+
+**Add from recipe found nothing.** The link needs a schema.org Recipe on the page. Some sites only draw the ingredients in the layout and don’t publish that data. Paste the ingredient list, or take a clearer photo. Uncheck anything you already have, then add the rest. An item already on the open Groceries list is skipped.
 
 **Dark mode.** The app follows the iPhone’s appearance. No separate theme switch.

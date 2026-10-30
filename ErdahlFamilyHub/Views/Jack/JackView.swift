@@ -1,3 +1,4 @@
+import Charts
 import SwiftUI
 
 struct JackView: View {
@@ -73,6 +74,16 @@ struct JackView: View {
                     title: diaperTitle(summary),
                     detail: countLine(summary.diaperCountToday, noun: "diaper", extra: nil)
                 )
+                summaryBlock(
+                    eyebrow: "Last feed",
+                    title: feedTitle(summary),
+                    detail: countLine(summary.feedCountToday, noun: "feed", extra: summary.bottleTotalText.map { "\($0) by bottle" })
+                )
+                if let dashboard = jack.dashboard {
+                    Text(intervalLine(dashboard))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
             } header: {
                 if let age = summary.ageText {
                     Text("\(summary.childName) · \(age)")
@@ -81,12 +92,43 @@ struct JackView: View {
                 }
             }
 
-            Section {
-                summaryBlock(
-                    eyebrow: "Last feed",
-                    title: feedTitle(summary),
-                    detail: countLine(summary.feedCountToday, noun: "feed", extra: summary.bottleTotalText.map { "\($0) by bottle" })
-                )
+            if let dashboard = jack.dashboard {
+                Section {
+                    feedChart(dashboard)
+                        .frame(height: 180)
+                } header: {
+                    Text("Feeds")
+                } footer: {
+                    Text("Feeds logged each day for the last 7 days.")
+                }
+
+                if dashboard.showsMilk, let unit = dashboard.milkUnit {
+                    Section {
+                        milkChart(dashboard, unit: unit)
+                            .frame(height: 180)
+                    } header: {
+                        Text("Milk · \(unit.label)")
+                    } footer: {
+                        Text("Bottle amounts only. Nursing doesn’t include a volume, so it isn’t in this chart.")
+                    }
+                } else {
+                    Section {
+                        Text("No bottle amounts in the last 7 days, so there isn’t a milk chart.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                Section {
+                    diaperChart(dashboard)
+                        .frame(height: 200)
+                } header: {
+                    Text("Diapers")
+                } footer: {
+                    Text(dashboard.includesDry
+                         ? "Each diaper is counted once. Dry is shown because Huckleberry logged it."
+                         : "Each diaper is counted once, as wet, dirty, or both.")
+                }
             }
 
             if !summary.recent.isEmpty {
@@ -122,6 +164,77 @@ struct JackView: View {
         .refreshable {
             await jack.refresh()
         }
+    }
+
+    private func feedChart(_ data: JackDashboardData) -> some View {
+        Chart(data.days) { day in
+            BarMark(
+                x: .value("Day", day.start, unit: .day),
+                y: .value("Feeds", day.feedCount)
+            )
+            .foregroundStyle(Color.accentColor)
+        }
+        .chartLegend(.hidden)
+        .chartYScale(domain: 0.0...Double(max(data.days.map(\.feedCount).max() ?? 0, 1)))
+        .chartXAxis {
+            AxisMarks(values: .stride(by: .day)) { _ in
+                AxisValueLabel(format: .dateTime.weekday(.narrow), centered: true)
+            }
+        }
+        .chartYAxis { AxisMarks(position: .leading) }
+        .accessibilityLabel("Feeds per day for the last 7 days")
+    }
+
+    private func milkChart(_ data: JackDashboardData, unit: VolumeUnit) -> some View {
+        Chart(data.days) { day in
+            BarMark(
+                x: .value("Day", day.start, unit: .day),
+                y: .value(unit.label, day.milk)
+            )
+            .foregroundStyle(Color("HubHoney"))
+        }
+        .chartLegend(.hidden)
+        .chartYScale(domain: 0.0...max(data.days.map(\.milk).max() ?? 0, 1.0))
+        .chartXAxis {
+            AxisMarks(values: .stride(by: .day)) { _ in
+                AxisValueLabel(format: .dateTime.weekday(.narrow), centered: true)
+            }
+        }
+        .chartYAxis { AxisMarks(position: .leading) }
+        .accessibilityLabel("Bottle milk per day in \(unit.label)")
+    }
+
+    private func diaperChart(_ data: JackDashboardData) -> some View {
+        let peak = data.days.map { $0.wet + $0.dirty + $0.both + $0.dry }.max() ?? 0
+        return Chart(data.diaperBars) { bar in
+            BarMark(
+                x: .value("Day", bar.start, unit: .day),
+                y: .value("Diapers", bar.count)
+            )
+            .foregroundStyle(by: .value("Type", bar.type))
+        }
+        .chartForegroundStyleScale([
+            "Wet": Color.accentColor,
+            "Dirty": Color("HubHoney"),
+            "Both": Color.orange,
+            "Dry": Color.secondary
+        ])
+        .chartLegend(position: .bottom, alignment: .leading)
+        .chartYScale(domain: 0.0...Double(max(peak, 1)))
+        .chartXAxis {
+            AxisMarks(values: .stride(by: .day)) { _ in
+                AxisValueLabel(format: .dateTime.weekday(.narrow), centered: true)
+            }
+        }
+        .chartYAxis { AxisMarks(position: .leading) }
+        .accessibilityLabel("Diapers per day by type")
+    }
+
+    private func intervalLine(_ data: JackDashboardData) -> String {
+        if let text = data.averageFeedIntervalText {
+            return "Average gap between feeds · \(text)"
+        }
+        return "Log another feed in Huckleberry to see an average gap."
     }
 
     private func summaryBlock(eyebrow: String, title: String, detail: String) -> some View {
