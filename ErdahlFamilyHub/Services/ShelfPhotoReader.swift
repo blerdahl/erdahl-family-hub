@@ -26,21 +26,36 @@ enum ShelfPhotoReader {
         }
     }
 
+    /// Fraction of image height. Low on purpose: fridge and pantry shelves put
+    /// small ingredient and brand text far from the camera.
+    private static let minimumTextHeight: Float = 1.0 / 64.0
+
     static func read(_ image: UIImage) throws -> Raw {
         let prepared = flatten(image)
         guard let cgImage = prepared.cgImage else {
             throw ShelfPhotoError.unreadable
         }
-        let textRequest = VNRecognizeTextRequest()
-        textRequest.recognitionLevel = .accurate
-        textRequest.usesLanguageCorrection = true
-        textRequest.recognitionLanguages = ["en-US"]
-        try VNImageRequestHandler(cgImage: cgImage, orientation: .up, options: [:]).perform([textRequest])
+        // Fast and accurate disagree on different shots (glare, angle, tiny print),
+        // so both run and their lines are combined rather than picking one.
+        let accurateRequest = VNRecognizeTextRequest()
+        accurateRequest.recognitionLevel = .accurate
+        accurateRequest.usesLanguageCorrection = true
+        accurateRequest.recognitionLanguages = ["en-US"]
+        accurateRequest.minimumTextHeight = minimumTextHeight
+        let fastRequest = VNRecognizeTextRequest()
+        fastRequest.recognitionLevel = .fast
+        fastRequest.usesLanguageCorrection = true
+        fastRequest.recognitionLanguages = ["en-US"]
+        fastRequest.minimumTextHeight = minimumTextHeight
+        try VNImageRequestHandler(cgImage: cgImage, orientation: .up, options: [:])
+            .perform([accurateRequest, fastRequest])
         let barcodeRequest = VNDetectBarcodesRequest()
         try? VNImageRequestHandler(cgImage: cgImage, orientation: .up, options: [:]).perform([barcodeRequest])
         let labelRequest = VNClassifyImageRequest()
         try? VNImageRequestHandler(cgImage: cgImage, orientation: .up, options: [:]).perform([labelRequest])
-        let lines = (textRequest.results ?? []).compactMap { observation in
+        let lines = (accurateRequest.results ?? []).compactMap { observation in
+            observation.topCandidates(1).first?.string
+        } + (fastRequest.results ?? []).compactMap { observation in
             observation.topCandidates(1).first?.string
         }
         var barcodes: [String] = []

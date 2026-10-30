@@ -20,9 +20,10 @@ struct PhotoCandidate: Equatable {
 /// Combines barcode names, package text, and coarse food labels into one list.
 /// A barcode name wins over cleaned text, which wins over a food label.
 enum PhotoCandidates {
-    /// Food labels below this confidence are dropped. The on-device classifier
-    /// is coarse, and low scores are usually the wrong aisle.
-    static let minimumLabelConfidence: Double = 0.2
+    /// Food labels below this confidence are dropped. Kept low on purpose: a
+    /// cluttered fridge shot rarely earns a high score, and a wrong guess here
+    /// is just an unchecked row the person can ignore.
+    static let minimumLabelConfidence: Double = 0.1
 
     static func assemble(
         barcodeNames: [String],
@@ -234,6 +235,15 @@ enum FoodLabelMap {
         "cereal": "Cereal",
         "popcorn": "Popcorn",
         "cracker": "Crackers",
-        "crackers": "Crackers"
+        "crackers": "Crackers",
+        "condiment": "Condiment",
+        "ketchup": "Ketchup",
+        "mustard": "Mustard",
+        "mayonnaise": "Mayonnaise",
+        "juice": "Juice",
+        "orange juice": "Orange juice",
+        "soda": "Soda",
+        "soft drink": "Soda",
+        "soda can": "Soda"
     ]
 }
