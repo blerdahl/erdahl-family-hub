@@ -3,10 +3,12 @@ import SwiftUI
 import VisionKit
 
 enum BarcodeScanGate {
+    @MainActor
     static var isSupported: Bool {
         DataScannerViewController.isSupported
     }
 
+    @MainActor
     static var isAvailable: Bool {
         DataScannerViewController.isSupported && DataScannerViewController.isAvailable
     }
