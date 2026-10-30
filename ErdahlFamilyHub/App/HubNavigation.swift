@@ -9,7 +9,6 @@ enum HubTab: Hashable {
     case jack
     case family
     case wifi
-    case ask
 }
 
 /// Which tab is showing. Dashboard cards set this so a tap opens that part of the app.
@@ -17,6 +16,4 @@ enum HubTab: Hashable {
 @Observable
 final class HubNavigation {
     var tab: HubTab = .home
-    /// Groceries pushes Pantry when this is true. Home sets it, then switches tabs.
-    var showPantry = false
 }

@@ -466,6 +466,31 @@ struct HubEmptyState: View {
     }
 }
 
+struct AskFloatingButton: View {
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "sparkles")
+                .font(.system(size: 22, weight: .semibold))
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(.white)
+                .frame(width: 58, height: 58)
+                .background(
+                    LinearGradient(
+                        colors: [Color.accentColor, HubColor.jordyn],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    in: Circle()
+                )
+                .shadow(color: Color.accentColor.opacity(0.4), radius: 12, y: 6)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Ask")
+    }
+}
+
 struct InfoButton: View {
     var title: String
     var message: String

@@ -23,8 +23,6 @@ struct PantryView: View {
 
     var body: some View {
         content
-            .navigationTitle("Pantry")
-            .navigationBarTitleDisplayMode(.large)
             .infoAlert($infoMessage)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
