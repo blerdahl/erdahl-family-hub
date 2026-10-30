@@ -1,6 +1,76 @@
 import SwiftUI
 import UIKit
 
+enum HubColor {
+    static let canvas = Color("HubCanvas")
+    static let card = Color("HubCard")
+    static let ben = Color("HubBen")
+    static let jordyn = Color("HubJordyn")
+}
+
+enum HubAppearance {
+    static func install() {
+        let canvas = UIColor(named: "HubCanvas")
+        let card = UIColor(named: "HubCard")
+        if let canvas {
+            UITableView.appearance().backgroundColor = canvas
+            UICollectionView.appearance().backgroundColor = canvas
+        }
+        if let card {
+            UITableViewCell.appearance().backgroundColor = card
+        }
+    }
+}
+
+extension HouseholdPerson {
+    var color: Color {
+        switch self {
+        case .ben:
+            return HubColor.ben
+        case .jordyn:
+            return HubColor.jordyn
+        }
+    }
+}
+
+extension EventCalendarBadge {
+    /// Ben’s and Jordyn’s calendars keep their person color. Everything else keeps the calendar color.
+    var personColor: Color {
+        if let person = HouseholdAppearance.person(namedIn: title) {
+            return person.color
+        }
+        return tint
+    }
+}
+
+extension CalendarEventItem {
+    var personMarker: Color? {
+        let titles = badges.isEmpty ? [calendarTitle] : badges.map(\.title)
+        guard let person = HouseholdAppearance.owner(in: titles) else { return nil }
+        return person.color
+    }
+}
+
+struct AssigneeChip: View {
+    var person: HouseholdPerson
+
+    var body: some View {
+        Text(person.rawValue)
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(person.color.opacity(0.18), in: Capsule())
+            .foregroundStyle(person.color)
+    }
+}
+
+extension View {
+    func hubCanvas() -> some View {
+        scrollContentBackground(.hidden)
+            .background(HubColor.canvas)
+    }
+}
+
 @MainActor
 protocol HubErrorReporting: AnyObject {
     var errorMessage: String? { get set }
@@ -9,6 +79,42 @@ protocol HubErrorReporting: AnyObject {
 extension HubErrorReporting {
     func report(_ error: Error) {
         errorMessage = error.localizedDescription
+    }
+}
+
+enum HouseholdAppearance {
+    /// A calendar whose name is Ben or Jordyn, as a whole word.
+    /// “Benjamin” and “Birthday” do not count. Both names in one title is unknown.
+    static func person(namedIn text: String) -> HouseholdPerson? {
+        let folded = text.folding(
+            options: [.caseInsensitive, .diacriticInsensitive],
+            locale: Locale(identifier: "en_US_POSIX")
+        )
+        let words = folded.split { !$0.isLetter }.map(String.init)
+        let hasJordyn = words.contains("jordyn")
+        let hasBen = words.contains("ben")
+        if hasJordyn && hasBen {
+            return nil
+        }
+        if hasJordyn {
+            return .jordyn
+        }
+        if hasBen {
+            return .ben
+        }
+        return nil
+    }
+
+    static func owner(in titles: [String]) -> HouseholdPerson? {
+        var found: HouseholdPerson?
+        for title in titles {
+            guard let person = person(namedIn: title) else { continue }
+            if let found, found != person {
+                return nil
+            }
+            found = person
+        }
+        return found
     }
 }
 
@@ -57,7 +163,7 @@ struct LoadingState: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(.systemGroupedBackground))
+        .background(HubColor.canvas)
     }
 }
 
@@ -90,7 +196,7 @@ struct AccessPrompt: View {
                 EmptyView()
             }
         }
-        .background(Color(.systemGroupedBackground))
+        .background(HubColor.canvas)
     }
 }
 

@@ -35,7 +35,7 @@ struct WiFiView: View {
                         }
                         .padding(16)
                     }
-                    .background(Color(.systemGroupedBackground))
+                    .background(HubColor.canvas)
                 }
             }
             .navigationTitle("Wi-Fi")
@@ -144,7 +144,7 @@ struct WiFiView: View {
         .padding(16)
         .background(
             RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(Color(.secondarySystemGroupedBackground))
+                .fill(HubColor.card)
         )
     }
 

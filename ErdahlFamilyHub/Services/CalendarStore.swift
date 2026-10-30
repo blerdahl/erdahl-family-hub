@@ -266,6 +266,46 @@ final class CalendarStore: HubErrorReporting {
         load(containing: anchor)
     }
 
+    /// Doctor visits from Jack’s milestones. The alarm is 24 hours before the start.
+    func addJackVisit(title: String, start: Date, note: String) throws -> String {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            throw HubError(message: "Add a name for the visit.")
+        }
+        guard access == .granted else {
+            throw HubError(message: "Allow full calendar access to put the visit on the calendar.")
+        }
+        let calendarID = preferredCalendarID()
+        guard let calendar = eventStore.calendar(withIdentifier: calendarID), calendar.allowsContentModifications else {
+            throw HubError(message: "Choose a calendar you can edit under Settings → New events.")
+        }
+        let event = EKEvent(eventStore: eventStore)
+        event.calendar = calendar
+        event.title = "Jack · \(trimmed)"
+        var lines = ["Jack Milestones"]
+        if let trimmedNote = note.nilIfBlank {
+            lines.append(trimmedNote)
+        }
+        event.notes = lines.joined(separator: "\n")
+        event.timeZone = .current
+        event.isAllDay = false
+        event.startDate = start
+        let end = Calendar.current.date(byAdding: .hour, value: 1, to: start) ?? start.addingTimeInterval(3600)
+        event.endDate = end
+        event.addAlarm(EKAlarm(relativeOffset: -24 * 60 * 60))
+        try eventStore.save(event, span: .thisEvent, commit: true)
+        load(containing: anchor)
+        return event.calendarItemIdentifier
+    }
+
+    func deleteCalendarItem(id: String) {
+        guard access == .granted else { return }
+        guard let event = eventStore.calendarItem(withIdentifier: id) as? EKEvent else { return }
+        guard event.calendar?.allowsContentModifications != false else { return }
+        try? eventStore.remove(event, span: .thisEvent, commit: true)
+        load(containing: anchor)
+    }
+
     func delete(_ draft: EventDraft) throws {
         guard draft.id != nil, let event = self.event(matching: draft) else { return }
         guard event.calendar?.allowsContentModifications != false else {

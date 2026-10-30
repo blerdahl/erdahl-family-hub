@@ -14,6 +14,7 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            appearanceSection
             remindersSection
             phoneSection
             notificationsSection
@@ -26,6 +27,7 @@ struct SettingsView: View {
         }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
+        .hubCanvas()
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Done") { dismiss() }
@@ -43,6 +45,16 @@ struct SettingsView: View {
                 family.refresh()
             }
             notificationAuthorization = await notifications.authorizationStatus()
+        }
+    }
+
+    private var appearanceSection: some View {
+        Section {
+            Toggle("Night mode", isOn: nightModeBinding)
+        } header: {
+            Text("Appearance")
+        } footer: {
+            Text("Night mode keeps the dim, warm dark colors on, even when the iPhone is set to light. It’s for the middle of the night. Off follows the iPhone’s appearance. This choice stays on this phone.")
         }
     }
 
@@ -79,6 +91,16 @@ struct SettingsView: View {
                     ),
                     resolved: reminders.resolvedTasks
                 )
+                listPicker(
+                    title: "Jack Milestones",
+                    expectedName: settings.milestonesListName,
+                    selection: listBinding(
+                        id: settings.milestonesListID,
+                        resolved: reminders.resolvedMilestones,
+                        assign: { settings.setMilestonesList(id: $0, name: $1) }
+                    ),
+                    resolved: reminders.resolvedMilestones
+                )
                 Button("Reset list names") {
                     settings.resetListMappings()
                     Task { await reminders.refresh() }
@@ -95,7 +117,7 @@ struct SettingsView: View {
         } header: {
             Text("Reminders")
         } footer: {
-            Text("Until you pick a list, groceries look for “\(ListDefaults.groceries)”, house to-dos look for “\(ListDefaults.house)”, and tasks look for “\(ListDefaults.tasks)”. The house name uses a curly apostrophe (’). A straight apostrophe still matches. Names that differ can be chosen here.")
+            Text("Until you pick a list, groceries look for “\(ListDefaults.groceries)”, house to-dos look for “\(ListDefaults.house)”, tasks look for “\(ListDefaults.tasks)”, and Jack’s milestones look for “\(ListDefaults.milestones)”. The house name uses a curly apostrophe (’). A straight apostrophe still matches. Names that differ can be chosen here.")
         }
     }
 
@@ -232,10 +254,11 @@ struct SettingsView: View {
 
     private var syncSection: some View {
         Section {
-            Text("Groceries, to-dos, and events are written into Reminders and Calendar. When those lists and calendars are shared through iCloud, your wife sees the same changes in Reminders, Calendar, and this app on her phone.")
-            Text("Assigning a to-do writes a line such as “Assigned: Ben” into the reminder notes. That line syncs with the shared list. The title is left as it is.")
-            Text("Who uses this phone, notification times, the family selection, care-team marks, and Wi-Fi passwords stay on this iPhone.")
-            Text("Jack’s diapers and feeds are read from Huckleberry. The Hub does not log a change, and the Huckleberry sign-in stays in this iPhone’s Keychain.")
+            Text("Groceries, to-dos, chores, milestones, and events are written into Reminders and Calendar. When those lists and calendars are shared through iCloud, your wife sees the same changes in Reminders, Calendar, and this app on her phone.")
+            Text("Assigning a to-do writes a line such as “Assigned: Ben” into the reminder notes. A grocery aisle override is a line such as “Aisle: Produce”. Both sync with the shared list. The title is left as it is.")
+            Text("Repeating chores live on the house list. Jack’s milestones live on \(ListDefaults.milestones). A doctor visit is also a calendar event with an alert the day before.")
+            Text("Who uses this phone, night mode, the aisle grouping switch, notification times, the family selection, care-team marks, and Wi-Fi passwords stay on this iPhone.")
+            Text("Jack’s diapers and feeds are read from Huckleberry. The Hub does not log a change, and the Huckleberry sign-in stays in this iPhone’s Keychain. Siri’s “when did Jack last eat” uses the last summary this phone loaded.")
         } header: {
             Text("How syncing works")
         }
@@ -287,6 +310,8 @@ struct SettingsView: View {
                             settings.setGroceriesList(id: id, name: name)
                         case "House to-dos":
                             settings.setHouseList(id: id, name: name)
+                        case "Jack Milestones":
+                            settings.setMilestonesList(id: id, name: name)
                         default:
                             settings.setTasksList(id: id, name: name)
                         }
@@ -405,6 +430,13 @@ struct SettingsView: View {
                 settings.setDigestTime(hour: parts.hour ?? 18, minute: parts.minute ?? 0)
                 Task { await notifications.reschedule(reminders: reminders, settings: settings) }
             }
+        )
+    }
+
+    private var nightModeBinding: Binding<Bool> {
+        Binding(
+            get: { settings.nightMode },
+            set: { settings.setNightMode($0) }
         )
     }
 

@@ -138,7 +138,7 @@ struct TodosView: View {
             }
         }
         .padding(.vertical, 10)
-        .background(Color(.systemGroupedBackground))
+        .background(HubColor.canvas)
     }
 
     private var missingBoth: some View {
@@ -172,6 +172,10 @@ struct TodosView: View {
                 )
             }
 
+            if listFilter != .tasks, reminders.resolvedHouse != nil {
+                ChoreSection(search: search, overdueOnly: showOverdueOnly)
+            }
+
             if needsIdentity {
                 Section {
                     HouseholdIdentityPrompt(
@@ -183,7 +187,7 @@ struct TodosView: View {
                     }
                     .padding(.vertical, 4)
                 }
-            } else if incomplete.isEmpty && completed.isEmpty && reminders.resolvedHouse != nil && reminders.resolvedTasks != nil {
+            } else if incomplete.isEmpty && completed.isEmpty && openChoreCount == 0 && reminders.resolvedHouse != nil && reminders.resolvedTasks != nil {
                 ContentUnavailableView(
                     search.isEmpty ? emptyTitle : "No matches",
                     systemImage: "checklist",
@@ -211,6 +215,7 @@ struct TodosView: View {
                 }
             }
         }
+        .hubCanvas()
         .scrollDismissesKeyboard(.interactively)
     }
 
@@ -258,12 +263,7 @@ struct TodosView: View {
                     }
                     HStack(spacing: 8) {
                         if let assignee = item.assignee {
-                            Text(assignee.rawValue)
-                                .font(.caption2.weight(.semibold))
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 3)
-                                .background(Color.accentColor.opacity(0.16), in: Capsule())
-                                .foregroundStyle(Color.accentColor)
+                            AssigneeChip(person: assignee)
                         }
                         if listFilter == .all {
                             listBadge(item)
@@ -354,7 +354,8 @@ struct TodosView: View {
         case .tasks:
             base = reminders.todos.filter { $0.bucket == .tasks }
         }
-        let assigned = base.filter { assigneeFilter.matches($0, identity: settings.householdPerson) }
+        let withoutChores = base.filter { ChoreTag.choreID(in: $0.notes) == nil }
+        let assigned = withoutChores.filter { assigneeFilter.matches($0, identity: settings.householdPerson) }
         let overdue = showOverdueOnly ? assigned.filter(\.isOverdue) : assigned
         let sorted = overdue.sortedForTodos()
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -374,6 +375,13 @@ struct TodosView: View {
 
     private var completed: [ReminderItem] {
         filtered.filter(\.isCompleted)
+    }
+
+    private var openChoreCount: Int {
+        guard listFilter != .tasks else { return 0 }
+        return reminders.houseItems.filter { item in
+            !item.isCompleted && ChoreTag.choreID(in: item.notes) != nil && item.choreFrequency != nil
+        }.count
     }
 
     private var defaultBucket: ReminderBucket {
@@ -512,7 +520,7 @@ struct TodoEditorSheet: View {
             reminders.resolvedHouse?.allowsModifications == true
         case .tasks:
             reminders.resolvedTasks?.allowsModifications == true
-        case .groceries:
+        case .groceries, .milestones:
             false
         }
     }

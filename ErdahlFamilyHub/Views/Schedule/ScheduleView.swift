@@ -89,7 +89,7 @@ struct ScheduleView: View {
                         dayMode
                     }
                 }
-                .background(Color(.systemGroupedBackground))
+                .background(HubColor.canvas)
                 .refreshable { schedule.load(containing: selectedDay) }
             }
         case .denied:
@@ -228,6 +228,7 @@ struct ScheduleView: View {
                 }
             }
         }
+        .hubCanvas()
     }
 
     private var weekMode: some View {
@@ -272,7 +273,7 @@ struct ScheduleView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(4)
                         .padding(.leading, stripeWidth(event))
-                        .background(event.tint.opacity(0.22), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .background((event.personMarker ?? event.tint).opacity(0.22), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                         .overlay(alignment: .leading) {
                             calendarStripes(event)
                         }
@@ -324,7 +325,7 @@ struct ScheduleView: View {
                 .listRowSeparator(.hidden)
         }
         .refreshable { schedule.load(containing: selectedDay) }
-        .background(Color(.systemGroupedBackground))
+        .hubCanvas()
     }
 
     private func weekChipText(_ event: CalendarEventItem) -> String {
@@ -348,17 +349,19 @@ struct ScheduleView: View {
             if index > 0 {
                 text = text + Text(" · ").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             }
-            text = text + Text(badge.title).font(.caption.weight(.semibold)).foregroundStyle(badge.tint)
+            text = text + Text(badge.title).font(.caption.weight(.semibold)).foregroundStyle(badge.personColor)
         }
         return text.accessibilityHidden(true)
     }
 
     private func calendarStripes(_ event: CalendarEventItem) -> some View {
-        let colors = event.badges.isEmpty ? [event.tint] : event.badges.map(\.tint)
+        let badges = event.badges.isEmpty
+            ? [EventCalendarBadge(id: event.calendarID, title: event.calendarTitle, tint: event.tint, allowsModifications: false)]
+            : event.badges
         return HStack(spacing: 2) {
-            ForEach(Array(colors.enumerated()), id: \.offset) { _, color in
+            ForEach(Array(badges.enumerated()), id: \.offset) { _, badge in
                 RoundedRectangle(cornerRadius: 2, style: .continuous)
-                    .fill(color)
+                    .fill(badge.personColor)
                     .frame(width: 4)
             }
         }
