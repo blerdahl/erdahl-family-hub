@@ -60,6 +60,17 @@ struct JackDashboardData: Equatable {
         averageFeedInterval.map(Self.intervalText)
     }
 
+    /// Mean feed count on earlier days that had at least one feed.
+    var typicalFeedCount: Int? {
+        guard days.count >= 2 else { return nil }
+        let prior = days.dropLast().map(\.feedCount).filter { $0 > 0 }
+        guard !prior.isEmpty else { return nil }
+        let average = Double(prior.reduce(0, +)) / Double(prior.count)
+        let rounded = Int(average.rounded())
+        guard rounded > 0 else { return nil }
+        return rounded
+    }
+
     static func make(
         feeds: [JackFeedEvent],
         diapers: [JackDiaperEvent],

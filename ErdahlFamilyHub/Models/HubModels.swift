@@ -464,9 +464,9 @@ enum ListCreateResult {
 enum ListShareCopy {
     static func message(name: String, source: String) -> String {
         if source.localizedCaseInsensitiveContains("icloud") {
-            return "“\(name)” is in iCloud Reminders. Open the Reminders app, open that list, tap the share button, and invite your wife. Items you add here then show up on her phone."
+            return "“\(name)” is ready. Share it from Reminders so the other phone can see it."
         }
-        return "“\(name)” was created in “\(source)”. A list stored only on this iPhone does not sync. Turn on iCloud Reminders, move the list in the Reminders app if you need to, then share it with your wife."
+        return "“\(name)” is only in “\(source)” until that account is shared."
     }
 }
 

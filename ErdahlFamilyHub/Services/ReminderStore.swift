@@ -364,7 +364,7 @@ final class ReminderStore: HubErrorReporting {
             return .alreadyExists(id: existing.calendarIdentifier, name: existing.title)
         }
         guard let source = preferredReminderSource() else {
-            throw HubError(message: "No Reminders account was found. Sign into iCloud, turn on Reminders, and try again.")
+            throw HubError(message: "No Reminders account was found. Turn on Reminders and try again.")
         }
         let calendar = EKCalendar(for: .reminder, eventStore: eventStore)
         calendar.title = trimmed

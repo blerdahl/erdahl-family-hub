@@ -14,24 +14,21 @@ struct WiFiView: View {
         NavigationStack {
             Group {
                 if wifi.networks.isEmpty {
-                    ContentUnavailableView {
-                        Label("No Wi-Fi Saved", systemImage: "wifi")
-                    } description: {
-                        Text("Save the home network name and password in this iPhone’s Keychain. Use Share when someone in the house needs it.")
-                    } actions: {
-                        Button("Add Network") { showingAdd = true }
-                            .buttonStyle(.borderedProminent)
+                    HubEmptyState(
+                        systemImage: "wifi",
+                        message: "No networks saved.",
+                        actionTitle: "Add network"
+                    ) {
+                        showingAdd = true
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(HubColor.canvas)
                 } else {
                     ScrollView {
                         VStack(spacing: 16) {
                             ForEach(wifi.networks) { network in
                                 networkCard(network)
                             }
-                            Text("Passwords stay in this iPhone’s Keychain. They are not part of the shared Reminders lists. Use Share to send one to another phone.")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .padding(16)
                     }
@@ -69,7 +66,7 @@ struct WiFiView: View {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("This removes the password from this iPhone’s Keychain.")
+                Text("Removes it from this phone.")
             }
         }
     }
@@ -233,9 +230,7 @@ struct WiFiEditorSheet: View {
                         .buttonStyle(.borderless)
                         .accessibilityLabel(revealPassword ? "Hide password" : "Show password")
                     }
-                    TextField("Note, such as Guest", text: $draft.note)
-                } footer: {
-                    Text("Spaces in the password are kept. The password is saved in the Keychain on this iPhone only.")
+                    TextField("Note", text: $draft.note)
                 }
             }
             .navigationTitle(isNew ? "Add Wi-Fi" : "Edit Wi-Fi")
@@ -272,4 +267,9 @@ struct WiFiEditorSheet: View {
             localError = error.localizedDescription
         }
     }
+}
+
+#Preview("Wi-Fi") {
+    WiFiView()
+        .hubPreview()
 }

@@ -7,38 +7,32 @@ struct TodosView: View {
 
     @State private var listFilter: TodoFilter = .all
     @State private var assigneeFilter: AssigneeFilter = .all
-    @State private var showOverdueOnly = false
     @State private var search = ""
-    @State private var showingAdd = false
+    @State private var newTitle = ""
+    @State private var showCompleted = false
     @State private var editing: ReminderItem?
+    @State private var choreEditor: ChoreDraft?
+    @State private var showingNewChore = false
     @State private var infoMessage: String?
+    @FocusState private var addFocused: Bool
 
     var body: some View {
         NavigationStack {
             content
                 .navigationTitle("To-Dos")
                 .navigationBarTitleDisplayMode(.large)
-                .searchable(text: $search, prompt: "Search to-dos")
+                .searchable(text: $search, prompt: "Search")
                 .refreshable { await reminders.refresh() }
                 .hubSettings()
                 .infoAlert($infoMessage)
-                .toolbar {
-                    if reminders.access == .granted, reminders.resolvedHouse != nil || reminders.resolvedTasks != nil {
-                        ToolbarItem(placement: .primaryAction) {
-                            Button {
-                                showingAdd = true
-                            } label: {
-                                Image(systemName: "plus")
-                            }
-                            .accessibilityLabel("Add to-do")
-                        }
-                    }
-                }
-                .sheet(isPresented: $showingAdd) {
-                    TodoEditorSheet(draft: .create(bucket: defaultBucket))
-                }
                 .sheet(item: $editing) { item in
                     TodoEditorSheet(draft: TodoDraft(item: item))
+                }
+                .sheet(item: $choreEditor) { draft in
+                    ChoreEditorSheet(draft: draft)
+                }
+                .sheet(isPresented: $showingNewChore) {
+                    ChoreEditorSheet(draft: .create())
                 }
         }
         .onAppear {
@@ -50,9 +44,9 @@ struct TodosView: View {
     private var content: some View {
         switch reminders.access {
         case .notDetermined:
-            LoadingState(title: "Waiting for Reminders access")
+            LoadingState(title: "Waiting for Reminders")
                 .overlay(alignment: .bottom) {
-                    Button("Allow Reminders Access") {
+                    Button("Allow Reminders") {
                         Task { await reminders.prepare() }
                     }
                     .buttonStyle(.borderedProminent)
@@ -61,21 +55,16 @@ struct TodosView: View {
         case .granted:
             if !reminders.hasLoaded {
                 LoadingState(title: "Loading to-dos")
+            } else if bothListsMissing && reminders.todos.isEmpty {
+                missingBoth
             } else {
-                VStack(spacing: 0) {
-                    filterBar
-                    if bothListsMissing && reminders.todos.isEmpty {
-                        missingBoth
-                    } else {
-                        todoList
-                    }
-                }
+                browser
             }
         case .denied:
             AccessPrompt(
                 title: "Reminders Access Is Off",
                 systemImage: "checklist",
-                message: "Turn on Reminders access to read and update the house list and Tasks.",
+                message: "Turn on Reminders to update the house list and Tasks.",
                 access: reminders.access,
                 request: { Task { await reminders.prepare() } }
             )
@@ -83,7 +72,7 @@ struct TodosView: View {
             AccessPrompt(
                 title: "Reminders Are Restricted",
                 systemImage: "checklist",
-                message: "This iPhone’s restrictions are blocking Reminders.",
+                message: "Reminders are restricted on this device.",
                 access: reminders.access,
                 request: {}
             )
@@ -91,69 +80,132 @@ struct TodosView: View {
             AccessPrompt(
                 title: "Full Reminders Access",
                 systemImage: "checklist",
-                message: "Write-only access can’t show your to-dos. Allow full access in Settings.",
+                message: "Full access is needed to show to-dos.",
                 access: reminders.access,
                 request: {}
             )
         }
     }
 
-    private var filterBar: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(TodoFilter.allCases) { item in
-                        FilterChip(
-                            title: item.rawValue,
-                            isSelected: listFilter == item,
-                            badge: nil
-                        ) {
-                            listFilter = item
-                        }
-                        .accessibilityLabel(item == .house ? "Erdahl House to-dos" : item.rawValue)
-                    }
-                    FilterChip(
-                        title: "Overdue",
-                        isSelected: showOverdueOnly,
-                        badge: reminders.overdueCount
-                    ) {
-                        showOverdueOnly.toggle()
-                    }
-                }
-                .padding(.horizontal, 16)
+    private var browser: some View {
+        VStack(spacing: 0) {
+            if canAdd {
+                addField
             }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(AssigneeFilter.allCases) { item in
-                        FilterChip(
-                            title: item.rawValue,
-                            isSelected: assigneeFilter == item,
-                            badge: nil
-                        ) {
-                            assigneeFilter = item
-                        }
-                    }
-                }
-                .padding(.horizontal, 16)
+            filterRow
+            if assigneeFilter == .unassigned || listFilter != .all {
+                activeFilters
             }
+            todoList
         }
-        .padding(.vertical, 10)
         .background(HubColor.canvas)
     }
 
-    private var missingBoth: some View {
-        ContentUnavailableView {
-            Label("No To-Do Lists", systemImage: "checklist")
-        } description: {
-            Text("Look for “\(settings.houseListName)” and “\(settings.tasksListName)”, or pick different lists in Settings. The house name uses a curly apostrophe.")
-        } actions: {
-            Button("Create House List") {
-                provision(settings.houseListName) { settings.setHouseList(id: $0, name: $1) }
+    private var addField: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "plus.circle.fill")
+                .font(.title2)
+                .foregroundStyle(Color.accentColor)
+                .accessibilityHidden(true)
+            TextField(addPrompt, text: $newTitle)
+                .focused($addFocused)
+                .submitLabel(.done)
+                .onSubmit(addQuick)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+        .hubCard(radius: 18)
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+    }
+
+    private var filterRow: some View {
+        HStack(spacing: 10) {
+            HouseholdFilterBar(filter: $assigneeFilter)
+            Menu {
+                moreMenu
+            } label: {
+                Image(systemName: menuSymbol)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(menuActive ? Color.accentColor : Color.secondary)
+                    .frame(width: 36, height: 36)
+                    .background(Color(.tertiarySystemFill), in: Circle())
             }
-            .buttonStyle(.borderedProminent)
-            Button("Create Tasks List") {
-                provision(settings.tasksListName) { settings.setTasksList(id: $0, name: $1) }
+            .accessibilityLabel("Lists, unassigned, and chores")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+    }
+
+    private var activeFilters: some View {
+        HStack(spacing: 6) {
+            if listFilter != .all {
+                filterPill(listFilter.rawValue)
             }
+            if assigneeFilter == .unassigned {
+                filterPill("Unassigned")
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 4)
+    }
+
+    private func filterPill(_ title: String) -> some View {
+        Text(title)
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(Color.accentColor.opacity(0.14), in: Capsule())
+            .foregroundStyle(Color.accentColor)
+    }
+
+    @ViewBuilder
+    private var moreMenu: some View {
+        Button {
+            listFilter = .all
+        } label: {
+            menuLabel("All lists", selected: listFilter == .all)
+        }
+        Button {
+            listFilter = .house
+        } label: {
+            menuLabel("Erdahl House", selected: listFilter == .house)
+        }
+        Button {
+            listFilter = .tasks
+        } label: {
+            menuLabel("Tasks", selected: listFilter == .tasks)
+        }
+        Divider()
+        Button {
+            if assigneeFilter == .unassigned {
+                assigneeFilter = .all
+            } else {
+                assigneeFilter = .unassigned
+            }
+        } label: {
+            menuLabel("Unassigned", selected: assigneeFilter == .unassigned)
+        }
+        Divider()
+        Button("New chore", systemImage: "repeat") {
+            showingNewChore = true
+        }
+        .disabled(houseWritable == false)
+        ForEach(availableStarters) { starter in
+            Button(starter.title) {
+                addStarter(starter)
+            }
+            .disabled(houseWritable == false)
+        }
+    }
+
+    @ViewBuilder
+    private func menuLabel(_ title: String, selected: Bool) -> some View {
+        if selected {
+            Label(title, systemImage: "checkmark")
+        } else {
+            Text(title)
         }
     }
 
@@ -172,142 +224,199 @@ struct TodosView: View {
                 )
             }
 
-            if listFilter != .tasks, reminders.resolvedHouse != nil {
-                ChoreSection(search: search, overdueOnly: showOverdueOnly)
-            }
-
             if needsIdentity {
                 Section {
-                    HouseholdIdentityPrompt(
-                        message: "Choose who uses this phone so Mine can match your to-dos."
-                    ) { person in
+                    HouseholdIdentityPrompt(message: "Who uses this phone?") { person in
                         Task {
                             await notifications.choosePerson(person, settings: settings, reminders: reminders)
                         }
                     }
                     .padding(.vertical, 4)
                 }
-            } else if incomplete.isEmpty && completed.isEmpty && openChoreCount == 0 && reminders.resolvedHouse != nil && reminders.resolvedTasks != nil {
-                ContentUnavailableView(
-                    search.isEmpty ? emptyTitle : "No matches",
-                    systemImage: "checklist",
-                    description: Text(search.isEmpty ? emptyDetail : "Try a different search.")
-                )
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-            }
-
-            if !incomplete.isEmpty {
+            } else if incomplete.isEmpty && completed.isEmpty {
                 Section {
-                    ForEach(incomplete) { item in
-                        row(item)
+                    HubEmptyState(
+                        systemImage: "checklist",
+                        message: emptyMessage,
+                        actionTitle: emptyActionTitle
+                    ) {
+                        addFocused = true
                     }
-                } header: {
-                    Text(incompleteHeader)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                 }
             }
 
-            if !completed.isEmpty, !showOverdueOnly {
-                Section("Completed") {
-                    ForEach(completed) { item in
-                        row(item)
+            ForEach(sections) { section in
+                Section {
+                    ForEach(section.items) { item in
+                        taskRow(item)
+                    }
+                } header: {
+                    Text(section.title)
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(section.isOverdue ? Color.red : Color.secondary)
+                        .textCase(nil)
+                }
+            }
+
+            if !completed.isEmpty {
+                Section {
+                    Button {
+                        withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+                            showCompleted.toggle()
+                        }
+                    } label: {
+                        HStack {
+                            Text("Completed")
+                                .font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Text("\(completed.count)")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            Image(systemName: showCompleted ? "chevron.up" : "chevron.down")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    if showCompleted {
+                        ForEach(completed) { item in
+                            taskRow(item)
+                        }
                     }
                 }
             }
         }
+        .listStyle(.insetGrouped)
         .hubCanvas()
         .scrollDismissesKeyboard(.interactively)
+        .animation(.spring(response: 0.34, dampingFraction: 0.86), value: incomplete.map(\.id))
+    }
+
+    private var missingBoth: some View {
+        VStack(spacing: 12) {
+            HubEmptyState(
+                systemImage: "checklist",
+                message: "No to-do lists yet.",
+                actionTitle: "Create house list"
+            ) {
+                provision(settings.houseListName) { settings.setHouseList(id: $0, name: $1) }
+            }
+            Button("Create Tasks list") {
+                provision(settings.tasksListName) { settings.setTasksList(id: $0, name: $1) }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(HubColor.canvas)
     }
 
     private func missingBanner(name: String, create: @escaping () -> Void) -> some View {
         Section {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Can’t find “\(name)”.")
+            HStack {
+                Text("Missing “\(name)”")
                     .font(.subheadline)
-                Button("Create this list", action: create)
+                Spacer()
+                Button("Create", action: create)
                     .font(.subheadline.weight(.semibold))
             }
-            .padding(.vertical, 4)
         }
     }
 
-    private func row(_ item: ReminderItem) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Button {
+    private func taskRow(_ item: ReminderItem) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            CheckCircle(
+                isOn: item.isCompleted,
+                accessibilityLabel: item.isCompleted ? "Mark \(item.displayTitle) not done" : "Mark \(item.displayTitle) done"
+            ) {
                 toggle(item)
-            } label: {
-                Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
-                    .font(.title3)
-                    .foregroundStyle(item.isCompleted ? Color.accentColor : Color.secondary)
-                    .contentTransition(.symbolEffect(.replace))
-                    .padding(.top, 2)
             }
-            .buttonStyle(.borderless)
-            .accessibilityLabel(item.isCompleted ? "Mark \(item.displayTitle) not done" : "Mark \(item.displayTitle) done")
 
             Button {
-                editing = item
+                open(item)
             } label: {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 3) {
                     Text(item.displayTitle)
                         .font(.body.weight(.semibold))
                         .strikethrough(item.isCompleted, color: .secondary)
                         .foregroundStyle(item.isCompleted ? Color.secondary : Color.primary)
                         .multilineTextAlignment(.leading)
-                    if let notes = item.notesBody.nilIfBlank {
-                        Text(notes)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
-                    }
-                    HStack(spacing: 8) {
-                        if let assignee = item.assignee {
-                            AssigneeChip(person: assignee)
-                        }
-                        if listFilter == .all {
-                            listBadge(item)
-                        }
-                        if let due = item.dueDescription {
-                            Text(due)
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(dueColor(item))
-                        }
-                    }
+                    meta(item)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .buttonStyle(.plain)
+
+            if let person = item.assignee {
+                PersonMark(person: person)
+            }
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
-            Button { toggle(item) } label: {
+            Button {
+                toggle(item)
+            } label: {
                 Label(item.isCompleted ? "Not Done" : "Done", systemImage: "checkmark")
             }
             .tint(Color.accentColor)
         }
         .swipeActions(edge: .trailing) {
-            Button(role: .destructive) { remove(item) } label: {
+            Button(role: .destructive) {
+                remove(item)
+            } label: {
                 Label("Delete", systemImage: "trash")
             }
+            Button {
+                open(item)
+            } label: {
+                Label("Edit", systemImage: "pencil")
+            }
+            .tint(Color("HubHoney"))
         }
         .contextMenu {
+            Button("Edit", systemImage: "pencil") { open(item) }
             Button("Assign to Ben") { assign(item, to: .ben) }
             Button("Assign to Jordyn") { assign(item, to: .jordyn) }
             if item.assignee != nil {
                 Button("Clear assignment") { assign(item, to: nil) }
             }
+            Button("Delete", systemImage: "trash", role: .destructive) { remove(item) }
         }
     }
 
-    private func listBadge(_ item: ReminderItem) -> some View {
-        let honey = item.bucket == .tasks
-        return Text(item.listName)
-            .font(.caption2.weight(.semibold))
-            .lineLimit(1)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background((honey ? Color("HubHoney") : Color.accentColor).opacity(0.16), in: Capsule())
-            .foregroundStyle(honey ? Color("HubHoney") : Color.accentColor)
+    @ViewBuilder
+    private func meta(_ item: ReminderItem) -> some View {
+        let chore = isChore(item)
+        if chore || item.dueDescription != nil || (listFilter == .all && item.bucket == .tasks) {
+            HStack(spacing: 6) {
+                if chore {
+                    Image(systemName: "repeat")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel("Repeats")
+                    if let summary = item.choreFrequency?.summary {
+                        Text(summary)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                if ChoreTag.alternates(in: item.notes) {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel("Alternates")
+                }
+                if let due = item.dueDescription {
+                    Text(due)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(dueColor(item))
+                }
+                if listFilter == .all && item.bucket == .tasks {
+                    Text("Tasks")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(Color("HubHoney"))
+                }
+            }
+        }
     }
 
     private func dueColor(_ item: ReminderItem) -> Color {
@@ -316,15 +425,22 @@ struct TodosView: View {
         return .secondary
     }
 
-    private var incompleteHeader: String {
-        if showOverdueOnly { return "Overdue" }
+    private var menuSymbol: String {
+        menuActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle"
+    }
+
+    private var menuActive: Bool {
+        assigneeFilter == .unassigned || listFilter != .all
+    }
+
+    private var addPrompt: String {
         switch listFilter {
-        case .all:
-            return "Open"
-        case .house:
-            return reminders.resolvedHouse?.title ?? "Erdahl House"
         case .tasks:
-            return reminders.resolvedTasks?.title ?? "Tasks"
+            return "Add a task"
+        case .house:
+            return "Add a house to-do"
+        case .all:
+            return "Add a to-do"
         }
     }
 
@@ -332,19 +448,45 @@ struct TodosView: View {
         assigneeFilter == .mine && settings.householdPerson == nil
     }
 
-    private var emptyTitle: String {
-        showOverdueOnly ? "Nothing overdue" : "Nothing to do"
+    private var emptyMessage: String {
+        if search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return "Nothing to do."
+        }
+        return "No matches."
     }
 
-    private var emptyDetail: String {
-        showOverdueOnly ? "Overdue to-dos will show up here." : "Add a to-do with the plus button."
+    private var emptyActionTitle: String? {
+        if !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return nil
+        }
+        if canAdd {
+            return "Add a to-do"
+        }
+        return nil
     }
 
     private var bothListsMissing: Bool {
         reminders.resolvedHouse == nil && reminders.resolvedTasks == nil
     }
 
-    private var filtered: [ReminderItem] {
+    private var houseWritable: Bool {
+        reminders.resolvedHouse?.allowsModifications == true
+    }
+
+    private var canAdd: Bool {
+        let house = reminders.resolvedHouse?.allowsModifications == true
+        let tasks = reminders.resolvedTasks?.allowsModifications == true
+        switch listFilter {
+        case .all:
+            return house || tasks
+        case .house:
+            return house
+        case .tasks:
+            return tasks
+        }
+    }
+
+    private var pool: [ReminderItem] {
         let base: [ReminderItem]
         switch listFilter {
         case .all:
@@ -354,41 +496,143 @@ struct TodosView: View {
         case .tasks:
             base = reminders.todos.filter { $0.bucket == .tasks }
         }
-        let withoutChores = base.filter { ChoreTag.choreID(in: $0.notes) == nil }
-        let assigned = withoutChores.filter { assigneeFilter.matches($0, identity: settings.householdPerson) }
-        let overdue = showOverdueOnly ? assigned.filter(\.isOverdue) : assigned
-        let sorted = overdue.sortedForTodos()
-        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return sorted }
-        return sorted.filter {
-            $0.displayTitle.localizedStandardContains(query)
-                || $0.notes.localizedStandardContains(query)
-                || $0.notesBody.localizedStandardContains(query)
-                || $0.listName.localizedStandardContains(query)
-                || $0.assignee?.rawValue.localizedStandardContains(query) == true
-        }
+        let assigned = base.filter { assigneeFilter.matches($0, identity: settings.householdPerson) }
+        return matchingSearch(assigned)
     }
 
     private var incomplete: [ReminderItem] {
-        filtered.filter { !$0.isCompleted }
+        pool.filter { !$0.isCompleted }
     }
 
     private var completed: [ReminderItem] {
-        filtered.filter(\.isCompleted)
+        pool.filter { item in
+            item.isCompleted && !isChore(item)
+        }
     }
 
-    private var openChoreCount: Int {
-        guard listFilter != .tasks else { return 0 }
-        return reminders.houseItems.filter { item in
-            !item.isCompleted && ChoreTag.choreID(in: item.notes) != nil && item.choreFrequency != nil
-        }.count
+    private var sections: [TodoSection] {
+        TodoWhen.allCases.compactMap { when in
+            let rows = ordered(incomplete.filter { bucket($0) == when })
+            guard !rows.isEmpty else { return nil }
+            return TodoSection(when: when, items: rows)
+        }
+    }
+
+    private func bucket(_ item: ReminderItem) -> TodoWhen {
+        guard let due = item.dueDate else { return .undated }
+        if item.isOverdue { return .overdue }
+        if Calendar.current.isDateInToday(due) { return .today }
+        return .upcoming
+    }
+
+    private func ordered(_ items: [ReminderItem]) -> [ReminderItem] {
+        items.sorted { lhs, rhs in
+            if let left = lhs.dueDate, let right = rhs.dueDate, left != right {
+                return left < right
+            }
+            if lhs.dueDate != nil && rhs.dueDate == nil {
+                return true
+            }
+            if lhs.dueDate == nil && rhs.dueDate != nil {
+                return false
+            }
+            let titleOrder = lhs.displayTitle.localizedCaseInsensitiveCompare(rhs.displayTitle)
+            if titleOrder != .orderedSame {
+                return titleOrder == .orderedAscending
+            }
+            return lhs.createdAt < rhs.createdAt
+        }
+    }
+
+    private func matchingSearch(_ items: [ReminderItem]) -> [ReminderItem] {
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return items }
+        return items.filter { item in
+            if item.displayTitle.localizedStandardContains(query) { return true }
+            if item.notesBody.localizedStandardContains(query) { return true }
+            if item.listName.localizedStandardContains(query) { return true }
+            if item.assignee?.rawValue.localizedStandardContains(query) == true { return true }
+            if item.dueDescription?.localizedStandardContains(query) == true { return true }
+            return false
+        }
+    }
+
+    private var availableStarters: [ChoreStarter] {
+        guard listFilter != .tasks else { return [] }
+        guard search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
+        let openTitles = reminders.houseItems.filter { item in
+            !item.isCompleted && isChore(item)
+        }.map { folded($0.displayTitle) }
+        return ChoreStarter.examples.filter { starter in
+            openTitles.contains(folded(starter.title)) == false
+        }
     }
 
     private var defaultBucket: ReminderBucket {
         switch listFilter {
-        case .tasks: .tasks
-        case .house: .house
-        case .all: reminders.resolvedHouse != nil ? .house : .tasks
+        case .tasks:
+            return .tasks
+        case .house:
+            return .house
+        case .all:
+            if reminders.resolvedHouse?.allowsModifications == true {
+                return .house
+            }
+            return .tasks
+        }
+    }
+
+    private var quickAssignee: HouseholdPerson? {
+        switch assigneeFilter {
+        case .ben:
+            return .ben
+        case .jordyn:
+            return .jordyn
+        case .mine:
+            return settings.householdPerson
+        case .all, .unassigned:
+            return nil
+        }
+    }
+
+    private func isChore(_ item: ReminderItem) -> Bool {
+        ChoreTag.choreID(in: item.notes) != nil
+    }
+
+    private func open(_ item: ReminderItem) {
+        if isChore(item) {
+            choreEditor = ChoreDraft(item: item)
+        } else {
+            editing = item
+        }
+    }
+
+    private func addQuick() {
+        let title = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { return }
+        var draft = TodoDraft.create(bucket: defaultBucket)
+        draft.title = title
+        draft.assignee = quickAssignee
+        let typed = newTitle
+        newTitle = ""
+        Haptics.tap()
+        Task {
+            do {
+                try await reminders.saveTodo(draft)
+            } catch {
+                newTitle = typed
+                reminders.report(error)
+            }
+        }
+    }
+
+    private func addStarter(_ starter: ChoreStarter) {
+        Task {
+            do {
+                try await reminders.saveChore(starter.draft())
+            } catch {
+                reminders.report(error)
+            }
         }
     }
 
@@ -402,8 +646,15 @@ struct TodosView: View {
     private func toggle(_ item: ReminderItem) {
         Haptics.tap()
         Task {
-            do { try await reminders.setCompleted(!item.isCompleted, id: item.id) }
-            catch { reminders.report(error) }
+            do {
+                if isChore(item) {
+                    try await reminders.setCompleted(true, id: item.id)
+                } else {
+                    try await reminders.setCompleted(!item.isCompleted, id: item.id)
+                }
+            } catch {
+                reminders.report(error)
+            }
         }
     }
 
@@ -424,6 +675,28 @@ struct TodosView: View {
             reminders.report(error)
         }
     }
+
+    private func folded(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+    }
+}
+
+private enum TodoWhen: String, CaseIterable, Identifiable {
+    case overdue = "Overdue"
+    case today = "Today"
+    case upcoming = "Upcoming"
+    case undated = "No date"
+
+    var id: String { rawValue }
+}
+
+private struct TodoSection: Identifiable {
+    var when: TodoWhen
+    var items: [ReminderItem]
+
+    var id: String { when.rawValue }
+    var title: String { when.rawValue }
+    var isOverdue: Bool { when == .overdue }
 }
 
 struct TodoEditorSheet: View {
@@ -453,7 +726,7 @@ struct TodoEditorSheet: View {
                         Text("Jordyn").tag(HouseholdPerson?.some(.jordyn))
                     }
                 } footer: {
-                    Text("Assignment is saved as a line in the notes, such as “Assigned: Ben”, so it syncs with the shared list. The title stays as you wrote it.")
+                    Text("Saved as Assigned: in the notes.")
                 }
 
                 Section {
@@ -463,7 +736,7 @@ struct TodoEditorSheet: View {
                     }
                 } footer: {
                     if !listReady {
-                        Text("That list isn’t available to edit. Pick it in Settings, or choose the other list.")
+                        Text("That list can’t be edited.")
                     }
                 }
 
@@ -477,8 +750,6 @@ struct TodoEditorSheet: View {
                             displayedComponents: draft.dueHasTime ? [.date, .hourAndMinute] : [.date]
                         )
                     }
-                } footer: {
-                    Text("A date without a time is due that day, and becomes overdue the next day. A time is overdue once it passes.")
                 }
 
                 if draft.id != nil {
@@ -504,7 +775,7 @@ struct TodoEditorSheet: View {
                 Button("Delete", role: .destructive) { delete() }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("This removes it from the shared Reminders list.")
+                Text("Removes it from the shared list.")
             }
             .alert("Couldn’t save", isPresented: errorPresented) {
                 Button("OK", role: .cancel) {}
@@ -517,11 +788,11 @@ struct TodoEditorSheet: View {
     private var listReady: Bool {
         switch draft.bucket {
         case .house:
-            reminders.resolvedHouse?.allowsModifications == true
+            return reminders.resolvedHouse?.allowsModifications == true
         case .tasks:
-            reminders.resolvedTasks?.allowsModifications == true
+            return reminders.resolvedTasks?.allowsModifications == true
         case .groceries, .milestones:
-            false
+            return false
         }
     }
 
@@ -554,4 +825,9 @@ struct TodoEditorSheet: View {
             }
         }
     }
+}
+
+#Preview("To-Dos") {
+    TodosView()
+        .hubPreview()
 }

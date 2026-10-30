@@ -43,7 +43,7 @@ struct HuckleberryAccountSection: View {
         } header: {
             Text("Jack · Huckleberry")
         } footer: {
-            Text("Diapers and feeds are read from Huckleberry. This app never writes back, so logging stays in the Huckleberry app. The email, password, and sign-in tokens are stored in this iPhone’s Keychain.")
+            Text("Read-only. Logging stays in Huckleberry.")
         }
         .onAppear {
             if email.isEmpty, let saved = jack.accountEmail {

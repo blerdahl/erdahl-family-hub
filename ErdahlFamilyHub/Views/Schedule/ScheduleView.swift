@@ -59,7 +59,7 @@ struct ScheduleView: View {
     private var content: some View {
         switch schedule.access {
         case .notDetermined:
-            LoadingState(title: "Waiting for Calendar access")
+            LoadingState(title: "Waiting for Calendar")
                 .overlay(alignment: .bottom) {
                     Button("Allow Calendar Access") {
                         Task { await schedule.prepare() }
@@ -69,16 +69,16 @@ struct ScheduleView: View {
                 }
         case .granted:
             if !schedule.hasLoaded {
-                LoadingState(title: "Loading your calendar")
+                LoadingState(title: "Loading the calendar")
             } else if schedule.calendars.isEmpty {
                 refreshablePlaceholder(
                     "No calendars yet",
-                    message: "A shared calendar or an account you add in iOS Settings shows up here. Pull to refresh after it appears."
+                    message: "Add an account, then pull to refresh."
                 )
             } else if schedule.includedCalendars.isEmpty {
                 refreshablePlaceholder(
                     "No calendars selected",
-                    message: "Turn on the calendars you want under Settings. The gear is at the top of this screen."
+                    message: "Turn calendars on in Settings."
                 )
             } else {
                 VStack(spacing: 0) {
@@ -96,7 +96,7 @@ struct ScheduleView: View {
             AccessPrompt(
                 title: "Calendar Access Is Off",
                 systemImage: "calendar",
-                message: "Turn on full Calendar access to see events and add new ones. Events are saved to the calendar you pick.",
+                message: "Turn on Calendar to see and add events.",
                 access: schedule.access,
                 request: { Task { await schedule.prepare() } }
             )
@@ -104,7 +104,7 @@ struct ScheduleView: View {
             AccessPrompt(
                 title: "Calendar Is Restricted",
                 systemImage: "calendar",
-                message: "This iPhone’s restrictions are blocking Calendar.",
+                message: "Calendar is restricted on this device.",
                 access: schedule.access,
                 request: {}
             )
@@ -112,7 +112,7 @@ struct ScheduleView: View {
             AccessPrompt(
                 title: "Full Calendar Access",
                 systemImage: "calendar",
-                message: "Write-only access can’t show your schedule. Allow full access in Settings.",
+                message: "Full access is needed to show the schedule.",
                 access: schedule.access,
                 request: {}
             )
@@ -204,11 +204,13 @@ struct ScheduleView: View {
         let timed = events.filter { !$0.isAllDay }
         return List {
             if events.isEmpty {
-                ContentUnavailableView(
-                    "Nothing scheduled",
+                HubEmptyState(
                     systemImage: "calendar",
-                    description: Text("Add something for \(selectedDay.formatted(.dateTime.weekday(.wide).month(.wide).day())).")
-                )
+                    message: "Nothing scheduled.",
+                    actionTitle: "Add event"
+                ) {
+                    showingAdd = true
+                }
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
             } else {
@@ -311,10 +313,13 @@ struct ScheduleView: View {
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.vertical, 4)
+            .padding(12)
+            .background(HubColor.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
         .accessibilityLabel("\(event.displayTitle), \(event.timeRangeLabel), \(event.calendarLabel)")
     }
 
@@ -441,10 +446,10 @@ struct EventEditorSheet: View {
                     if draft.isRecurring || !draft.alsoOnCalendarTitles.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
                             if draft.isRecurring {
-                                Text("This is part of a repeating event. Saving or deleting changes this occurrence only.")
+                                Text("Changes this occurrence only.")
                             }
                             if !draft.alsoOnCalendarTitles.isEmpty {
-                                Text("The same time is also on \(draft.alsoOnCalendarTitles.formatted(.list(type: .and))). Saving or deleting changes this calendar’s copy.")
+                                Text("Also on \(draft.alsoOnCalendarTitles.formatted(.list(type: .and))).")
                             }
                         }
                     }
@@ -452,7 +457,7 @@ struct EventEditorSheet: View {
 
                 Section {
                     if pickerCalendars.isEmpty {
-                        Text("There’s no calendar you can add events to.")
+                        Text("No calendar to add to.")
                             .foregroundStyle(.secondary)
                     } else {
                         Picker("Calendar", selection: $draft.calendarID) {
@@ -501,7 +506,7 @@ struct EventEditorSheet: View {
                 Button("Delete", role: .destructive) { delete() }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text(draft.isRecurring ? "This removes one occurrence from the calendar." : "This removes the event from the calendar.")
+                Text(draft.isRecurring ? "Removes this occurrence." : "Removes the event.")
             }
             .alert("Couldn’t save", isPresented: errorPresented) {
                 Button("OK", role: .cancel) {}
@@ -577,4 +582,9 @@ struct EventEditorSheet: View {
             }
         }
     }
+}
+
+#Preview("Schedule") {
+    ScheduleView()
+        .hubPreview()
 }

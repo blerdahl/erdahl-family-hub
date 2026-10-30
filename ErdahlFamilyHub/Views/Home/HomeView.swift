@@ -9,22 +9,35 @@ struct HomeView: View {
     @Environment(HubNavigation.self) private var navigation
     @Environment(TaskNotificationScheduler.self) private var notifications
 
+    private let columns = [
+        GridItem(.flexible(), spacing: 12),
+        GridItem(.flexible(), spacing: 12)
+    ]
+
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 14) {
                     Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
-                        .font(.subheadline)
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
 
                     if settings.householdPerson == nil {
                         identityCard
                     }
 
+                    LazyVGrid(columns: columns, spacing: 12) {
+                        overdueCard
+                        groceriesCard
+                        doneCard
+                        jackCard
+                    }
+
+                    if showOpenChart {
+                        openChartCard
+                    }
+
                     scheduleCard
-                    todosCard
-                    groceriesCard
-                    jackCard
                 }
                 .padding(16)
             }
@@ -45,24 +58,153 @@ struct HomeView: View {
     }
 
     private var identityCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Who uses this phone?")
-                .font(.headline)
-            HouseholdIdentityPrompt(
-                message: "Mine, and task reminders, follow this choice. It stays on this iPhone."
-            ) { person in
-                Task {
-                    await notifications.choosePerson(person, settings: settings, reminders: reminders)
-                }
+        HouseholdIdentityPrompt(message: "Who uses this phone?") { person in
+            Task {
+                await notifications.choosePerson(person, settings: settings, reminders: reminders)
             }
         }
         .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(HubColor.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .hubCard()
+    }
+
+    private var overdueCard: some View {
+        GlanceCard(
+            systemImage: "exclamationmark.circle.fill",
+            tint: reminders.overdueCount == 0 ? Color.secondary : Color.red,
+            title: "Overdue",
+            hint: "Opens to-dos"
+        ) {
+            navigation.tab = .todos
+        } content: {
+            if let message = reminderBlocker {
+                statusText(message)
+            } else if !reminders.hasLoaded {
+                ProgressView()
+            } else {
+                HeroStat(
+                    value: "\(reminders.overdueCount)",
+                    label: reminders.overdueCount == 1 ? "task" : "tasks",
+                    tint: reminders.overdueCount == 0 ? Color.secondary : Color.red
+                )
+            }
+        }
+    }
+
+    private var groceriesCard: some View {
+        GlanceCard(
+            systemImage: "cart.fill",
+            tint: Color.accentColor,
+            title: "Groceries",
+            hint: "Opens groceries"
+        ) {
+            navigation.tab = .groceries
+        } content: {
+            if let message = reminderBlocker {
+                statusText(message)
+            } else if !reminders.hasLoaded {
+                ProgressView()
+            } else if reminders.resolvedGroceries == nil {
+                statusText("Pick a list in Settings.")
+            } else {
+                HStack(alignment: .center, spacing: 8) {
+                    HeroStat(value: "\(openGroceries.count)", label: "left", tint: Color.accentColor)
+                    Spacer(minLength: 4)
+                    ProgressRing(progress: groceryProgress, tint: Color.accentColor)
+                        .frame(width: 48, height: 48)
+                }
+            }
+        }
+    }
+
+    private var doneCard: some View {
+        GlanceCard(
+            systemImage: "checkmark.circle.fill",
+            tint: Color.accentColor,
+            title: "Today",
+            hint: "Opens to-dos"
+        ) {
+            navigation.tab = .todos
+        } content: {
+            if let message = reminderBlocker {
+                statusText(message)
+            } else if !reminders.hasLoaded {
+                ProgressView()
+            } else {
+                HStack(alignment: .center, spacing: 8) {
+                    HeroStat(value: "\(doneTodayCount)", label: "done", tint: Color.accentColor)
+                    Spacer(minLength: 4)
+                    ProgressRing(progress: doneProgress, tint: Color.accentColor)
+                        .frame(width: 48, height: 48)
+                }
+            }
+        }
+    }
+
+    private var jackCard: some View {
+        GlanceCard(
+            systemImage: "figure.and.child.holdinghands",
+            tint: HubColor.jordyn,
+            title: "Jack",
+            hint: "Opens Jack"
+        ) {
+            navigation.tab = .jack
+        } content: {
+            jackContent
+        }
+    }
+
+    @ViewBuilder
+    private var jackContent: some View {
+        if let summary = jack.summary {
+            HStack(alignment: .center, spacing: 8) {
+                HeroStat(
+                    value: "\(summary.feedCountToday)",
+                    label: jackFeedLabel,
+                    tint: HubColor.jordyn
+                )
+                Spacer(minLength: 4)
+                ProgressRing(progress: feedProgress(count: summary.feedCountToday), tint: HubColor.jordyn)
+                    .frame(width: 48, height: 48)
+            }
+        } else if jack.isSignedIn && (jack.isLoading || jack.isAuthenticating) {
+            ProgressView()
+        } else if jack.isSignedIn {
+            statusText("Not available.")
+        } else {
+            Text("Sign in")
+                .font(.title2.weight(.bold))
+                .foregroundStyle(HubColor.jordyn)
+        }
+    }
+
+    private var openChartCard: some View {
+        WideCard(systemImage: "checklist", tint: Color.accentColor, title: "Open", hint: "Opens to-dos") {
+            navigation.tab = .todos
+        } content: {
+            Chart(personBars) { bar in
+                BarMark(
+                    x: .value("Person", bar.name),
+                    y: .value("Open", bar.count)
+                )
+                .foregroundStyle(by: .value("Person", bar.name))
+                .cornerRadius(6)
+            }
+            .chartForegroundStyleScale([
+                "Ben": HubColor.ben,
+                "Jordyn": HubColor.jordyn,
+                "Unassigned": Color.secondary
+            ])
+            .chartLegend(.hidden)
+            .chartYScale(domain: 0.0...Double(max(personBars.map(\.count).max() ?? 0, 1)))
+            .chartYAxis(.hidden)
+            .frame(height: 110)
+            .allowsHitTesting(false)
+            .accessibilityLabel(personBars.map { "\($0.name) \($0.count)" }.joined(separator: ", "))
+        }
     }
 
     private var scheduleCard: some View {
-        DashboardCard(title: "Schedule", systemImage: "calendar", hint: "Opens the schedule") {
+        WideCard(systemImage: "calendar", tint: Color.accentColor, title: "Schedule", hint: "Opens the schedule") {
             navigation.tab = .schedule
         } content: {
             scheduleContent
@@ -73,48 +215,43 @@ struct HomeView: View {
     private var scheduleContent: some View {
         switch schedule.access {
         case .notDetermined:
-            cardMessage("Calendar access hasn’t been allowed yet.")
+            statusText("Calendar access is needed.")
         case .denied, .writeOnly:
-            cardMessage("Calendar access is off. Open the schedule to turn it on.")
+            statusText("Calendar access is off.")
         case .restricted:
-            cardMessage("Calendar is restricted on this iPhone.")
+            statusText("Calendar is restricted.")
         case .granted:
             if !schedule.hasLoaded {
                 ProgressView()
-                    .frame(maxWidth: .infinity, alignment: .center)
             } else if schedule.calendars.isEmpty {
-                cardMessage("No calendars on this iPhone yet.")
+                statusText("No calendars yet.")
             } else if schedule.includedCalendars.isEmpty {
-                cardMessage("Turn on Ben’s and Jordyn’s calendars in Settings.")
+                statusText("Turn calendars on in Settings.")
             } else if upcomingRows.isEmpty {
-                cardMessage("Nothing scheduled for the next few days.")
+                statusText("Nothing soon.")
             } else {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 8) {
                     ForEach(upcomingRows) { row in
-                        if let title = row.dayTitle {
-                            Text(title)
-                                .font(.caption.weight(.semibold))
+                        HStack(spacing: 8) {
+                            Text(row.dayTitle)
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(Color.accentColor)
+                                .frame(width: 62, alignment: .leading)
+                            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                .fill(row.event.personMarker ?? row.event.tint)
+                                .frame(width: 4, height: 22)
+                            Text(shortTime(row.event))
+                                .font(.caption.weight(.bold))
                                 .foregroundStyle(.secondary)
-                        }
-                        HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            Text(row.event.timeRangeLabel)
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(row.event.personMarker ?? row.event.tint)
-                                .frame(width: 92, alignment: .leading)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(row.event.displayTitle)
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(.primary)
-                                Text(row.event.calendarLabel)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                            }
+                                .frame(width: 72, alignment: .leading)
+                            Text(row.event.displayTitle)
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
                         }
                     }
                     if hiddenUpcomingCount > 0 {
-                        Text("\(hiddenUpcomingCount) more on the schedule")
-                            .font(.caption)
+                        Text("+\(hiddenUpcomingCount)")
+                            .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -122,176 +259,23 @@ struct HomeView: View {
         }
     }
 
-    private var todosCard: some View {
-        DashboardCard(title: "To-Dos", systemImage: "checklist", hint: "Opens to-dos") {
-            navigation.tab = .todos
-        } content: {
-            todosContent
-        }
-    }
-
-    @ViewBuilder
-    private var todosContent: some View {
-        switch reminders.access {
-        case .notDetermined:
-            cardMessage("Reminders access hasn’t been allowed yet.")
-        case .denied, .writeOnly:
-            cardMessage("Reminders access is off. Open to-dos to turn it on.")
-        case .restricted:
-            cardMessage("Reminders are restricted on this iPhone.")
-        case .granted:
-            if !reminders.hasLoaded {
-                ProgressView()
-                    .frame(maxWidth: .infinity, alignment: .center)
-            } else if openTodos.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    cardMessage("No open to-dos.")
-                    overdueLine
-                }
-            } else {
-                VStack(alignment: .leading, spacing: 8) {
-                    Chart(personBars) { bar in
-                        BarMark(
-                            x: .value("Person", bar.name),
-                            y: .value("Open", bar.count)
-                        )
-                        .foregroundStyle(by: .value("Person", bar.name))
-                        .annotation(position: .top) {
-                            if bar.count > 0 {
-                                Text("\(bar.count)")
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                    .chartForegroundStyleScale([
-                        "Ben": HubColor.ben,
-                        "Jordyn": HubColor.jordyn,
-                        "Unassigned": Color.secondary
-                    ])
-                    .chartLegend(.hidden)
-                    .chartYScale(domain: 0.0...Double(max(personBars.map(\.count).max() ?? 0, 1)))
-                    .frame(height: 140)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-
-                    Text(personBars.map { "\($0.name) \($0.count)" }.joined(separator: " · "))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    overdueLine
-                }
-            }
-        }
-    }
-
-    private var overdueLine: some View {
-        Text(reminders.overdueCount == 0 ? "None overdue" : "\(reminders.overdueCount) overdue")
+    private func statusText(_ text: String) -> some View {
+        Text(text)
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(reminders.overdueCount == 0 ? Color.secondary : Color.red)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
-    private var groceriesCard: some View {
-        DashboardCard(title: "Groceries", systemImage: "cart.fill", hint: "Opens groceries") {
-            navigation.tab = .groceries
-        } content: {
-            groceriesContent
-        }
-    }
-
-    @ViewBuilder
-    private var groceriesContent: some View {
+    private var reminderBlocker: String? {
         switch reminders.access {
         case .notDetermined:
-            cardMessage("Reminders access hasn’t been allowed yet.")
+            return "Access needed."
         case .denied, .writeOnly:
-            cardMessage("Reminders access is off. Open groceries to turn it on.")
+            return "Access is off."
         case .restricted:
-            cardMessage("Reminders are restricted on this iPhone.")
+            return "Reminders are restricted."
         case .granted:
-            if !reminders.hasLoaded {
-                ProgressView()
-                    .frame(maxWidth: .infinity, alignment: .center)
-            } else if reminders.resolvedGroceries == nil {
-                cardMessage("The Groceries list isn’t chosen yet. Pick it in Settings.")
-            } else if openGroceries.isEmpty {
-                cardMessage("The grocery list is clear.")
-            } else {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("\(openGroceries.count) to buy")
-                        .font(.subheadline.weight(.semibold))
-                    ForEach(openGroceries.prefix(3)) { item in
-                        Text(item.displayTitle)
-                            .font(.subheadline)
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
-                    }
-                    if openGroceries.count > 3 {
-                        Text("\(openGroceries.count - 3) more")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-        }
-    }
-
-    private var jackCard: some View {
-        DashboardCard(title: "Jack", systemImage: "figure.and.child.holdinghands", hint: "Opens Jack") {
-            navigation.tab = .jack
-        } content: {
-            jackContent
-        }
-    }
-
-    @ViewBuilder
-    private var jackContent: some View {
-        if let summary = jack.summary {
-            VStack(alignment: .leading, spacing: 8) {
-                if let age = summary.ageText {
-                    Text("\(summary.childName) · \(age)")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                }
-                labeledRow("Last feed", value: feedLine(summary))
-                labeledRow("Last diaper", value: diaperLine(summary))
-                Text(jackTodayLine(summary))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                if let dashboard = jack.dashboard, dashboard.days.contains(where: { $0.feedCount > 0 }) {
-                    Chart(dashboard.days) { day in
-                        BarMark(
-                            x: .value("Day", day.start, unit: .day),
-                            y: .value("Feeds", day.feedCount)
-                        )
-                        .foregroundStyle(Color.accentColor)
-                    }
-                    .chartLegend(.hidden)
-                    .chartXAxis {
-                        AxisMarks(values: .stride(by: .day)) { _ in
-                            AxisValueLabel(format: .dateTime.weekday(.narrow), centered: true)
-                        }
-                    }
-                    .chartYAxis(.hidden)
-                    .frame(height: 72)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                    Text("Feeds over the last 7 days")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                if let message = jack.statusMessage, jack.statusIsError {
-                    Text(message)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-        } else if jack.isSignedIn && (jack.isLoading || jack.isAuthenticating) {
-            ProgressView()
-                .frame(maxWidth: .infinity, alignment: .center)
-        } else if jack.isSignedIn {
-            cardMessage(jack.statusMessage ?? "Jack’s day isn’t available right now.")
-        } else {
-            cardMessage("Sign in on the Jack tab to see diapers and feeds. Logging stays in Huckleberry.")
+            return nil
         }
     }
 
@@ -303,6 +287,35 @@ struct HomeView: View {
         reminders.groceryItems.filter { !$0.isCompleted }
     }
 
+    private var groceryProgress: Double {
+        let total = reminders.groceryItems.count
+        guard total > 0 else { return 0 }
+        let done = reminders.groceryItems.filter(\.isCompleted).count
+        return Double(done) / Double(total)
+    }
+
+    private var dueToday: [ReminderItem] {
+        reminders.todos.filter { item in
+            guard let due = item.dueDate else { return false }
+            return Calendar.current.isDateInToday(due)
+        }
+    }
+
+    private var doneTodayCount: Int {
+        dueToday.filter(\.isCompleted).count
+    }
+
+    private var doneProgress: Double {
+        guard !dueToday.isEmpty else { return 0 }
+        return Double(doneTodayCount) / Double(dueToday.count)
+    }
+
+    private var showOpenChart: Bool {
+        if reminders.access != .granted { return false }
+        if !reminders.hasLoaded { return false }
+        return openTodos.isEmpty == false
+    }
+
     private var personBars: [PersonBar] {
         [
             PersonBar(name: "Ben", count: openTodos.filter { $0.assignee == .ben }.count),
@@ -311,22 +324,35 @@ struct HomeView: View {
         ]
     }
 
+    private var jackFeedLabel: String {
+        if let typical = jack.dashboard?.typicalFeedCount {
+            return "feeds · \(typical) usual"
+        }
+        return "feeds"
+    }
+
+    private func feedProgress(count: Int) -> Double {
+        guard let typical = jack.dashboard?.typicalFeedCount, typical > 0 else {
+            if count > 0 {
+                return 1
+            }
+            return 0
+        }
+        return min(Double(count) / Double(typical), 1)
+    }
+
     private var upcomingRows: [UpcomingRow] {
         var rows: [UpcomingRow] = []
-        var shown = 0
         for group in upcomingGroups {
-            var didMarkDay = false
             for event in group.events {
-                guard shown < 6 else { return rows }
+                if rows.count >= 3 { return rows }
                 rows.append(
                     UpcomingRow(
                         id: "\(group.day.timeIntervalSince1970)-\(event.id)",
-                        dayTitle: didMarkDay ? nil : dayTitle(group.day),
+                        dayTitle: dayTitle(group.day),
                         event: event
                     )
                 )
-                didMarkDay = true
-                shown += 1
             }
         }
         return rows
@@ -360,48 +386,12 @@ struct HomeView: View {
         let calendar = Calendar.current
         if calendar.isDateInToday(day) { return "Today" }
         if calendar.isDateInTomorrow(day) { return "Tomorrow" }
-        return day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+        return day.formatted(.dateTime.weekday(.abbreviated))
     }
 
-    private func feedLine(_ summary: JackSummary) -> String {
-        guard let kind = summary.lastFeedText, let ago = summary.lastFeedAgo else {
-            return "Nothing in the last week"
-        }
-        return "\(kind) · \(ago)"
-    }
-
-    private func diaperLine(_ summary: JackSummary) -> String {
-        guard let kind = summary.lastDiaperText, let ago = summary.lastDiaperAgo else {
-            return "Nothing in the last week"
-        }
-        return "\(kind) · \(ago)"
-    }
-
-    private func jackTodayLine(_ summary: JackSummary) -> String {
-        let feeds = summary.feedCountToday == 1 ? "1 feed" : "\(summary.feedCountToday) feeds"
-        let diapers = summary.diaperCountToday == 1 ? "1 diaper" : "\(summary.diaperCountToday) diapers"
-        if let bottles = summary.bottleTotalText {
-            return "Today · \(feeds) · \(bottles) by bottle · \(diapers)"
-        }
-        return "Today · \(feeds) · \(diapers)"
-    }
-
-    private func labeledRow(_ label: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Text(value)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.primary)
-        }
-    }
-
-    private func cardMessage(_ text: String) -> some View {
-        Text(text)
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
+    private func shortTime(_ event: CalendarEventItem) -> String {
+        if event.isAllDay { return "All day" }
+        return event.start.formatted(date: .omitted, time: .shortened)
     }
 }
 
@@ -413,13 +403,46 @@ private struct PersonBar: Identifiable {
 
 private struct UpcomingRow: Identifiable {
     var id: String
-    var dayTitle: String?
+    var dayTitle: String
     var event: CalendarEventItem
 }
 
-private struct DashboardCard<Content: View>: View {
-    var title: String
+private struct GlanceCard<Content: View>: View {
     var systemImage: String
+    var tint: Color
+    var title: String
+    var hint: String
+    var action: () -> Void
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    SymbolBadge(systemName: systemImage, tint: tint, size: 30)
+                    Text(title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                content()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, minHeight: 132, alignment: .topLeading)
+            .hubCard(radius: 22)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(hint)
+    }
+}
+
+private struct WideCard<Content: View>: View {
+    var systemImage: String
+    var tint: Color
+    var title: String
     var hint: String
     var action: () -> Void
     @ViewBuilder var content: () -> Content
@@ -427,10 +450,10 @@ private struct DashboardCard<Content: View>: View {
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Label(title, systemImage: systemImage)
+                HStack(spacing: 8) {
+                    SymbolBadge(systemName: systemImage, tint: tint, size: 30)
+                    Text(title)
                         .font(.headline)
-                        .foregroundStyle(.primary)
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.semibold))
@@ -440,10 +463,15 @@ private struct DashboardCard<Content: View>: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(HubColor.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .hubCard(radius: 22)
         }
         .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
         .accessibilityHint(hint)
     }
+}
+
+#Preview("Home") {
+    HomeView()
+        .hubPreview()
 }

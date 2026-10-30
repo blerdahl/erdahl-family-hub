@@ -6,6 +6,11 @@ struct JackView: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(CalendarStore.self) private var schedule
 
+    private let columns = [
+        GridItem(.flexible(), spacing: 12),
+        GridItem(.flexible(), spacing: 12)
+    ]
+
     var body: some View {
         NavigationStack {
             content
@@ -51,16 +56,15 @@ struct JackView: View {
         } else if jack.isLoading || jack.isAuthenticating {
             LoadingState(title: "Loading Jack’s day")
         } else {
-            ContentUnavailableView {
-                Label("Couldn’t Load Huckleberry", systemImage: "figure.and.child.holdinghands")
-            } description: {
-                Text(jack.statusMessage ?? HuckleberryError.network.localizedDescription)
-            } actions: {
-                Button("Try Again") {
-                    Task { await jack.refresh() }
-                }
-                .buttonStyle(.borderedProminent)
+            HubEmptyState(
+                systemImage: "figure.and.child.holdinghands",
+                message: jack.statusMessage ?? "Couldn’t load Huckleberry.",
+                actionTitle: "Try Again"
+            ) {
+                Task { await jack.refresh() }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(HubColor.canvas)
         }
     }
 
@@ -78,27 +82,47 @@ struct JackView: View {
             }
 
             Section {
-                summaryBlock(
-                    eyebrow: "Last diaper",
-                    title: diaperTitle(summary),
-                    detail: countLine(summary.diaperCountToday, noun: "diaper", extra: nil)
-                )
-                summaryBlock(
-                    eyebrow: "Last feed",
-                    title: feedTitle(summary),
-                    detail: countLine(summary.feedCountToday, noun: "feed", extra: summary.bottleTotalText.map { "\($0) by bottle" })
-                )
-                if let dashboard = jack.dashboard {
-                    Text(intervalLine(dashboard))
-                        .font(.subheadline)
+                LazyVGrid(columns: columns, spacing: 12) {
+                    statTile(
+                        symbol: "drop.fill",
+                        tint: HubColor.ben,
+                        value: summary.lastDiaperAgo ?? "—",
+                        label: summary.lastDiaperText ?? "No diaper"
+                    )
+                    statTile(
+                        symbol: "fork.knife",
+                        tint: Color.accentColor,
+                        value: summary.lastFeedAgo ?? "—",
+                        label: summary.lastFeedText ?? "No feed"
+                    )
+                    feedTile(summary)
+                    statTile(
+                        symbol: "drop.circle.fill",
+                        tint: HubColor.jordyn,
+                        value: "\(summary.diaperCountToday)",
+                        label: "diapers today"
+                    )
+                }
+                .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+                .listRowBackground(Color.clear)
+
+                if let bottles = summary.bottleTotalText {
+                    statTile(
+                        symbol: "waterbottle.fill",
+                        tint: Color("HubHoney"),
+                        value: bottles,
+                        label: "by bottle"
+                    )
+                    .listRowBackground(Color.clear)
+                }
+                if let gap = jack.dashboard?.averageFeedIntervalText {
+                    Text("Gap · \(gap)")
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
                 }
             } header: {
-                if let age = summary.ageText {
-                    Text("\(summary.childName) · \(age)")
-                } else {
-                    Text(summary.childName)
-                }
+                Text(header(summary))
+                    .textCase(nil)
             }
 
             MilestonesSection()
@@ -106,25 +130,23 @@ struct JackView: View {
             if let dashboard = jack.dashboard {
                 Section {
                     feedChart(dashboard)
-                        .frame(height: 180)
+                        .frame(height: 160)
                 } header: {
                     Text("Feeds")
-                } footer: {
-                    Text("Feeds logged each day for the last 7 days.")
+                        .textCase(nil)
                 }
 
                 if dashboard.showsMilk, let unit = dashboard.milkUnit {
                     Section {
                         milkChart(dashboard, unit: unit)
-                            .frame(height: 180)
+                            .frame(height: 160)
                     } header: {
                         Text("Milk · \(unit.label)")
-                    } footer: {
-                        Text("Bottle amounts only. Nursing doesn’t include a volume, so it isn’t in this chart.")
+                            .textCase(nil)
                     }
                 } else {
                     Section {
-                        Text("No bottle amounts in the last 7 days, so there isn’t a milk chart.")
+                        Text("No bottle amounts this week.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -132,13 +154,10 @@ struct JackView: View {
 
                 Section {
                     diaperChart(dashboard)
-                        .frame(height: 200)
+                        .frame(height: 180)
                 } header: {
                     Text("Diapers")
-                } footer: {
-                    Text(dashboard.includesDry
-                         ? "Each diaper is counted once. Dry is shown because Huckleberry logged it."
-                         : "Each diaper is counted once, as wet, dirty, or both.")
+                        .textCase(nil)
                 }
             }
 
@@ -146,11 +165,10 @@ struct JackView: View {
                 Section("Today") {
                     ForEach(summary.recent) { entry in
                         HStack(spacing: 12) {
-                            Image(systemName: entry.symbolName)
-                                .foregroundStyle(Color.accentColor)
-                                .frame(width: 24)
+                            SymbolBadge(systemName: entry.symbolName, tint: Color.accentColor, size: 32)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(entry.title)
+                                    .font(.body.weight(.semibold))
                                 Text(entry.timeLabel)
                                     .font(.footnote)
                                     .foregroundStyle(.secondary)
@@ -162,21 +180,93 @@ struct JackView: View {
             }
 
             Section {
-                Text("Read-only from Huckleberry. Log the next change in the Huckleberry app.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                HStack {
+                    Text("Read-only")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    InfoButton(
+                        title: "Huckleberry",
+                        message: "Diapers and feeds are read from Huckleberry. Log the next change there."
+                    )
+                }
                 if summary.skippedRecords > 0 {
-                    Text("Some entries were skipped because they didn’t match the expected Huckleberry format.")
+                    Text("Some entries were skipped.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
             }
         }
+        .listStyle(.insetGrouped)
         .refreshable {
             await jack.refresh()
             await reminders.refresh()
         }
         .hubCanvas()
+    }
+
+    private func header(_ summary: JackSummary) -> String {
+        if let age = summary.ageText {
+            return "\(summary.childName) · \(age)"
+        }
+        return summary.childName
+    }
+
+    private func statTile(symbol: String, tint: Color, value: String, label: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SymbolBadge(systemName: symbol, tint: tint, size: 32)
+            Text(value)
+                .font(.title2.weight(.bold))
+                .minimumScaleFactor(0.55)
+                .lineLimit(1)
+            Text(label)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, minHeight: 118, alignment: .topLeading)
+        .hubCard(radius: 18)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func feedTile(_ summary: JackSummary) -> some View {
+        let typical = jack.dashboard?.typicalFeedCount
+        let progress = feedProgress(today: summary.feedCountToday, typical: typical)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                SymbolBadge(systemName: "fork.knife", tint: Color.accentColor, size: 32)
+                Spacer()
+                ProgressRing(progress: progress, tint: Color.accentColor)
+                    .frame(width: 36, height: 36)
+            }
+            Text("\(summary.feedCountToday)")
+                .font(.system(size: 28, weight: .bold, design: .rounded))
+            Text(feedCaption(typical: typical))
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, minHeight: 118, alignment: .topLeading)
+        .hubCard(radius: 18)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func feedCaption(typical: Int?) -> String {
+        if let typical {
+            return "feeds · \(typical) usual"
+        }
+        return "feeds today"
+    }
+
+    private func feedProgress(today: Int, typical: Int?) -> Double {
+        guard let typical, typical > 0 else {
+            if today > 0 {
+                return 1
+            }
+            return 0
+        }
+        return min(Double(today) / Double(typical), 1)
     }
 
     private func feedChart(_ data: JackDashboardData) -> some View {
@@ -186,6 +276,7 @@ struct JackView: View {
                 y: .value("Feeds", day.feedCount)
             )
             .foregroundStyle(Color.accentColor)
+            .cornerRadius(4)
         }
         .chartLegend(.hidden)
         .chartYScale(domain: 0.0...Double(max(data.days.map(\.feedCount).max() ?? 0, 1)))
@@ -205,6 +296,7 @@ struct JackView: View {
                 y: .value(unit.label, day.milk)
             )
             .foregroundStyle(Color("HubHoney"))
+            .cornerRadius(4)
         }
         .chartLegend(.hidden)
         .chartYScale(domain: 0.0...max(data.days.map(\.milk).max() ?? 0, 1.0))
@@ -225,6 +317,7 @@ struct JackView: View {
                 y: .value("Diapers", bar.count)
             )
             .foregroundStyle(by: .value("Type", bar.type))
+            .cornerRadius(4)
         }
         .chartForegroundStyleScale([
             "Wet": Color.accentColor,
@@ -242,49 +335,9 @@ struct JackView: View {
         .chartYAxis { AxisMarks(position: .leading) }
         .accessibilityLabel("Diapers per day by type")
     }
+}
 
-    private func intervalLine(_ data: JackDashboardData) -> String {
-        if let text = data.averageFeedIntervalText {
-            return "Average gap between feeds · \(text)"
-        }
-        return "Log another feed in Huckleberry to see an average gap."
-    }
-
-    private func summaryBlock(eyebrow: String, title: String, detail: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(eyebrow)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            Text(title)
-                .font(.title3.weight(.semibold))
-            Text(detail)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-        }
-        .padding(.vertical, 4)
-        .accessibilityElement(children: .combine)
-    }
-
-    private func diaperTitle(_ summary: JackSummary) -> String {
-        guard let kind = summary.lastDiaperText, let ago = summary.lastDiaperAgo else {
-            return "Nothing in the last week"
-        }
-        return "\(kind) · \(ago)"
-    }
-
-    private func feedTitle(_ summary: JackSummary) -> String {
-        guard let kind = summary.lastFeedText, let ago = summary.lastFeedAgo else {
-            return "Nothing in the last week"
-        }
-        return "\(kind) · \(ago)"
-    }
-
-    private func countLine(_ count: Int, noun: String, extra: String?) -> String {
-        let word = count == 1 ? noun : "\(noun)s"
-        var line = "\(count) \(word) today"
-        if let extra {
-            line += " · \(extra)"
-        }
-        return line
-    }
+#Preview("Jack") {
+    JackView()
+        .hubPreview()
 }

@@ -27,16 +27,21 @@ struct MilestonesSection: View {
                     await schedule.prepare()
                 }
         } header: {
-            Text("Milestones")
-        } footer: {
-            Text(footerText)
+            HStack {
+                Text("Milestones")
+                Spacer()
+                InfoButton(
+                    title: "Milestones",
+                    message: "Saved on the milestones list. Share that list so the other phone can see it. A doctor visit also goes on the calendar, with an alert a day before."
+                )
+            }
         }
     }
 
     @ViewBuilder
     private var milestoneRows: some View {
         if reminders.access != .granted {
-            Text("Milestones are saved in Reminders so both phones can see them. Allow Reminders access to log one.")
+            Text("Allow Reminders to log one.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             Button("Allow Reminders Access") {
@@ -56,8 +61,8 @@ struct MilestonesSection: View {
             } else {
                 weightChart(weightPoints)
                     .frame(height: 180)
-                Text("Pounds. A weight in kilograms or grams is converted. 8 lb 6 oz counts as 8.375 lb.")
-                    .font(.footnote)
+                Text("Pounds")
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
             }
             Button {
@@ -72,22 +77,26 @@ struct MilestonesSection: View {
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(entries) { entry in
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text(entry.kind.title)
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(Color.accentColor)
-                            Spacer()
-                            Text(entry.dateLabel)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        Text(entry.value.isEmpty ? entry.kind.title : entry.value)
-                            .font(.body.weight(.semibold))
-                        if let note = entry.note.nilIfBlank {
-                            Text(note)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                    HStack(alignment: .top, spacing: 10) {
+                        SymbolBadge(systemName: entry.kind.symbolName, tint: Color.accentColor, size: 32)
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text(entry.kind.title)
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(Color.accentColor)
+                                Spacer()
+                                Text(entry.dateLabel)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Text(entry.value.isEmpty ? entry.kind.title : entry.value)
+                                .font(.body.weight(.semibold))
+                            if let note = entry.note.nilIfBlank {
+                                Text(note)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(2)
+                            }
                         }
                     }
                     .padding(.vertical, 2)
@@ -101,14 +110,6 @@ struct MilestonesSection: View {
                 }
             }
         }
-    }
-
-    private var footerText: String {
-        if reminders.resolvedMilestones == nil {
-            return "Weight, length, head size, vaccines, firsts, and doctor visits are completed reminders on a list named \(settings.milestonesListName). Share that list in the Reminders app. A doctor visit is also added to the calendar with an alert 24 hours before."
-        }
-        let name = reminders.resolvedMilestones?.title ?? settings.milestonesListName
-        return "Saved on “\(name)” as completed reminders. Share that list in Reminders so it shows up on the other phone. Doctor visits also go on the calendar, with an alert 24 hours before, on the calendar chosen for new events."
     }
 
     private func weightChart(_ points: [WeightPoint]) -> some View {
@@ -196,9 +197,9 @@ struct MilestoneEditorSheet: View {
                         .lineLimit(2...4)
                 } footer: {
                     if draft.kind == .weight {
-                        Text("Use lb, oz, kg, or g. 8 lb 6 oz and 3.8 kg both work. A number by itself is pounds.")
+                        Text("lb, oz, kg, or g.")
                     } else if draft.kind == .doctor {
-                        Text("This also adds a calendar event with an alert 24 hours before the visit.")
+                        Text("Also adds a calendar alert a day before.")
                     }
                 }
 

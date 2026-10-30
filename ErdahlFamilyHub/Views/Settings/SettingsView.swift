@@ -52,9 +52,14 @@ struct SettingsView: View {
         Section {
             Toggle("Night mode", isOn: nightModeBinding)
         } header: {
-            Text("Appearance")
-        } footer: {
-            Text("Night mode keeps the dim, warm dark colors on, even when the iPhone is set to light. It’s for the middle of the night. Off follows the iPhone’s appearance. This choice stays on this phone.")
+            HStack {
+                Text("Appearance")
+                Spacer()
+                InfoButton(
+                    title: "Night mode",
+                    message: "Night mode keeps the dim warm colors on, even in daylight. Off follows the device appearance. This stays on this phone."
+                )
+            }
         }
     }
 
@@ -115,9 +120,14 @@ struct SettingsView: View {
                 }
             }
         } header: {
-            Text("Reminders")
-        } footer: {
-            Text("Until you pick a list, groceries look for “\(ListDefaults.groceries)”, house to-dos look for “\(ListDefaults.house)”, tasks look for “\(ListDefaults.tasks)”, and Jack’s milestones look for “\(ListDefaults.milestones)”. The house name uses a curly apostrophe (’). A straight apostrophe still matches. Names that differ can be chosen here.")
+            HStack {
+                Text("Reminders")
+                Spacer()
+                InfoButton(
+                    title: "Lists",
+                    message: "Until you pick a list, groceries, house to-dos, tasks, and milestones use their default names. The house name uses a curly apostrophe. A straight apostrophe still matches."
+                )
+            }
         }
     }
 
@@ -131,7 +141,7 @@ struct SettingsView: View {
         } header: {
             Text("This phone")
         } footer: {
-            Text("Mine uses this choice. It is saved on this iPhone only, so Ben’s phone and Jordyn’s phone can each say who they are.")
+            Text("Used for Mine.")
         }
     }
 
@@ -144,9 +154,14 @@ struct SettingsView: View {
             }
             notificationStatus
         } header: {
-            Text("Notifications")
-        } footer: {
-            Text("Due reminders fire on this iPhone. A time fires at that time. A date without a time fires at 9:00 AM that day. If the Reminders app already has an alarm, this app doesn’t add another. Unassigned reminders with a due date notify this phone too. The digest is \(digestClockLabel) Central and lists overdue and due-today tasks assigned to you. iOS background refresh is best-effort, so that list updates when you open the app, when you come back to it, and when iOS runs a refresh.")
+            HStack {
+                Text("Notifications")
+                Spacer()
+                InfoButton(
+                    title: "Notifications",
+                    message: "A due time notifies at that time. A date without a time notifies at 9:00 AM. Items that already have an alarm are left alone. The digest lists your overdue and due-today items. Unassigned items with a due date can notify this phone too."
+                )
+            }
         }
     }
 
@@ -154,12 +169,12 @@ struct SettingsView: View {
     private var notificationStatus: some View {
         switch notificationAuthorization {
         case .denied:
-            Text("Notifications are off for Erdahl Family Hub in iOS Settings.")
+            Text("Notifications are off.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             Button("Open Settings", action: openSystemSettings)
         case .notDetermined:
-            Text("You’ll be asked to allow notifications when you choose who uses this phone, or when you turn a reminder on.")
+            Text("Allow notifications for reminders.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         case .authorized, .provisional, .ephemeral:
@@ -193,9 +208,14 @@ struct SettingsView: View {
                 }
             }
         } header: {
-            Text("Calendar")
-        } footer: {
-            Text("The schedule shows events from the calendars you turn on. Birthdays, and read-only calendars with “holiday” in the name, stay off until you turn them on. A calendar shared with you, or one from an account you add later, turns on by itself. New events use the calendar below unless you pick a different one while editing.")
+            HStack {
+                Text("Calendar")
+                Spacer()
+                InfoButton(
+                    title: "Calendars",
+                    message: "Birthdays and holiday calendars start off. A calendar that shows up later turns on by itself. New events use the calendar below unless you pick another while editing."
+                )
+            }
         }
     }
 
@@ -238,13 +258,13 @@ struct SettingsView: View {
         } header: {
             Text("Family")
         } footer: {
-            Text("Choose a Contacts group or a hand-picked set of people. Doctors and your pediatrician can be pinned even if they aren’t in that set. Contacts stay on this iPhone.")
+            Text("A group, or people you pick.")
         }
     }
 
     private var wifiSection: some View {
         Section {
-            Text("Add networks on the Wi-Fi tab. Each password is stored in the Keychain and can be shown, copied, or shared from there.")
+            Text("Passwords stay on this phone.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         } header: {
@@ -254,20 +274,23 @@ struct SettingsView: View {
 
     private var syncSection: some View {
         Section {
-            Text("Groceries, to-dos, chores, milestones, and events are written into Reminders and Calendar. When those lists and calendars are shared through iCloud, your wife sees the same changes in Reminders, Calendar, and this app on her phone.")
-            Text("Assigning a to-do writes a line such as “Assigned: Ben” into the reminder notes. A grocery aisle override is a line such as “Aisle: Produce”. Both sync with the shared list. The title is left as it is.")
-            Text("Repeating chores live on the house list. Jack’s milestones live on \(ListDefaults.milestones). A doctor visit is also a calendar event with an alert the day before.")
-            Text("Who uses this phone, night mode, the aisle grouping switch, notification times, the family selection, care-team marks, and Wi-Fi passwords stay on this iPhone.")
-            Text("Jack’s diapers and feeds are read from Huckleberry. The Hub does not log a change, and the Huckleberry sign-in stays in this iPhone’s Keychain. Siri’s “when did Jack last eat” uses the last summary this phone loaded.")
+            HStack {
+                Text("How lists stay shared")
+                Spacer()
+                InfoButton(
+                    title: "How lists stay shared",
+                    message: "Groceries, to-dos, chores, and milestones are reminders. Events are calendar items. Assignment is an Assigned: line in the notes. An aisle override is an Aisle: line. Who uses this phone, night mode, and Wi-Fi stay on this phone. Jack’s diapers and feeds are read from Huckleberry."
+                )
+            }
         } header: {
-            Text("How syncing works")
+            Text("Sync")
         }
     }
 
     private var aboutSection: some View {
         Section {
             LabeledContent("Version", value: versionText)
-            Text("Erdahl Family Hub keeps groceries, to-dos, the calendar, family contacts, the home Wi-Fi password, and a read-only look at Jack’s Huckleberry day in one place. Home is a summary of those.")
+            Text("Groceries, to-dos, the calendar, family, Wi-Fi, and Jack.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         } header: {
@@ -440,14 +463,6 @@ struct SettingsView: View {
         )
     }
 
-    private var digestClockLabel: String {
-        var parts = DateComponents()
-        parts.hour = settings.digestHour
-        parts.minute = settings.digestMinute
-        let date = Calendar.current.date(from: parts) ?? Date()
-        return date.formatted(date: .omitted, time: .shortened)
-    }
-
     private func refreshNotificationPreference(requestPermission: Bool) async {
         if requestPermission {
             _ = await notifications.requestAuthorization()
@@ -472,4 +487,11 @@ struct SettingsView: View {
             reminders.report(error)
         }
     }
+}
+
+#Preview("Settings") {
+    NavigationStack {
+        SettingsView()
+    }
+    .hubPreview()
 }
