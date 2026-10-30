@@ -347,7 +347,7 @@ struct RecipeImportSheet: View {
         let plan = GroceryIntake.plan(additions: additions, openGroceryTitles: open, pantryNames: pantry)
         draft = RecipeImportDraft(
             name: name,
-            ingredients: plan.lines.map { line in
+            ingredients: plan.map { line in
                 RecipeIngredientDraft(text: line.title, include: !line.inPantry && !line.alreadyOnList)
             }
         )

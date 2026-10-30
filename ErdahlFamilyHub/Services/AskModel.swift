@@ -3,6 +3,7 @@ import FoundationModels
 
 /// Availability for the on-device model. Older systems, and phones with the
 /// model turned off, stay on the command parser.
+@MainActor
 enum AskAvailability {
     static var modelIsReady: Bool {
         guard #available(iOS 26, *) else { return false }
@@ -18,6 +19,7 @@ enum AskAvailability {
 }
 
 @available(iOS 26, *)
+@MainActor
 enum AskModelSupport {
     static var fallbackReason: String {
         switch SystemLanguageModel.default.availability {
