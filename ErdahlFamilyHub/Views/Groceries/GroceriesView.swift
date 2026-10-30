@@ -53,6 +53,7 @@ private struct GroceryListView: View {
     @State private var renameText = ""
     @State private var confirmClear = false
     @State private var infoMessage: String?
+    @State private var showingStoreMode = false
     @FocusState private var addFocused: Bool
 
     var body: some View {
@@ -74,6 +75,14 @@ private struct GroceryListView: View {
                         }
                         .accessibilityLabel(settings.groceriesGroupedByAisle ? "Show a flat list" : "Group by aisle")
                     }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            showingStoreMode = true
+                        } label: {
+                            Image(systemName: "storefront")
+                        }
+                        .accessibilityLabel("Store Mode")
+                    }
                 }
             }
             .sheet(isPresented: $showingRecipe, onDismiss: {
@@ -85,6 +94,9 @@ private struct GroceryListView: View {
                 RecipeImportSheet { message in
                     recipeMessage = message
                 }
+            }
+            .fullScreenCover(isPresented: $showingStoreMode) {
+                StoreModeView()
             }
             .onAppear {
                 Task { await reminders.prepare() }

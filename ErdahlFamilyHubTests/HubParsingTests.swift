@@ -313,12 +313,14 @@ final class TaskNotificationPlanTests: XCTestCase {
 
     private func plan(
         tasks: [NotifiableTask],
+        useByItems: [NotifiableUseBy] = [],
         identity: HouseholdPerson? = .ben,
         dueAlertsEnabled: Bool = true,
         digestEnabled: Bool = true
     ) -> [PlannedAlert] {
         TaskNotificationPlan.make(
             tasks: tasks,
+            useByItems: useByItems,
             identity: identity,
             dueAlertsEnabled: dueAlertsEnabled,
             digestEnabled: digestEnabled,
