@@ -16,6 +16,8 @@ final class ReminderStore: HubErrorReporting {
     private(set) var taskItems: [ReminderItem] = []
     private(set) var isLoading = false
     private(set) var hasLoaded = false
+    /// Bumps after each reload so notifications can be rebuilt.
+    private(set) var revision = 0
     var errorMessage: String?
 
     private var isRequestingAccess = false
@@ -135,6 +137,56 @@ final class ReminderStore: HubErrorReporting {
         }
     }
 
+    func setAssignee(_ person: HouseholdPerson?, id: String) async throws {
+        try await mutate {
+            guard let reminder = eventStore.calendarItem(withIdentifier: id) as? EKReminder else {
+                throw HubError(message: "That item is no longer in Reminders.")
+            }
+            try ensureWritable(reminder)
+            let notes = AssigneeTag.notes(applying: person, to: reminder.notes ?? "")
+            reminder.notes = notes.nilIfBlank
+            try eventStore.save(reminder, commit: true)
+        }
+    }
+
+    /// Adds grocery reminders, skipping titles that match an open item or an earlier line in this batch.
+    func addGroceries(_ additions: [GroceryAddition]) async throws -> GroceryAddResult {
+        let list = try groceriesCalendar()
+        var seen = Set(groceryItems.filter { !$0.isCompleted }.map { IngredientLineParser.matchKey($0.displayTitle) })
+        var pending: [EKReminder] = []
+        var skipped = 0
+        for addition in additions {
+            let title = addition.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !title.isEmpty else { continue }
+            let key = IngredientLineParser.matchKey(title)
+            if seen.contains(key) {
+                skipped += 1
+                continue
+            }
+            seen.insert(key)
+            let reminder = EKReminder(eventStore: eventStore)
+            reminder.calendar = list
+            reminder.title = title
+            reminder.notes = addition.notes.nilIfBlank
+            pending.append(reminder)
+        }
+        guard !pending.isEmpty else {
+            return GroceryAddResult(added: 0, skipped: skipped)
+        }
+        generation += 1
+        do {
+            for reminder in pending {
+                try eventStore.save(reminder, commit: false)
+            }
+            try eventStore.commit()
+        } catch {
+            await refresh()
+            throw error
+        }
+        await refresh()
+        return GroceryAddResult(added: pending.count, skipped: skipped)
+    }
+
     func clearCompletedGroceries() async throws {
         let completed = groceryItems.filter(\.isCompleted)
         guard !completed.isEmpty else { return }
@@ -175,7 +227,8 @@ final class ReminderStore: HubErrorReporting {
             }
             reminder.calendar = calendar
             reminder.title = title
-            reminder.notes = draft.notes.nilIfBlank
+            let notes = AssigneeTag.notes(applying: draft.assignee, to: draft.notes)
+            reminder.notes = notes.nilIfBlank
             if draft.hasDueDate {
                 reminder.dueDateComponents = Self.components(for: draft.dueDate, hasTime: draft.dueHasTime)
             } else {
@@ -257,6 +310,7 @@ final class ReminderStore: HubErrorReporting {
                 houseItems = []
                 taskItems = []
                 hasLoaded = true
+                revision += 1
             }
             isLoading = false
             return
@@ -297,6 +351,7 @@ final class ReminderStore: HubErrorReporting {
         taskItems = items(from: fetched, calendar: tasksCalendar, bucket: .tasks).sortedForTodos()
         isLoading = false
         hasLoaded = true
+        revision += 1
     }
 
     private func fetchReminders(in calendar: EKCalendar) async -> [EKReminder] {
@@ -322,7 +377,8 @@ final class ReminderStore: HubErrorReporting {
                 createdAt: reminder.creationDate ?? .distantPast,
                 listID: calendar.calendarIdentifier,
                 listName: calendar.title,
-                bucket: bucket
+                bucket: bucket,
+                hasAlarm: reminder.hasAlarms
             )
         }
     }

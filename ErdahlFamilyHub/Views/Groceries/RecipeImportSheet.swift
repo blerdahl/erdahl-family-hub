@@ -1,0 +1,366 @@
+import PhotosUI
+import SwiftUI
+import UIKit
+
+private struct RecipeIngredientDraft: Identifiable, Equatable {
+    var id = UUID()
+    var text: String
+    var include = true
+}
+
+private struct RecipeImportDraft: Equatable {
+    var name: String
+    var ingredients: [RecipeIngredientDraft]
+}
+
+private enum RecipeSource: String, CaseIterable, Identifiable {
+    case link = "Link"
+    case text = "Text"
+    case photo = "Photo"
+
+    var id: String { rawValue }
+}
+
+/// Adds grocery reminders from a recipe page, pasted text, or a photo.
+/// Logging the items still goes through the shared Groceries list.
+struct RecipeImportSheet: View {
+    @Environment(ReminderStore.self) private var reminders
+    @Environment(\.dismiss) private var dismiss
+
+    var onFinished: (GroceryAddResult) -> Void
+
+    @State private var source: RecipeSource = .link
+    @State private var urlText = ""
+    @State private var pasted = ""
+    @State private var photoItem: PhotosPickerItem?
+    @State private var showingCamera = false
+    @State private var isWorking = false
+    @State private var errorText: String?
+    @State private var draft: RecipeImportDraft?
+    @State private var saveError: String?
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let draft {
+                    review(draft)
+                } else {
+                    sourceForm
+                }
+            }
+            .navigationTitle(draft == nil ? "Add from recipe" : "Review ingredients")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(draft == nil ? "Cancel" : "Back") {
+                        if draft == nil {
+                            dismiss()
+                        } else {
+                            self.draft = nil
+                        }
+                    }
+                }
+            }
+        }
+        .interactiveDismissDisabled(isWorking)
+        .fullScreenCover(isPresented: $showingCamera) {
+            CameraPicker(isPresented: $showingCamera) { image in
+                guard let data = image.jpegData(compressionQuality: 0.85) else {
+                    errorText = RecipeImportError.photoUnreadable.localizedDescription
+                    return
+                }
+                Task { await recognize(data) }
+            }
+            .ignoresSafeArea()
+        }
+    }
+
+    private var sourceForm: some View {
+        Form {
+            Picker("Source", selection: $source) {
+                ForEach(RecipeSource.allCases) { item in
+                    Text(item.rawValue).tag(item)
+                }
+            }
+            .pickerStyle(.segmented)
+            .listRowBackground(Color.clear)
+
+            switch source {
+            case .link:
+                Section {
+                    TextField("https://…", text: $urlText)
+                        .textInputAutocapitalization(.never)
+                        .keyboardType(.URL)
+                        .autocorrectionDisabled()
+                        .submitLabel(.go)
+                        .onSubmit { Task { await loadURL() } }
+                    Button(isWorking ? "Looking…" : "Find ingredients") {
+                        Task { await loadURL() }
+                    }
+                    .disabled(isWorking || urlText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                } footer: {
+                    Text("The page needs a schema.org Recipe with an ingredient list. If a site doesn’t publish that, paste the ingredients instead.")
+                }
+            case .text:
+                Section {
+                    TextEditor(text: $pasted)
+                        .frame(minHeight: 180)
+                    Button(isWorking ? "Looking…" : "Find ingredients") {
+                        readPasted()
+                    }
+                    .disabled(isWorking || pasted.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                } footer: {
+                    Text("Paste the recipe, or just the ingredient lines. An Ingredients heading helps. Steps under Instructions are left out.")
+                }
+            case .photo:
+                Section {
+                    if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                        Button("Take Photo", systemImage: "camera") {
+                            showingCamera = true
+                        }
+                        .disabled(isWorking)
+                    }
+                    PhotosPicker(selection: $photoItem, matching: .images) {
+                        Label("Choose Photo", systemImage: "photo")
+                    }
+                    .disabled(isWorking)
+                    .onChange(of: photoItem) { _, item in
+                        guard let item else { return }
+                        Task { await loadPhoto(item) }
+                    }
+                    if isWorking {
+                        HStack(spacing: 10) {
+                            ProgressView()
+                            Text("Reading the photo…")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                } footer: {
+                    Text("The photo is read on this iPhone. It isn’t uploaded. Uncheck anything you already have before adding the rest.")
+                }
+            }
+
+            if let errorText {
+                Section {
+                    Text(errorText)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private func review(_ draft: RecipeImportDraft) -> some View {
+        List {
+            Section {
+                TextField("Recipe name", text: nameBinding)
+            } footer: {
+                Text("The name is saved in each new item’s notes, for example “For: Chicken Tikka”.")
+            }
+
+            Section {
+                ForEach(draft.ingredients) { ingredient in
+                    HStack(alignment: .center, spacing: 12) {
+                        Button {
+                            toggle(ingredient.id)
+                        } label: {
+                            Image(systemName: ingredient.include ? "checkmark.circle.fill" : "circle")
+                                .font(.title3)
+                                .foregroundStyle(ingredient.include ? Color.accentColor : Color.secondary)
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel(ingredient.include ? "Don’t add \(ingredient.text)" : "Add \(ingredient.text)")
+
+                        TextField("Ingredient", text: textBinding(ingredient.id), axis: .vertical)
+                            .lineLimit(1...3)
+                    }
+                }
+            } header: {
+                HStack {
+                    Text("Ingredients")
+                    Spacer()
+                    Button(allIncluded ? "Uncheck all" : "Check all") {
+                        setAll(!allIncluded)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                }
+            } footer: {
+                Text("Uncheck pantry staples you don’t need to buy. Items already on the open list are skipped.")
+            }
+
+            if let saveError {
+                Section {
+                    Text(saveError)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            Button(addTitle) {
+                Task { await addSelected() }
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(readyCount == 0 || isWorking)
+            .padding()
+            .frame(maxWidth: .infinity)
+            .background(.ultraThinMaterial)
+        }
+    }
+
+    private var nameBinding: Binding<String> {
+        Binding(
+            get: { draft?.name ?? "" },
+            set: { draft?.name = $0 }
+        )
+    }
+
+    private func textBinding(_ id: UUID) -> Binding<String> {
+        Binding(
+            get: { draft?.ingredients.first { $0.id == id }?.text ?? "" },
+            set: { newValue in
+                guard let index = draft?.ingredients.firstIndex(where: { $0.id == id }) else { return }
+                draft?.ingredients[index].text = newValue
+            }
+        )
+    }
+
+    private var allIncluded: Bool {
+        guard let draft, !draft.ingredients.isEmpty else { return false }
+        return draft.ingredients.allSatisfy(\.include)
+    }
+
+    private var readyCount: Int {
+        draft?.ingredients.filter {
+            $0.include && !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }.count ?? 0
+    }
+
+    private var addTitle: String {
+        if isWorking { return "Adding…" }
+        if readyCount == 1 { return "Add 1 item" }
+        return "Add \(readyCount) items"
+    }
+
+    private func toggle(_ id: UUID) {
+        guard let index = draft?.ingredients.firstIndex(where: { $0.id == id }) else { return }
+        draft?.ingredients[index].include.toggle()
+    }
+
+    private func setAll(_ included: Bool) {
+        guard var current = draft else { return }
+        for index in current.ingredients.indices {
+            current.ingredients[index].include = included
+        }
+        draft = current
+    }
+
+    private func loadURL() async {
+        errorText = nil
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            guard let url = RecipePageClient.normalizeURL(urlText) else {
+                throw RecipeImportError.invalidLink
+            }
+            let html = try await RecipePageClient.fetchHTML(from: url)
+            guard let recipe = RecipeJSONLD.firstRecipe(in: html) else {
+                throw RecipeImportError.noRecipeOnPage
+            }
+            show(name: recipe.name, ingredients: recipe.ingredients)
+        } catch {
+            errorText = message(for: error)
+        }
+    }
+
+    private func readPasted() {
+        errorText = nil
+        let parsed = IngredientLineParser.parsePasted(pasted)
+        guard !parsed.ingredients.isEmpty else {
+            errorText = RecipeImportError.noIngredients.localizedDescription
+            return
+        }
+        show(name: parsed.name, ingredients: parsed.ingredients)
+    }
+
+    private func loadPhoto(_ item: PhotosPickerItem) async {
+        errorText = nil
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            guard let data = try await item.loadTransferable(type: Data.self) else {
+                throw RecipeImportError.photoUnreadable
+            }
+            let text = try await recognizedText(in: data)
+            let parsed = IngredientLineParser.parsePasted(text)
+            guard !parsed.ingredients.isEmpty else { throw RecipeImportError.noIngredients }
+            show(name: parsed.name, ingredients: parsed.ingredients)
+        } catch {
+            errorText = message(for: error, fallback: .photoUnreadable)
+        }
+    }
+
+    private func recognize(_ data: Data) async {
+        errorText = nil
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            let text = try await recognizedText(in: data)
+            let parsed = IngredientLineParser.parsePasted(text)
+            guard !parsed.ingredients.isEmpty else { throw RecipeImportError.noIngredients }
+            show(name: parsed.name, ingredients: parsed.ingredients)
+        } catch {
+            errorText = message(for: error, fallback: .photoUnreadable)
+        }
+    }
+
+    private func recognizedText(in data: Data) async throws -> String {
+        try await Task.detached(priority: .userInitiated) {
+            try RecipeTextRecognizer.text(in: data)
+        }.value
+    }
+
+    private func show(name: String, ingredients: [String]) {
+        draft = RecipeImportDraft(
+            name: name,
+            ingredients: ingredients.map { RecipeIngredientDraft(text: $0) }
+        )
+    }
+
+    private func addSelected() async {
+        guard let draft else { return }
+        let note = recipeNote(draft.name)
+        let additions = draft.ingredients.compactMap { ingredient -> GroceryAddition? in
+            guard ingredient.include else { return nil }
+            let title = ingredient.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !title.isEmpty else { return nil }
+            return GroceryAddition(title: title, notes: note ?? "")
+        }
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            let result = try await reminders.addGroceries(additions)
+            onFinished(result)
+            dismiss()
+        } catch {
+            saveError = error.localizedDescription
+        }
+    }
+
+    private func recipeNote(_ name: String) -> String? {
+        let collapsed = name
+            .replacingOccurrences(of: "\n", with: " ")
+            .split(whereSeparator: \.isWhitespace)
+            .joined(separator: " ")
+        guard !collapsed.isEmpty else { return nil }
+        return "For: \(collapsed)"
+    }
+
+    private func message(for error: Error, fallback: RecipeImportError = .pageUnreadable) -> String {
+        if let error = error as? RecipeImportError {
+            return error.localizedDescription
+        }
+        return fallback.localizedDescription
+    }
+}

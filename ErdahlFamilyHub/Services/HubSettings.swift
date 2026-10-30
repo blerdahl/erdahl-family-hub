@@ -20,6 +20,11 @@ final class HubSettings {
     private(set) var familyGroupID: String?
     private(set) var familyContactIDs: [String]
     private(set) var careRoles: [String: CareRole]
+    private(set) var householdPerson: HouseholdPerson?
+    private(set) var dueNotificationsEnabled: Bool
+    private(set) var digestNotificationsEnabled: Bool
+    private(set) var digestHour: Int
+    private(set) var digestMinute: Int
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -48,6 +53,23 @@ final class HubSettings {
         } else {
             careRoles = [:]
         }
+        if let raw = defaults.string(forKey: Key.householdPerson), let person = HouseholdPerson(rawValue: raw) {
+            householdPerson = person
+        } else {
+            householdPerson = nil
+        }
+        if defaults.object(forKey: Key.dueNotificationsEnabled) == nil {
+            dueNotificationsEnabled = true
+        } else {
+            dueNotificationsEnabled = defaults.bool(forKey: Key.dueNotificationsEnabled)
+        }
+        if defaults.object(forKey: Key.digestNotificationsEnabled) == nil {
+            digestNotificationsEnabled = true
+        } else {
+            digestNotificationsEnabled = defaults.bool(forKey: Key.digestNotificationsEnabled)
+        }
+        digestHour = defaults.object(forKey: Key.digestHour) as? Int ?? 18
+        digestMinute = defaults.object(forKey: Key.digestMinute) as? Int ?? 0
     }
 
     func setGroceriesList(id: String, name: String) {
@@ -152,6 +174,32 @@ final class HubSettings {
         careRoles[contactID]
     }
 
+    func setHouseholdPerson(_ person: HouseholdPerson?) {
+        householdPerson = person
+        if let person {
+            defaults.set(person.rawValue, forKey: Key.householdPerson)
+        } else {
+            defaults.removeObject(forKey: Key.householdPerson)
+        }
+    }
+
+    func setDueNotificationsEnabled(_ enabled: Bool) {
+        dueNotificationsEnabled = enabled
+        defaults.set(enabled, forKey: Key.dueNotificationsEnabled)
+    }
+
+    func setDigestNotificationsEnabled(_ enabled: Bool) {
+        digestNotificationsEnabled = enabled
+        defaults.set(enabled, forKey: Key.digestNotificationsEnabled)
+    }
+
+    func setDigestTime(hour: Int, minute: Int) {
+        digestHour = min(max(hour, 0), 23)
+        digestMinute = min(max(minute, 0), 59)
+        defaults.set(digestHour, forKey: Key.digestHour)
+        defaults.set(digestMinute, forKey: Key.digestMinute)
+    }
+
     private enum Key {
         static let groceriesListID = "groceriesListID"
         static let groceriesListName = "groceriesListName"
@@ -167,5 +215,10 @@ final class HubSettings {
         static let familyGroupID = "familyGroupID"
         static let familyContactIDs = "familyContactIDs"
         static let careRoles = "careRoles"
+        static let householdPerson = "householdPerson"
+        static let dueNotificationsEnabled = "dueNotificationsEnabled"
+        static let digestNotificationsEnabled = "digestNotificationsEnabled"
+        static let digestHour = "digestHour"
+        static let digestMinute = "digestMinute"
     }
 }

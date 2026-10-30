@@ -11,6 +11,8 @@ final class CalendarStore: HubErrorReporting {
     private(set) var authorization: EKAuthorizationStatus
     private(set) var calendars: [CalendarInfo] = []
     private(set) var events: [CalendarEventItem] = []
+    /// Events overlapping today and the next three days, from the calendars turned on.
+    private(set) var comingUp: [CalendarEventItem] = []
     private(set) var hasLoaded = false
     private(set) var anchor = Date()
     var errorMessage: String?
@@ -89,6 +91,7 @@ final class CalendarStore: HubErrorReporting {
         guard access == .granted else {
             if access != .notDetermined {
                 events = []
+                comingUp = []
                 calendars = []
                 hasLoaded = true
             }
@@ -114,6 +117,14 @@ final class CalendarStore: HubErrorReporting {
 
         let interval = WeekCalendar.interval(containing: date)
         events = events(in: interval, choices: updatedChoices)
+        let horizonStart = Calendar.current.startOfDay(for: Date())
+        let horizonEnd = Calendar.current.date(byAdding: .day, value: 4, to: horizonStart)
+            ?? horizonStart.addingTimeInterval(4 * 24 * 3600)
+        comingUp = events(in: DateInterval(start: horizonStart, end: horizonEnd), choices: updatedChoices)
+            .sorted { lhs, rhs in
+                if lhs.start != rhs.start { return lhs.start < rhs.start }
+                return lhs.displayTitle.localizedCaseInsensitiveCompare(rhs.displayTitle) == .orderedAscending
+            }
         hasLoaded = true
     }
 

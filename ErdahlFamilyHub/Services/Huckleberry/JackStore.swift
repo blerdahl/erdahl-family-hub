@@ -17,6 +17,7 @@ final class JackStore {
     private(set) var isAuthenticating = false
     private(set) var isLoading = false
     private(set) var summary: JackSummary?
+    private(set) var dashboard: JackDashboardData?
     private(set) var statusMessage: String?
     private(set) var statusIsError = false
 
@@ -141,6 +142,7 @@ final class JackStore {
         accountEmail = nil
         isSignedIn = false
         summary = nil
+        dashboard = nil
         lastSnapshot = nil
         childID = nil
     }
@@ -226,6 +228,14 @@ final class JackStore {
             window: window
         )
         childID = snapshot.childID
+        dashboard = JackDashboardData.make(
+            feeds: decoded.feeds,
+            diapers: decoded.diapers,
+            preferredUnits: snapshot.preferredUnits,
+            now: now,
+            calendar: calendar,
+            locale: calendar.locale ?? .current
+        )
         summary = JackSummary.make(
             childName: snapshot.childName,
             birthdate: snapshot.birthdate,
