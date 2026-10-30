@@ -14,6 +14,10 @@ final class HubSettings {
     private(set) var houseListName: String
     private(set) var tasksListID: String?
     private(set) var tasksListName: String
+    private(set) var milestonesListID: String?
+    private(set) var milestonesListName: String
+    private(set) var groceriesGroupedByAisle: Bool
+    private(set) var nightMode: Bool
     private(set) var defaultCalendarID: String?
     private(set) var scheduleCalendarChoices: ScheduleCalendarChoices
     private(set) var familySource: FamilySource
@@ -34,6 +38,14 @@ final class HubSettings {
         houseListName = defaults.string(forKey: Key.houseListName) ?? ListDefaults.house
         tasksListID = defaults.string(forKey: Key.tasksListID)
         tasksListName = defaults.string(forKey: Key.tasksListName) ?? ListDefaults.tasks
+        milestonesListID = defaults.string(forKey: Key.milestonesListID)
+        milestonesListName = defaults.string(forKey: Key.milestonesListName) ?? ListDefaults.milestones
+        if defaults.object(forKey: Key.groceriesGroupedByAisle) == nil {
+            groceriesGroupedByAisle = true
+        } else {
+            groceriesGroupedByAisle = defaults.bool(forKey: Key.groceriesGroupedByAisle)
+        }
+        nightMode = defaults.bool(forKey: Key.nightMode)
         defaultCalendarID = defaults.string(forKey: Key.defaultCalendarID)
         scheduleCalendarChoices = ScheduleCalendarChoices(
             enabledIDs: Set(defaults.stringArray(forKey: Key.scheduleEnabledCalendarIDs) ?? []),
@@ -93,6 +105,23 @@ final class HubSettings {
         defaults.set(name, forKey: Key.tasksListName)
     }
 
+    func setMilestonesList(id: String, name: String) {
+        milestonesListID = id
+        milestonesListName = name
+        defaults.set(id, forKey: Key.milestonesListID)
+        defaults.set(name, forKey: Key.milestonesListName)
+    }
+
+    func setGroceriesGroupedByAisle(_ grouped: Bool) {
+        groceriesGroupedByAisle = grouped
+        defaults.set(grouped, forKey: Key.groceriesGroupedByAisle)
+    }
+
+    func setNightMode(_ enabled: Bool) {
+        nightMode = enabled
+        defaults.set(enabled, forKey: Key.nightMode)
+    }
+
     func resetListMappings() {
         groceriesListID = nil
         groceriesListName = ListDefaults.groceries
@@ -100,12 +129,16 @@ final class HubSettings {
         houseListName = ListDefaults.house
         tasksListID = nil
         tasksListName = ListDefaults.tasks
+        milestonesListID = nil
+        milestonesListName = ListDefaults.milestones
         defaults.removeObject(forKey: Key.groceriesListID)
         defaults.removeObject(forKey: Key.groceriesListName)
         defaults.removeObject(forKey: Key.houseListID)
         defaults.removeObject(forKey: Key.houseListName)
         defaults.removeObject(forKey: Key.tasksListID)
         defaults.removeObject(forKey: Key.tasksListName)
+        defaults.removeObject(forKey: Key.milestonesListID)
+        defaults.removeObject(forKey: Key.milestonesListName)
     }
 
     func setDefaultCalendar(id: String?) {
@@ -207,6 +240,10 @@ final class HubSettings {
         static let houseListName = "houseListName"
         static let tasksListID = "tasksListID"
         static let tasksListName = "tasksListName"
+        static let milestonesListID = "milestonesListID"
+        static let milestonesListName = "milestonesListName"
+        static let groceriesGroupedByAisle = "groceriesGroupedByAisle"
+        static let nightMode = "nightMode"
         static let defaultCalendarID = "defaultCalendarID"
         static let scheduleEnabledCalendarIDs = "scheduleEnabledCalendarIDs"
         static let scheduleKnownCalendarIDs = "scheduleKnownCalendarIDs"

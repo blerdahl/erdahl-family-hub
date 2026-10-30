@@ -1,0 +1,149 @@
+import EventKit
+import Foundation
+
+/// Work behind the Siri shortcuts. Uses the same list names, dedupe key, and
+/// note tags as the screens. A fresh event store is enough: saving posts the
+/// EventKit change the open app already watches.
+@MainActor
+enum ShortcutActions {
+    static func addGrocery(title rawTitle: String) async throws -> String {
+        let title = rawTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else {
+            return "Say the grocery item to add."
+        }
+        let eventStore = EKEventStore()
+        try await prepareReminders(eventStore)
+        let settings = HubSettings()
+        guard let list = calendar(id: settings.groceriesListID, name: settings.groceriesListName, eventStore: eventStore) else {
+            throw HubError(message: "Can’t find a Reminders list named “\(settings.groceriesListName)”.")
+        }
+        guard list.allowsContentModifications else {
+            throw HubError(message: "“\(list.title)” is read-only.")
+        }
+        let existing = await fetchReminders(in: list, eventStore: eventStore)
+        let seen = Set(existing.filter { !$0.isCompleted }.map { IngredientLineParser.matchKey($0.title ?? "") })
+        if seen.contains(IngredientLineParser.matchKey(title)) {
+            return "\(title) is already on the grocery list."
+        }
+        let reminder = EKReminder(eventStore: eventStore)
+        reminder.calendar = list
+        reminder.title = title
+        try eventStore.save(reminder, commit: true)
+        return "Added \(title) to groceries."
+    }
+
+    static func addTask(title rawTitle: String, assignee: HouseholdPerson?) async throws -> String {
+        let title = rawTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else {
+            return "Say the task to add."
+        }
+        let eventStore = EKEventStore()
+        try await prepareReminders(eventStore)
+        let settings = HubSettings()
+        guard let list = calendar(id: settings.houseListID, name: settings.houseListName, eventStore: eventStore) else {
+            throw HubError(message: "Can’t find a Reminders list named “\(settings.houseListName)”.")
+        }
+        guard list.allowsContentModifications else {
+            throw HubError(message: "“\(list.title)” is read-only.")
+        }
+        let reminder = EKReminder(eventStore: eventStore)
+        reminder.calendar = list
+        reminder.title = title
+        let notes = AssigneeTag.notes(applying: assignee, to: "")
+        reminder.notes = notes.nilIfBlank
+        try eventStore.save(reminder, commit: true)
+        if let assignee {
+            return "Added \(title) to Erdahl House for \(assignee.rawValue)."
+        }
+        return "Added \(title) to Erdahl House."
+    }
+
+    static func overdueMessage(onlyMine: Bool) async throws -> String {
+        let eventStore = EKEventStore()
+        try await prepareReminders(eventStore)
+        let settings = HubSettings()
+        if onlyMine, settings.householdPerson == nil {
+            return "Set Who am I in Erdahl Family Hub to hear your overdue tasks."
+        }
+        guard let list = calendar(id: settings.houseListID, name: settings.houseListName, eventStore: eventStore) else {
+            throw HubError(message: "Can’t find a Reminders list named “\(settings.houseListName)”.")
+        }
+        let reminders = await fetchReminders(in: list, eventStore: eventStore)
+        var overdue: [ReminderItem] = []
+        for reminder in reminders {
+            let item = ReminderStore.item(from: reminder, calendar: list, bucket: .house)
+            guard item.isOverdue else { continue }
+            if onlyMine, item.assignee != settings.householdPerson {
+                continue
+            }
+            overdue.append(item)
+        }
+        overdue.sort { lhs, rhs in
+            let left = lhs.dueDate ?? .distantPast
+            let right = rhs.dueDate ?? .distantPast
+            if left != right {
+                return left < right
+            }
+            return lhs.displayTitle.localizedCaseInsensitiveCompare(rhs.displayTitle) == .orderedAscending
+        }
+        return spokenOverdue(overdue, onlyMine: onlyMine, person: settings.householdPerson)
+    }
+
+    static func lastFeedMessage(now: Date = Date()) -> String {
+        JackLastFeedSpeech.message(record: JackLastFeedStore.load(), now: now)
+    }
+
+    private static func spokenOverdue(_ items: [ReminderItem], onlyMine: Bool, person: HouseholdPerson?) -> String {
+        if items.isEmpty {
+            if onlyMine, let person {
+                return "Nothing assigned to \(person.rawValue) is overdue on the Erdahl House list."
+            }
+            return "Nothing on the Erdahl House list is overdue."
+        }
+        let spoken = items.prefix(8).map { item in
+            if !onlyMine, let assignee = item.assignee {
+                return "\(item.displayTitle) (\(assignee.rawValue))"
+            }
+            return item.displayTitle
+        }
+        var sentence = "\(items.count) overdue"
+        if onlyMine, let person {
+            sentence += " for \(person.rawValue)"
+        }
+        sentence += ": \(spoken.joined(separator: ", "))"
+        if items.count > 8 {
+            sentence += ", and \(items.count - 8) more"
+        }
+        sentence += "."
+        return sentence
+    }
+
+    private static func prepareReminders(_ eventStore: EKEventStore) async throws {
+        let status = EKEventStore.authorizationStatus(for: .reminder)
+        if AccessMapping.reminders(status) == .notDetermined {
+            _ = try await eventStore.requestFullAccessToReminders()
+        }
+        let updated = EKEventStore.authorizationStatus(for: .reminder)
+        guard AccessMapping.reminders(updated) == .granted else {
+            throw HubError(message: "Allow full Reminders access in Erdahl Family Hub, then try again.")
+        }
+    }
+
+    private static func calendar(id: String?, name: String, eventStore: EKEventStore) -> EKCalendar? {
+        let calendars = eventStore.calendars(for: .reminder)
+        if let id, let match = calendars.first(where: { $0.calendarIdentifier == id }) {
+            return match
+        }
+        let target = ListDefaults.normalizeListName(name)
+        return calendars.first { ListDefaults.normalizeListName($0.title) == target }
+    }
+
+    private static func fetchReminders(in calendar: EKCalendar, eventStore: EKEventStore) async -> [EKReminder] {
+        let predicate = eventStore.predicateForReminders(in: [calendar])
+        return await withCheckedContinuation { continuation in
+            eventStore.fetchReminders(matching: predicate) { reminders in
+                continuation.resume(returning: reminders ?? [])
+            }
+        }
+    }
+}

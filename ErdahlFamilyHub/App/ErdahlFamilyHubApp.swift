@@ -1,3 +1,4 @@
+import AppIntents
 import EventKit
 import SwiftUI
 
@@ -32,6 +33,7 @@ struct ErdahlFamilyHubApp: App {
     @State private var graph: AppGraph
 
     init() {
+        HubAppearance.install()
         let graph = AppGraph()
         _graph = State(initialValue: graph)
         graph.notifications.start(
@@ -39,6 +41,7 @@ struct ErdahlFamilyHubApp: App {
             settings: graph.settings,
             navigation: graph.navigation
         )
+        ErdahlShortcuts.updateAppShortcutParameters()
     }
 
     var body: some Scene {
@@ -52,17 +55,29 @@ struct RootView: View {
     let graph: AppGraph
 
     var body: some View {
-        RootTabView()
-            .environment(graph.settings)
-            .environment(graph.reminders)
-            .environment(graph.schedule)
-            .environment(graph.family)
-            .environment(graph.wifi)
-            .environment(graph.jack)
-            .environment(graph.navigation)
-            .environment(graph.notifications)
-            .tint(.accentColor)
-            .fontDesign(.rounded)
+        NightModeHost {
+            RootTabView()
+        }
+        .environment(graph.settings)
+        .environment(graph.reminders)
+        .environment(graph.schedule)
+        .environment(graph.family)
+        .environment(graph.wifi)
+        .environment(graph.jack)
+        .environment(graph.navigation)
+        .environment(graph.notifications)
+        .tint(.accentColor)
+        .fontDesign(.rounded)
+    }
+}
+
+private struct NightModeHost<Content: View>: View {
+    @Environment(HubSettings.self) private var settings
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        content()
+            .preferredColorScheme(settings.nightMode ? .dark : nil)
     }
 }
 

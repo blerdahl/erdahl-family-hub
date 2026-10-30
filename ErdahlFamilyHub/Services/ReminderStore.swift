@@ -14,6 +14,7 @@ final class ReminderStore: HubErrorReporting {
     private(set) var groceryItems: [ReminderItem] = []
     private(set) var houseItems: [ReminderItem] = []
     private(set) var taskItems: [ReminderItem] = []
+    private(set) var milestoneItems: [ReminderItem] = []
     private(set) var isLoading = false
     private(set) var hasLoaded = false
     /// Bumps after each reload so notifications can be rebuilt.
@@ -44,6 +45,10 @@ final class ReminderStore: HubErrorReporting {
 
     var resolvedTasks: ReminderListInfo? {
         resolveInfo(id: settings.tasksListID, name: settings.tasksListName)
+    }
+
+    var resolvedMilestones: ReminderListInfo? {
+        resolveInfo(id: settings.milestonesListID, name: settings.milestonesListName)
     }
 
     var todos: [ReminderItem] {
@@ -93,9 +98,18 @@ final class ReminderStore: HubErrorReporting {
                 throw HubError(message: "That item is no longer in Reminders.")
             }
             try ensureWritable(reminder)
-            reminder.isCompleted = completed
-            try eventStore.save(reminder, commit: true)
-            replace(id) { $0.isCompleted = completed }
+            let notes = reminder.notes ?? ""
+            let isChore = ChoreTag.choreID(in: notes) != nil && reminder.recurrenceRules?.isEmpty == false
+            if completed && isChore {
+                try completeChore(reminder)
+            } else {
+                reminder.isCompleted = completed
+                if !completed {
+                    reminder.completionDate = nil
+                }
+                try eventStore.save(reminder, commit: true)
+                replace(id) { $0.isCompleted = completed }
+            }
         }
     }
 
@@ -133,6 +147,18 @@ final class ReminderStore: HubErrorReporting {
             let reminder = EKReminder(eventStore: eventStore)
             reminder.calendar = calendar
             reminder.title = title
+            try eventStore.save(reminder, commit: true)
+        }
+    }
+
+    func setAisle(_ aisle: GroceryAisle?, id: String) async throws {
+        try await mutate {
+            guard let reminder = eventStore.calendarItem(withIdentifier: id) as? EKReminder else {
+                throw HubError(message: "That item is no longer in Reminders.")
+            }
+            try ensureWritable(reminder)
+            let notes = AisleTag.notes(applying: aisle, to: reminder.notes ?? "")
+            reminder.notes = notes.nilIfBlank
             try eventStore.save(reminder, commit: true)
         }
     }
@@ -220,20 +246,98 @@ final class ReminderStore: HubErrorReporting {
 
         try await mutate {
             let reminder: EKReminder
+            let sourceNotes: String
             if let id = draft.id, let existing = eventStore.calendarItem(withIdentifier: id) as? EKReminder {
                 reminder = existing
+                sourceNotes = existing.notes ?? ""
             } else {
                 reminder = EKReminder(eventStore: eventStore)
+                sourceNotes = ""
             }
             reminder.calendar = calendar
             reminder.title = title
-            let notes = AssigneeTag.notes(applying: draft.assignee, to: draft.notes)
+            let notes = ReminderNotes.merging(body: draft.notes, assignee: draft.assignee, source: sourceNotes)
             reminder.notes = notes.nilIfBlank
             if draft.hasDueDate {
                 reminder.dueDateComponents = Self.components(for: draft.dueDate, hasTime: draft.dueHasTime)
             } else {
                 reminder.dueDateComponents = nil
             }
+            try eventStore.save(reminder, commit: true)
+        }
+    }
+
+    func saveChore(_ draft: ChoreDraft) async throws {
+        let title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else {
+            throw HubError(message: "Add a title first.")
+        }
+        guard let calendar = resolveCalendar(id: settings.houseListID, name: settings.houseListName) else {
+            throw HubError(message: "Can’t find a Reminders list named “\(settings.houseListName)”. Choose it in Settings.")
+        }
+        guard calendar.allowsContentModifications else {
+            throw HubError(message: "“\(calendar.title)” is read-only.")
+        }
+        var assignee = draft.assignee
+        if draft.alternates && assignee == nil {
+            assignee = .ben
+        }
+        let frequency = draft.frequency
+        let due = ChoreSchedule.initialDate(start: draft.start, frequency: frequency, hasTime: draft.hasTime)
+
+        try await mutate {
+            let reminder: EKReminder
+            let existingNotes: String
+            if let id = draft.reminderID, let existing = eventStore.calendarItem(withIdentifier: id) as? EKReminder {
+                reminder = existing
+                existingNotes = existing.notes ?? ""
+            } else {
+                reminder = EKReminder(eventStore: eventStore)
+                existingNotes = ""
+            }
+            let choreID = ChoreTag.choreID(in: existingNotes) ?? draft.choreID ?? UUID().uuidString
+            let notes = ChoreTag.choreNotes(
+                id: choreID,
+                alternates: draft.alternates,
+                rotatedFrom: ChoreTag.rotatedFrom(in: existingNotes),
+                assignee: assignee,
+                body: ChoreTag.body(in: AssigneeTag.body(in: existingNotes))
+            )
+            reminder.calendar = calendar
+            reminder.title = title
+            reminder.notes = notes.nilIfBlank
+            reminder.dueDateComponents = Self.components(for: due, hasTime: draft.hasTime)
+            reminder.recurrenceRules = [frequency.makeRule()]
+            try eventStore.save(reminder, commit: true)
+        }
+    }
+
+    func addMilestone(_ draft: MilestoneComposer, eventID: String?) async throws {
+        let value = draft.value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else {
+            throw HubError(message: "Add a value first.")
+        }
+        let list = try milestonesCalendar()
+        let includesTime = draft.kind == .doctor
+        let parsed = ParsedMilestone(
+            kind: draft.kind,
+            date: draft.date,
+            includesTime: includesTime,
+            value: value,
+            note: draft.note,
+            eventID: eventID,
+            weightPounds: nil
+        )
+        let notes = MilestoneNote.notes(for: parsed)
+        let title = MilestoneNote.reminderTitle(kind: draft.kind, value: value)
+        try await mutate {
+            let reminder = EKReminder(eventStore: eventStore)
+            reminder.calendar = list
+            reminder.title = title
+            reminder.notes = notes
+            reminder.dueDateComponents = Self.components(for: draft.date, hasTime: includesTime)
+            reminder.isCompleted = true
+            reminder.completionDate = draft.date
             try eventStore.save(reminder, commit: true)
         }
     }
@@ -268,6 +372,93 @@ final class ReminderStore: HubErrorReporting {
         calendar.cgColor = UIColor(red: 0.106, green: 0.302, blue: 0.243, alpha: 1).cgColor
         try eventStore.saveCalendar(calendar, commit: true)
         return .created(id: calendar.calendarIdentifier, name: calendar.title, source: source.title)
+    }
+
+    private func milestonesCalendar() throws -> EKCalendar {
+        guard let calendar = resolveCalendar(id: settings.milestonesListID, name: settings.milestonesListName) else {
+            throw HubError(message: "Can’t find a Reminders list named “\(settings.milestonesListName)”. Create it on Jack’s page.")
+        }
+        guard calendar.allowsContentModifications else {
+            throw HubError(message: "“\(calendar.title)” is read-only.")
+        }
+        return calendar
+    }
+
+    /// Completes this occurrence and writes the next one, with the recurrence
+    /// rule still attached. Alternating chores hand the next turn to the other person.
+    private func completeChore(_ reminder: EKReminder) throws {
+        let notes = reminder.notes ?? ""
+        guard let choreID = ChoreTag.choreID(in: notes) else {
+            reminder.isCompleted = true
+            try eventStore.save(reminder, commit: true)
+            return
+        }
+        let due = Self.dueInfo(from: reminder)
+        let dueDate = due?.date ?? Date()
+        let hasTime = due?.hasTime ?? false
+        let frequency = ChoreFrequency.from(rules: reminder.recurrenceRules, due: dueDate) ?? .daily
+        let nextDue = ChoreSchedule.nextDate(after: dueDate, frequency: frequency)
+        let nextPerson = ChoreRotation.nextAssignee(
+            current: AssigneeTag.person(in: notes),
+            alternates: ChoreTag.alternates(in: notes)
+        )
+        let body = ChoreTag.body(in: AssigneeTag.body(in: notes))
+        reminder.recurrenceRules = nil
+        reminder.isCompleted = true
+        reminder.completionDate = Date()
+        let next = EKReminder(eventStore: eventStore)
+        next.calendar = reminder.calendar
+        next.title = reminder.title
+        next.notes = ChoreTag.choreNotes(
+            id: choreID,
+            alternates: ChoreTag.alternates(in: notes),
+            rotatedFrom: reminder.calendarItemIdentifier,
+            assignee: nextPerson,
+            body: body
+        ).nilIfBlank
+        next.dueDateComponents = Self.components(for: nextDue, hasTime: hasTime)
+        next.recurrenceRules = [frequency.makeRule()]
+        try eventStore.save(reminder, commit: false)
+        try eventStore.save(next, commit: false)
+        try eventStore.commit()
+    }
+
+    private func reconcileChores(_ reminders: [EKReminder]) {
+        let snapshots: [ChoreSnapshot] = reminders.compactMap { reminder in
+            let notes = reminder.notes ?? ""
+            guard let choreID = ChoreTag.choreID(in: notes) else { return nil }
+            return ChoreSnapshot(
+                id: reminder.calendarItemIdentifier,
+                choreID: choreID,
+                assignee: AssigneeTag.person(in: notes),
+                alternates: ChoreTag.alternates(in: notes),
+                isCompleted: reminder.isCompleted,
+                completedAt: reminder.completionDate,
+                rotatedFrom: ChoreTag.rotatedFrom(in: notes)
+            )
+        }
+        let updates = ChoreRotation.updates(for: snapshots)
+        guard !updates.isEmpty else { return }
+        var changed = false
+        for update in updates {
+            guard let reminder = reminders.first(where: { $0.calendarItemIdentifier == update.id }) else { continue }
+            guard reminder.calendar?.allowsContentModifications != false else { continue }
+            let notes = ChoreTag.applyingRotation(
+                assignee: update.assignee,
+                rotatedFrom: update.rotatedFrom,
+                to: reminder.notes ?? ""
+            )
+            reminder.notes = notes.nilIfBlank
+            do {
+                try eventStore.save(reminder, commit: false)
+                changed = true
+            } catch {
+                continue
+            }
+        }
+        if changed {
+            try? eventStore.commit()
+        }
     }
 
     private func groceriesCalendar() throws -> EKCalendar {
@@ -309,6 +500,7 @@ final class ReminderStore: HubErrorReporting {
                 groceryItems = []
                 houseItems = []
                 taskItems = []
+                milestoneItems = []
                 hasLoaded = true
                 revision += 1
             }
@@ -328,9 +520,10 @@ final class ReminderStore: HubErrorReporting {
         let groceriesCalendar = resolveCalendar(id: settings.groceriesListID, name: settings.groceriesListName, in: ekLists)
         let houseCalendar = resolveCalendar(id: settings.houseListID, name: settings.houseListName, in: ekLists)
         let tasksCalendar = resolveCalendar(id: settings.tasksListID, name: settings.tasksListName, in: ekLists)
+        let milestonesCalendar = resolveCalendar(id: settings.milestonesListID, name: settings.milestonesListName, in: ekLists)
 
         var unique: [EKCalendar] = []
-        for calendar in [groceriesCalendar, houseCalendar, tasksCalendar].compactMap({ $0 }) {
+        for calendar in [groceriesCalendar, houseCalendar, tasksCalendar, milestonesCalendar].compactMap({ $0 }) {
             if !unique.contains(where: { $0.calendarIdentifier == calendar.calendarIdentifier }) {
                 unique.append(calendar)
             }
@@ -345,10 +538,15 @@ final class ReminderStore: HubErrorReporting {
 
         guard token == generation else { return }
 
+        if let houseCalendar {
+            reconcileChores(fetched[houseCalendar.calendarIdentifier] ?? [])
+        }
+
         lists = mapped
         groceryItems = items(from: fetched, calendar: groceriesCalendar, bucket: .groceries).sortedForShopping()
         houseItems = items(from: fetched, calendar: houseCalendar, bucket: .house).sortedForTodos()
         taskItems = items(from: fetched, calendar: tasksCalendar, bucket: .tasks).sortedForTodos()
+        milestoneItems = items(from: fetched, calendar: milestonesCalendar, bucket: .milestones)
         isLoading = false
         hasLoaded = true
         revision += 1
@@ -366,21 +564,26 @@ final class ReminderStore: HubErrorReporting {
     private func items(from fetched: [String: [EKReminder]], calendar: EKCalendar?, bucket: ReminderBucket) -> [ReminderItem] {
         guard let calendar else { return [] }
         return (fetched[calendar.calendarIdentifier] ?? []).map { reminder in
-            let due = Self.dueInfo(from: reminder)
-            return ReminderItem(
-                id: reminder.calendarItemIdentifier,
-                title: reminder.title ?? "",
-                notes: reminder.notes ?? "",
-                isCompleted: reminder.isCompleted,
-                dueDate: due?.date,
-                dueHasTime: due?.hasTime ?? false,
-                createdAt: reminder.creationDate ?? .distantPast,
-                listID: calendar.calendarIdentifier,
-                listName: calendar.title,
-                bucket: bucket,
-                hasAlarm: reminder.hasAlarms
-            )
+            Self.item(from: reminder, calendar: calendar, bucket: bucket)
         }
+    }
+
+    static func item(from reminder: EKReminder, calendar: EKCalendar, bucket: ReminderBucket) -> ReminderItem {
+        let due = dueInfo(from: reminder)
+        return ReminderItem(
+            id: reminder.calendarItemIdentifier,
+            title: reminder.title ?? "",
+            notes: reminder.notes ?? "",
+            isCompleted: reminder.isCompleted,
+            dueDate: due?.date,
+            dueHasTime: due?.hasTime ?? false,
+            createdAt: reminder.creationDate ?? .distantPast,
+            listID: calendar.calendarIdentifier,
+            listName: calendar.title,
+            bucket: bucket,
+            hasAlarm: reminder.hasAlarms,
+            choreFrequency: ChoreFrequency.from(rules: reminder.recurrenceRules, due: due?.date)
+        )
     }
 
     private func resolveInfo(id: String?, name: String) -> ReminderListInfo? {
@@ -434,12 +637,14 @@ final class ReminderStore: HubErrorReporting {
         apply(&groceryItems)
         apply(&houseItems)
         apply(&taskItems)
+        apply(&milestoneItems)
     }
 
     private func removeLocal(_ id: String) {
         groceryItems.removeAll { $0.id == id }
         houseItems.removeAll { $0.id == id }
         taskItems.removeAll { $0.id == id }
+        milestoneItems.removeAll { $0.id == id }
     }
 
     private static func dueInfo(from reminder: EKReminder) -> (date: Date, hasTime: Bool)? {

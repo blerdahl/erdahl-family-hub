@@ -6,6 +6,7 @@ enum ListDefaults {
     static let groceries = "Groceries"
     static let house = "Erdahl House To Do\u{2019}s"
     static let tasks = "Tasks"
+    static let milestones = "Jack Milestones"
 
     /// Compares list names without caring about apostrophe style or capitalization.
     static func normalizeListName(_ name: String) -> String {
@@ -31,6 +32,7 @@ enum ReminderBucket: String, Hashable, Codable {
     case groceries
     case house
     case tasks
+    case milestones
 }
 
 enum TodoFilter: String, CaseIterable, Identifiable {
@@ -103,6 +105,8 @@ struct ReminderItem: Identifiable, Hashable {
     var bucket: ReminderBucket
     /// True when the Reminders app already has an alarm on this item.
     var hasAlarm: Bool
+    /// Set when the reminder has a recurrence rule. Chore templates use it.
+    var choreFrequency: ChoreFrequency?
 
     var displayTitle: String {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -114,9 +118,9 @@ struct ReminderItem: Identifiable, Hashable {
         AssigneeTag.person(in: notes)
     }
 
-    /// Notes with the assignment line removed, for display and editing.
+    /// Notes with assignment, aisle, and chore lines removed, for display and editing.
     var notesBody: String {
-        AssigneeTag.body(in: notes)
+        ReminderNotes.displayBody(in: notes)
     }
 
     var isOverdue: Bool {
@@ -209,7 +213,7 @@ struct TodoDraft: Equatable {
             title: "",
             notes: "",
             assignee: nil,
-            bucket: bucket == .groceries ? .house : bucket,
+            bucket: bucket == .groceries || bucket == .milestones ? .house : bucket,
             hasDueDate: false,
             dueDate: tomorrow,
             dueHasTime: false
@@ -225,7 +229,7 @@ extension TodoDraft {
             title: item.title,
             notes: item.notesBody,
             assignee: item.assignee,
-            bucket: item.bucket == .groceries ? .house : item.bucket,
+            bucket: item.bucket == .groceries || item.bucket == .milestones ? .house : item.bucket,
             hasDueDate: item.dueDate != nil,
             dueDate: item.dueDate ?? Date(),
             dueHasTime: item.dueHasTime

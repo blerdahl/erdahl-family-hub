@@ -157,6 +157,7 @@ struct FamilyView: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
+        .hubCanvas()
     }
 
     @ViewBuilder
@@ -374,6 +375,7 @@ struct ContactDetailView: View {
                 }
             }
         }
+        .hubCanvas()
         .navigationTitle(contact.displayName)
         .navigationBarTitleDisplayMode(.inline)
         .alert("Can’t reach them", isPresented: unavailablePresented) {
@@ -512,6 +514,7 @@ struct ContactDirectoryList: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
+        .hubCanvas()
     }
 
     private var filtered: [FamilyContact] {

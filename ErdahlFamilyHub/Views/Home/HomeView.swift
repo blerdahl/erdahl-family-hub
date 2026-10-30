@@ -28,7 +28,7 @@ struct HomeView: View {
                 }
                 .padding(16)
             }
-            .background(Color(.systemGroupedBackground))
+            .background(HubColor.canvas)
             .navigationTitle("Home")
             .navigationBarTitleDisplayMode(.large)
             .hubSettings()
@@ -58,7 +58,7 @@ struct HomeView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(HubColor.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private var scheduleCard: some View {
@@ -99,7 +99,7 @@ struct HomeView: View {
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
                             Text(row.event.timeRangeLabel)
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(row.event.tint)
+                                .foregroundStyle(row.event.personMarker ?? row.event.tint)
                                 .frame(width: 92, alignment: .leading)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(row.event.displayTitle)
@@ -165,8 +165,8 @@ struct HomeView: View {
                         }
                     }
                     .chartForegroundStyleScale([
-                        "Ben": Color.accentColor,
-                        "Jordyn": Color("HubHoney"),
+                        "Ben": HubColor.ben,
+                        "Jordyn": HubColor.jordyn,
                         "Unassigned": Color.secondary
                     ])
                     .chartLegend(.hidden)
@@ -441,7 +441,7 @@ private struct DashboardCard<Content: View>: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(HubColor.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityHint(hint)

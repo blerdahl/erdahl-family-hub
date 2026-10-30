@@ -3,6 +3,8 @@ import SwiftUI
 
 struct JackView: View {
     @Environment(JackStore.self) private var jack
+    @Environment(ReminderStore.self) private var reminders
+    @Environment(CalendarStore.self) private var schedule
 
     var body: some View {
         NavigationStack {
@@ -13,6 +15,8 @@ struct JackView: View {
         }
         .task {
             await jack.restoreIfNeeded()
+            await reminders.prepare()
+            await schedule.prepare()
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
                 jack.recomputeFromCache()
@@ -32,6 +36,11 @@ struct JackView: View {
     private var signedOut: some View {
         Form {
             HuckleberryAccountSection()
+            MilestonesSection()
+        }
+        .hubCanvas()
+        .refreshable {
+            await reminders.refresh()
         }
     }
 
@@ -91,6 +100,8 @@ struct JackView: View {
                     Text(summary.childName)
                 }
             }
+
+            MilestonesSection()
 
             if let dashboard = jack.dashboard {
                 Section {
@@ -163,7 +174,9 @@ struct JackView: View {
         }
         .refreshable {
             await jack.refresh()
+            await reminders.refresh()
         }
+        .hubCanvas()
     }
 
     private func feedChart(_ data: JackDashboardData) -> some View {

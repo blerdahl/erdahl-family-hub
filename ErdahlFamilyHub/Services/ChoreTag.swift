@@ -1,0 +1,405 @@
+import EventKit
+import Foundation
+
+/// How a chore repeats. The live schedule is an `EKRecurrenceRule` on the
+/// Erdahl House reminder. This value is the part the editor and the tests use.
+enum ChoreFrequency: Equatable, Hashable {
+    case daily
+    case weekly(weekday: Int)
+
+    var summary: String {
+        switch self {
+        case .daily:
+            return "Daily"
+        case .weekly(let weekday):
+            return "Every \(ChoreSchedule.weekdayName(weekday))"
+        }
+    }
+
+    func makeRule() -> EKRecurrenceRule {
+        switch self {
+        case .daily:
+            return EKRecurrenceRule(recurrenceWith: .daily, interval: 1, end: nil)
+        case .weekly(let weekday):
+            return EKRecurrenceRule(
+                recurrenceWith: .weekly,
+                interval: 1,
+                daysOfTheWeek: [EKRecurrenceDayOfWeek(Self.weekday(weekday))],
+                daysOfTheMonth: nil,
+                monthsOfTheYear: nil,
+                weeksOfTheYear: nil,
+                daysOfTheYear: nil,
+                setPositions: nil,
+                end: nil
+            )
+        }
+    }
+
+    private static func weekday(_ weekday: Int) -> EKWeekday {
+        switch weekday {
+        case 1:
+            return .sunday
+        case 2:
+            return .monday
+        case 3:
+            return .tuesday
+        case 4:
+            return .wednesday
+        case 5:
+            return .thursday
+        case 6:
+            return .friday
+        case 7:
+            return .saturday
+        default:
+            return .sunday
+        }
+    }
+
+    static func from(rules: [EKRecurrenceRule]?, due: Date?, calendar: Calendar = .current) -> ChoreFrequency? {
+        guard let rule = rules?.first else { return nil }
+        if rule.frequency == .weekly {
+            let weekday = rule.daysOfTheWeek?.first?.dayOfTheWeek.rawValue
+                ?? due.map { calendar.component(.weekday, from: $0) }
+                ?? calendar.firstWeekday
+            return .weekly(weekday: weekday)
+        }
+        return .daily
+    }
+}
+
+enum ChoreSchedule {
+    static func weekdayName(_ weekday: Int, calendar: Calendar = .current) -> String {
+        let symbols = calendar.weekdaySymbols
+        let index = weekday - 1
+        guard symbols.indices.contains(index) else { return "Weekly" }
+        return symbols[index]
+    }
+
+    /// The first due date for a new or edited template. A weekly chore lands on
+    /// the chosen weekday, including today when today matches.
+    static func initialDate(start: Date, frequency: ChoreFrequency, hasTime: Bool, calendar: Calendar = .current) -> Date {
+        let time = calendar.dateComponents([.hour, .minute], from: start)
+        let dayStart = calendar.startOfDay(for: start)
+        let day: Date
+        switch frequency {
+        case .daily:
+            day = dayStart
+        case .weekly(let weekday):
+            if calendar.component(.weekday, from: dayStart) == weekday {
+                day = dayStart
+            } else {
+                day = nextDate(after: dayStart, frequency: frequency, calendar: calendar)
+            }
+        }
+        guard hasTime else { return day }
+        let hour = time.hour ?? 9
+        let minute = time.minute ?? 0
+        return calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day) ?? day
+    }
+
+    /// The occurrence strictly after `date`, keeping the clock time when the
+    /// reminder has one.
+    static func nextDate(after date: Date, frequency: ChoreFrequency, calendar: Calendar = .current) -> Date {
+        let time = calendar.dateComponents([.hour, .minute], from: date)
+        let start = calendar.startOfDay(for: date)
+        let day: Date
+        switch frequency {
+        case .daily:
+            day = calendar.date(byAdding: .day, value: 1, to: start) ?? date.addingTimeInterval(24 * 60 * 60)
+        case .weekly(let weekday):
+            var cursor = calendar.date(byAdding: .day, value: 1, to: start) ?? date.addingTimeInterval(24 * 60 * 60)
+            var found = cursor
+            for _ in 0..<14 {
+                if calendar.component(.weekday, from: cursor) == weekday {
+                    found = cursor
+                    break
+                }
+                cursor = calendar.date(byAdding: .day, value: 1, to: cursor) ?? cursor.addingTimeInterval(24 * 60 * 60)
+            }
+            day = found
+        }
+        guard let hour = time.hour else { return day }
+        return calendar.date(bySettingHour: hour, minute: time.minute ?? 0, second: 0, of: day) ?? day
+    }
+}
+
+struct ChoreSnapshot: Equatable {
+    var id: String
+    var choreID: String
+    var assignee: HouseholdPerson?
+    var alternates: Bool
+    var isCompleted: Bool
+    var completedAt: Date?
+    var rotatedFrom: String?
+}
+
+struct ChoreAssigneeUpdate: Equatable {
+    var id: String
+    var assignee: HouseholdPerson
+    var rotatedFrom: String
+}
+
+/// Who does the next turn. Alternating swaps Ben and Jordyn. An unassigned
+/// chore stays unassigned, and a chore that does not alternate keeps its person.
+enum ChoreRotation {
+    static func nextAssignee(current: HouseholdPerson?, alternates: Bool) -> HouseholdPerson? {
+        guard alternates, let person = current else { return current }
+        switch person {
+        case .ben:
+            return .jordyn
+        case .jordyn:
+            return .ben
+        }
+    }
+
+    /// One update per chore series. The open reminder rotates when it still
+    /// carries the same person as the latest completion and this completion
+    /// has not already been applied (`rotatedFrom`).
+    static func updates(for snapshots: [ChoreSnapshot]) -> [ChoreAssigneeUpdate] {
+        let ids = Set(snapshots.map(\.choreID))
+        var result: [ChoreAssigneeUpdate] = []
+        for choreID in ids.sorted() {
+            let group = snapshots.filter { $0.choreID == choreID }
+            let open = group.filter { !$0.isCompleted }
+            guard open.count == 1, let current = open.first, current.alternates else { continue }
+            guard let latest = latestCompleted(in: group) else { continue }
+            guard current.rotatedFrom != latest.id else { continue }
+            guard current.assignee == latest.assignee else { continue }
+            guard let next = nextAssignee(current: latest.assignee, alternates: true) else { continue }
+            result.append(ChoreAssigneeUpdate(id: current.id, assignee: next, rotatedFrom: latest.id))
+        }
+        return result
+    }
+
+    private static func latestCompleted(in group: [ChoreSnapshot]) -> ChoreSnapshot? {
+        let completed = group.filter(\.isCompleted)
+        return completed.max { lhs, rhs in
+            let left = lhs.completedAt ?? .distantPast
+            let right = rhs.completedAt ?? .distantPast
+            if left != right {
+                return left < right
+            }
+            return lhs.id < rhs.id
+        }
+    }
+}
+
+struct ChoreDraft: Equatable, Identifiable {
+    var choreID: String?
+    var reminderID: String?
+    var title: String
+    var assignee: HouseholdPerson?
+    var alternates: Bool
+    var weekly: Bool
+    var weekday: Int
+    var start: Date
+    var hasTime: Bool
+
+    var id: String { reminderID ?? choreID ?? "new-chore" }
+
+    var frequency: ChoreFrequency {
+        if weekly {
+            return .weekly(weekday: min(max(weekday, 1), 7))
+        }
+        return .daily
+    }
+
+    static func create(on day: Date = Date()) -> ChoreDraft {
+        ChoreDraft(
+            choreID: nil,
+            reminderID: nil,
+            title: "",
+            assignee: nil,
+            alternates: false,
+            weekly: false,
+            weekday: Calendar.current.component(.weekday, from: day),
+            start: day,
+            hasTime: false
+        )
+    }
+}
+
+extension ChoreDraft {
+    init(item: ReminderItem) {
+        let weekly: Bool
+        let weekday: Int
+        switch item.choreFrequency {
+        case .weekly(let day):
+            weekly = true
+            weekday = day
+        case .daily, nil:
+            weekly = false
+            weekday = Calendar.current.component(.weekday, from: item.dueDate ?? Date())
+        }
+        self.init(
+            choreID: ChoreTag.choreID(in: item.notes),
+            reminderID: item.id,
+            title: item.title,
+            assignee: item.assignee,
+            alternates: ChoreTag.alternates(in: item.notes),
+            weekly: weekly,
+            weekday: weekday,
+            start: item.dueDate ?? Date(),
+            hasTime: item.dueHasTime
+        )
+    }
+}
+
+struct ChoreStarter: Identifiable, Equatable {
+    var id: String
+    var title: String
+    var weekly: Bool
+    var weekday: Int
+    var hasTime: Bool
+    var hour: Int
+    var minute: Int
+
+    static let examples: [ChoreStarter] = [
+        ChoreStarter(id: "bottles", title: "Wash bottles", weekly: false, weekday: 1, hasTime: false, hour: 9, minute: 0),
+        ChoreStarter(id: "laundry", title: "Laundry", weekly: true, weekday: 7, hasTime: false, hour: 9, minute: 0),
+        ChoreStarter(id: "trash", title: "Trash night", weekly: true, weekday: 5, hasTime: true, hour: 19, minute: 0),
+        ChoreStarter(id: "crib", title: "Change crib sheets", weekly: true, weekday: 1, hasTime: false, hour: 9, minute: 0)
+    ]
+
+    func draft(calendar: Calendar = .current) -> ChoreDraft {
+        let day = calendar.startOfDay(for: Date())
+        let start = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day) ?? day
+        return ChoreDraft(
+            choreID: nil,
+            reminderID: nil,
+            title: title,
+            assignee: nil,
+            alternates: false,
+            weekly: weekly,
+            weekday: weekday,
+            start: start,
+            hasTime: hasTime
+        )
+    }
+}
+
+/// Chore metadata lives in the reminder notes so both phones see it.
+/// `Chore-ID` ties the series together. `Rotate: alternate` turns on swapping.
+/// `Rotated-From` remembers which completion already moved the assignee.
+enum ChoreTag {
+    static func choreID(in notes: String) -> String? {
+        firstValue(prefix: "chore-id:", in: notes)
+    }
+
+    static func alternates(in notes: String) -> Bool {
+        guard let value = firstValue(prefix: "rotate:", in: notes) else { return false }
+        return value.lowercased() == "alternate"
+    }
+
+    static func rotatedFrom(in notes: String) -> String? {
+        firstValue(prefix: "rotated-from:", in: notes)
+    }
+
+    static func body(in notes: String) -> String {
+        joined(lines(in: notes).filter { !isChoreLine($0) })
+    }
+
+    static func choreNotes(
+        id: String,
+        alternates: Bool,
+        rotatedFrom: String?,
+        assignee: HouseholdPerson?,
+        body: String
+    ) -> String {
+        let base = compose(id: id, alternates: alternates, rotatedFrom: rotatedFrom, body: body)
+        return AssigneeTag.notes(applying: assignee, to: base)
+    }
+
+    static func applyingStoredLines(from source: String, to notes: String) -> String {
+        let cleaned = body(in: notes)
+        guard let id = choreID(in: source) else { return cleaned }
+        return compose(
+            id: id,
+            alternates: alternates(in: source),
+            rotatedFrom: rotatedFrom(in: source),
+            body: cleaned
+        )
+    }
+
+    /// Swaps the assignee and records which completion caused it, leaving the
+    /// chore id, rotate line, aisle line, and any other notes in place.
+    static func applyingRotation(assignee: HouseholdPerson, rotatedFrom: String, to notes: String) -> String {
+        var kept = lines(in: notes).filter { line in
+            value(after: "rotated-from:", in: line) == nil && value(after: "assigned:", in: line) == nil
+        }
+        kept = trimmed(kept)
+        kept.append("Rotated-From: \(rotatedFrom)")
+        kept.append("Assigned: \(assignee.rawValue)")
+        return kept.joined(separator: "\n")
+    }
+
+    private static func compose(id: String, alternates: Bool, rotatedFrom: String?, body: String) -> String {
+        var kept = trimmed(lines(in: body).filter { !isChoreLine($0) })
+        kept.append("Chore-ID: \(id)")
+        if alternates {
+            kept.append("Rotate: alternate")
+        }
+        if let rotatedFrom, !rotatedFrom.trimmingCharacters(in: .whitespaces).isEmpty {
+            kept.append("Rotated-From: \(rotatedFrom)")
+        }
+        return kept.joined(separator: "\n")
+    }
+
+    private static func isChoreLine(_ line: String) -> Bool {
+        value(after: "chore-id:", in: line) != nil
+            || value(after: "rotate:", in: line) != nil
+            || value(after: "rotated-from:", in: line) != nil
+    }
+
+    private static func firstValue(prefix: String, in notes: String) -> String? {
+        for line in lines(in: notes) {
+            if let value = value(after: prefix, in: line), !value.isEmpty {
+                return value
+            }
+        }
+        return nil
+    }
+
+    private static func value(after prefix: String, in line: String) -> String? {
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        guard trimmed.lowercased().hasPrefix(prefix) else { return nil }
+        return trimmed.dropFirst(prefix.count).trimmingCharacters(in: .whitespaces)
+    }
+
+    private static func lines(in notes: String) -> [String] {
+        notes
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+            .components(separatedBy: "\n")
+    }
+
+    private static func trimmed(_ lines: [String]) -> [String] {
+        var kept = lines
+        while kept.first?.trimmingCharacters(in: .whitespaces).isEmpty == true {
+            kept.removeFirst()
+        }
+        while kept.last?.trimmingCharacters(in: .whitespaces).isEmpty == true {
+            kept.removeLast()
+        }
+        return kept
+    }
+
+    private static func joined(_ lines: [String]) -> String {
+        trimmed(lines).joined(separator: "\n")
+    }
+}
+
+enum ReminderNotes {
+    static func displayBody(in notes: String) -> String {
+        ChoreTag.body(in: AisleTag.body(in: AssigneeTag.body(in: notes)))
+    }
+
+    /// The to-do editor shows the plain note. Aisle, chore, and assignment
+    /// lines from the saved reminder are written back around that text.
+    static func merging(body: String, assignee: HouseholdPerson?, source: String) -> String {
+        let withAisle = AisleTag.notes(applying: AisleTag.aisle(in: source), to: body)
+        let withChore = ChoreTag.applyingStoredLines(from: source, to: withAisle)
+        return AssigneeTag.notes(applying: assignee, to: withChore)
+    }
+}
