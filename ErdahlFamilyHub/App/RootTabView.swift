@@ -12,43 +12,53 @@ struct RootTabView: View {
     @Environment(HubNavigation.self) private var navigation
     @Environment(TaskNotificationScheduler.self) private var notifications
     @Environment(\.scenePhase) private var scenePhase
+    @State private var showingAsk = false
 
     var body: some View {
         @Bindable var hub = navigation
-        TabView(selection: $hub.tab) {
-            HomeView()
-                .tabItem { Label("Home", systemImage: "house.fill") }
-                .tag(HubTab.home)
+        ZStack(alignment: .bottomTrailing) {
+            TabView(selection: $hub.tab) {
+                HomeView()
+                    .tabItem { Label("Home", systemImage: "house.fill") }
+                    .tag(HubTab.home)
 
-            GroceriesView()
-                .tabItem { Label("Groceries", systemImage: "cart.fill") }
-                .badge(reminders.incompleteGroceryCount)
-                .tag(HubTab.groceries)
+                GroceriesView()
+                    .tabItem { Label("Groceries", systemImage: "cart.fill") }
+                    .badge(reminders.incompleteGroceryCount)
+                    .tag(HubTab.groceries)
 
-            TodosView()
-                .tabItem { Label("To-Dos", systemImage: "checklist") }
-                .badge(reminders.overdueCount)
-                .tag(HubTab.todos)
+                TodosView()
+                    .tabItem { Label("To-Dos", systemImage: "checklist") }
+                    .badge(reminders.overdueCount)
+                    .tag(HubTab.todos)
 
-            ScheduleView()
-                .tabItem { Label("Schedule", systemImage: "calendar") }
-                .tag(HubTab.schedule)
+                ScheduleView()
+                    .tabItem { Label("Schedule", systemImage: "calendar") }
+                    .tag(HubTab.schedule)
 
-            JackView()
-                .tabItem { Label("Jack", systemImage: "figure.and.child.holdinghands") }
-                .tag(HubTab.jack)
+                JackView()
+                    .tabItem { Label("Jack", systemImage: "figure.and.child.holdinghands") }
+                    .tag(HubTab.jack)
 
+                FamilyView()
+                    .tabItem { Label("Family", systemImage: "person.2.fill") }
+                    .tag(HubTab.family)
+
+                WiFiView()
+                    .tabItem { Label("Wi-Fi", systemImage: "wifi") }
+                    .tag(HubTab.wifi)
+            }
+
+            AskFloatingButton {
+                showingAsk = true
+            }
+            .padding(.trailing, 20)
+            .padding(.bottom, 68)
+        }
+        .sheet(isPresented: $showingAsk) {
             AskView()
-                .tabItem { Label("Ask", systemImage: "bubble.left.and.bubble.right.fill") }
-                .tag(HubTab.ask)
-
-            FamilyView()
-                .tabItem { Label("Family", systemImage: "person.2.fill") }
-                .tag(HubTab.family)
-
-            WiFiView()
-                .tabItem { Label("Wi-Fi", systemImage: "wifi") }
-                .tag(HubTab.wifi)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
         }
         .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in
             Task {

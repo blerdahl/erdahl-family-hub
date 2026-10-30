@@ -1,10 +1,46 @@
 import Charts
 import SwiftUI
 
+/// Which half of the merged Groceries tab is showing. Persisted so the tab
+/// reopens on whichever side was last used.
+enum GroceriesSection: String {
+    case groceries
+    case pantry
+}
+
 struct GroceriesView: View {
+    @AppStorage("groceriesSectionSelection") private var selection: GroceriesSection = .groceries
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                Picker("Section", selection: $selection) {
+                    Text("Groceries").tag(GroceriesSection.groceries)
+                    Text("Pantry").tag(GroceriesSection.pantry)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                .padding(.bottom, 4)
+
+                Group {
+                    if selection == .groceries {
+                        GroceryListView()
+                    } else {
+                        PantryView()
+                    }
+                }
+            }
+            .navigationTitle(selection == .groceries ? "Groceries" : "Pantry")
+            .navigationBarTitleDisplayMode(.large)
+            .hubSettings()
+        }
+    }
+}
+
+private struct GroceryListView: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(HubSettings.self) private var settings
-    @Environment(HubNavigation.self) private var navigation
     @Environment(TaskNotificationScheduler.self) private var notifications
 
     @State private var newItem = ""
@@ -17,92 +53,62 @@ struct GroceriesView: View {
     @State private var renameText = ""
     @State private var confirmClear = false
     @State private var infoMessage: String?
-    @State private var showingPantry = false
     @FocusState private var addFocused: Bool
 
     var body: some View {
-        NavigationStack {
-            content
-                .navigationTitle("Groceries")
-                .navigationBarTitleDisplayMode(.large)
-                .hubSettings()
-                .infoAlert($infoMessage)
-                .toolbar {
-                    if canEdit {
-                        ToolbarItemGroup(placement: .topBarLeading) {
-                            Button {
-                                showingRecipe = true
-                            } label: {
-                                Image(systemName: "fork.knife")
-                            }
-                            .accessibilityLabel("Add from recipe")
-                            Button {
-                                showingPantry = true
-                            } label: {
-                                Image(systemName: "archivebox.fill")
-                            }
-                            .accessibilityLabel("Pantry")
-                            Button {
-                                settings.setGroceriesGroupedByAisle(!settings.groceriesGroupedByAisle)
-                            } label: {
-                                Image(systemName: settings.groceriesGroupedByAisle ? "square.grid.2x2.fill" : "list.bullet")
-                            }
-                            .accessibilityLabel(settings.groceriesGroupedByAisle ? "Show a flat list" : "Group by aisle")
+        content
+            .infoAlert($infoMessage)
+            .toolbar {
+                if canEdit {
+                    ToolbarItemGroup(placement: .topBarLeading) {
+                        Button {
+                            showingRecipe = true
+                        } label: {
+                            Image(systemName: "fork.knife")
                         }
+                        .accessibilityLabel("Add from recipe")
+                        Button {
+                            settings.setGroceriesGroupedByAisle(!settings.groceriesGroupedByAisle)
+                        } label: {
+                            Image(systemName: settings.groceriesGroupedByAisle ? "square.grid.2x2.fill" : "list.bullet")
+                        }
+                        .accessibilityLabel(settings.groceriesGroupedByAisle ? "Show a flat list" : "Group by aisle")
                     }
-                }
-                .sheet(isPresented: $showingRecipe, onDismiss: {
-                    if let recipeMessage {
-                        infoMessage = recipeMessage
-                        self.recipeMessage = nil
-                    }
-                }) {
-                    RecipeImportSheet { message in
-                        recipeMessage = message
-                    }
-                }
-                .navigationDestination(isPresented: $showingPantry) {
-                    PantryView()
-                }
-                .task {
-                    if navigation.showPantry {
-                        showingPantry = true
-                    }
-                }
-                .onChange(of: navigation.showPantry) { _, show in
-                    if show {
-                        showingPantry = true
-                    }
-                }
-                .onChange(of: showingPantry) { _, show in
-                    if !show {
-                        navigation.showPantry = false
-                    }
-                }
-        }
-        .onAppear {
-            Task { await reminders.prepare() }
-        }
-        .alert("Rename item", isPresented: renamePresented) {
-            TextField("Item", text: $renameText)
-            Button("Save") { saveRename() }
-            Button("Cancel", role: .cancel) {}
-        }
-        .confirmationDialog(
-            "Clear completed items?",
-            isPresented: $confirmClear,
-            titleVisibility: .visible
-        ) {
-            Button("Clear Completed", role: .destructive) {
-                Task {
-                    do { try await reminders.clearCompletedGroceries() }
-                    catch { reminders.report(error) }
                 }
             }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Removes them from the shared list.")
-        }
+            .sheet(isPresented: $showingRecipe, onDismiss: {
+                if let recipeMessage {
+                    infoMessage = recipeMessage
+                    self.recipeMessage = nil
+                }
+            }) {
+                RecipeImportSheet { message in
+                    recipeMessage = message
+                }
+            }
+            .onAppear {
+                Task { await reminders.prepare() }
+            }
+            .alert("Rename item", isPresented: renamePresented) {
+                TextField("Item", text: $renameText)
+                Button("Save") { saveRename() }
+                Button("Cancel", role: .cancel) {}
+            }
+            .confirmationDialog(
+                "Clear completed items?",
+                isPresented: $confirmClear,
+                titleVisibility: .visible
+            ) {
+                Button("Clear Completed", role: .destructive) {
+                    Task {
+                        do { try await reminders.clearCompletedGroceries() }
+                        catch { reminders.report(error) }
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Removes them from the shared list.")
+            }
     }
 
     @ViewBuilder
