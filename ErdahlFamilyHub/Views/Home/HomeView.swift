@@ -29,6 +29,8 @@ struct HomeView: View {
                     LazyVGrid(columns: columns, spacing: 12) {
                         overdueCard
                         groceriesCard
+                        pantryCard
+                        askCard
                         doneCard
                         jackCard
                     }
@@ -137,6 +139,41 @@ struct HomeView: View {
                         .frame(width: 48, height: 48)
                 }
             }
+        }
+    }
+
+    private var pantryCard: some View {
+        GlanceCard(
+            systemImage: "archivebox.fill",
+            tint: Color.accentColor,
+            title: "Pantry",
+            hint: "Opens pantry"
+        ) {
+            navigation.tab = .groceries
+            navigation.showPantry = true
+        } content: {
+            if let message = reminderBlocker {
+                statusText(message)
+            } else if !reminders.hasLoaded {
+                ProgressView()
+            } else {
+                HeroStat(value: "\(reminders.incompletePantryCount)", label: "stocked", tint: Color.accentColor)
+            }
+        }
+    }
+
+    private var askCard: some View {
+        GlanceCard(
+            systemImage: "bubble.left.and.bubble.right.fill",
+            tint: HubColor.ben,
+            title: "Ask",
+            hint: "Opens Ask"
+        ) {
+            navigation.tab = .ask
+        } content: {
+            Text("Chat")
+                .font(.title2.weight(.bold))
+                .foregroundStyle(HubColor.ben)
         }
     }
 

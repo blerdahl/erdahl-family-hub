@@ -21,8 +21,12 @@ enum ShortcutActions {
             throw HubError(message: "“\(list.title)” is read-only.")
         }
         let existing = await fetchReminders(in: list, eventStore: eventStore)
-        let seen = Set(existing.filter { !$0.isCompleted }.map { IngredientLineParser.matchKey($0.title ?? "") })
-        if seen.contains(IngredientLineParser.matchKey(title)) {
+        let seen = Set(existing.filter { !$0.isCompleted }.compactMap { reminder -> String? in
+            let key = PantryName.matchKey(reminder.title ?? "")
+            return key.isEmpty ? nil : key
+        })
+        let key = PantryName.matchKey(title)
+        if !key.isEmpty, seen.contains(key) {
             return "\(title) is already on the grocery list."
         }
         let reminder = EKReminder(eventStore: eventStore)

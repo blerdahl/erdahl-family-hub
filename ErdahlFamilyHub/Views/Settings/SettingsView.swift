@@ -77,6 +77,16 @@ struct SettingsView: View {
                     resolved: reminders.resolvedGroceries
                 )
                 listPicker(
+                    title: "Pantry",
+                    expectedName: settings.pantryListName,
+                    selection: listBinding(
+                        id: settings.pantryListID,
+                        resolved: reminders.resolvedPantry,
+                        assign: { settings.setPantryList(id: $0, name: $1) }
+                    ),
+                    resolved: reminders.resolvedPantry
+                )
+                listPicker(
                     title: "House to-dos",
                     expectedName: settings.houseListName,
                     selection: listBinding(
@@ -125,7 +135,7 @@ struct SettingsView: View {
                 Spacer()
                 InfoButton(
                     title: "Lists",
-                    message: "Until you pick a list, groceries, house to-dos, tasks, and milestones use their default names. The house name uses a curly apostrophe. A straight apostrophe still matches."
+                    message: "Until you pick a list, groceries, pantry, house to-dos, tasks, and milestones use their default names. The house name uses a curly apostrophe. A straight apostrophe still matches."
                 )
             }
         }
@@ -279,7 +289,7 @@ struct SettingsView: View {
                 Spacer()
                 InfoButton(
                     title: "How lists stay shared",
-                    message: "Groceries, to-dos, chores, and milestones are reminders. Events are calendar items. Assignment is an Assigned: line in the notes. An aisle override is an Aisle: line. Who uses this phone, night mode, and Wi-Fi stay on this phone. Jack’s diapers and feeds are read from Huckleberry."
+                    message: "Groceries, pantry, to-dos, chores, and milestones are reminders. Pantry quantity, unit, and category are notes lines. Events are calendar items. Assignment is an Assigned: line in the notes. An aisle override is an Aisle: line. Who uses this phone, night mode, and Wi-Fi stay on this phone. Jack’s diapers and feeds are read from Huckleberry."
                 )
             }
         } header: {
@@ -290,7 +300,7 @@ struct SettingsView: View {
     private var aboutSection: some View {
         Section {
             LabeledContent("Version", value: versionText)
-            Text("Groceries, to-dos, the calendar, family, Wi-Fi, and Jack.")
+            Text("Groceries, pantry, to-dos, the calendar, family, Wi-Fi, Jack, and Ask.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         } header: {
@@ -335,6 +345,8 @@ struct SettingsView: View {
                             settings.setHouseList(id: id, name: name)
                         case "Jack Milestones":
                             settings.setMilestonesList(id: id, name: name)
+                        case "Pantry":
+                            settings.setPantryList(id: id, name: name)
                         default:
                             settings.setTasksList(id: id, name: name)
                         }

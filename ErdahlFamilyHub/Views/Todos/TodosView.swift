@@ -791,7 +791,7 @@ struct TodoEditorSheet: View {
             return reminders.resolvedHouse?.allowsModifications == true
         case .tasks:
             return reminders.resolvedTasks?.allowsModifications == true
-        case .groceries, .milestones:
+        case .groceries, .milestones, .pantry:
             return false
         }
     }

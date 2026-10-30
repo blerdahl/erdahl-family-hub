@@ -38,6 +38,10 @@ struct RootTabView: View {
                 .tabItem { Label("Jack", systemImage: "figure.and.child.holdinghands") }
                 .tag(HubTab.jack)
 
+            AskView()
+                .tabItem { Label("Ask", systemImage: "bubble.left.and.bubble.right.fill") }
+                .tag(HubTab.ask)
+
             FamilyView()
                 .tabItem { Label("Family", systemImage: "person.2.fill") }
                 .tag(HubTab.family)
