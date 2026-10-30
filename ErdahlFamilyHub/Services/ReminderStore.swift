@@ -530,11 +530,56 @@ final class ReminderStore: HubErrorReporting {
                 quantity: PantryTag.quantity(in: notes),
                 unit: PantryTag.unit(in: notes),
                 category: category,
+                low: PantryTag.isLow(in: notes),
                 body: PantryTag.body(in: notes)
             )
             reminder.notes = rewritten.nilIfBlank
             try eventStore.save(reminder, commit: true)
         }
+    }
+
+    func setPantryLow(_ low: Bool, id: String) async throws {
+        try await mutate {
+            guard let reminder = eventStore.calendarItem(withIdentifier: id) as? EKReminder else {
+                throw HubError(message: "That item is no longer in Reminders.")
+            }
+            try ensureWritable(reminder)
+            let notes = reminder.notes ?? ""
+            let rewritten = PantryTag.notes(
+                quantity: PantryTag.quantity(in: notes),
+                unit: PantryTag.unit(in: notes),
+                category: PantryTag.category(in: notes),
+                low: low,
+                body: PantryTag.body(in: notes)
+            )
+            reminder.notes = rewritten.nilIfBlank
+            try eventStore.save(reminder, commit: true)
+        }
+    }
+
+    func setPantryUseBy(_ date: Date?, id: String) async throws {
+        try await mutate {
+            guard let reminder = eventStore.calendarItem(withIdentifier: id) as? EKReminder else {
+                throw HubError(message: "That item is no longer in Reminders.")
+            }
+            try ensureWritable(reminder)
+            if let date {
+                reminder.dueDateComponents = Self.components(for: date, hasTime: false)
+            } else {
+                reminder.dueDateComponents = nil
+            }
+            try eventStore.save(reminder, commit: true)
+        }
+    }
+
+    /// Adds the item to Groceries, reusing the no-duplicates add and aisle
+    /// tagging, and flags the pantry row as running low.
+    func markPantryItemRunningLow(_ item: ReminderItem) async throws -> GroceryAddResult {
+        let category = PantryTag.category(in: item.notes) ?? AisleClassifier.classify(item.displayTitle)
+        let notes = AisleTag.notes(applying: category, to: "")
+        let result = try await addGroceries([GroceryAddition(title: item.displayTitle, notes: notes)])
+        try await setPantryLow(true, id: item.id)
+        return result
     }
 
     private func groceriesCalendar() throws -> EKCalendar {
@@ -902,6 +947,7 @@ final class ReminderStore: HubErrorReporting {
                     quantity: stock.quantity,
                     unit: stock.unit,
                     category: stock.category,
+                    low: stock.isLow,
                     body: ""
                 ).nilIfBlank
                 try eventStore.save(reminder, commit: false)
@@ -917,6 +963,7 @@ final class ReminderStore: HubErrorReporting {
                 quantity: stock.quantity,
                 unit: stock.unit,
                 category: stock.category,
+                low: stock.isLow,
                 body: body
             ).nilIfBlank
             try eventStore.save(reminder, commit: false)
@@ -937,7 +984,8 @@ final class ReminderStore: HubErrorReporting {
                 name: reminder.title ?? "",
                 quantity: PantryTag.quantity(in: notes),
                 unit: PantryTag.unit(in: notes),
-                category: PantryTag.category(in: notes)
+                category: PantryTag.category(in: notes),
+                isLow: PantryTag.isLow(in: notes)
             )
         }
     }

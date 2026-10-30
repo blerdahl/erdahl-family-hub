@@ -1,12 +1,14 @@
 import Foundation
 
-/// Quantity, unit, and category live in the reminder notes, one tag per line,
-/// the same way `Aisle:` and `Assigned:` do. They sync with the shared Pantry list.
+/// Quantity, unit, category, and the running-low flag live in the reminder
+/// notes, one tag per line, the same way `Aisle:` and `Assigned:` do. They
+/// sync with the shared Pantry list.
 ///
 /// ```
 /// Qty: 2
 /// Unit: cup
 /// Category: Dairy & Eggs
+/// Low: true
 /// ```
 enum PantryTag {
     static func quantity(in notes: String) -> Double? {
@@ -53,13 +55,21 @@ enum PantryTag {
         return nil
     }
 
+    static func isLow(in notes: String) -> Bool {
+        for line in lines(in: notes) {
+            guard let raw = value(after: "low:", in: line) else { continue }
+            return raw.lowercased() == "true"
+        }
+        return false
+    }
+
     static func body(in notes: String) -> String {
         joined(lines(in: notes).filter { kind(of: $0) == nil })
     }
 
-    /// Writes the three tags and leaves every other line, including `Aisle:` and
-    /// `Assigned:`, in place. Nil removes that tag.
-    static func notes(quantity: Double?, unit: String?, category: GroceryAisle?, body: String) -> String {
+    /// Writes the tags and leaves every other line, including `Aisle:` and
+    /// `Assigned:`, in place. Nil removes that tag. `low` false removes the `Low:` line.
+    static func notes(quantity: Double?, unit: String?, category: GroceryAisle?, low: Bool = false, body: String) -> String {
         var kept = lines(in: body).filter { kind(of: $0) == nil }
         kept = trimmed(kept)
         if let quantity, quantity.isFinite {
@@ -71,6 +81,9 @@ enum PantryTag {
         if let category {
             kept.append("Category: \(category.title)")
         }
+        if low {
+            kept.append("Low: true")
+        }
         return kept.joined(separator: "\n")
     }
 
@@ -78,6 +91,7 @@ enum PantryTag {
         case quantity
         case unit
         case category
+        case low
     }
 
     private static func kind(of line: String) -> Kind? {
@@ -90,6 +104,9 @@ enum PantryTag {
         }
         if trimmed.hasPrefix("category:") {
             return .category
+        }
+        if trimmed.hasPrefix("low:") {
+            return .low
         }
         return nil
     }

@@ -12,6 +12,14 @@ struct NotifiableTask: Equatable {
     var hasAlarm: Bool
 }
 
+/// A pantry item with a use-by date, for the day-before alert. Pantry is shared,
+/// so there is no assignee to filter on.
+struct NotifiableUseBy: Equatable {
+    var id: String
+    var title: String
+    var useByDate: Date
+}
+
 struct PlannedAlert: Equatable, Identifiable {
     var id: String
     var title: String
@@ -32,6 +40,7 @@ struct PlannedAlert: Equatable, Identifiable {
 /// The daily digest lists overdue and due-today reminders assigned to this phone.
 enum TaskNotificationPlan {
     static let duePrefix = "hub-due-"
+    static let useByPrefix = "hub-useby-"
     static let digestID = "hub-digest"
     static let refreshIdentifier = "com.erdahl.familyhub.task-refresh"
     static let fireTimestampKey = "fire"
@@ -42,6 +51,7 @@ enum TaskNotificationPlan {
 
     static func make(
         tasks: [NotifiableTask],
+        useByItems: [NotifiableUseBy],
         identity: HouseholdPerson?,
         dueAlertsEnabled: Bool,
         digestEnabled: Bool,
@@ -58,6 +68,12 @@ enum TaskNotificationPlan {
             }
             .sorted { $0.fireDate < $1.fireDate }
             alerts.append(contentsOf: due.prefix(maxDueAlerts))
+
+            let useBy = useByItems.compactMap { item -> PlannedAlert? in
+                useByAlert(for: item, now: now, calendar: calendar)
+            }
+            .sorted { $0.fireDate < $1.fireDate }
+            alerts.append(contentsOf: useBy.prefix(maxDueAlerts))
         }
         if digestEnabled, let digest = digestAlert(
             tasks: tasks,
@@ -128,6 +144,30 @@ enum TaskNotificationPlan {
             id: duePrefix + task.id,
             title: task.title.nilIfBlank ?? "Untitled",
             body: detail.joined(separator: " · "),
+            fireDate: fireDate,
+            repeatsDaily: false,
+            hour: nil,
+            minute: nil,
+            timeZoneIdentifier: nil
+        )
+    }
+
+    /// Fires at 9 AM the day before the use-by date.
+    private static func useByAlert(
+        for item: NotifiableUseBy,
+        now: Date,
+        calendar: Calendar
+    ) -> PlannedAlert? {
+        let dayBefore = calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: item.useByDate))
+        guard let dayBefore,
+              let fireDate = calendar.date(bySettingHour: dateOnlyHour, minute: 0, second: 0, of: dayBefore) else {
+            return nil
+        }
+        guard fireDate > now else { return nil }
+        return PlannedAlert(
+            id: useByPrefix + item.id,
+            title: item.title.nilIfBlank ?? "Untitled",
+            body: "Use by tomorrow",
             fireDate: fireDate,
             repeatsDaily: false,
             hour: nil,

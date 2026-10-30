@@ -8,6 +8,27 @@ struct PantryStock: Equatable {
     var quantity: Double?
     var unit: String?
     var category: GroceryAisle?
+    var isLow: Bool = false
+}
+
+/// Where a pantry item’s use-by date stands today. Drives the chip color and
+/// the “Use soon” section.
+enum UseByStatus: Equatable {
+    case expired
+    case soon
+    case ok
+
+    static func evaluate(_ date: Date, now: Date = Date(), calendar: Calendar = .current) -> UseByStatus {
+        let today = calendar.startOfDay(for: now)
+        let day = calendar.startOfDay(for: date)
+        if day < today {
+            return .expired
+        }
+        guard let soonCutoff = calendar.date(byAdding: .day, value: 2, to: today) else {
+            return .ok
+        }
+        return day <= soonCutoff ? .soon : .ok
+    }
 }
 
 struct PantryUsage: Equatable {
@@ -296,6 +317,8 @@ enum PantryMath {
         if stock.category == nil {
             stock.category = incoming.category
         }
+        // Restocking clears the running-low flag.
+        stock.isLow = false
         next[index] = stock
         return next
     }

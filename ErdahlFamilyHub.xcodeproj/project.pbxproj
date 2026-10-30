@@ -75,6 +75,7 @@
 		EFF100000000000000000016 /* BarcodeScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF100000000000000000015 /* BarcodeScannerView.swift */; };
 		EFF100000000000000000018 /* AskView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF100000000000000000017 /* AskView.swift */; };
 		EFF10000000000000000001A /* PantryFeatureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF100000000000000000019 /* PantryFeatureTests.swift */; };
+		EFF10000000000000000001D /* StoreModeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF10000000000000000001C /* StoreModeView.swift */; };
 		EFB000000000000000000084 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = EFB000000000000000000081 /* FirebaseCore */; };
 		EFB000000000000000000085 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = EFB000000000000000000082 /* FirebaseAuth */; };
 		EFB000000000000000000086 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = EFB000000000000000000083 /* FirebaseFirestore */; };
@@ -152,6 +153,7 @@
 		EFF100000000000000000015 /* BarcodeScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarcodeScannerView.swift; sourceTree = "<group>"; };
 		EFF100000000000000000017 /* AskView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskView.swift; sourceTree = "<group>"; };
 		EFF100000000000000000019 /* PantryFeatureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantryFeatureTests.swift; sourceTree = "<group>"; };
+		EFF10000000000000000001C /* StoreModeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreModeView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -317,6 +319,7 @@
 				EFF100000000000000000013 /* PantryIntakeSheet.swift */,
 				EFF100000000000000000011 /* PantryView.swift */,
 				EFD000000000000000000013 /* RecipeImportSheet.swift */,
+				EFF10000000000000000001C /* StoreModeView.swift */,
 			);
 			path = Groceries;
 			sourceTree = "<group>";
@@ -579,6 +582,7 @@
 				EFF10000000000000000000E /* AskActions.swift in Sources */,
 				EFF100000000000000000010 /* AskModel.swift in Sources */,
 				EFF100000000000000000012 /* PantryView.swift in Sources */,
+				EFF10000000000000000001D /* StoreModeView.swift in Sources */,
 				EFF100000000000000000014 /* PantryIntakeSheet.swift in Sources */,
 				EFF100000000000000000016 /* BarcodeScannerView.swift in Sources */,
 				EFF100000000000000000018 /* AskView.swift in Sources */,

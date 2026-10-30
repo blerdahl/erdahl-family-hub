@@ -68,10 +68,12 @@ final class TaskNotificationScheduler {
         let status = await center.notificationSettings().authorizationStatus
         let allowed = status == .authorized || status == .provisional || status == .ephemeral
         let tasks = uniqueTasks(from: reminders)
+        let useByItems = uniqueUseByItems(from: reminders)
         let desired: [PlannedAlert]
         if allowed {
             desired = TaskNotificationPlan.make(
                 tasks: tasks,
+                useByItems: useByItems,
                 identity: settings.householdPerson,
                 dueAlertsEnabled: settings.dueNotificationsEnabled,
                 digestEnabled: settings.digestNotificationsEnabled,
@@ -116,6 +118,10 @@ final class TaskNotificationScheduler {
         navigation?.tab = .todos
     }
 
+    func openGroceries() {
+        navigation?.tab = .groceries
+    }
+
     private func uniqueTasks(from reminders: ReminderStore) -> [NotifiableTask] {
         var seen = Set<String>()
         var tasks: [NotifiableTask] = []
@@ -126,11 +132,19 @@ final class TaskNotificationScheduler {
         return tasks
     }
 
+    private func uniqueUseByItems(from reminders: ReminderStore) -> [NotifiableUseBy] {
+        reminders.pantryItems.compactMap { item -> NotifiableUseBy? in
+            guard !item.isCompleted, let useByDate = item.dueDate else { return nil }
+            return NotifiableUseBy(id: item.id, title: item.displayTitle, useByDate: useByDate)
+        }
+    }
+
     private func reconcile(_ desired: [PlannedAlert], center: UNUserNotificationCenter) async {
         let pending = await center.pendingNotificationRequests()
         let ours = pending.filter { request in
             request.identifier == TaskNotificationPlan.digestID
                 || request.identifier.hasPrefix(TaskNotificationPlan.duePrefix)
+                || request.identifier.hasPrefix(TaskNotificationPlan.useByPrefix)
         }
         var pendingByID: [String: UNNotificationRequest] = [:]
         for request in ours {
@@ -226,10 +240,13 @@ private final class NotificationCenterBridge: NSObject, UNUserNotificationCenter
         let identifier = response.notification.request.identifier
         let opensTodos = identifier == TaskNotificationPlan.digestID
             || identifier.hasPrefix(TaskNotificationPlan.duePrefix)
+        let opensGroceries = identifier.hasPrefix(TaskNotificationPlan.useByPrefix)
         let currentOwner = owner
         Task { @MainActor in
             if opensTodos {
                 currentOwner?.openTodos()
+            } else if opensGroceries {
+                currentOwner?.openGroceries()
             }
             completionHandler()
         }

@@ -11,6 +11,55 @@ struct InPantryBadge: View {
     }
 }
 
+struct PantryLowBadge: View {
+    var body: some View {
+        Text("Low")
+            .font(.caption2.weight(.bold))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Color.orange.opacity(0.16), in: Capsule())
+            .foregroundStyle(Color.orange)
+    }
+}
+
+/// Shows how urgent a pantry item’s use-by date is. Red once it has passed,
+/// orange within two days, otherwise a neutral date label.
+struct UseByChip: View {
+    var date: Date
+
+    var body: some View {
+        Text(label)
+            .font(.caption2.weight(.bold))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(tint.opacity(0.16), in: Capsule())
+            .foregroundStyle(tint)
+    }
+
+    private var status: UseByStatus {
+        UseByStatus.evaluate(date)
+    }
+
+    private var label: String {
+        status == .expired ? "Expired" : "Use by \(dateText)"
+    }
+
+    private var dateText: String {
+        let calendar = Calendar.current
+        if calendar.isDateInToday(date) { return "today" }
+        if calendar.isDateInTomorrow(date) { return "tomorrow" }
+        return date.formatted(.dateTime.month(.abbreviated).day())
+    }
+
+    private var tint: Color {
+        switch status {
+        case .expired: return .red
+        case .soon: return .orange
+        case .ok: return .secondary
+        }
+    }
+}
+
 struct PantryView: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(HubSettings.self) private var settings
@@ -19,6 +68,7 @@ struct PantryView: View {
     @State private var search = ""
     @State private var showingIntake = false
     @State private var infoMessage: String?
+    @State private var customDateTarget: ReminderItem?
     @FocusState private var addFocused: Bool
 
     var body: some View {
@@ -37,6 +87,13 @@ struct PantryView: View {
             }
             .sheet(isPresented: $showingIntake) {
                 PantryIntakeSheet()
+            }
+            .sheet(item: $customDateTarget) { item in
+                UseByDateSheet(
+                    initialDate: item.dueDate ?? Date(),
+                    onSave: { date in setUseBy(date, item: item) },
+                    onClear: item.dueDate != nil ? { setUseBy(nil, item: item) } : nil
+                )
             }
             .task { await openListIfNeeded() }
     }
@@ -113,14 +170,22 @@ struct PantryView: View {
                     .listRowSeparator(.hidden)
                 }
             } else {
+                if !useSoonItems.isEmpty {
+                    Section {
+                        ForEach(useSoonItems) { item in
+                            pantryRow(item)
+                        }
+                    } header: {
+                        Text("Use soon")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .textCase(nil)
+                    }
+                }
                 ForEach(groups) { group in
                     Section {
                         ForEach(group.items) { item in
-                            PantryRow(item: item, canEdit: canEdit) {
-                                useUp(item)
-                            } setCategory: { category in
-                                setCategory(category, item: item)
-                            }
+                            pantryRow(item)
                         }
                     } header: {
                         PantrySectionHeader(aisle: group.aisle, count: group.items.count)
@@ -154,8 +219,32 @@ struct PantryView: View {
         .overlay(alignment: .top) { Divider() }
     }
 
+    private func pantryRow(_ item: ReminderItem) -> some View {
+        PantryRow(item: item, canEdit: canEdit) {
+            useUp(item)
+        } setCategory: { category in
+            setCategory(category, item: item)
+        } markLow: {
+            markRunningLow(item)
+        } setUseBy: { date in
+            setUseBy(date, item: item)
+        } pickCustomDate: {
+            customDateTarget = item
+        }
+    }
+
     private var canEdit: Bool {
         reminders.resolvedPantry?.allowsModifications != false && reminders.access == .granted
+    }
+
+    /// Expired or due within two days, soonest first.
+    private var useSoonItems: [ReminderItem] {
+        filtered
+            .filter { item in
+                guard let dueDate = item.dueDate else { return false }
+                return UseByStatus.evaluate(dueDate) != .ok
+            }
+            .sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
     }
 
     private var groups: [PantryGroup] {
@@ -217,6 +306,27 @@ struct PantryView: View {
         }
     }
 
+    private func markRunningLow(_ item: ReminderItem) {
+        guard canEdit else { return }
+        Haptics.tap()
+        Task {
+            do {
+                let result = try await reminders.markPantryItemRunningLow(item)
+                infoMessage = result.message
+            } catch {
+                reminders.report(error)
+            }
+        }
+    }
+
+    private func setUseBy(_ date: Date?, item: ReminderItem) {
+        guard canEdit else { return }
+        Task {
+            do { try await reminders.setPantryUseBy(date, id: item.id) }
+            catch { reminders.report(error) }
+        }
+    }
+
     private func openListIfNeeded() async {
         await reminders.prepare()
         guard reminders.access == .granted else { return }
@@ -263,6 +373,9 @@ private struct PantryRow: View {
     var canEdit: Bool
     var useUp: () -> Void
     var setCategory: (GroceryAisle?) -> Void
+    var markLow: () -> Void
+    var setUseBy: (Date?) -> Void
+    var pickCustomDate: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -273,8 +386,22 @@ private struct PantryRow: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
             }
+            HStack(spacing: 6) {
+                if PantryTag.isLow(in: item.notes) {
+                    PantryLowBadge()
+                }
+                if let dueDate = item.dueDate {
+                    UseByChip(date: dueDate)
+                }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            Button(action: markLow) {
+                Label("Running low", systemImage: "cart.badge.plus")
+            }
+            .tint(.orange)
+        }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             Button(role: .destructive, action: useUp) {
                 Label("Used up", systemImage: "trash")
@@ -285,8 +412,64 @@ private struct PantryRow: View {
             ForEach(GroceryAisle.allCases) { aisle in
                 Button(aisle.title) { setCategory(aisle) }
             }
+            Divider()
+            Menu("Use by") {
+                Button("In 3 days") { setUseBy(daysFromNow(3)) }
+                Button("In 1 week") { setUseBy(daysFromNow(7)) }
+                Button("In 2 weeks") { setUseBy(daysFromNow(14)) }
+                Button("Custom date…", action: pickCustomDate)
+                if item.dueDate != nil {
+                    Button("Clear use-by date", role: .destructive) { setUseBy(nil) }
+                }
+            }
         }
         .disabled(!canEdit)
+    }
+
+    private func daysFromNow(_ days: Int) -> Date {
+        Calendar.current.date(byAdding: .day, value: days, to: Date()) ?? Date()
+    }
+}
+
+private struct UseByDateSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var date: Date
+    var onSave: (Date) -> Void
+    var onClear: (() -> Void)?
+
+    init(initialDate: Date, onSave: @escaping (Date) -> Void, onClear: (() -> Void)?) {
+        _date = State(initialValue: initialDate)
+        self.onSave = onSave
+        self.onClear = onClear
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                DatePicker("Use by", selection: $date, displayedComponents: .date)
+                    .datePickerStyle(.graphical)
+                if let onClear {
+                    Button("Clear use-by date", role: .destructive) {
+                        onClear()
+                        dismiss()
+                    }
+                }
+            }
+            .navigationTitle("Use By Date")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        onSave(date)
+                        dismiss()
+                    }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 }
 
