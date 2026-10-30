@@ -392,7 +392,8 @@ enum ChoreTag {
 
 enum ReminderNotes {
     static func displayBody(in notes: String) -> String {
-        ChoreTag.body(in: AisleTag.body(in: AssigneeTag.body(in: notes)))
+        let withoutPantry = PantryTag.body(in: notes)
+        return ChoreTag.body(in: AisleTag.body(in: AssigneeTag.body(in: withoutPantry)))
     }
 
     /// The to-do editor shows the plain note. Aisle, chore, and assignment

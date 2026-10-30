@@ -1,0 +1,336 @@
+import Foundation
+import FoundationModels
+
+/// Availability for the on-device model. Older systems, and phones with the
+/// model turned off, stay on the command parser.
+enum AskAvailability {
+    static var modelIsReady: Bool {
+        guard #available(iOS 26, *) else { return false }
+        return SystemLanguageModel.default.availability == .available
+    }
+
+    static var fallbackReason: String {
+        guard #available(iOS 26, *) else {
+            return "Turn on Apple Intelligence for full chat."
+        }
+        return AskModelSupport.fallbackReason
+    }
+}
+
+@available(iOS 26, *)
+enum AskModelSupport {
+    static var fallbackReason: String {
+        switch SystemLanguageModel.default.availability {
+        case .available:
+            return ""
+        case .unavailable(.appleIntelligenceNotEnabled):
+            return "Turn on Apple Intelligence for full chat."
+        case .unavailable(.deviceNotEligible):
+            return "This phone can’t run full chat."
+        case .unavailable(.modelNotReady):
+            return "Full chat isn’t ready yet."
+        @unknown default:
+            return "Turn on Apple Intelligence for full chat."
+        }
+    }
+}
+
+/// Cleans package text into item names. Returns nil when the model isn’t used,
+/// so the caller keeps the on-device text guess.
+enum PantryTextCleanup {
+    static func names(from lines: [String]) async -> [String]? {
+        let text = lines
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .joined(separator: "\n")
+        guard !text.isEmpty else { return nil }
+        guard #available(iOS 26, *) else { return nil }
+        return await PantryModelCleanup.names(from: text)
+    }
+}
+
+@available(iOS 26, *)
+@MainActor
+enum PantryModelCleanup {
+    static func names(from text: String) async -> [String]? {
+        guard SystemLanguageModel.default.availability == .available else { return nil }
+        let clipped = String(text.prefix(4000))
+        let session = LanguageModelSession(instructions: """
+            Turn package and shelf text into grocery item names.
+            Reply with one item name per line.
+            No bullets, quantities, or extra words.
+            Skip nutrition facts, barcodes, and slogans.
+            If nothing is a grocery item, reply with none.
+            """)
+        do {
+            let response = try await session.respond(to: clipped)
+            let names = parse(response.content)
+            if names.isEmpty {
+                return nil
+            }
+            return names
+        } catch {
+            return nil
+        }
+    }
+
+    static func parse(_ reply: String) -> [String] {
+        let folded = reply.folding(
+            options: [.caseInsensitive, .diacriticInsensitive],
+            locale: Locale(identifier: "en_US_POSIX")
+        ).trimmingCharacters(in: .whitespacesAndNewlines)
+        if folded == "none" {
+            return []
+        }
+        var names: [String] = []
+        for raw in reply.components(separatedBy: .newlines) {
+            var line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            while let first = line.first, "-•*0123456789.)".contains(first) {
+                line.removeFirst()
+                line = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            if line.lowercased().hasPrefix("none") && line.count <= 5 {
+                continue
+            }
+            guard line.count >= 2, line.count <= 80 else { continue }
+            names.append(line)
+            if names.count == 40 {
+                break
+            }
+        }
+        return names
+    }
+}
+
+/// Chat session. Tools read the household through `AskToolHost` on the main actor.
+///
+/// Xcode 26.3 / iOS 26 SDK assumptions, isolated in this file:
+/// - `SystemLanguageModel` is the on-device model. `.default.availability == .available` is the gate.
+/// - `LanguageModelSession(tools:instructions:)` takes a string literal for instructions.
+/// - `Tool.call` returns `String` (`Output: PromptRepresentable`).
+/// - `streamResponse(to:)` yields values with a `content: String`.
+/// - Failures are `LanguageModelSession.GenerationError`, including
+///   `.guardrailViolation` and `.exceededContextWindowSize`.
+@available(iOS 26, *)
+@MainActor
+final class AskModelChat {
+    static let shared = AskModelChat()
+
+    private var session: LanguageModelSession?
+
+    func respond(to prompt: String, update: @escaping @MainActor (String) -> Void) async {
+        let session = self.session ?? makeSession()
+        self.session = session
+        do {
+            let stream = session.streamResponse(to: prompt)
+            var latest = ""
+            for try await partial in stream {
+                latest = partial.content
+                update(latest)
+            }
+            if latest.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                update("I don’t have an answer.")
+            }
+        } catch {
+            let outcome = describe(error)
+            if outcome.reset {
+                self.session = nil
+            }
+            if outcome.tryCommand, let host = AskToolHost.current {
+                let command = AskCommandParser.parse(prompt)
+                if command != .unrecognized {
+                    let text = await host.reply(to: command)
+                    update(text)
+                    return
+                }
+            }
+            update(outcome.text)
+        }
+    }
+
+    private func makeSession() -> LanguageModelSession {
+        LanguageModelSession(
+            tools: [
+                OpenTasksTool(),
+                AddTaskTool(),
+                AddGroceryTool(),
+                ListGroceriesTool(),
+                CheckPantryTool(),
+                ScheduleTool(),
+                JackSummaryTool()
+            ],
+            instructions: """
+                You help the Erdahl family. Be brief and warm.
+                Only state facts the tools return. If a tool has no data, say so.
+                Do not invent tasks, groceries, pantry items, events, or Jack’s care.
+                Ben and Jordyn are the adults. Jack is their baby.
+                Use a tool for tasks, groceries, the pantry, the schedule, and Jack.
+                Keep the answer to a few short sentences.
+                """
+        )
+    }
+
+    private func describe(_ error: Error) -> (text: String, reset: Bool, tryCommand: Bool) {
+        guard let generation = error as? LanguageModelSession.GenerationError else {
+            return ("Full chat isn’t available right now.", true, true)
+        }
+        switch generation {
+        case .guardrailViolation:
+            return ("I can’t help with that.", true, false)
+        case .exceededContextWindowSize:
+            return ("That chat got too long. Ask again.", true, true)
+        default:
+            return ("Full chat isn’t available right now.", true, true)
+        }
+    }
+}
+
+@available(iOS 26, *)
+private struct OpenTasksTool: Tool {
+    let name = "open_tasks"
+    let description = "Overdue and open household tasks. Person can be Ben, Jordyn, me, or empty."
+    let includesSchemaInInstructions = true
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Ben, Jordyn, me, or empty for everyone")
+        var person: String?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let person = arguments.person
+        guard let host = await AskToolHost.current else {
+            return "Household data isn’t loaded."
+        }
+        return await host.openTasks(person: person)
+    }
+}
+
+@available(iOS 26, *)
+private struct AddTaskTool: Tool {
+    let name = "add_task"
+    let description = "Add a household task. Assignee is optional: Ben, Jordyn, or me."
+    let includesSchemaInInstructions = true
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "The task title")
+        var title: String
+        @Guide(description: "Ben, Jordyn, me, or empty")
+        var person: String?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let title = arguments.title
+        let person = arguments.person
+        guard let host = await AskToolHost.current else {
+            return "Household data isn’t loaded."
+        }
+        return await host.addTask(title: title, person: person)
+    }
+}
+
+@available(iOS 26, *)
+private struct AddGroceryTool: Tool {
+    let name = "add_grocery"
+    let description = "Add one grocery item. Skip it when the open list already has that item."
+    let includesSchemaInInstructions = true
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "The grocery item")
+        var title: String
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let title = arguments.title
+        guard let host = await AskToolHost.current else {
+            return "Household data isn’t loaded."
+        }
+        return await host.addGrocery(title: title)
+    }
+}
+
+@available(iOS 26, *)
+private struct ListGroceriesTool: Tool {
+    let name = "list_groceries"
+    let description = "List open grocery items."
+    let includesSchemaInInstructions = true
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Unused. Leave empty.")
+        var note: String?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        _ = arguments.note
+        guard let host = await AskToolHost.current else {
+            return "Household data isn’t loaded."
+        }
+        return await host.listGroceries()
+    }
+}
+
+@available(iOS 26, *)
+private struct CheckPantryTool: Tool {
+    let name = "check_pantry"
+    let description = "Check the pantry. An empty query lists what is there."
+    let includesSchemaInInstructions = true
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Item to look up, or empty to list the pantry")
+        var query: String?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let query = arguments.query
+        guard let host = await AskToolHost.current else {
+            return "Household data isn’t loaded."
+        }
+        return await host.checkPantry(query: query)
+    }
+}
+
+@available(iOS 26, *)
+private struct ScheduleTool: Tool {
+    let name = "get_schedule"
+    let description = "Today’s events, or this week when scope is week."
+    let includesSchemaInInstructions = true
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "today or week")
+        var scope: String?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let scope = arguments.scope
+        guard let host = await AskToolHost.current else {
+            return "Household data isn’t loaded."
+        }
+        return await host.scheduleReply(scope: scope)
+    }
+}
+
+@available(iOS 26, *)
+private struct JackSummaryTool: Tool {
+    let name = "jack_summary"
+    let description = "Jack’s latest summary: last feed, last diaper, and today’s counts."
+    let includesSchemaInInstructions = true
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Unused. Leave empty.")
+        var note: String?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        _ = arguments.note
+        guard let host = await AskToolHost.current else {
+            return "Household data isn’t loaded."
+        }
+        return await host.jackSummary()
+    }
+}

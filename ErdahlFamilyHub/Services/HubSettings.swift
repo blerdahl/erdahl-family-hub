@@ -16,6 +16,8 @@ final class HubSettings {
     private(set) var tasksListName: String
     private(set) var milestonesListID: String?
     private(set) var milestonesListName: String
+    private(set) var pantryListID: String?
+    private(set) var pantryListName: String
     private(set) var groceriesGroupedByAisle: Bool
     private(set) var nightMode: Bool
     private(set) var defaultCalendarID: String?
@@ -40,6 +42,8 @@ final class HubSettings {
         tasksListName = defaults.string(forKey: Key.tasksListName) ?? ListDefaults.tasks
         milestonesListID = defaults.string(forKey: Key.milestonesListID)
         milestonesListName = defaults.string(forKey: Key.milestonesListName) ?? ListDefaults.milestones
+        pantryListID = defaults.string(forKey: Key.pantryListID)
+        pantryListName = defaults.string(forKey: Key.pantryListName) ?? ListDefaults.pantry
         if defaults.object(forKey: Key.groceriesGroupedByAisle) == nil {
             groceriesGroupedByAisle = true
         } else {
@@ -112,6 +116,13 @@ final class HubSettings {
         defaults.set(name, forKey: Key.milestonesListName)
     }
 
+    func setPantryList(id: String, name: String) {
+        pantryListID = id
+        pantryListName = name
+        defaults.set(id, forKey: Key.pantryListID)
+        defaults.set(name, forKey: Key.pantryListName)
+    }
+
     func setGroceriesGroupedByAisle(_ grouped: Bool) {
         groceriesGroupedByAisle = grouped
         defaults.set(grouped, forKey: Key.groceriesGroupedByAisle)
@@ -131,6 +142,8 @@ final class HubSettings {
         tasksListName = ListDefaults.tasks
         milestonesListID = nil
         milestonesListName = ListDefaults.milestones
+        pantryListID = nil
+        pantryListName = ListDefaults.pantry
         defaults.removeObject(forKey: Key.groceriesListID)
         defaults.removeObject(forKey: Key.groceriesListName)
         defaults.removeObject(forKey: Key.houseListID)
@@ -139,6 +152,8 @@ final class HubSettings {
         defaults.removeObject(forKey: Key.tasksListName)
         defaults.removeObject(forKey: Key.milestonesListID)
         defaults.removeObject(forKey: Key.milestonesListName)
+        defaults.removeObject(forKey: Key.pantryListID)
+        defaults.removeObject(forKey: Key.pantryListName)
     }
 
     func setDefaultCalendar(id: String?) {
@@ -242,6 +257,8 @@ final class HubSettings {
         static let tasksListName = "tasksListName"
         static let milestonesListID = "milestonesListID"
         static let milestonesListName = "milestonesListName"
+        static let pantryListID = "pantryListID"
+        static let pantryListName = "pantryListName"
         static let groceriesGroupedByAisle = "groceriesGroupedByAisle"
         static let nightMode = "nightMode"
         static let defaultCalendarID = "defaultCalendarID"

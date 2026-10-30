@@ -4,6 +4,7 @@ import SwiftUI
 /// which is how the shared list is named in Reminders.
 enum ListDefaults {
     static let groceries = "Groceries"
+    static let pantry = "Pantry"
     static let house = "Erdahl House To Do\u{2019}s"
     static let tasks = "Tasks"
     static let milestones = "Jack Milestones"
@@ -33,6 +34,7 @@ enum ReminderBucket: String, Hashable, Codable {
     case house
     case tasks
     case milestones
+    case pantry
 }
 
 enum TodoFilter: String, CaseIterable, Identifiable {
@@ -213,7 +215,7 @@ struct TodoDraft: Equatable {
             title: "",
             notes: "",
             assignee: nil,
-            bucket: bucket == .groceries || bucket == .milestones ? .house : bucket,
+            bucket: bucket == .groceries || bucket == .milestones || bucket == .pantry ? .house : bucket,
             hasDueDate: false,
             dueDate: tomorrow,
             dueHasTime: false
@@ -229,7 +231,7 @@ extension TodoDraft {
             title: item.title,
             notes: item.notesBody,
             assignee: item.assignee,
-            bucket: item.bucket == .groceries || item.bucket == .milestones ? .house : item.bucket,
+            bucket: item.bucket == .groceries || item.bucket == .milestones || item.bucket == .pantry ? .house : item.bucket,
             hasDueDate: item.dueDate != nil,
             dueDate: item.dueDate ?? Date(),
             dueHasTime: item.dueHasTime

@@ -187,6 +187,24 @@ final class CalendarStore: HubErrorReporting {
         return ScheduleEventMerger.merge(records).map { item(from: $0, colors: colors) }
     }
 
+    /// A fresh EventKit read that does not change the week on screen.
+    func eventsForAsk(on day: Date) -> [CalendarEventItem] {
+        let calendar = Calendar.current
+        let start = calendar.startOfDay(for: day)
+        guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return [] }
+        return eventsForAsk(in: DateInterval(start: start, end: end))
+    }
+
+    func eventsForAsk(in interval: DateInterval) -> [CalendarEventItem] {
+        events(in: interval, choices: settings.scheduleCalendarChoices)
+            .sorted { lhs, rhs in
+                if lhs.start != rhs.start {
+                    return lhs.start < rhs.start
+                }
+                return lhs.displayTitle.localizedCaseInsensitiveCompare(rhs.displayTitle) == .orderedAscending
+            }
+    }
+
     func events(on day: Date) -> [CalendarEventItem] {
         events
             .filter { $0.occurs(on: day) }

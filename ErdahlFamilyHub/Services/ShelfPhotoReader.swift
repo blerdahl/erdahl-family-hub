@@ -1,0 +1,89 @@
+import UIKit
+import Vision
+
+/// On-device read of a fridge or cabinet photo. Text, barcodes, and coarse food
+/// labels stay on this phone. Barcode numbers are looked up separately.
+enum ShelfPhotoReader {
+    struct Raw: Equatable {
+        var lines: [String]
+        var barcodes: [String]
+        var labels: [(identifier: String, confidence: Float)]
+
+        static func == (lhs: Raw, rhs: Raw) -> Bool {
+            if lhs.lines != rhs.lines || lhs.barcodes != rhs.barcodes {
+                return false
+            }
+            guard lhs.labels.count == rhs.labels.count else { return false }
+            for index in lhs.labels.indices {
+                if lhs.labels[index].identifier != rhs.labels[index].identifier {
+                    return false
+                }
+                if lhs.labels[index].confidence != rhs.labels[index].confidence {
+                    return false
+                }
+            }
+            return true
+        }
+    }
+
+    static func read(_ image: UIImage) throws -> Raw {
+        let prepared = flatten(image)
+        guard let cgImage = prepared.cgImage else {
+            throw ShelfPhotoError.unreadable
+        }
+        let textRequest = VNRecognizeTextRequest()
+        textRequest.recognitionLevel = .accurate
+        textRequest.usesLanguageCorrection = true
+        textRequest.recognitionLanguages = ["en-US"]
+        try VNImageRequestHandler(cgImage: cgImage, orientation: .up, options: [:]).perform([textRequest])
+        let barcodeRequest = VNDetectBarcodesRequest()
+        try? VNImageRequestHandler(cgImage: cgImage, orientation: .up, options: [:]).perform([barcodeRequest])
+        let labelRequest = VNClassifyImageRequest()
+        try? VNImageRequestHandler(cgImage: cgImage, orientation: .up, options: [:]).perform([labelRequest])
+        let lines = (textRequest.results ?? []).compactMap { observation in
+            observation.topCandidates(1).first?.string
+        }
+        var barcodes: [String] = []
+        var seenCodes = Set<String>()
+        for observation in barcodeRequest.results ?? [] {
+            guard let code = observation.payloadStringValue?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !code.isEmpty else {
+                continue
+            }
+            if seenCodes.insert(code).inserted {
+                barcodes.append(code)
+            }
+        }
+        let labels = (labelRequest.results ?? []).map { observation in
+            (identifier: observation.identifier, confidence: observation.confidence)
+        }
+        return Raw(lines: lines, barcodes: barcodes, labels: labels)
+    }
+
+    private static func flatten(_ image: UIImage) -> UIImage {
+        let maxSide: CGFloat = 2000
+        let longest = max(image.size.width, image.size.height)
+        let scale = longest > maxSide && longest > 0 ? maxSide / longest : 1
+        let size = CGSize(
+            width: max(image.size.width * scale, 1),
+            height: max(image.size.height * scale, 1)
+        )
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(size: size, format: format)
+        return renderer.image { _ in
+            image.draw(in: CGRect(origin: .zero, size: size))
+        }
+    }
+}
+
+enum ShelfPhotoError: LocalizedError {
+    case unreadable
+
+    var errorDescription: String? {
+        switch self {
+        case .unreadable:
+            return "That photo couldn’t be read."
+        }
+    }
+}

@@ -34,19 +34,19 @@
 		<string>com.erdahl.familyhub.task-refresh</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Takes a photo of a recipe so its ingredients can be added to Groceries. The photo stays on this phone.</string>
+	<string>Photos of recipes, barcodes, and shelves for Groceries and Pantry. Photos stay on this phone.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Shows the calendars you turn on and saves events you add or edit, including doctor visits.</string>
 	<key>NSCalendarsUsageDescription</key>
 	<string>Shows the calendars you turn on and saves events you add or edit, including doctor visits.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Reads a recipe photo you choose so its ingredients can be added to Groceries. The photo stays on this phone.</string>
+	<string>Photos you pick for recipes and Pantry. Photos stay on this phone.</string>
 	<key>NSContactsUsageDescription</key>
 	<string>Shows the family contacts you choose, including doctors, so you can call or text them. Contacts stay on this phone.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
-	<string>Reads and updates your shared Groceries, house to-dos, tasks, and milestone lists.</string>
+	<string>Reads and updates shared Groceries, Pantry, to-dos, and milestones.</string>
 	<key>NSRemindersUsageDescription</key>
-	<string>Reads and updates your shared Groceries, house to-dos, tasks, and milestone lists.</string>
+	<string>Reads and updates shared Groceries, Pantry, to-dos, and milestones.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>

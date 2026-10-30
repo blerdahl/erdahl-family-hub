@@ -4,6 +4,7 @@ import SwiftUI
 struct GroceriesView: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(HubSettings.self) private var settings
+    @Environment(HubNavigation.self) private var navigation
     @Environment(TaskNotificationScheduler.self) private var notifications
 
     @State private var newItem = ""
@@ -16,6 +17,7 @@ struct GroceriesView: View {
     @State private var renameText = ""
     @State private var confirmClear = false
     @State private var infoMessage: String?
+    @State private var showingPantry = false
     @FocusState private var addFocused: Bool
 
     var body: some View {
@@ -35,6 +37,12 @@ struct GroceriesView: View {
                             }
                             .accessibilityLabel("Add from recipe")
                             Button {
+                                showingPantry = true
+                            } label: {
+                                Image(systemName: "archivebox.fill")
+                            }
+                            .accessibilityLabel("Pantry")
+                            Button {
                                 settings.setGroceriesGroupedByAisle(!settings.groceriesGroupedByAisle)
                             } label: {
                                 Image(systemName: settings.groceriesGroupedByAisle ? "square.grid.2x2.fill" : "list.bullet")
@@ -49,8 +57,26 @@ struct GroceriesView: View {
                         self.recipeMessage = nil
                     }
                 }) {
-                    RecipeImportSheet { result in
-                        recipeMessage = result.message
+                    RecipeImportSheet { message in
+                        recipeMessage = message
+                    }
+                }
+                .navigationDestination(isPresented: $showingPantry) {
+                    PantryView()
+                }
+                .task {
+                    if navigation.showPantry {
+                        showingPantry = true
+                    }
+                }
+                .onChange(of: navigation.showPantry) { _, show in
+                    if show {
+                        showingPantry = true
+                    }
+                }
+                .onChange(of: showingPantry) { _, show in
+                    if !show {
+                        navigation.showPantry = false
                     }
                 }
         }
@@ -348,6 +374,9 @@ struct GroceriesView: View {
                         .foregroundStyle(item.isCompleted ? Color.secondary : Color.primary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .multilineTextAlignment(.leading)
+                    if !item.isCompleted && reminders.pantryContains(title: item.displayTitle) {
+                        InPantryBadge()
+                    }
                     if let notes = item.notesBody.nilIfBlank {
                         Text(notes)
                             .font(.caption)

@@ -27,7 +27,7 @@ struct RecipeImportSheet: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(\.dismiss) private var dismiss
 
-    var onFinished: (GroceryAddResult) -> Void
+    var onFinished: (String) -> Void
 
     @State private var source: RecipeSource = .link
     @State private var urlText = ""
@@ -174,6 +174,9 @@ struct RecipeImportSheet: View {
 
                         TextField("Ingredient", text: textBinding(ingredient.id), axis: .vertical)
                             .lineLimit(1...3)
+                        if reminders.pantryContains(title: ingredient.text) {
+                            InPantryBadge()
+                        }
                     }
                 }
             } header: {
@@ -185,8 +188,6 @@ struct RecipeImportSheet: View {
                     }
                     .font(.subheadline.weight(.semibold))
                 }
-            } footer: {
-                Text("Uncheck what you already have.")
             }
 
             if let saveError {
@@ -198,15 +199,33 @@ struct RecipeImportSheet: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
+            recipeActions
+        }
+    }
+
+    private var recipeActions: some View {
+        VStack(spacing: 8) {
             Button(addTitle) {
                 Task { await addSelected() }
             }
             .buttonStyle(.borderedProminent)
             .disabled(readyCount == 0 || isWorking)
-            .padding()
-            .frame(maxWidth: .infinity)
-            .background(.ultraThinMaterial)
+            HStack(spacing: 12) {
+                Button("Cooked it") {
+                    Task { await consume(onlyIncluded: false) }
+                }
+                .buttonStyle(.bordered)
+                Button("Used ingredients") {
+                    Task { await consume(onlyIncluded: true) }
+                }
+                .buttonStyle(.bordered)
+                .disabled(readyCount == 0)
+            }
+            .disabled(isWorking)
         }
+        .padding()
+        .frame(maxWidth: .infinity)
+        .background(.ultraThinMaterial)
     }
 
     private var nameBinding: Binding<String> {
@@ -322,9 +341,15 @@ struct RecipeImportSheet: View {
     }
 
     private func show(name: String, ingredients: [String]) {
+        let open = reminders.groceryItems.filter { !$0.isCompleted }.map(\.title)
+        let pantry = reminders.pantryItems.filter { !$0.isCompleted }.map(\.title)
+        let additions = ingredients.map { GroceryAddition(title: $0, notes: "") }
+        let plan = GroceryIntake.plan(additions: additions, openGroceryTitles: open, pantryNames: pantry)
         draft = RecipeImportDraft(
             name: name,
-            ingredients: ingredients.map { RecipeIngredientDraft(text: $0) }
+            ingredients: plan.lines.map { line in
+                RecipeIngredientDraft(text: line.title, include: !line.inPantry && !line.alreadyOnList)
+            }
         )
     }
 
@@ -341,7 +366,28 @@ struct RecipeImportSheet: View {
         defer { isWorking = false }
         do {
             let result = try await reminders.addGroceries(additions)
-            onFinished(result)
+            onFinished(result.message)
+            dismiss()
+        } catch {
+            saveError = error.localizedDescription
+        }
+    }
+
+    private func consume(onlyIncluded: Bool) async {
+        guard let draft else { return }
+        let usages = draft.ingredients.compactMap { ingredient -> PantryUsage? in
+            if onlyIncluded && ingredient.include == false {
+                return nil
+            }
+            let parsed = PantryName.parse(ingredient.text)
+            guard !parsed.name.isEmpty else { return nil }
+            return PantryUsage(name: parsed.name, quantity: parsed.quantity, unit: parsed.unit)
+        }
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            let result = try await reminders.applyPantryUsage(usages)
+            onFinished(result.message)
             dismiss()
         } catch {
             saveError = error.localizedDescription

@@ -75,6 +75,8 @@ If TestFlight shows **Missing Compliance** on a build, open the build and answer
 | --- | --- | --- |
 | Home | Not stored. It summarizes the other tabs | The lists and calendars underneath do |
 | Groceries | Reminders list **Groceries**. Who an item is assigned to is a line in the notes (`Assigned: Ben` or `Assigned: Jordyn`). An aisle override is a line such as `Aisle: Produce` | Yes, once that list is shared in the Reminders app. The assignment and aisle lines sync with the notes. The grouped-or-flat switch stays on this iPhone |
+| Pantry | Reminders list **Pantry**, one incomplete reminder per item. Optional `Qty:`, `Unit:`, and `Category:` lines in the notes | Yes, once that list is shared. The app creates it the first time it is needed. Share it from the Reminders app the same way as Groceries |
+| Ask | Not stored. It reads the lists, calendars, and the Huckleberry summary already on this phone | No. Each phone asks on its own |
 | To-Dos | Reminders lists **Erdahl House To Do’s** and **Tasks**, with the same assignment line in the notes. Repeating chores are reminders on the house list, with a repeat rule and notes lines such as `Chore-ID` and `Rotate: alternate` | Yes, once those lists are shared |
 | Jack milestones | Reminders list **Jack Milestones**. Each entry is a completed reminder with structured notes. A doctor visit is also a calendar event | Yes, once that list is shared, and once the calendar for the visit is shared |
 | Schedule | Every calendar turned on in Settings | Yes, once that calendar is on the iPhone (a shared iCloud calendar, or an account such as Google) |
@@ -98,6 +100,7 @@ On the iPhone that already has the household lists:
    - `Erdahl House To Do’s` (the apostrophe in **To Do’s** is the curly one, ’)
    - `Tasks`
    - `Jack Milestones` (created from Jack’s page the first time you log one; share it the same way)
+   - `Pantry` (created the first time you open Pantry or check off a grocery; share it the same way)
 3. Open each list, tap the share button, and invite his wife’s Apple ID. She accepts the invite in Reminders on her iPhone.
 4. In **Calendar**, share Jordyn’s calendar with Ben, or add her account on his iPhone. The steps are in the next section, **Jordyn’s calendar**. Events saved on “On My iPhone” do not sync.
 
@@ -172,7 +175,7 @@ TestFlight is the install path for both phones. The steps below are for a phone 
    - **Calendars** (full access) for Schedule
    - **Contacts** for Family
    - **Notifications**, when you choose who uses this phone or turn reminders on in Settings
-   - **Camera**, if you photograph a recipe for the grocery list
+   - **Camera** and **Photos**, if you photograph a recipe, a barcode, or a shelf for the pantry
 4. Wi-Fi does not ask for a location or network permission. The name and password are typed in and stored in the Keychain.
 
 If an alert was denied, the tab offers **Open Settings**. Turn the matching switch on under **Settings → Privacy & Security**, then return to the app.
@@ -190,7 +193,9 @@ A new build is a new run of the TestFlight workflow. The workflow raises the bui
 The gear on every tab opens Settings.
 
 - **Home.** A grid of glanceable cards: overdue count, groceries left, tasks done today, and Jack’s feeds, plus the next few events. Tap a card to open that tab.
-- **Groceries.** Items come from the Groceries list. Type in the bottom field and return to add, check an item off, and swipe to delete. Checked items are completed reminders. Assign Ben or Jordyn from the menu; the row shows a colored initial. Filter with All, Mine, Ben, or Jordyn. Unassigned is in the filter menu. The grid button groups open items by aisle, with an icon on each section. Pick a section from the item menu to override it. That writes `Aisle: Produce` (or another section) into the notes. Automatic removes the line. **Add from recipe** takes a link, pasted text, or a photo. Review the lines, uncheck what you already have, and add the rest.
+- **Groceries.** Items come from the Groceries list. Type in the bottom field and return to add, check an item off, and swipe to delete. Checked items are completed reminders, and checking one off adds or merges it into Pantry. A row that is already stocked shows **In pantry**. Assign Ben or Jordyn from the menu; the row shows a colored initial. Filter with All, Mine, Ben, or Jordyn. Unassigned is in the filter menu. The grid button groups open items by aisle, with an icon on each section. Pick a section from the item menu to override it. That writes `Aisle: Produce` (or another section) into the notes. Automatic removes the line. The box button opens Pantry. **Add from recipe** takes a link, pasted text, or a photo. Lines already in the pantry start unchecked and show **In pantry**. **Cooked it** takes every matching pantry item down. **Used ingredients** does that for the checked lines.
+- **Pantry.** One open reminder per item on the shared Pantry list, grouped by aisle. Search, type to add, and swipe **Used up** to remove. The barcode button scans a package or reads shelf photos. Nothing is saved until you tick the review list. See **Pantry intake** below.
+- **Ask.** A chat tab. On a phone where the on-device model is available, it can check tasks, groceries, the pantry, the schedule, and Jack’s latest summary, and it can add a task or a grocery. Otherwise it answers a few set phrases. See **Ask** below.
 - **To-Dos.** A single field at the top: type and return to add. Open items are grouped into Overdue, Today, Upcoming, and No date. The assignee is a blue B or a rose J. Filter with All, Mine, Ben, or Jordyn; Unassigned, the house list, Tasks, and chore templates are in the menu. Swipe to complete, edit, or delete. Due dates and notes are in the edit sheet. Completed items stay collapsed. Assignment is still `Assigned: Ben` or `Assigned: Jordyn` in the notes. **Chores** are repeating reminders on the house list. Add one from the menu. See **Recurring chores** below.
 - **Schedule.** Day view shows one day with a week strip. Week view shows seven columns. The color on an event is its calendar’s color, and the calendar name is under the title. Choose which calendars appear under Settings → On the schedule. They are grouped by account. Add an event with the plus button, or tap an event to edit it. Pick the calendar before saving. Repeating events change or delete the one occurrence you opened. If the same event is on two calendars, saving changes the copy you can edit.
 - **Family.** In Settings, show either a Contacts group or a hand-picked set of people. Tap a person to call or text. Doctors and pediatricians are chosen from contacts and listed in their own section. Removing someone there only clears the label in this app.
@@ -236,7 +241,7 @@ There is no `GoogleService-Info.plist`. The Firebase API key, project id, and ap
 
 An in-progress nursing or pump timer shows up here after it is saved in Huckleberry, not while the timer is still running.
 
-The day’s totals, the time-since labels, the ounce/milliliter conversion, the 7-day charts, the assignment line, aisle names, chore rotation, milestone notes, ingredient parsing, and recipe JSON-LD extraction are covered by the **ErdahlFamilyHubTests** target. On a Mac, **Product → Test** runs them.
+The day’s totals, the time-since labels, the ounce/milliliter conversion, the 7-day charts, the assignment line, aisle names, chore rotation, milestone notes, ingredient parsing, recipe JSON-LD extraction, the Ask phrase parser, pantry merge and decrement, pantry-aware grocery dedupe, Open Food Facts parsing, and photo-candidate dedupe are covered by the **ErdahlFamilyHubTests** target. On a Mac, **Product → Test** runs them.
 
 ## Siri and Shortcuts
 
@@ -253,6 +258,8 @@ Siri speaks the answer. The Shortcuts app also gets the same text back as the re
 
 Open groceries can be grouped into Produce, Meat & Seafood, Dairy & Eggs, Bakery, Pantry, Frozen, Beverages, Household, Baby, and Other. The group is chosen from words in the item name. “Frozen broccoli” stays in Frozen. “Chicken broth” stays in Pantry. “Eggs” are dairy and “eggplant” is produce. Anything the list doesn’t recognize goes in Other.
 
+Checking a grocery off stocks Pantry under the same item name. “2 cups milk” and “milk” are the same item. A recipe line that matches the pantry is left unchecked, with an **In pantry** badge.
+
 The guess is not stored. Both phones classify the same title the same way. An override is stored, as one line in the reminder notes:
 
 ```
@@ -260,6 +267,41 @@ Aisle: Produce
 ```
 
 The menu on an item writes that line, or **Aisle: Automatic** removes it. The line is kept when you change the assignee. Recipe items are classified from the ingredient line the same way. The grid button on Groceries turns grouping off and shows one flat list, with the section name under each item. That choice is saved on this phone only.
+
+## Pantry
+
+Pantry is a Reminders list named **Pantry**. The app creates it if it is missing. Share it from the Reminders app so both phones see the same stock. Each item is one incomplete reminder. Quantity, unit, and category are notes lines:
+
+```
+Qty: 2
+Unit: cup
+Category: Dairy & Eggs
+```
+
+No category line means the aisle is guessed from the name, the same way groceries are. Checking off a Groceries item merges it in. A later check of the same item adds to the quantity when the units match. **Used up** deletes the reminder. **Cooked it** on a recipe takes every matching item down, and **Used ingredients** does that for the lines you checked. A counted item goes down by the recipe amount, or by one when the line has no amount. It is removed at zero. An item with no quantity is removed. A cup is not subtracted from a can.
+
+### Pantry intake
+
+The barcode button on Pantry scans a package, or takes photos of the fridge or cabinets (camera or the photo library, several at a time). You review a checklist and tick, edit, or add names. Nothing is written to Pantry until you save.
+
+What it can recognize, all on this phone except the barcode name:
+
+- A barcode the camera can see, or a barcode in a photo, when the free Open Food Facts catalog has that product. The lookup is `https://world.openfoodfacts.org` and needs no key.
+- Printed words on a package, from the on-device text reader. When the on-device model is available it may turn that text into a list of item names. Otherwise the app keeps short lines and drops nutrition panels and slogans.
+- A coarse food label from the on-device image classifier, and only when that label is food and the score is at least 0.2. Banana, pizza, and ice cream can show up. A plate, a store, or a car does not.
+
+What it cannot recognize:
+
+- A jar, leftover container, or bag of produce with no readable words, no barcode, and no food label the classifier knows.
+- A product Open Food Facts has never seen. The code is not saved as an item.
+- A reliable brand, quantity, or “we are out” from a blurry shelf photo.
+- Anything that would need a paid or keyed cloud model. There isn’t one.
+
+## Ask
+
+The Ask tab is a short chat. When the on-device model is available it can look up overdue and open tasks (optionally for Ben, Jordyn, or you), add a task, add a grocery without duplicating one already on the list, list groceries, check the pantry, read today or this week, and read Jack’s latest summary: last feed, last diaper, and today’s counts. It only repeats what those lookups return. Replies stream in when they can.
+
+When that model is off, still downloading, not supported on the phone, or the system is older, Ask uses a few fixed phrases instead, with suggestion chips: “add eggs”, “add milk and bread to groceries”, “add task take out trash for Jordyn”, “what’s overdue”, “what’s overdue for me”, “do we have eggs”, “when did Jack last eat”, and “today’s schedule”. One line on the screen says why the full chat is off. The chat is not shared between phones.
 
 ## Recurring chores
 

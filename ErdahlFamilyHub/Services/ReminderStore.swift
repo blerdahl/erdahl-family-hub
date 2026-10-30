@@ -15,6 +15,7 @@ final class ReminderStore: HubErrorReporting {
     private(set) var houseItems: [ReminderItem] = []
     private(set) var taskItems: [ReminderItem] = []
     private(set) var milestoneItems: [ReminderItem] = []
+    private(set) var pantryItems: [ReminderItem] = []
     private(set) var isLoading = false
     private(set) var hasLoaded = false
     /// Bumps after each reload so notifications can be rebuilt.
@@ -51,6 +52,10 @@ final class ReminderStore: HubErrorReporting {
         resolveInfo(id: settings.milestonesListID, name: settings.milestonesListName)
     }
 
+    var resolvedPantry: ReminderListInfo? {
+        resolveInfo(id: settings.pantryListID, name: settings.pantryListName)
+    }
+
     var todos: [ReminderItem] {
         var seen = Set<String>()
         return (houseItems + taskItems).filter { seen.insert($0.id).inserted }
@@ -58,6 +63,21 @@ final class ReminderStore: HubErrorReporting {
 
     var incompleteGroceryCount: Int {
         groceryItems.filter { !$0.isCompleted }.count
+    }
+
+    var incompletePantryCount: Int {
+        pantryItems.filter { !$0.isCompleted }.count
+    }
+
+    func pantryContains(title: String) -> Bool {
+        let key = PantryName.matchKey(title)
+        guard !key.isEmpty else { return false }
+        for item in pantryItems where !item.isCompleted {
+            if PantryName.matchKey(item.title) == key {
+                return true
+            }
+        }
+        return false
     }
 
     var overdueCount: Int {
@@ -93,6 +113,9 @@ final class ReminderStore: HubErrorReporting {
     }
 
     func setCompleted(_ completed: Bool, id: String) async throws {
+        if completed, groceryItems.contains(where: { $0.id == id }) {
+            rememberNeedsStock(id)
+        }
         try await mutate {
             guard let reminder = eventStore.calendarItem(withIdentifier: id) as? EKReminder else {
                 throw HubError(message: "That item is no longer in Reminders.")
@@ -178,13 +201,17 @@ final class ReminderStore: HubErrorReporting {
     /// Adds grocery reminders, skipping titles that match an open item or an earlier line in this batch.
     func addGroceries(_ additions: [GroceryAddition]) async throws -> GroceryAddResult {
         let list = try groceriesCalendar()
-        var seen = Set(groceryItems.filter { !$0.isCompleted }.map { IngredientLineParser.matchKey($0.displayTitle) })
+        var seen = Set(groceryItems.filter { !$0.isCompleted }.compactMap { item -> String? in
+            let key = PantryName.matchKey(item.title)
+            return key.isEmpty ? nil : key
+        })
         var pending: [EKReminder] = []
         var skipped = 0
         for addition in additions {
             let title = addition.title.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !title.isEmpty else { continue }
-            let key = IngredientLineParser.matchKey(title)
+            let key = PantryName.matchKey(title)
+            guard !key.isEmpty else { continue }
             if seen.contains(key) {
                 skipped += 1
                 continue
@@ -461,6 +488,51 @@ final class ReminderStore: HubErrorReporting {
         }
     }
 
+    func addPantryItems(_ titles: [String]) async throws -> PantryChangeResult {
+        let incoming = titles.compactMap { raw -> PantryStock? in
+            let title = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !title.isEmpty else { return nil }
+            return PantryStock(id: "", name: title, quantity: nil, unit: nil, category: nil)
+        }
+        guard !incoming.isEmpty else {
+            return PantryChangeResult(removed: 0, updated: 0, added: 0)
+        }
+        return try await changePantry { existing in
+            var next = existing
+            for stock in incoming {
+                next = PantryMath.merge(next, incoming: stock)
+            }
+            return next
+        }
+    }
+
+    func applyPantryUsage(_ usages: [PantryUsage]) async throws -> PantryChangeResult {
+        guard !usages.isEmpty else {
+            return PantryChangeResult(removed: 0, updated: 0, added: 0)
+        }
+        return try await changePantry { existing in
+            return PantryMath.decrement(existing, usages: usages)
+        }
+    }
+
+    func setPantryCategory(_ category: GroceryAisle?, id: String) async throws {
+        try await mutate {
+            guard let reminder = eventStore.calendarItem(withIdentifier: id) as? EKReminder else {
+                throw HubError(message: "That item is no longer in Reminders.")
+            }
+            try ensureWritable(reminder)
+            let notes = reminder.notes ?? ""
+            let rewritten = PantryTag.notes(
+                quantity: PantryTag.quantity(in: notes),
+                unit: PantryTag.unit(in: notes),
+                category: category,
+                body: PantryTag.body(in: notes)
+            )
+            reminder.notes = rewritten.nilIfBlank
+            try eventStore.save(reminder, commit: true)
+        }
+    }
+
     private func groceriesCalendar() throws -> EKCalendar {
         guard let calendar = resolveCalendar(id: settings.groceriesListID, name: settings.groceriesListName) else {
             throw HubError(message: "Can’t find a Reminders list named “\(settings.groceriesListName)”. Choose it in Settings.")
@@ -501,6 +573,7 @@ final class ReminderStore: HubErrorReporting {
                 houseItems = []
                 taskItems = []
                 milestoneItems = []
+                pantryItems = []
                 hasLoaded = true
                 revision += 1
             }
@@ -521,9 +594,10 @@ final class ReminderStore: HubErrorReporting {
         let houseCalendar = resolveCalendar(id: settings.houseListID, name: settings.houseListName, in: ekLists)
         let tasksCalendar = resolveCalendar(id: settings.tasksListID, name: settings.tasksListName, in: ekLists)
         let milestonesCalendar = resolveCalendar(id: settings.milestonesListID, name: settings.milestonesListName, in: ekLists)
+        let pantryCalendar = resolveCalendar(id: settings.pantryListID, name: settings.pantryListName, in: ekLists)
 
         var unique: [EKCalendar] = []
-        for calendar in [groceriesCalendar, houseCalendar, tasksCalendar, milestonesCalendar].compactMap({ $0 }) {
+        for calendar in [groceriesCalendar, houseCalendar, tasksCalendar, milestonesCalendar, pantryCalendar].compactMap({ $0 }) {
             if !unique.contains(where: { $0.calendarIdentifier == calendar.calendarIdentifier }) {
                 unique.append(calendar)
             }
@@ -543,10 +617,30 @@ final class ReminderStore: HubErrorReporting {
         }
 
         lists = mapped
-        groceryItems = items(from: fetched, calendar: groceriesCalendar, bucket: .groceries).sortedForShopping()
+        let loadedGroceries = items(from: fetched, calendar: groceriesCalendar, bucket: .groceries).sortedForShopping()
+        if groceriesCalendar != nil {
+            _ = await absorbCompletedGroceries(loadedGroceries)
+            if token != generation { return }
+        }
+        groceryItems = loadedGroceries
         houseItems = items(from: fetched, calendar: houseCalendar, bucket: .house).sortedForTodos()
         taskItems = items(from: fetched, calendar: tasksCalendar, bucket: .tasks).sortedForTodos()
         milestoneItems = items(from: fetched, calendar: milestonesCalendar, bucket: .milestones)
+        let pantrySource = resolveCalendar(id: settings.pantryListID, name: settings.pantryListName)
+        if let pantrySource {
+            let pantryReminders: [EKReminder]
+            if let cached = fetched[pantrySource.calendarIdentifier] {
+                pantryReminders = cached
+            } else {
+                pantryReminders = await fetchReminders(in: pantrySource)
+                if token != generation { return }
+            }
+            pantryItems = pantryReminders.map { reminder in
+                return Self.item(from: reminder, calendar: pantrySource, bucket: .pantry)
+            }
+        } else {
+            pantryItems = []
+        }
         isLoading = false
         hasLoaded = true
         revision += 1
@@ -638,6 +732,7 @@ final class ReminderStore: HubErrorReporting {
         apply(&houseItems)
         apply(&taskItems)
         apply(&milestoneItems)
+        apply(&pantryItems)
     }
 
     private func removeLocal(_ id: String) {
@@ -645,6 +740,186 @@ final class ReminderStore: HubErrorReporting {
         houseItems.removeAll { $0.id == id }
         taskItems.removeAll { $0.id == id }
         milestoneItems.removeAll { $0.id == id }
+        pantryItems.removeAll { $0.id == id }
+    }
+
+    private func changePantry(_ transform: ([PantryStock]) -> [PantryStock]) async throws -> PantryChangeResult {
+        guard access == .granted else {
+            throw HubError(message: "Allow Reminders access first.")
+        }
+        let calendar = try pantryCalendarCreatingIfNeeded()
+        let reminders = await fetchReminders(in: calendar)
+        let before = Self.stocks(from: reminders)
+        let after = transform(before)
+        generation += 1
+        let result: PantryChangeResult
+        do {
+            result = try applyStockChange(from: before, to: after, calendar: calendar)
+        } catch {
+            await refresh()
+            throw error
+        }
+        await refresh()
+        return result
+    }
+
+    /// Checking off a grocery, including on the other phone, stocks the pantry once.
+    /// The first refresh records groceries that were already complete so old history is not imported.
+    private func absorbCompletedGroceries(_ items: [ReminderItem]) async -> Bool {
+        let defaults = UserDefaults.standard
+        let completed = items.filter(\.isCompleted)
+        let forced = Set(defaults.stringArray(forKey: PantryStockMemory.forced) ?? [])
+        var stocked = Set(defaults.stringArray(forKey: PantryStockMemory.stocked) ?? [])
+        if defaults.bool(forKey: PantryStockMemory.seeded) == false {
+            for item in completed where forced.contains(item.id) == false {
+                stocked.insert(item.id)
+            }
+            defaults.set(true, forKey: PantryStockMemory.seeded)
+        }
+        let completedIDs = Set(completed.map(\.id))
+        stocked = stocked.intersection(completedIDs)
+        let pending = completed.filter { stocked.contains($0.id) == false }
+        guard !pending.isEmpty else {
+            defaults.set(Array(stocked), forKey: PantryStockMemory.stocked)
+            return false
+        }
+        do {
+            let calendar = try pantryCalendarCreatingIfNeeded()
+            let reminders = await fetchReminders(in: calendar)
+            let before = Self.stocks(from: reminders)
+            var next = before
+            for item in pending {
+                let incoming = PantryStock(
+                    id: "",
+                    name: item.title,
+                    quantity: nil,
+                    unit: nil,
+                    category: AisleTag.aisle(in: item.notes)
+                )
+                next = PantryMath.merge(next, incoming: incoming)
+                stocked.insert(item.id)
+            }
+            _ = try applyStockChange(from: before, to: next, calendar: calendar)
+            var stillForced = forced
+            for item in pending {
+                stillForced.remove(item.id)
+            }
+            defaults.set(Array(stocked), forKey: PantryStockMemory.stocked)
+            defaults.set(Array(stillForced), forKey: PantryStockMemory.forced)
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            let pendingIDs = Set(pending.map(\.id))
+            defaults.set(Array(stocked.subtracting(pendingIDs)), forKey: PantryStockMemory.stocked)
+            return false
+        }
+    }
+
+    private func rememberNeedsStock(_ id: String) {
+        var ids = Set(UserDefaults.standard.stringArray(forKey: PantryStockMemory.forced) ?? [])
+        ids.insert(id)
+        UserDefaults.standard.set(Array(ids), forKey: PantryStockMemory.forced)
+    }
+
+    private func pantryCalendarCreatingIfNeeded() throws -> EKCalendar {
+        if let calendar = resolveCalendar(id: settings.pantryListID, name: settings.pantryListName) {
+            guard calendar.allowsContentModifications else {
+                throw HubError(message: "“\(calendar.title)” is read-only.")
+            }
+            return calendar
+        }
+        let created = try createList(named: settings.pantryListName)
+        let id: String
+        let name: String
+        switch created {
+        case .created(let createdID, let createdName, _):
+            id = createdID
+            name = createdName
+        case .alreadyExists(let existingID, let existingName):
+            id = existingID
+            name = existingName
+        }
+        settings.setPantryList(id: id, name: name)
+        guard let calendar = resolveCalendar(id: id, name: name) else {
+            throw HubError(message: "Pantry couldn’t be created.")
+        }
+        guard calendar.allowsContentModifications else {
+            throw HubError(message: "“\(calendar.title)” is read-only.")
+        }
+        return calendar
+    }
+
+    private func applyStockChange(from before: [PantryStock], to after: [PantryStock], calendar: EKCalendar) throws -> PantryChangeResult {
+        let beforeByID = Dictionary(uniqueKeysWithValues: before.compactMap { stock -> (String, PantryStock)? in
+            guard !stock.id.isEmpty else { return nil }
+            return (stock.id, stock)
+        })
+        let afterIDs = Set(after.compactMap { stock -> String? in
+            guard !stock.id.isEmpty else { return nil }
+            return stock.id
+        })
+        var removed = 0
+        var updated = 0
+        var added = 0
+        for stock in before where !stock.id.isEmpty && afterIDs.contains(stock.id) == false {
+            if let reminder = eventStore.calendarItem(withIdentifier: stock.id) as? EKReminder {
+                try eventStore.remove(reminder, commit: false)
+                removed += 1
+            }
+        }
+        for stock in after {
+            if stock.id.isEmpty || beforeByID[stock.id] == nil {
+                let reminder = EKReminder(eventStore: eventStore)
+                reminder.calendar = calendar
+                reminder.title = stock.name
+                reminder.notes = PantryTag.notes(
+                    quantity: stock.quantity,
+                    unit: stock.unit,
+                    category: stock.category,
+                    body: ""
+                ).nilIfBlank
+                try eventStore.save(reminder, commit: false)
+                added += 1
+                continue
+            }
+            guard let previous = beforeByID[stock.id], previous != stock else { continue }
+            guard let reminder = eventStore.calendarItem(withIdentifier: stock.id) as? EKReminder else { continue }
+            try ensureWritable(reminder)
+            reminder.title = stock.name
+            let body = PantryTag.body(in: reminder.notes ?? "")
+            reminder.notes = PantryTag.notes(
+                quantity: stock.quantity,
+                unit: stock.unit,
+                category: stock.category,
+                body: body
+            ).nilIfBlank
+            try eventStore.save(reminder, commit: false)
+            updated += 1
+        }
+        if removed == 0 && updated == 0 && added == 0 {
+            return PantryChangeResult(removed: 0, updated: 0, added: 0)
+        }
+        try eventStore.commit()
+        return PantryChangeResult(removed: removed, updated: updated, added: added)
+    }
+
+    private static func stocks(from reminders: [EKReminder]) -> [PantryStock] {
+        reminders.filter { !$0.isCompleted }.map { reminder in
+            let notes = reminder.notes ?? ""
+            return PantryStock(
+                id: reminder.calendarItemIdentifier,
+                name: reminder.title ?? "",
+                quantity: PantryTag.quantity(in: notes),
+                unit: PantryTag.unit(in: notes),
+                category: PantryTag.category(in: notes)
+            )
+        }
+    }
+
+    private enum PantryStockMemory {
+        static let seeded = "pantryCompletionSeeded"
+        static let stocked = "pantryStockedGroceryIDs"
+        static let forced = "pantryNeedsStockIDs"
     }
 
     private static func dueInfo(from reminder: EKReminder) -> (date: Date, hasTime: Bool)? {
