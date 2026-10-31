@@ -138,7 +138,7 @@ struct PantryView: View {
 
     private var pantryBrowser: some View {
         pantryList
-            .background(HubColor.canvas)
+            .background(HubBackground())
             .searchable(text: $search, prompt: "Search")
             .refreshable { await reminders.refresh() }
             .safeAreaInset(edge: .bottom, spacing: 0) {

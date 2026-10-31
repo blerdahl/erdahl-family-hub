@@ -1,5 +1,30 @@
 import Foundation
 import Observation
+import SwiftUI
+
+enum AppearanceMode: String, CaseIterable, Identifiable {
+    case system
+    case light
+    case dark
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .system: return "System"
+        case .light: return "Light"
+        case .dark: return "Dark"
+        }
+    }
+
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+}
 
 /// Per-device preferences. Reminder and calendar changes themselves live in
 /// EventKit, so they sync through shared iCloud lists. These mappings do not.
@@ -18,7 +43,6 @@ final class HubSettings {
     private(set) var milestonesListName: String
     private(set) var pantryListID: String?
     private(set) var pantryListName: String
-    private(set) var nightMode: Bool
     private(set) var defaultCalendarID: String?
     private(set) var scheduleCalendarChoices: ScheduleCalendarChoices
     private(set) var familySource: FamilySource
@@ -26,6 +50,7 @@ final class HubSettings {
     private(set) var familyContactIDs: [String]
     private(set) var careRoles: [String: CareRole]
     private(set) var householdPerson: HouseholdPerson?
+    private(set) var appearanceMode: AppearanceMode
     private(set) var dueNotificationsEnabled: Bool
     private(set) var digestNotificationsEnabled: Bool
     private(set) var digestHour: Int
@@ -43,7 +68,6 @@ final class HubSettings {
         milestonesListName = defaults.string(forKey: Key.milestonesListName) ?? ListDefaults.milestones
         pantryListID = defaults.string(forKey: Key.pantryListID)
         pantryListName = defaults.string(forKey: Key.pantryListName) ?? ListDefaults.pantry
-        nightMode = defaults.bool(forKey: Key.nightMode)
         defaultCalendarID = defaults.string(forKey: Key.defaultCalendarID)
         scheduleCalendarChoices = ScheduleCalendarChoices(
             enabledIDs: Set(defaults.stringArray(forKey: Key.scheduleEnabledCalendarIDs) ?? []),
@@ -67,6 +91,15 @@ final class HubSettings {
             householdPerson = person
         } else {
             householdPerson = nil
+        }
+        if let raw = defaults.string(forKey: Key.appearanceMode), let mode = AppearanceMode(rawValue: raw) {
+            appearanceMode = mode
+        } else if defaults.object(forKey: Key.legacyNightMode) != nil {
+            // Migrate the old "Night mode" toggle: on meant forced dark, off meant system default.
+            appearanceMode = defaults.bool(forKey: Key.legacyNightMode) ? .dark : .system
+            defaults.set(appearanceMode.rawValue, forKey: Key.appearanceMode)
+        } else {
+            appearanceMode = .system
         }
         if defaults.object(forKey: Key.dueNotificationsEnabled) == nil {
             dueNotificationsEnabled = true
@@ -117,9 +150,9 @@ final class HubSettings {
         defaults.set(name, forKey: Key.pantryListName)
     }
 
-    func setNightMode(_ enabled: Bool) {
-        nightMode = enabled
-        defaults.set(enabled, forKey: Key.nightMode)
+    func setAppearanceMode(_ mode: AppearanceMode) {
+        appearanceMode = mode
+        defaults.set(mode.rawValue, forKey: Key.appearanceMode)
     }
 
     func resetListMappings() {
@@ -248,7 +281,8 @@ final class HubSettings {
         static let milestonesListName = "milestonesListName"
         static let pantryListID = "pantryListID"
         static let pantryListName = "pantryListName"
-        static let nightMode = "nightMode"
+        static let legacyNightMode = "nightMode"
+        static let appearanceMode = "appearanceMode"
         static let defaultCalendarID = "defaultCalendarID"
         static let scheduleEnabledCalendarIDs = "scheduleEnabledCalendarIDs"
         static let scheduleKnownCalendarIDs = "scheduleKnownCalendarIDs"

@@ -98,7 +98,7 @@ struct TodosView: View {
             }
             todoList
         }
-        .background(HubColor.canvas)
+        .background(HubBackground())
     }
 
     private var addField: some View {
@@ -308,7 +308,7 @@ struct TodosView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(HubColor.canvas)
+        .background(HubBackground())
     }
 
     private func missingBanner(name: String, create: @escaping () -> Void) -> some View {

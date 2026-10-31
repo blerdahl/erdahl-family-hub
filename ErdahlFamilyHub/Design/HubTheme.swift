@@ -64,10 +64,31 @@ struct AssigneeChip: View {
     }
 }
 
+struct HubBackground: View {
+    static let gradientColors: [Color] = [
+        Color(red: 0.12, green: 0.36, blue: 1.0),
+        Color(red: 0.24, green: 0.72, blue: 0.78),
+        Color(red: 0.62, green: 0.58, blue: 0.93)
+    ]
+
+    var body: some View {
+        ZStack {
+            HubColor.canvas
+            LinearGradient(
+                colors: Self.gradientColors,
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            .opacity(0.12)
+        }
+        .ignoresSafeArea()
+    }
+}
+
 extension View {
     func hubCanvas() -> some View {
         scrollContentBackground(.hidden)
-            .background(HubColor.canvas)
+            .background(HubBackground())
     }
 }
 
@@ -163,7 +184,7 @@ struct LoadingState: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(HubColor.canvas)
+        .background(HubBackground())
     }
 }
 
@@ -196,7 +217,7 @@ struct AccessPrompt: View {
                 EmptyView()
             }
         }
-        .background(HubColor.canvas)
+        .background(HubBackground())
     }
 }
 
@@ -513,7 +534,7 @@ struct InfoButton: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(20)
                 }
-                .background(HubColor.canvas)
+                .background(HubBackground())
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {

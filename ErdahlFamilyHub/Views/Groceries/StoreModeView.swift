@@ -39,7 +39,7 @@ struct StoreModeView: View {
             }
             list
         }
-        .background(HubColor.canvas)
+        .background(HubBackground())
     }
 
     private var progressHeader: some View {
