@@ -38,7 +38,7 @@ struct HomeView: View {
                 }
                 .padding(16)
             }
-            .background(HubColor.canvas)
+            .background(HubBackground())
             .hubSettings()
             .refreshable {
                 await reminders.refresh()

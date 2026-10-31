@@ -173,7 +173,7 @@ private struct GroceryListView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(HubColor.canvas)
+        .background(HubBackground())
     }
 
     private var groceryBrowser: some View {
@@ -183,7 +183,7 @@ private struct GroceryListView: View {
             }
             groceryList
         }
-        .background(HubColor.canvas)
+        .background(HubBackground())
         .searchable(text: $search, prompt: "Search")
         .refreshable { await reminders.refresh() }
         .safeAreaInset(edge: .bottom, spacing: 0) {

@@ -22,7 +22,7 @@ struct WiFiView: View {
                         showingAdd = true
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(HubColor.canvas)
+                    .background(HubBackground())
                 } else {
                     ScrollView {
                         VStack(spacing: 16) {
@@ -32,7 +32,7 @@ struct WiFiView: View {
                         }
                         .padding(16)
                     }
-                    .background(HubColor.canvas)
+                    .background(HubBackground())
                 }
             }
             .navigationTitle("Wi-Fi")

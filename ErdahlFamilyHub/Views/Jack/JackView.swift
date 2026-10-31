@@ -64,7 +64,7 @@ struct JackView: View {
                 Task { await jack.refresh() }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(HubColor.canvas)
+            .background(HubBackground())
         }
     }
 

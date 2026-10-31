@@ -58,14 +58,18 @@ struct SettingsView: View {
 
     private var appearanceSection: some View {
         Section {
-            Toggle("Night mode", isOn: nightModeBinding)
+            Picker("Appearance", selection: appearanceModeBinding) {
+                ForEach(AppearanceMode.allCases) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }
         } header: {
             HStack {
                 Text("Appearance")
                 Spacer()
                 InfoButton(
-                    title: "Night mode",
-                    message: "Night mode keeps the dim warm colors on, even in daylight. Off follows the device appearance. This stays on this phone."
+                    title: "Appearance",
+                    message: "System follows the device appearance. Light and Dark stay fixed, even in daylight or at night. This stays on this phone."
                 )
             }
         }
@@ -307,7 +311,7 @@ struct SettingsView: View {
                 Spacer()
                 InfoButton(
                     title: "How lists stay shared",
-                    message: "Groceries, pantry, to-dos, chores, and milestones are reminders. Pantry quantity, unit, and category are notes lines. Events are calendar items. Assignment is an Assigned: line in the notes. An aisle override is an Aisle: line. Who uses this phone, night mode, and Wi-Fi stay on this phone. Jack’s diapers and feeds are read from Huckleberry."
+                    message: "Groceries, pantry, to-dos, chores, and milestones are reminders. Pantry quantity, unit, and category are notes lines. Events are calendar items. Assignment is an Assigned: line in the notes. An aisle override is an Aisle: line. Who uses this phone, appearance, and Wi-Fi stay on this phone. Jack’s diapers and feeds are read from Huckleberry."
                 )
             }
         } header: {
@@ -486,10 +490,10 @@ struct SettingsView: View {
         )
     }
 
-    private var nightModeBinding: Binding<Bool> {
+    private var appearanceModeBinding: Binding<AppearanceMode> {
         Binding(
-            get: { settings.nightMode },
-            set: { settings.setNightMode($0) }
+            get: { settings.appearanceMode },
+            set: { settings.setAppearanceMode($0) }
         )
     }
 

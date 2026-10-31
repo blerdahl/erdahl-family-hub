@@ -42,7 +42,7 @@ struct AskView: View {
                 }
                 composer
             }
-            .background(HubColor.canvas)
+            .background(HubBackground())
             .navigationTitle("Ask")
             .navigationBarTitleDisplayMode(.large)
             .hubSettings()

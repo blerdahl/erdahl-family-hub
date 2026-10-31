@@ -96,7 +96,7 @@ struct ScheduleView: View {
                         monthMode
                     }
                 }
-                .background(HubColor.canvas)
+                .background(HubBackground())
                 .refreshable { schedule.load(containing: selectedDay) }
             }
         case .denied:

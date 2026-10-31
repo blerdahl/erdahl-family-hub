@@ -77,7 +77,7 @@ private struct NightModeHost<Content: View>: View {
 
     var body: some View {
         content()
-            .preferredColorScheme(settings.nightMode ? .dark : nil)
+            .preferredColorScheme(settings.appearanceMode.colorScheme)
     }
 }
 
