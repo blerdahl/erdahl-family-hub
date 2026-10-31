@@ -62,8 +62,8 @@ final class JackSummaryTests: XCTestCase {
         )
 
         XCTAssertEqual(summary.feedCountToday, 2)
-        XCTAssertEqual(summary.bottleTotalText, "4.03 oz")
-        XCTAssertEqual(summary.lastFeedText, "Bottle · 60 ml")
+        XCTAssertEqual(summary.bottleTotalText, VolumeText.bothUnits(2 + 60 / VolumeUnit.millilitersPerOunce, unit: .oz))
+        XCTAssertEqual(summary.lastFeedText, "Bottle · \(VolumeText.bothUnits(60, unit: .ml))")
     }
 
     func testBottleTotalUsesMillilitersWhenThatIsThePreference() {
@@ -75,7 +75,7 @@ final class JackSummaryTests: XCTestCase {
             ]
         )
 
-        XCTAssertEqual(summary.bottleTotalText, "119 ml")
+        XCTAssertEqual(summary.bottleTotalText, VolumeText.bothUnits(2 * VolumeUnit.millilitersPerOunce + 60, unit: .ml))
     }
 
     func testLatestBottleUnitWinsWhenTheAccountHasNoPreference() {
@@ -88,7 +88,7 @@ final class JackSummaryTests: XCTestCase {
             ]
         )
 
-        XCTAssertEqual(summary.bottleTotalText, "4.03 oz")
+        XCTAssertEqual(summary.bottleTotalText, VolumeText.bothUnits(60 / VolumeUnit.millilitersPerOunce + 2, unit: .oz))
     }
 
     func testMissingBottleAmountStillCountsTheFeed() {
@@ -119,9 +119,9 @@ final class JackSummaryTests: XCTestCase {
         )
 
         XCTAssertEqual(summary.feedCountToday, 2)
-        XCTAssertEqual(summary.bottleTotalText, "2 oz")
+        XCTAssertEqual(summary.bottleTotalText, VolumeText.bothUnits(2, unit: .oz))
         XCTAssertEqual(summary.lastFeedText, "Solids")
-        XCTAssertEqual(summary.recent.first?.title, "Pump · 3 oz")
+        XCTAssertEqual(summary.recent.first?.title, "Pump · \(VolumeText.bothUnits(3, unit: .oz))")
     }
 
     func testRecentListIsNewestFirstAndCapped() {

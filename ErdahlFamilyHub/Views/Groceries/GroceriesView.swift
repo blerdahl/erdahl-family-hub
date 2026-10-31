@@ -41,11 +41,9 @@ struct GroceriesView: View {
 private struct GroceryListView: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(HubSettings.self) private var settings
-    @Environment(TaskNotificationScheduler.self) private var notifications
 
     @State private var newItem = ""
     @State private var search = ""
-    @State private var assigneeFilter: AssigneeFilter = .all
     @State private var showCompleted = false
     @State private var showingRecipe = false
     @State private var recipeMessage: String?
@@ -68,12 +66,6 @@ private struct GroceryListView: View {
                             Image(systemName: "fork.knife")
                         }
                         .accessibilityLabel("Add from recipe")
-                        Button {
-                            settings.setGroceriesGroupedByAisle(!settings.groceriesGroupedByAisle)
-                        } label: {
-                            Image(systemName: settings.groceriesGroupedByAisle ? "square.grid.2x2.fill" : "list.bullet")
-                        }
-                        .accessibilityLabel(settings.groceriesGroupedByAisle ? "Show a flat list" : "Group by aisle")
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button {
@@ -189,7 +181,6 @@ private struct GroceryListView: View {
             if !incomplete.isEmpty {
                 progressHeader
             }
-            filterBar
             groceryList
         }
         .background(HubColor.canvas)
@@ -213,36 +204,6 @@ private struct GroceryListView: View {
         .padding(.top, 4)
     }
 
-    private var filterBar: some View {
-        HStack(spacing: 10) {
-            HouseholdFilterBar(filter: $assigneeFilter)
-            Menu {
-                Button {
-                    if assigneeFilter == .unassigned {
-                        assigneeFilter = .all
-                    } else {
-                        assigneeFilter = .unassigned
-                    }
-                } label: {
-                    if assigneeFilter == .unassigned {
-                        Label("Unassigned", systemImage: "checkmark")
-                    } else {
-                        Text("Unassigned")
-                    }
-                }
-            } label: {
-                Image(systemName: assigneeFilter == .unassigned ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(assigneeFilter == .unassigned ? Color.accentColor : Color.secondary)
-                    .frame(width: 36, height: 36)
-                    .background(Color(.tertiarySystemFill), in: Circle())
-            }
-            .accessibilityLabel("Unassigned")
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-    }
-
     private var groceryList: some View {
         List {
             if reminders.resolvedGroceries?.allowsModifications == false {
@@ -253,16 +214,7 @@ private struct GroceryListView: View {
                 }
             }
 
-            if needsIdentity {
-                Section {
-                    HouseholdIdentityPrompt(message: "Who uses this phone?") { person in
-                        Task {
-                            await notifications.choosePerson(person, settings: settings, reminders: reminders)
-                        }
-                    }
-                    .padding(.vertical, 4)
-                }
-            } else if incomplete.isEmpty && completed.isEmpty {
+            if incomplete.isEmpty && completed.isEmpty {
                 Section {
                     HubEmptyState(
                         systemImage: "cart",
@@ -274,7 +226,7 @@ private struct GroceryListView: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                 }
-            } else if settings.groceriesGroupedByAisle {
+            } else {
                 if aisleGroups.count > 1 {
                     Section {
                         aisleChart
@@ -289,20 +241,6 @@ private struct GroceryListView: View {
                         }
                     } header: {
                         aisleHeader(group)
-                    }
-                }
-                completedSection
-            } else {
-                if !incomplete.isEmpty {
-                    Section {
-                        ForEach(incomplete) { item in
-                            row(item, showsAisle: true)
-                        }
-                    } header: {
-                        Text("\(incomplete.count) left")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(.secondary)
-                            .textCase(nil)
                     }
                 }
                 completedSection
@@ -336,7 +274,7 @@ private struct GroceryListView: View {
                 .buttonStyle(.plain)
                 if showCompleted {
                     ForEach(completed) { item in
-                        row(item, showsAisle: !settings.groceriesGroupedByAisle)
+                        row(item, showsAisle: false)
                     }
                 }
                 Button("Clear", role: .destructive) { confirmClear = true }
@@ -477,10 +415,6 @@ private struct GroceryListView: View {
         filtered.filter(\.isCompleted)
     }
 
-    private var needsIdentity: Bool {
-        assigneeFilter == .mine && settings.householdPerson == nil
-    }
-
     private var groceryProgress: Double {
         let total = filtered.count
         guard total > 0 else { return 0 }
@@ -488,9 +422,7 @@ private struct GroceryListView: View {
     }
 
     private var filtered: [ReminderItem] {
-        let items = reminders.groceryItems
-            .sortedForShopping()
-            .filter { assigneeFilter.matches($0, identity: settings.householdPerson) }
+        let items = reminders.groceryItems.sortedForShopping()
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return items }
         return items.filter {

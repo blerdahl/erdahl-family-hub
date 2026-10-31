@@ -10,7 +10,12 @@ enum VolumeUnit: String, Equatable, Codable, Sendable {
     /// publish a conversion, so the total is converted here for display.
     static let millilitersPerOunce = 29.5735295625
 
-    var label: String { rawValue }
+    var label: String {
+        switch self {
+        case .ml: return "mL"
+        case .oz: return "oz"
+        }
+    }
 
     func amount(_ value: Double, convertedFrom source: VolumeUnit) -> Double {
         switch (source, self) {
@@ -41,7 +46,7 @@ enum VolumeText {
         return "\(number) \(unit.label)"
     }
 
-    /// `value` is in `unit`. Shows mL and oz together, e.g. "120 ml · 4.1 oz",
+    /// `value` is in `unit`. Shows mL and oz together, e.g. "120 mL · 4.1 oz",
     /// for dashboards and charts where both units are useful at a glance.
     static func bothUnits(_ value: Double, unit: VolumeUnit) -> String {
         let ml = VolumeUnit.ml.amount(value, convertedFrom: unit)
@@ -239,7 +244,7 @@ struct JackSummary: Equatable, Sendable {
         case .bottle:
             var parts = ["Bottle"]
             if let amount = finiteAmount(feed.bottleAmount), let unit = feed.bottleUnit {
-                parts.append(VolumeText.string(amount, unit: unit))
+                parts.append(VolumeText.bothUnits(amount, unit: unit))
             }
             if let type = feed.bottleType?.nilIfBlank {
                 parts.append(type)
@@ -254,7 +259,7 @@ struct JackSummary: Equatable, Sendable {
         guard let amount = finiteAmount(pump.amount), let unit = pump.unit else {
             return "Pump"
         }
-        return "Pump · \(VolumeText.string(amount, unit: unit))"
+        return "Pump · \(VolumeText.bothUnits(amount, unit: unit))"
     }
 
     private static func preferredUnit(
@@ -283,8 +288,7 @@ struct JackSummary: Equatable, Sendable {
             counted = true
         }
         guard counted else { return nil }
-        let digits = unit == .ml ? 0 : 2
-        return VolumeText.string(total, unit: unit, maximumFractionDigits: digits)
+        return VolumeText.bothUnits(total, unit: unit)
     }
 
     private static func recentEntries(
