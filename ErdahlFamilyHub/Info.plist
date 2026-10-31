@@ -33,6 +33,8 @@
 	<array>
 		<string>com.erdahl.familyhub.task-refresh</string>
 	</array>
+	<key>EFHCloudKitEnabled</key>
+	<false/>
 	<key>NSCameraUsageDescription</key>
 	<string>Photos of recipes, barcodes, and shelves for Groceries and Pantry. Photos stay on this phone.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
