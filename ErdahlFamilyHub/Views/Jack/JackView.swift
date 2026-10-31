@@ -277,6 +277,13 @@ struct JackView: View {
             )
             .foregroundStyle(Color.accentColor)
             .cornerRadius(4)
+            .annotation(position: .top) {
+                if day.feedCount > 0 {
+                    Text("\(day.feedCount)")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+            }
         }
         .chartLegend(.hidden)
         .chartYScale(domain: 0.0...Double(max(data.days.map(\.feedCount).max() ?? 0, 1)))
@@ -297,6 +304,13 @@ struct JackView: View {
             )
             .foregroundStyle(Color("HubHoney"))
             .cornerRadius(4)
+            .annotation(position: .top) {
+                if day.milk > 0 {
+                    Text(VolumeText.bothUnits(day.milk, unit: unit))
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+            }
         }
         .chartLegend(.hidden)
         .chartYScale(domain: 0.0...max(data.days.map(\.milk).max() ?? 0, 1.0))
@@ -318,6 +332,13 @@ struct JackView: View {
             )
             .foregroundStyle(by: .value("Type", bar.type))
             .cornerRadius(4)
+            .annotation(position: .top) {
+                if bar.count > 0 {
+                    Text("\(bar.count)")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+            }
         }
         .chartForegroundStyleScale([
             "Wet": Color.accentColor,

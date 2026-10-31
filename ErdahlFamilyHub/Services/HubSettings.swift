@@ -18,7 +18,6 @@ final class HubSettings {
     private(set) var milestonesListName: String
     private(set) var pantryListID: String?
     private(set) var pantryListName: String
-    private(set) var groceriesGroupedByAisle: Bool
     private(set) var nightMode: Bool
     private(set) var defaultCalendarID: String?
     private(set) var scheduleCalendarChoices: ScheduleCalendarChoices
@@ -44,11 +43,6 @@ final class HubSettings {
         milestonesListName = defaults.string(forKey: Key.milestonesListName) ?? ListDefaults.milestones
         pantryListID = defaults.string(forKey: Key.pantryListID)
         pantryListName = defaults.string(forKey: Key.pantryListName) ?? ListDefaults.pantry
-        if defaults.object(forKey: Key.groceriesGroupedByAisle) == nil {
-            groceriesGroupedByAisle = true
-        } else {
-            groceriesGroupedByAisle = defaults.bool(forKey: Key.groceriesGroupedByAisle)
-        }
         nightMode = defaults.bool(forKey: Key.nightMode)
         defaultCalendarID = defaults.string(forKey: Key.defaultCalendarID)
         scheduleCalendarChoices = ScheduleCalendarChoices(
@@ -121,11 +115,6 @@ final class HubSettings {
         pantryListName = name
         defaults.set(id, forKey: Key.pantryListID)
         defaults.set(name, forKey: Key.pantryListName)
-    }
-
-    func setGroceriesGroupedByAisle(_ grouped: Bool) {
-        groceriesGroupedByAisle = grouped
-        defaults.set(grouped, forKey: Key.groceriesGroupedByAisle)
     }
 
     func setNightMode(_ enabled: Bool) {
@@ -259,7 +248,6 @@ final class HubSettings {
         static let milestonesListName = "milestonesListName"
         static let pantryListID = "pantryListID"
         static let pantryListName = "pantryListName"
-        static let groceriesGroupedByAisle = "groceriesGroupedByAisle"
         static let nightMode = "nightMode"
         static let defaultCalendarID = "defaultCalendarID"
         static let scheduleEnabledCalendarIDs = "scheduleEnabledCalendarIDs"
