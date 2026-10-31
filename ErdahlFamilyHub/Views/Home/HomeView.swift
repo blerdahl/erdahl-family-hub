@@ -95,13 +95,13 @@ struct HomeView: View {
     }
 
     private var identityCard: some View {
-        HouseholdIdentityPrompt(message: "Who uses this phone?") { person in
-            Task {
-                await notifications.choosePerson(person, settings: settings, reminders: reminders)
+        HubSectionCard(icon: "person.fill.questionmark", title: "Welcome", tint: .accentColor) {
+            HouseholdIdentityPrompt(message: "Who uses this phone?") { person in
+                Task {
+                    await notifications.choosePerson(person, settings: settings, reminders: reminders)
+                }
             }
         }
-        .padding(16)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
     // MARK: - Weather
@@ -109,27 +109,27 @@ struct HomeView: View {
     @ViewBuilder
     private var weatherCard: some View {
         if let snapshot = weather.snapshot {
-            HStack(spacing: 14) {
-                Image(systemName: snapshot.symbolName)
-                    .font(.largeTitle)
-                    .symbolRenderingMode(.multicolor)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(snapshot.temperature)
-                        .font(.title2.weight(.bold))
-                    HStack(spacing: 6) {
-                        Text("H:\(snapshot.high)")
-                        Text("L:\(snapshot.low)")
+            HubSectionCard(icon: "cloud.sun.fill", title: "Weather", tint: .blue) {
+                HStack(spacing: 14) {
+                    Image(systemName: snapshot.symbolName)
+                        .font(.largeTitle)
+                        .symbolRenderingMode(.multicolor)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(snapshot.temperature)
+                            .font(.title2.weight(.bold))
+                        HStack(spacing: 6) {
+                            Text("H:\(snapshot.high)")
+                            Text("L:\(snapshot.low)")
+                        }
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
                     }
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    Spacer()
+                    Link(" Weather", destination: weatherAttributionURL)
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
                 }
-                Spacer()
-                Link(" Weather", destination: weatherAttributionURL)
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
             }
-            .padding(16)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         }
     }
 
@@ -145,40 +145,40 @@ struct HomeView: View {
     }
 
     private var quickAddCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Picker("Add to", selection: $quickAddKind) {
-                    Text("Grocery").tag(QuickAddKind.grocery)
-                    Text("To-do").tag(QuickAddKind.todo)
+        HubSectionCard(icon: "plus.circle.fill", title: "Quick Add", tint: .green) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Picker("Add to", selection: $quickAddKind) {
+                        Text("Grocery").tag(QuickAddKind.grocery)
+                        Text("To-do").tag(QuickAddKind.todo)
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(maxWidth: 200)
+                    Spacer()
+                    if let quickAddConfirmation {
+                        Label(quickAddConfirmation, systemImage: "checkmark.circle.fill")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color.green)
+                            .transition(.opacity)
+                    }
                 }
-                .pickerStyle(.segmented)
-                .frame(maxWidth: 200)
-                Spacer()
-                if let quickAddConfirmation {
-                    Label(quickAddConfirmation, systemImage: "checkmark.circle.fill")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Color.green)
-                        .transition(.opacity)
+                HStack(spacing: 12) {
+                    TextField(quickAddPrompt, text: $quickAddText)
+                        .textFieldStyle(.plain)
+                        .focused($quickAddFocused)
+                        .submitLabel(.done)
+                        .onSubmit(submitQuickAdd)
+                    Button(action: submitQuickAdd) {
+                        Image(systemName: "plus.circle.fill")
+                            .font(.title2)
+                            .symbolRenderingMode(.hierarchical)
+                    }
+                    .disabled(quickAddText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityLabel("Add item")
                 }
             }
-            HStack(spacing: 12) {
-                TextField(quickAddPrompt, text: $quickAddText)
-                    .textFieldStyle(.plain)
-                    .focused($quickAddFocused)
-                    .submitLabel(.done)
-                    .onSubmit(submitQuickAdd)
-                Button(action: submitQuickAdd) {
-                    Image(systemName: "plus.circle.fill")
-                        .font(.title2)
-                        .symbolRenderingMode(.hierarchical)
-                }
-                .disabled(quickAddText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .accessibilityLabel("Add item")
-            }
+            .animation(.default, value: quickAddConfirmation)
         }
-        .padding(16)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .animation(.default, value: quickAddConfirmation)
     }
 
     private var quickAddPrompt: String {
@@ -343,14 +343,16 @@ struct HomeView: View {
     }
 
     private var statRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 12) {
-                ForEach(statTiles) { tile in
-                    StatTileView(tile: tile)
+        HubSectionCard(icon: "chart.bar.fill", title: "At a Glance", tint: .purple) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(statTiles) { tile in
+                        StatTileView(tile: tile)
+                    }
                 }
             }
+            .scrollClipDisabled()
         }
-        .scrollClipDisabled()
     }
 
     private struct StatTileView: View {
@@ -389,18 +391,14 @@ struct HomeView: View {
     }
 
     private func nextFeedCard(_ estimate: JackNextFeedEstimate) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: "fork.knife")
-                .font(.title3.weight(.semibold))
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(HubColor.jordyn)
-            Text(estimate.displayText)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.primary)
-            Spacer()
+        HubSectionCard(icon: "fork.knife", title: "Jack", tint: HubColor.jordyn) {
+            HStack(spacing: 12) {
+                Text(estimate.displayText)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                Spacer()
+            }
         }
-        .padding(16)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
     // MARK: - Today's priorities
@@ -410,20 +408,16 @@ struct HomeView: View {
     }
 
     private var prioritiesCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Today's priorities")
-                    .font(.headline)
-                Spacer()
-                Button {
-                    navigation.tab = .todos
-                } label: {
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.tertiary)
-                }
-                .buttonStyle(.plain)
+        HubSectionCard(icon: "checklist", title: "Today's priorities", tint: .orange) {
+            Button {
+                navigation.tab = .todos
+            } label: {
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
             }
+            .buttonStyle(.plain)
+        } content: {
             if priorityTasks.isEmpty {
                 Text("Nothing due today 🎉")
                     .font(.subheadline)
@@ -436,8 +430,6 @@ struct HomeView: View {
                 }
             }
         }
-        .padding(16)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
     private func priorityRow(_ item: ReminderItem) -> some View {
@@ -498,20 +490,16 @@ struct HomeView: View {
     }
 
     private var timelineCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Today")
-                    .font(.headline)
-                Spacer()
-                Button {
-                    navigation.tab = .schedule
-                } label: {
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.tertiary)
-                }
-                .buttonStyle(.plain)
+        HubSectionCard(icon: "calendar", title: "Today", tint: .indigo) {
+            Button {
+                navigation.tab = .schedule
+            } label: {
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
             }
+            .buttonStyle(.plain)
+        } content: {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(todayEvents.prefix(4)) { event in
                     HStack(spacing: 10) {
@@ -534,8 +522,6 @@ struct HomeView: View {
                 }
             }
         }
-        .padding(16)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
     private func shortTime(_ event: CalendarEventItem) -> String {
@@ -581,36 +567,32 @@ struct HomeView: View {
     }
 
     private var weekOutlookCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("This week")
-                    .font(.headline)
-                Spacer()
-                Button {
-                    navigation.tab = .schedule
-                } label: {
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.tertiary)
+        HubSectionCard(icon: "calendar.badge.clock", title: "This week", tint: .teal) {
+            Button {
+                navigation.tab = .schedule
+            } label: {
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .buttonStyle(.plain)
+        } content: {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 16) {
+                    weekStat(value: weekEvents.count, label: weekEvents.count == 1 ? "event" : "events")
+                    weekStat(value: weekTasksDue.count, label: weekTasksDue.count == 1 ? "task due" : "tasks due")
                 }
-                .buttonStyle(.plain)
-            }
-            HStack(spacing: 16) {
-                weekStat(value: weekEvents.count, label: weekEvents.count == 1 ? "event" : "events")
-                weekStat(value: weekTasksDue.count, label: weekTasksDue.count == 1 ? "task due" : "tasks due")
-            }
-            if !weekHighlights.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(weekHighlights, id: \.self) { title in
-                        Text(title)
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(1)
+                if !weekHighlights.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(weekHighlights, id: \.self) { title in
+                            Text(title)
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                        }
                     }
                 }
             }
         }
-        .padding(16)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
     private func weekStat(value: Int, label: String) -> some View {
