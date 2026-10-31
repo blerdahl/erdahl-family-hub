@@ -119,6 +119,19 @@ struct JackTimelineEntry: Identifiable, Equatable, Sendable {
     var start: Date
 }
 
+/// Estimated next feed, from the last feed time plus the median of recent gaps.
+struct JackNextFeedEstimate: Equatable, Sendable {
+    var time: Date
+    var timeText: String
+    /// "in 1h 20m"; nil once the estimate has passed.
+    var countdownText: String?
+
+    var displayText: String {
+        guard let countdownText else { return "Next feed ~\(timeText)" }
+        return "Next feed ~\(timeText) (\(countdownText))"
+    }
+}
+
 struct JackSummary: Equatable, Sendable {
     var childName: String
     var ageText: String?
@@ -129,6 +142,7 @@ struct JackSummary: Equatable, Sendable {
     var bottleTotalText: String?
     var lastFeedText: String?
     var lastFeedAgo: String?
+    var nextFeed: JackNextFeedEstimate?
     var recent: [JackTimelineEntry]
     var skippedRecords: Int
 
@@ -180,6 +194,7 @@ struct JackSummary: Equatable, Sendable {
             bottleTotalText: bottleTotal,
             lastFeedText: lastFeed.map(feedTitle),
             lastFeedAgo: lastFeed.map { timeSince(from: $0.start, to: now) },
+            nextFeed: nextFeedEstimate(feeds: feeds, now: now, calendar: calendar),
             recent: recentEntries(
                 feeds: feedsToday,
                 diapers: diapersToday,
@@ -221,6 +236,54 @@ struct JackSummary: Equatable, Sendable {
         if days < 28 { return "\(days) days old" }
         let weeks = days / 7
         return weeks == 1 ? "1 week old" : "\(weeks) weeks old"
+    }
+
+    /// Last feed time plus the median of up to the last 8 gaps between feeds
+    /// logged within 48h of `now`. Needs at least 2 such feeds (1 gap).
+    static func nextFeedEstimate(feeds: [JackFeedEvent], now: Date, calendar: Calendar) -> JackNextFeedEstimate? {
+        let recent = feeds
+            .filter { $0.start <= now && now.timeIntervalSince($0.start) <= 48 * 60 * 60 }
+            .sorted { $0.start < $1.start }
+            .suffix(9)
+        guard let lastFeed = recent.last, recent.count >= 2 else { return nil }
+
+        var gaps: [TimeInterval] = []
+        var previous: Date?
+        for feed in recent {
+            if let previous {
+                let gap = feed.start.timeIntervalSince(previous)
+                if gap > 0 { gaps.append(gap) }
+            }
+            previous = feed.start
+        }
+        guard !gaps.isEmpty else { return nil }
+
+        let estimate = lastFeed.start.addingTimeInterval(median(of: gaps))
+        let remaining = estimate.timeIntervalSince(now)
+        return JackNextFeedEstimate(
+            time: estimate,
+            timeText: timeLabel(estimate, calendar: calendar),
+            countdownText: remaining > 0 ? shortDurationText(remaining) : nil
+        )
+    }
+
+    private static func median(of values: [TimeInterval]) -> TimeInterval {
+        let sorted = values.sorted()
+        let mid = sorted.count / 2
+        if sorted.count % 2 == 0 {
+            return (sorted[mid - 1] + sorted[mid]) / 2
+        }
+        return sorted[mid]
+    }
+
+    /// "1h 20m" style, for the next-feed countdown.
+    private static func shortDurationText(_ interval: TimeInterval) -> String {
+        let minutes = max(0, Int((interval / 60).rounded()))
+        let hours = minutes / 60
+        let remain = minutes % 60
+        if hours == 0 { return "in \(remain)m" }
+        if remain == 0 { return "in \(hours)h" }
+        return "in \(hours)h \(remain)m"
     }
 
     static func timeLabel(_ date: Date, calendar: Calendar) -> String {

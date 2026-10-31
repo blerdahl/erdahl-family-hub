@@ -102,6 +102,14 @@ struct JackView: View {
                         value: "\(summary.diaperCountToday)",
                         label: "diapers today"
                     )
+                    if let nextFeed = summary.nextFeed {
+                        statTile(
+                            symbol: "clock.fill",
+                            tint: HubColor.jordyn,
+                            value: "~\(nextFeed.timeText)",
+                            label: nextFeed.countdownText.map { "Next feed · \($0)" } ?? "Next feed"
+                        )
+                    }
                 }
                 .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
                 .listRowBackground(Color.clear)

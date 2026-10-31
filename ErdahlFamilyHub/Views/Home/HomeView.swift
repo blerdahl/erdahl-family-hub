@@ -24,6 +24,10 @@ struct HomeView: View {
                         statRow
                     }
 
+                    if let nextFeed = jack.summary?.nextFeed {
+                        nextFeedCard(nextFeed)
+                    }
+
                     if reminders.access == .granted && reminders.hasLoaded {
                         prioritiesCard
                     }
@@ -249,6 +253,21 @@ struct HomeView: View {
             }
             .accessibilityElement(children: .combine)
         }
+    }
+
+    private func nextFeedCard(_ estimate: JackNextFeedEstimate) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "fork.knife")
+                .font(.title3.weight(.semibold))
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(HubColor.jordyn)
+            Text(estimate.displayText)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.primary)
+            Spacer()
+        }
+        .padding(16)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
     // MARK: - Today's priorities
