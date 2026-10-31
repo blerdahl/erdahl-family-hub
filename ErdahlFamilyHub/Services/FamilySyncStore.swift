@@ -151,6 +151,15 @@ final class FamilySyncStore: ObservableObject, HubErrorReporting {
     }
 }
 
+/// Keys for the record types this app currently syncs through `FamilySyncStore`.
+/// Each reminder's own assignment or use-by date gets its own record, named by
+/// the Reminders identifier, so a stale cached record never applies to a
+/// reminder that was deleted and recreated with a new identifier.
+enum FamilySyncKey {
+    static func assignee(_ reminderID: String) -> String { "assignee:\(reminderID)" }
+    static func useBy(_ reminderID: String) -> String { "useby:\(reminderID)" }
+}
+
 private extension FamilyExtraRecord {
     init?(ckRecord: CKRecord) {
         guard let key = ckRecord[FamilySyncStore.Field.key] as? String,

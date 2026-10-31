@@ -7,6 +7,7 @@ import SwiftUI
 @MainActor
 final class AppGraph {
     let settings: HubSettings
+    let familySync: FamilySyncStore
     let reminders: ReminderStore
     let schedule: CalendarStore
     let family: FamilyStore
@@ -18,7 +19,8 @@ final class AppGraph {
     init(defaults: UserDefaults = .standard) {
         let eventStore = EKEventStore()
         settings = HubSettings(defaults: defaults)
-        reminders = ReminderStore(eventStore: eventStore, settings: settings)
+        familySync = FamilySyncStore()
+        reminders = ReminderStore(eventStore: eventStore, settings: settings, familySync: familySync)
         schedule = CalendarStore(eventStore: eventStore, settings: settings)
         family = FamilyStore(settings: settings)
         wifi = WiFiCredentialStore()

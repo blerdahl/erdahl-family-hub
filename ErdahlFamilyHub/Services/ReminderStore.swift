@@ -8,6 +8,7 @@ import UIKit
 final class ReminderStore: HubErrorReporting {
     private let eventStore: EKEventStore
     private let settings: HubSettings
+    private let familySync: FamilySyncStore
 
     private(set) var authorization: EKAuthorizationStatus
     private(set) var lists: [ReminderListInfo] = []
@@ -26,9 +27,10 @@ final class ReminderStore: HubErrorReporting {
     private var generation = 0
     private var reloadChain: Task<Void, Never>?
 
-    init(eventStore: EKEventStore, settings: HubSettings) {
+    init(eventStore: EKEventStore, settings: HubSettings, familySync: FamilySyncStore) {
         self.eventStore = eventStore
         self.settings = settings
+        self.familySync = familySync
         authorization = EKEventStore.authorizationStatus(for: .reminder)
     }
 
@@ -196,6 +198,7 @@ final class ReminderStore: HubErrorReporting {
             reminder.notes = notes.nilIfBlank
             try eventStore.save(reminder, commit: true)
         }
+        await familySync.save(key: FamilySyncKey.assignee(id), payload: Self.assigneePayload(person))
     }
 
     /// Adds grocery reminders, skipping titles that match an open item or an earlier line in this batch.
@@ -271,6 +274,7 @@ final class ReminderStore: HubErrorReporting {
             throw HubError(message: "“\(calendar.title)” is read-only.")
         }
 
+        var savedID = ""
         try await mutate {
             let reminder: EKReminder
             let sourceNotes: String
@@ -291,7 +295,9 @@ final class ReminderStore: HubErrorReporting {
                 reminder.dueDateComponents = nil
             }
             try eventStore.save(reminder, commit: true)
+            savedID = reminder.calendarItemIdentifier
         }
+        await familySync.save(key: FamilySyncKey.assignee(savedID), payload: Self.assigneePayload(draft.assignee))
     }
 
     func saveChore(_ draft: ChoreDraft) async throws {
@@ -570,6 +576,7 @@ final class ReminderStore: HubErrorReporting {
             }
             try eventStore.save(reminder, commit: true)
         }
+        await familySync.save(key: FamilySyncKey.useBy(id), payload: Self.useByPayload(date))
     }
 
     /// Adds the item to Groceries, reusing the no-duplicates add and aisle
@@ -661,6 +668,9 @@ final class ReminderStore: HubErrorReporting {
 
         guard token == generation else { return }
 
+        await familySync.fetchAll()
+        if token != generation { return }
+
         if let houseCalendar {
             reconcileChores(fetched[houseCalendar.calendarIdentifier] ?? [])
         }
@@ -676,16 +686,23 @@ final class ReminderStore: HubErrorReporting {
         taskItems = items(from: fetched, calendar: tasksCalendar, bucket: .tasks).sortedForTodos()
         milestoneItems = items(from: fetched, calendar: milestonesCalendar, bucket: .milestones)
         let pantrySource = resolveCalendar(id: settings.pantryListID, name: settings.pantryListName)
+        var pantryReminders: [EKReminder] = []
         if let pantrySource {
-            let pantryReminders: [EKReminder]
             if let cached = fetched[pantrySource.calendarIdentifier] {
                 pantryReminders = cached
             } else {
                 pantryReminders = await fetchReminders(in: pantrySource)
                 if token != generation { return }
             }
+        }
+
+        let assignable = (houseCalendar.flatMap { fetched[$0.calendarIdentifier] } ?? [])
+            + (tasksCalendar.flatMap { fetched[$0.calendarIdentifier] } ?? [])
+        await migrateToFamilySyncIfNeeded(assignableReminders: assignable, pantryReminders: pantryReminders)
+
+        if let pantrySource {
             pantryItems = pantryReminders.map { reminder in
-                return Self.item(from: reminder, calendar: pantrySource, bucket: .pantry)
+                overlayFamilySync(Self.item(from: reminder, calendar: pantrySource, bucket: .pantry))
             }
         } else {
             pantryItems = []
@@ -707,8 +724,64 @@ final class ReminderStore: HubErrorReporting {
     private func items(from fetched: [String: [EKReminder]], calendar: EKCalendar?, bucket: ReminderBucket) -> [ReminderItem] {
         guard let calendar else { return [] }
         return (fetched[calendar.calendarIdentifier] ?? []).map { reminder in
-            Self.item(from: reminder, calendar: calendar, bucket: bucket)
+            overlayFamilySync(Self.item(from: reminder, calendar: calendar, bucket: bucket))
         }
+    }
+
+    /// Applies the latest `FamilySyncStore` record for a reminder's assignee or
+    /// pantry use-by date over the value already parsed from Reminders, so a
+    /// change synced from the other phone shows up even before this device's
+    /// own Reminders notes or due date catch up. Chore reminders keep their
+    /// alternating assignee entirely in Reminders notes, since the rotation
+    /// logic in `completeChore`/`reconcileChores` only ever updates notes.
+    private func overlayFamilySync(_ item: ReminderItem) -> ReminderItem {
+        var item = item
+        if ChoreTag.choreID(in: item.notes) == nil,
+           let payload = familySync.value(for: FamilySyncKey.assignee(item.id)) {
+            item.notes = AssigneeTag.notes(applying: HouseholdPerson(rawValue: payload), to: item.notes)
+        }
+        if item.bucket == .pantry, let payload = familySync.value(for: FamilySyncKey.useBy(item.id)) {
+            item.dueDate = payload == Self.clearedPayload ? nil : Self.isoFormatter.date(from: payload)
+            item.dueHasTime = false
+        }
+        return item
+    }
+
+    /// Pushes the assignee and pantry use-by date that already live in
+    /// Reminders into `FamilySyncStore`, once, the first time each reminder is
+    /// seen. Guarded by a UserDefaults flag so it only runs once per install,
+    /// and skips any reminder that already has a synced record (`performReload`
+    /// already called `fetchAll()` for this pass) so a newer value from the
+    /// other phone is never overwritten by this device's possibly-stale local copy.
+    private func migrateToFamilySyncIfNeeded(assignableReminders: [EKReminder], pantryReminders: [EKReminder]) async {
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: Self.familySyncMigrationKey) else { return }
+        for reminder in assignableReminders {
+            let notes = reminder.notes ?? ""
+            guard ChoreTag.choreID(in: notes) == nil, let person = AssigneeTag.person(in: notes) else { continue }
+            let key = FamilySyncKey.assignee(reminder.calendarItemIdentifier)
+            guard familySync.value(for: key) == nil else { continue }
+            await familySync.save(key: key, payload: Self.assigneePayload(person))
+        }
+        for reminder in pantryReminders {
+            guard let due = Self.dueInfo(from: reminder)?.date else { continue }
+            let key = FamilySyncKey.useBy(reminder.calendarItemIdentifier)
+            guard familySync.value(for: key) == nil else { continue }
+            await familySync.save(key: key, payload: Self.useByPayload(due))
+        }
+        defaults.set(true, forKey: Self.familySyncMigrationKey)
+    }
+
+    private static let familySyncMigrationKey = "familySyncMigratedAssigneeAndUseBy"
+    private static let clearedPayload = "none"
+    private static let isoFormatter = ISO8601DateFormatter()
+
+    private static func assigneePayload(_ person: HouseholdPerson?) -> String {
+        person?.rawValue ?? clearedPayload
+    }
+
+    private static func useByPayload(_ date: Date?) -> String {
+        date.map(isoFormatter.string(from:)) ?? clearedPayload
     }
 
     static func item(from reminder: EKReminder, calendar: EKCalendar, bucket: ReminderBucket) -> ReminderItem {
