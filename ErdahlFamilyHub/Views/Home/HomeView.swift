@@ -24,7 +24,7 @@ struct HomeView: View {
                         statRow
                     }
 
-                    if !priorityTasks.isEmpty {
+                    if reminders.access == .granted && reminders.hasLoaded {
                         prioritiesCard
                     }
 
@@ -254,7 +254,7 @@ struct HomeView: View {
     // MARK: - Today's priorities
 
     private var priorityTasks: [ReminderItem] {
-        Array(openTodos.sortedForTodos().prefix(5))
+        Array(openTodos.filter { $0.isOverdue || isDueToday($0) }.sortedForTodos().prefix(5))
     }
 
     private var prioritiesCard: some View {
@@ -272,9 +272,15 @@ struct HomeView: View {
                 }
                 .buttonStyle(.plain)
             }
-            VStack(spacing: 10) {
-                ForEach(priorityTasks) { item in
-                    priorityRow(item)
+            if priorityTasks.isEmpty {
+                Text("Nothing due today 🎉")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else {
+                VStack(spacing: 10) {
+                    ForEach(priorityTasks) { item in
+                        priorityRow(item)
+                    }
                 }
             }
         }
