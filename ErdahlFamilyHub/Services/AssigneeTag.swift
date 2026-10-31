@@ -9,10 +9,9 @@ enum HouseholdPerson: String, CaseIterable, Identifiable, Hashable {
     var id: String { rawValue }
 }
 
-/// Which open reminders to show. `mine` uses the person chosen on this phone.
+/// Which open reminders to show.
 enum AssigneeFilter: String, CaseIterable, Identifiable, Equatable {
     case all = "All"
-    case mine = "Mine"
     case ben = "Ben"
     case jordyn = "Jordyn"
     case unassigned = "Unassigned"
@@ -23,9 +22,6 @@ enum AssigneeFilter: String, CaseIterable, Identifiable, Equatable {
         switch self {
         case .all:
             return true
-        case .mine:
-            guard let identity else { return false }
-            return item.assignee == identity
         case .ben:
             return item.assignee == .ben
         case .jordyn:

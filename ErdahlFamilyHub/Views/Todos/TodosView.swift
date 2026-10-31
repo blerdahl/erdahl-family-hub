@@ -3,7 +3,6 @@ import SwiftUI
 struct TodosView: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(HubSettings.self) private var settings
-    @Environment(TaskNotificationScheduler.self) private var notifications
 
     @State private var listFilter: TodoFilter = .all
     @State private var assigneeFilter: AssigneeFilter = .all
@@ -224,16 +223,7 @@ struct TodosView: View {
                 )
             }
 
-            if needsIdentity {
-                Section {
-                    HouseholdIdentityPrompt(message: "Who uses this phone?") { person in
-                        Task {
-                            await notifications.choosePerson(person, settings: settings, reminders: reminders)
-                        }
-                    }
-                    .padding(.vertical, 4)
-                }
-            } else if incomplete.isEmpty && completed.isEmpty {
+            if incomplete.isEmpty && completed.isEmpty {
                 Section {
                     HubEmptyState(
                         systemImage: "checklist",
@@ -253,10 +243,15 @@ struct TodosView: View {
                         taskRow(item)
                     }
                 } header: {
-                    Text(section.title)
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(section.isOverdue ? Color.red : Color.secondary)
-                        .textCase(nil)
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(section.tint)
+                            .frame(width: 8, height: 8)
+                        Text(section.listName)
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(Color.secondary)
+                    }
+                    .textCase(nil)
                 }
             }
 
@@ -444,10 +439,6 @@ struct TodosView: View {
         }
     }
 
-    private var needsIdentity: Bool {
-        assigneeFilter == .mine && settings.householdPerson == nil
-    }
-
     private var emptyMessage: String {
         if search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return "Nothing to do."
@@ -511,18 +502,19 @@ struct TodosView: View {
     }
 
     private var sections: [TodoSection] {
-        TodoWhen.allCases.compactMap { when in
-            let rows = ordered(incomplete.filter { bucket($0) == when })
-            guard !rows.isEmpty else { return nil }
-            return TodoSection(when: when, items: rows)
+        let grouped = Dictionary(grouping: incomplete, by: \.listID)
+        let knownOrder = reminders.lists.map(\.id)
+        let extraOrder = grouped.keys.filter { !knownOrder.contains($0) }.sorted()
+        return (knownOrder + extraOrder).compactMap { listID in
+            guard let rows = grouped[listID], !rows.isEmpty else { return nil }
+            let info = reminders.lists.first { $0.id == listID }
+            return TodoSection(
+                listID: listID,
+                listName: info?.title ?? rows[0].listName,
+                tint: info?.tint ?? Color.secondary,
+                items: ordered(rows)
+            )
         }
-    }
-
-    private func bucket(_ item: ReminderItem) -> TodoWhen {
-        guard let due = item.dueDate else { return .undated }
-        if item.isOverdue { return .overdue }
-        if Calendar.current.isDateInToday(due) { return .today }
-        return .upcoming
     }
 
     private func ordered(_ items: [ReminderItem]) -> [ReminderItem] {
@@ -588,8 +580,6 @@ struct TodosView: View {
             return .ben
         case .jordyn:
             return .jordyn
-        case .mine:
-            return settings.householdPerson
         case .all, .unassigned:
             return nil
         }
@@ -681,22 +671,13 @@ struct TodosView: View {
     }
 }
 
-private enum TodoWhen: String, CaseIterable, Identifiable {
-    case overdue = "Overdue"
-    case today = "Today"
-    case upcoming = "Upcoming"
-    case undated = "No date"
-
-    var id: String { rawValue }
-}
-
 private struct TodoSection: Identifiable {
-    var when: TodoWhen
+    var listID: String
+    var listName: String
+    var tint: Color
     var items: [ReminderItem]
 
-    var id: String { when.rawValue }
-    var title: String { when.rawValue }
-    var isOverdue: Bool { when == .overdue }
+    var id: String { listID }
 }
 
 struct TodoEditorSheet: View {

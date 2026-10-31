@@ -479,7 +479,7 @@ struct HouseholdFilterBar: View {
     @Environment(\.colorScheme) private var colorScheme
     @Binding var filter: AssigneeFilter
 
-    private static let segments: [AssigneeFilter] = [.all, .mine, .ben, .jordyn]
+    private static let segments: [AssigneeFilter] = [.all, .ben, .jordyn]
 
     var body: some View {
         HStack(spacing: 2) {
@@ -516,7 +516,7 @@ struct HouseholdFilterBar: View {
             return HubColor.ben
         case .jordyn:
             return HubColor.jordyn
-        case .all, .mine, .unassigned:
+        case .all, .unassigned:
             return Color.accentColor
         }
     }
