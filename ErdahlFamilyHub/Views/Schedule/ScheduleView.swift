@@ -17,7 +17,7 @@ struct ScheduleView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var selectedDay = Date()
-    @State private var mode: ScheduleMode = .day
+    @State private var mode: ScheduleMode = .week
     @State private var showingAdd = false
     @State private var editingRoute: EventRoute?
 
@@ -50,8 +50,15 @@ struct ScheduleView: View {
             Task { await schedule.prepare() }
         }
         .onChange(of: weekStart) { _, newValue in
-            guard schedule.access == .granted else { return }
+            guard schedule.access == .granted, mode == .week else { return }
             schedule.load(containing: newValue)
+        }
+        .onChange(of: monthStart) { _, newValue in
+            guard schedule.access == .granted, mode == .month else { return }
+            schedule.load(containing: newValue)
+        }
+        .onChange(of: mode) { _, newMode in
+            schedule.setMode(newMode)
         }
     }
 
@@ -86,7 +93,7 @@ struct ScheduleView: View {
                     if mode == .week {
                         weekMode
                     } else {
-                        dayMode
+                        monthMode
                     }
                 }
                 .background(HubColor.canvas)
@@ -122,10 +129,10 @@ struct ScheduleView: View {
     private var controlBar: some View {
         VStack(spacing: 12) {
             HStack {
-                shiftButton(systemName: "chevron.left", label: mode == .week ? "Previous week" : "Previous day", direction: -1)
+                shiftButton(systemName: "chevron.left", label: mode == .week ? "Previous week" : "Previous month", direction: -1)
                 Spacer()
                 VStack(spacing: 2) {
-                    Text(selectedDay.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
+                    Text(headerDateText)
                         .font(.subheadline.weight(.semibold))
                     if !Calendar.current.isDateInToday(selectedDay) {
                         Button("Today") { selectedDay = Date() }
@@ -134,7 +141,7 @@ struct ScheduleView: View {
                 }
                 .accessibilityElement(children: .combine)
                 Spacer()
-                shiftButton(systemName: "chevron.right", label: mode == .week ? "Next week" : "Next day", direction: 1)
+                shiftButton(systemName: "chevron.right", label: mode == .week ? "Next week" : "Next month", direction: 1)
             }
             Picker("Calendar view", selection: $mode) {
                 ForEach(ScheduleMode.allCases) { item in
@@ -159,43 +166,61 @@ struct ScheduleView: View {
         .accessibilityLabel(label)
     }
 
-    private var dayMode: some View {
+    private var monthMode: some View {
         VStack(spacing: 0) {
-            weekStrip
+            monthGrid
+            Divider()
             dayAgenda
         }
     }
 
-    private var weekStrip: some View {
-        HStack(spacing: 0) {
-            ForEach(weekDays, id: \.self) { day in
-                Button {
-                    selectedDay = day
-                } label: {
-                    VStack(spacing: 6) {
-                        Text(day.formatted(.dateTime.weekday(.narrow)))
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                        Text(day.formatted(.dateTime.day()))
-                            .font(.subheadline.weight(.semibold))
-                            .frame(width: 34, height: 34)
-                            .background(dayBackground(day), in: Circle())
-                            .foregroundStyle(dayForeground(day))
-                            .overlay {
-                                if isSelected(day), !isToday(day) {
-                                    Circle().stroke(Color.accentColor, lineWidth: 1.5)
-                                }
-                            }
-                    }
-                    .frame(maxWidth: .infinity)
+    private var monthGrid: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 0) {
+                ForEach(Array(monthWeekdaySymbols.enumerated()), id: \.offset) { _, symbol in
+                    Text(symbol)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(day.formatted(.dateTime.weekday(.wide).month(.wide).day()))
-                .accessibilityAddTraits(isSelected(day) ? .isSelected : [])
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 7), spacing: 10) {
+                ForEach(monthDays, id: \.self) { day in
+                    monthCell(day)
+                }
             }
         }
-        .padding(.horizontal, 8)
-        .padding(.bottom, 8)
+        .padding(.horizontal, 16)
+        .padding(.top, 4)
+        .padding(.bottom, 12)
+    }
+
+    private func monthCell(_ day: Date) -> some View {
+        let inCurrentMonth = Calendar.current.isDate(day, equalTo: selectedDay, toGranularity: .month)
+        let hasEvents = !schedule.events(on: day).isEmpty
+        return Button {
+            selectedDay = day
+        } label: {
+            VStack(spacing: 4) {
+                Text(day.formatted(.dateTime.day()))
+                    .font(.subheadline.weight(.semibold))
+                    .frame(width: 30, height: 30)
+                    .background(dayBackground(day), in: Circle())
+                    .foregroundStyle(inCurrentMonth ? dayForeground(day) : Color.secondary.opacity(0.35))
+                    .overlay {
+                        if isSelected(day), !isToday(day) {
+                            Circle().stroke(Color.accentColor, lineWidth: 1.5)
+                        }
+                    }
+                Circle()
+                    .fill(hasEvents ? Color.accentColor : Color.clear)
+                    .frame(width: 5, height: 5)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(day.formatted(.dateTime.weekday(.wide).month(.wide).day()) + (hasEvents ? ", has events" : ""))
+        .accessibilityAddTraits(isSelected(day) ? .isSelected : [])
     }
 
     private var dayAgenda: some View {
@@ -381,8 +406,26 @@ struct ScheduleView: View {
         WeekCalendar.startOfWeek(containing: selectedDay)
     }
 
+    private var monthDays: [Date] {
+        MonthCalendar.gridDays(containing: selectedDay)
+    }
+
+    private var monthStart: Date {
+        MonthCalendar.startOfMonth(containing: selectedDay)
+    }
+
+    private var monthWeekdaySymbols: [String] {
+        monthDays.prefix(7).map { $0.formatted(.dateTime.weekday(.abbreviated)) }
+    }
+
+    private var headerDateText: String {
+        mode == .month
+            ? selectedDay.formatted(.dateTime.month(.wide).year())
+            : selectedDay.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
+    }
+
     private func shift(_ direction: Int) {
-        let component: Calendar.Component = mode == .week ? .weekOfYear : .day
+        let component: Calendar.Component = mode == .week ? .weekOfYear : .month
         selectedDay = Calendar.current.date(byAdding: component, value: direction, to: selectedDay) ?? selectedDay
     }
 

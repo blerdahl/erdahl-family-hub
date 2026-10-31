@@ -40,6 +40,14 @@ enum VolumeText {
         let number = formatter.string(from: NSNumber(value: value)) ?? String(value)
         return "\(number) \(unit.label)"
     }
+
+    /// `value` is in `unit`. Shows mL and oz together, e.g. "120 ml · 4.1 oz",
+    /// for dashboards and charts where both units are useful at a glance.
+    static func bothUnits(_ value: Double, unit: VolumeUnit) -> String {
+        let ml = VolumeUnit.ml.amount(value, convertedFrom: unit)
+        let oz = VolumeUnit.oz.amount(value, convertedFrom: unit)
+        return "\(string(ml, unit: .ml, maximumFractionDigits: 0)) · \(string(oz, unit: .oz, maximumFractionDigits: 1))"
+    }
 }
 
 enum JackFeedKind: String, Equatable, Sendable {

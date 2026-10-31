@@ -11,10 +11,12 @@ final class CalendarStore: HubErrorReporting {
     private(set) var authorization: EKAuthorizationStatus
     private(set) var calendars: [CalendarInfo] = []
     private(set) var events: [CalendarEventItem] = []
-    /// Events overlapping today and the next three days, from the calendars turned on.
+    /// Events overlapping today and the next six days, from the calendars turned on.
     private(set) var comingUp: [CalendarEventItem] = []
     private(set) var hasLoaded = false
     private(set) var anchor = Date()
+    /// Whether `events` covers a week or a full visible month. `ScheduleView` sets this.
+    private(set) var mode: ScheduleMode = .week
     var errorMessage: String?
 
     private var isRequestingAccess = false
@@ -115,11 +117,11 @@ final class CalendarStore: HubErrorReporting {
             settings.setScheduleCalendarChoices(updatedChoices)
         }
 
-        let interval = WeekCalendar.interval(containing: date)
+        let interval = mode == .month ? MonthCalendar.interval(containing: date) : WeekCalendar.interval(containing: date)
         events = events(in: interval, choices: updatedChoices)
         let horizonStart = Calendar.current.startOfDay(for: Date())
-        let horizonEnd = Calendar.current.date(byAdding: .day, value: 4, to: horizonStart)
-            ?? horizonStart.addingTimeInterval(4 * 24 * 3600)
+        let horizonEnd = Calendar.current.date(byAdding: .day, value: 7, to: horizonStart)
+            ?? horizonStart.addingTimeInterval(7 * 24 * 3600)
         comingUp = events(in: DateInterval(start: horizonStart, end: horizonEnd), choices: updatedChoices)
             .sorted { lhs, rhs in
                 if lhs.start != rhs.start { return lhs.start < rhs.start }
@@ -133,6 +135,15 @@ final class CalendarStore: HubErrorReporting {
     /// so a calendar Jordyn shares or an account added in Settings shows up
     /// without leaving the schedule.
     func reloadAnchor() {
+        load(containing: anchor)
+    }
+
+    /// `ScheduleView` calls this when the Week/Month toggle changes, so the next
+    /// fetch covers the right span.
+    func setMode(_ newMode: ScheduleMode) {
+        guard mode != newMode else { return }
+        mode = newMode
+        guard access == .granted else { return }
         load(containing: anchor)
     }
 
