@@ -18,6 +18,7 @@
 		EFB000000000000000000017 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000016 /* KeychainStore.swift */; };
 		EFB000000000000000000019 /* ReminderStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000018 /* ReminderStore.swift */; };
 		EFB00000000000000000001B /* WiFiCredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB00000000000000000001A /* WiFiCredentialStore.swift */; };
+		EFB00000000000000000008A /* FamilySyncStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB00000000000000000008B /* FamilySyncStore.swift */; };
 		EFB00000000000000000001F /* FamilyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB00000000000000000001E /* FamilyView.swift */; };
 		EFB000000000000000000022 /* GroceriesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000021 /* GroceriesView.swift */; };
 		EFB000000000000000000025 /* ScheduleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000024 /* ScheduleView.swift */; };
@@ -94,6 +95,7 @@
 		EFB000000000000000000016 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
 		EFB000000000000000000018 /* ReminderStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderStore.swift; sourceTree = "<group>"; };
 		EFB00000000000000000001A /* WiFiCredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiCredentialStore.swift; sourceTree = "<group>"; };
+		EFB00000000000000000008B /* FamilySyncStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilySyncStore.swift; sourceTree = "<group>"; };
 		EFB00000000000000000001E /* FamilyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyView.swift; sourceTree = "<group>"; };
 		EFB000000000000000000021 /* GroceriesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroceriesView.swift; sourceTree = "<group>"; };
 		EFB000000000000000000024 /* ScheduleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleView.swift; sourceTree = "<group>"; };
@@ -259,6 +261,7 @@
 				EFD00000000000000000000B /* TaskNotificationPlan.swift */,
 				EFD00000000000000000000D /* TaskNotificationScheduler.swift */,
 				EFB00000000000000000001A /* WiFiCredentialStore.swift */,
+				EFB00000000000000000008B /* FamilySyncStore.swift */,
 				EFB000000000000000000087 /* Huckleberry */,
 			);
 			path = Services;
@@ -536,6 +539,7 @@
 				EFB000000000000000000017 /* KeychainStore.swift in Sources */,
 				EFB000000000000000000019 /* ReminderStore.swift in Sources */,
 				EFB00000000000000000001B /* WiFiCredentialStore.swift in Sources */,
+				EFB00000000000000000008A /* FamilySyncStore.swift in Sources */,
 				EFB00000000000000000001F /* FamilyView.swift in Sources */,
 				EFB000000000000000000022 /* GroceriesView.swift in Sources */,
 				EFB000000000000000000025 /* ScheduleView.swift in Sources */,
