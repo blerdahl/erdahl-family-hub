@@ -46,8 +46,8 @@ enum TodoFilter: String, CaseIterable, Identifiable {
 }
 
 enum ScheduleMode: String, CaseIterable, Identifiable {
-    case day = "Day"
     case week = "Week"
+    case month = "Month"
 
     var id: String { rawValue }
 }
@@ -500,5 +500,43 @@ enum WeekCalendar {
         let start = startOfWeek(containing: date, calendar: calendar)
         let end = calendar.date(byAdding: .day, value: 7, to: start) ?? start.addingTimeInterval(7 * 24 * 3600)
         return DateInterval(start: start, end: end)
+    }
+}
+
+enum MonthCalendar {
+    static func startOfMonth(containing date: Date, calendar: Calendar = .current) -> Date {
+        let components = calendar.dateComponents([.year, .month], from: date)
+        return calendar.date(from: components) ?? calendar.startOfDay(for: date)
+    }
+
+    /// Every day shown in the month grid, including the leading and trailing
+    /// days from adjacent months needed to fill complete weeks.
+    static func gridDays(containing date: Date, calendar: Calendar = .current) -> [Date] {
+        let monthStart = startOfMonth(containing: date, calendar: calendar)
+        let gridStart = WeekCalendar.startOfWeek(containing: monthStart, calendar: calendar)
+        let dayCount = calendar.range(of: .day, in: .month, for: monthStart)?.count ?? 28
+        let monthEnd = calendar.date(byAdding: .day, value: dayCount - 1, to: monthStart) ?? monthStart
+        let lastWeekStart = WeekCalendar.startOfWeek(containing: monthEnd, calendar: calendar)
+        let gridEnd = calendar.date(byAdding: .day, value: 7, to: lastWeekStart) ?? lastWeekStart
+
+        var days: [Date] = []
+        var current = gridStart
+        while current < gridEnd {
+            days.append(current)
+            guard let next = calendar.date(byAdding: .day, value: 1, to: current) else { break }
+            current = next
+        }
+        return days
+    }
+
+    /// Covers every day shown in the grid, so events for leading/trailing days
+    /// from adjacent months load along with the visible month.
+    static func interval(containing date: Date, calendar: Calendar = .current) -> DateInterval {
+        let days = gridDays(containing: date, calendar: calendar)
+        guard let first = days.first, let last = days.last,
+              let end = calendar.date(byAdding: .day, value: 1, to: last) else {
+            return WeekCalendar.interval(containing: date, calendar: calendar)
+        }
+        return DateInterval(start: first, end: end)
     }
 }
