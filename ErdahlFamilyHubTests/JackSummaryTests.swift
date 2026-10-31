@@ -137,6 +137,32 @@ final class JackSummaryTests: XCTestCase {
         XCTAssertEqual(summary.diaperCountToday, 10)
     }
 
+    func testNextFeedEstimateUsesMedianGapAndHidesWithFewerThanTwoFeeds() {
+        XCTAssertNil(summarize().nextFeed)
+
+        let oneFeed = summarize(feeds: [bottle("only", at: chicago(2026, 10, 27, 9, 0), amount: 2, units: "oz")])
+        XCTAssertNil(oneFeed.nextFeed)
+
+        let summary = summarize(feeds: [
+            bottle("a", at: chicago(2026, 10, 27, 9, 0), amount: 2, units: "oz"),
+            bottle("b", at: chicago(2026, 10, 27, 11, 0), amount: 2, units: "oz"),
+            bottle("c", at: chicago(2026, 10, 27, 13, 30), amount: 2, units: "oz")
+        ])
+
+        XCTAssertEqual(summary.nextFeed?.timeText, "3:45 PM")
+        XCTAssertEqual(summary.nextFeed?.countdownText, "in 45m")
+        XCTAssertEqual(summary.nextFeed?.displayText, "Next feed ~3:45 PM (in 45m)")
+    }
+
+    func testNextFeedEstimateIgnoresFeedsOlderThan48Hours() {
+        let summary = summarize(feeds: [
+            bottle("stale", at: chicago(2026, 10, 24, 9, 0), amount: 2, units: "oz"),
+            bottle("recent", at: chicago(2026, 10, 27, 13, 0), amount: 2, units: "oz")
+        ])
+
+        XCTAssertNil(summary.nextFeed)
+    }
+
     func testReportingWindowIsSevenDaysThroughTomorrowInChicago() {
         let window = JackCalendar.reportingWindow(containing: now, calendar: calendar)
 
