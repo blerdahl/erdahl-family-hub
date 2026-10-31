@@ -11,6 +11,8 @@ struct SettingsView: View {
 
     @State private var infoMessage: String?
     @State private var notificationAuthorization: UNAuthorizationStatus = .notDetermined
+    @State private var showFamilyView = false
+    @State private var showWiFiView = false
 
     var body: some View {
         Form {
@@ -34,6 +36,12 @@ struct SettingsView: View {
             }
         }
         .infoAlert($infoMessage)
+        .sheet(isPresented: $showFamilyView, onDismiss: { family.refresh() }) {
+            FamilyView()
+        }
+        .sheet(isPresented: $showWiFiView) {
+            WiFiView()
+        }
         .task {
             if reminders.access == .granted {
                 await reminders.refresh()
@@ -231,6 +239,11 @@ struct SettingsView: View {
 
     private var familySection: some View {
         Section {
+            Button {
+                showFamilyView = true
+            } label: {
+                Label("Open Family", systemImage: "person.2.fill")
+            }
             if family.access == .granted {
                 Picker("Show", selection: familySourceSelection) {
                     ForEach(FamilySource.allCases) { source in
@@ -274,6 +287,11 @@ struct SettingsView: View {
 
     private var wifiSection: some View {
         Section {
+            Button {
+                showWiFiView = true
+            } label: {
+                Label("Open Wi-Fi", systemImage: "wifi")
+            }
             Text("Passwords stay on this phone.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)

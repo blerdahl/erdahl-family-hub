@@ -37,16 +37,8 @@ struct RootTabView: View {
                     .tag(HubTab.schedule)
 
                 JackView()
-                    .tabItem { Label("Jack", systemImage: "figure.and.child.holdinghands") }
-                    .tag(HubTab.jack)
-
-                FamilyView()
-                    .tabItem { Label("Family", systemImage: "person.2.fill") }
-                    .tag(HubTab.family)
-
-                WiFiView()
-                    .tabItem { Label("Wi-Fi", systemImage: "wifi") }
-                    .tag(HubTab.wifi)
+                    .tabItem { Label("Kids", systemImage: "figure.and.child.holdinghands") }
+                    .tag(HubTab.kids)
             }
 
             AskFloatingButton {
