@@ -96,8 +96,9 @@ final class HubSettings {
             appearanceMode = mode
         } else if defaults.object(forKey: Key.legacyNightMode) != nil {
             // Migrate the old "Night mode" toggle: on meant forced dark, off meant system default.
-            appearanceMode = defaults.bool(forKey: Key.legacyNightMode) ? .dark : .system
-            defaults.set(appearanceMode.rawValue, forKey: Key.appearanceMode)
+            let migratedMode: AppearanceMode = defaults.bool(forKey: Key.legacyNightMode) ? .dark : .system
+            appearanceMode = migratedMode
+            defaults.set(migratedMode.rawValue, forKey: Key.appearanceMode)
         } else {
             appearanceMode = .system
         }
