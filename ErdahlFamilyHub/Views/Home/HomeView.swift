@@ -31,6 +31,10 @@ struct HomeView: View {
                     if !todayEvents.isEmpty {
                         timelineCard
                     }
+
+                    if !weekEvents.isEmpty || !weekTasksDue.isEmpty {
+                        weekOutlookCard
+                    }
                 }
                 .padding(16)
             }
@@ -379,6 +383,86 @@ struct HomeView: View {
     private func shortTime(_ event: CalendarEventItem) -> String {
         if event.isAllDay { return "All day" }
         return event.start.formatted(date: .omitted, time: .shortened)
+    }
+
+    // MARK: - This week outlook
+
+    /// Events through the next six days. `CalendarStore` already loads this horizon.
+    private var weekEvents: [CalendarEventItem] {
+        guard schedule.access == .granted, schedule.hasLoaded else { return [] }
+        return schedule.comingUp
+    }
+
+    private var weekEnd: Date {
+        let today = Calendar.current.startOfDay(for: Date())
+        return Calendar.current.date(byAdding: .day, value: 7, to: today) ?? today
+    }
+
+    private var weekTasksDue: [ReminderItem] {
+        guard reminders.access == .granted, reminders.hasLoaded else { return [] }
+        let today = Calendar.current.startOfDay(for: Date())
+        let end = weekEnd
+        return openTodos.filter { item in
+            guard let due = item.dueDate else { return false }
+            return due >= today && due < end
+        }
+    }
+
+    /// A handful of titles across this week's events and due tasks, earliest first.
+    private var weekHighlights: [String] {
+        let eventEntries = weekEvents.map { (date: $0.start, title: $0.displayTitle) }
+        let taskEntries = weekTasksDue.compactMap { item -> (date: Date, title: String)? in
+            guard let due = item.dueDate else { return nil }
+            return (due, item.displayTitle)
+        }
+        return (eventEntries + taskEntries)
+            .sorted { $0.date < $1.date }
+            .map(\.title)
+            .prefix(3)
+            .map { $0 }
+    }
+
+    private var weekOutlookCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("This week")
+                    .font(.headline)
+                Spacer()
+                Button {
+                    navigation.tab = .schedule
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+                .buttonStyle(.plain)
+            }
+            HStack(spacing: 16) {
+                weekStat(value: weekEvents.count, label: weekEvents.count == 1 ? "event" : "events")
+                weekStat(value: weekTasksDue.count, label: weekTasksDue.count == 1 ? "task due" : "tasks due")
+            }
+            if !weekHighlights.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(weekHighlights, id: \.self) { title in
+                        Text(title)
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
+                    }
+                }
+            }
+        }
+        .padding(16)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    private func weekStat(value: Int, label: String) -> some View {
+        HStack(spacing: 6) {
+            Text("\(value)")
+                .font(.title3.weight(.bold))
+            Text(label)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+        }
     }
 }
 
