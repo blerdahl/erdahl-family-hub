@@ -239,6 +239,31 @@ enum MilestoneNote {
         .sorted { $0.date < $1.date }
     }
 
+    /// A short "age at the time" label like "2 wks" or "4 mo", switching to
+    /// weeks under two months and to years past two, the way parents
+    /// usually talk about a baby's age.
+    static func ageLabel(from birthdate: Date, to date: Date, calendar: Calendar = .current) -> String? {
+        let start = calendar.startOfDay(for: birthdate)
+        let end = calendar.startOfDay(for: date)
+        guard end >= start else { return nil }
+        let days = calendar.dateComponents([.day], from: start, to: end).day ?? 0
+        if days == 0 { return "Birth" }
+        if days < 60 {
+            let weeks = max(1, days / 7)
+            return "\(weeks) \(weeks == 1 ? "wk" : "wks")"
+        }
+        let months = calendar.dateComponents([.month], from: start, to: end).month ?? 0
+        if months < 24 {
+            return "\(months) mo"
+        }
+        let years = months / 12
+        let remainingMonths = months % 12
+        guard remainingMonths > 0 else {
+            return "\(years) \(years == 1 ? "yr" : "yrs")"
+        }
+        return "\(years)yr \(remainingMonths)mo"
+    }
+
     /// Pounds for the chart. `8 lb 6 oz` is 8.375. A bare number is pounds.
     /// Kilograms and grams are converted. Anything else is not a weight.
     static func pounds(from raw: String) -> Double? {

@@ -19,6 +19,7 @@ final class JackStore {
     private(set) var summary: JackSummary?
     private(set) var dashboard: JackDashboardData?
     private(set) var insights: JackInsightsData?
+    private(set) var birthdate: Date?
     private(set) var statusMessage: String?
     private(set) var statusIsError = false
 
@@ -232,6 +233,7 @@ final class JackStore {
             window: window
         )
         childID = snapshot.childID
+        birthdate = snapshot.birthdate
         dashboard = JackDashboardData.make(
             feeds: decoded.feeds,
             diapers: decoded.diapers,

@@ -101,7 +101,7 @@ struct LookingAheadSection: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                 ForEach(insights.upcomingMilestones, id: \.self) { item in
-                    Text("• \(item)")
+                    Text("• \(item.text)")
                         .font(.subheadline)
                 }
             }
