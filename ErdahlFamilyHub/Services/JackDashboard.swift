@@ -8,8 +8,11 @@ struct JackChartDay: Identifiable, Equatable {
     var dirty: Int
     var both: Int
     var dry: Int
+    var sleepMinutes: Double
 
     var id: Date { start }
+
+    var diaperCount: Int { wet + dirty + both }
 }
 
 struct JackDiaperBar: Identifiable, Equatable {
@@ -74,6 +77,7 @@ struct JackDashboardData: Equatable {
     static func make(
         feeds: [JackFeedEvent],
         diapers: [JackDiaperEvent],
+        sleeps: [JackSleepEvent] = [],
         preferredUnits: String?,
         now: Date,
         calendar: Calendar,
@@ -86,6 +90,7 @@ struct JackDashboardData: Equatable {
 
         let weekFeeds = feeds.filter { window.contains($0.start) }.sorted { $0.start < $1.start }
         let weekDiapers = diapers.filter { window.contains($0.start) }
+        let weekSleeps = sleeps.filter { window.contains($0.start) }
         let unit = displayUnit(preferredUnits: preferredUnits, feeds: weekFeeds, locale: locale)
         let showsMilk = weekFeeds.contains { measurableBottle($0) != nil }
 
@@ -94,6 +99,7 @@ struct JackDashboardData: Equatable {
             guard let start = calendar.date(byAdding: .day, value: offset, to: first) else { continue }
             let dayFeeds = weekFeeds.filter { calendar.isDate($0.start, inSameDayAs: start) }
             let dayDiapers = weekDiapers.filter { calendar.isDate($0.start, inSameDayAs: start) }
+            let daySleeps = weekSleeps.filter { calendar.isDate($0.start, inSameDayAs: start) }
             var milk = 0.0
             for feed in dayFeeds {
                 guard let measured = measurableBottle(feed) else { continue }
@@ -107,7 +113,8 @@ struct JackDashboardData: Equatable {
                     wet: dayDiapers.filter { $0.kind == .pee }.count,
                     dirty: dayDiapers.filter { $0.kind == .poo }.count,
                     both: dayDiapers.filter { $0.kind == .both }.count,
-                    dry: dayDiapers.filter { $0.kind == .dry }.count
+                    dry: dayDiapers.filter { $0.kind == .dry }.count,
+                    sleepMinutes: daySleeps.reduce(0) { $0 + $1.durationSeconds / 60 }
                 )
             )
         }

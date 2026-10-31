@@ -1,0 +1,128 @@
+import SwiftUI
+
+/// On-device projections plus two static, general-guidance references
+/// (milestones and the well-child visit schedule). Not medical advice.
+struct LookingAheadSection: View {
+    @Environment(JackStore.self) private var jack
+
+    var body: some View {
+        Section {
+            if let nextFeed = jack.summary?.nextFeed {
+                row(symbol: "clock.fill", tint: HubColor.jordyn, title: "Next feed", value: nextFeed.displayText)
+            }
+
+            if let projection = jack.insights?.milkProjection {
+                row(
+                    symbol: "chart.line.uptrend.xyaxis",
+                    tint: Color.accentColor,
+                    title: "Today’s pace",
+                    value: "~\(projection.projectedText) by midnight · \(projection.averageText) usual"
+                )
+            }
+
+            if let trends = jack.insights?.trends, !trends.isEmpty {
+                trendRow(trends)
+            }
+
+            if let insights = jack.insights, !insights.upcomingMilestones.isEmpty {
+                milestoneRow(insights)
+            }
+
+            if let visit = jack.insights?.nextVisit {
+                visitRow(visit)
+            }
+
+            Text("General guidance, not medical advice. Confirm timing with Jack’s pediatrician.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        } header: {
+            HStack {
+                Text("Looking ahead")
+                Spacer()
+                InfoButton(
+                    title: "Looking ahead",
+                    message: "Estimates from Jack’s on-device Huckleberry history, plus a general milestone and well-child visit guide. Not medical advice."
+                )
+            }
+        }
+    }
+
+    private func row(symbol: String, tint: Color, title: String, value: String) -> some View {
+        HStack(spacing: 12) {
+            SymbolBadge(systemName: symbol, tint: tint, size: 32)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Text(value)
+                    .font(.body.weight(.semibold))
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func trendRow(_ trends: [JackTrend]) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            SymbolBadge(systemName: "arrow.left.arrow.right", tint: HubColor.ben, size: 32)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Last 3 days vs. earlier this week")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                ForEach(trends, id: \.title) { trend in
+                    HStack(spacing: 6) {
+                        Image(systemName: trend.direction.symbolName)
+                            .foregroundStyle(tint(for: trend.direction))
+                            .accessibilityHidden(true)
+                        Text(trend.title)
+                            .font(.subheadline.weight(.semibold))
+                        Text(trend.detailText)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+
+    private func tint(for direction: JackTrendDirection) -> Color {
+        switch direction {
+        case .up: Color.accentColor
+        case .down: HubColor.ben
+        case .flat: .secondary
+        }
+    }
+
+    private func milestoneRow(_ insights: JackInsightsData) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            SymbolBadge(systemName: "star.fill", tint: Color("HubHoney"), size: 32)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Milestones to watch for · \(insights.milestoneAgeLabel)")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                ForEach(insights.upcomingMilestones, id: \.self) { item in
+                    Text("• \(item)")
+                        .font(.subheadline)
+                }
+            }
+        }
+    }
+
+    private func visitRow(_ visit: JackUpcomingVisit) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            SymbolBadge(systemName: "stethoscope", tint: HubColor.jordyn, size: 32)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Next well-child visit")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Text("\(visit.title) · ~\(visit.dateText)")
+                    .font(.body.weight(.semibold))
+                if !visit.vaccines.isEmpty {
+                    Text("Vaccines typically due: \(visit.vaccines.joined(separator: ", "))")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+}

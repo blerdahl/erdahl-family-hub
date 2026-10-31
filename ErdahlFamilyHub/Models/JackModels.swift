@@ -111,6 +111,14 @@ struct JackPumpEvent: Equatable, Identifiable, Sendable {
     var unit: VolumeUnit?
 }
 
+struct JackSleepEvent: Equatable, Identifiable, Sendable {
+    var id: String
+    var start: Date
+    var end: Date
+
+    var durationSeconds: Double { max(0, end.timeIntervalSince(start)) }
+}
+
 struct JackTimelineEntry: Identifiable, Equatable, Sendable {
     var id: String
     var title: String

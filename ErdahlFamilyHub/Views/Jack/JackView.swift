@@ -133,6 +133,8 @@ struct JackView: View {
                     .textCase(nil)
             }
 
+            LookingAheadSection()
+
             MilestonesSection()
 
             if let dashboard = jack.dashboard {
