@@ -13,6 +13,7 @@ struct HomeView: View {
     @State private var quickAddKind: QuickAddKind = .grocery
     @State private var quickAddConfirmation: String?
     @FocusState private var quickAddFocused: Bool
+    @State private var selectedWeekDay = Calendar.current.startOfDay(for: Date())
 
     var body: some View {
         NavigationStack {
@@ -552,18 +553,30 @@ struct HomeView: View {
         }
     }
 
-    /// A handful of titles across this week's events and due tasks, earliest first.
-    private var weekHighlights: [String] {
-        let eventEntries = weekEvents.map { (date: $0.start, title: $0.displayTitle) }
-        let taskEntries = weekTasksDue.compactMap { item -> (date: Date, title: String)? in
-            guard let due = item.dueDate else { return nil }
-            return (due, item.displayTitle)
+    /// The 7 days shown in the strip, starting today.
+    private var weekDays: [Date] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
+    }
+
+    private func events(on day: Date) -> [CalendarEventItem] {
+        let calendar = Calendar.current
+        return weekEvents
+            .filter { $0.occurs(on: day, calendar: calendar) }
+            .sorted { lhs, rhs in
+                if lhs.isAllDay != rhs.isAllDay { return lhs.isAllDay && !rhs.isAllDay }
+                if lhs.start != rhs.start { return lhs.start < rhs.start }
+                return lhs.displayTitle.localizedCaseInsensitiveCompare(rhs.displayTitle) == .orderedAscending
+            }
+    }
+
+    private func tasks(on day: Date) -> [ReminderItem] {
+        let calendar = Calendar.current
+        return weekTasksDue.filter { item in
+            guard let due = item.dueDate else { return false }
+            return calendar.isDate(due, inSameDayAs: day)
         }
-        return (eventEntries + taskEntries)
-            .sorted { $0.date < $1.date }
-            .map(\.title)
-            .prefix(3)
-            .map { $0 }
     }
 
     private var weekOutlookCard: some View {
@@ -577,32 +590,112 @@ struct HomeView: View {
             }
             .buttonStyle(.plain)
         } content: {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 16) {
-                    weekStat(value: weekEvents.count, label: weekEvents.count == 1 ? "event" : "events")
-                    weekStat(value: weekTasksDue.count, label: weekTasksDue.count == 1 ? "task due" : "tasks due")
-                }
-                if !weekHighlights.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(weekHighlights, id: \.self) { title in
-                            Text(title)
-                                .font(.subheadline.weight(.semibold))
-                                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 6) {
+                    ForEach(weekDays, id: \.self) { day in
+                        WeekDayChip(
+                            day: day,
+                            isToday: Calendar.current.isDateInToday(day),
+                            isSelected: Calendar.current.isDate(day, inSameDayAs: selectedWeekDay),
+                            eventCount: events(on: day).count,
+                            taskCount: tasks(on: day).count
+                        ) {
+                            withAnimation(.snappy) { selectedWeekDay = day }
                         }
+                    }
+                }
+                Divider()
+                selectedWeekDayDetail
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var selectedWeekDayDetail: some View {
+        let dayEvents = events(on: selectedWeekDay)
+        let dayTasks = tasks(on: selectedWeekDay)
+        if dayEvents.isEmpty && dayTasks.isEmpty {
+            Text(Calendar.current.isDateInToday(selectedWeekDay) ? "Nothing today 🎉" : "Nothing that day")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(dayEvents) { event in
+                    HStack(spacing: 10) {
+                        RoundedRectangle(cornerRadius: 2, style: .continuous)
+                            .fill(event.personMarker ?? event.tint)
+                            .frame(width: 4, height: 18)
+                        Text(shortTime(event))
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 64, alignment: .leading)
+                        Text(event.displayTitle)
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
+                    }
+                }
+                ForEach(dayTasks) { item in
+                    HStack(spacing: 10) {
+                        Image(systemName: "checklist")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(Color.orange)
+                            .frame(width: 20, alignment: .leading)
+                        Text(item.displayTitle)
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
                     }
                 }
             }
         }
     }
+}
 
-    private func weekStat(value: Int, label: String) -> some View {
-        HStack(spacing: 6) {
-            Text("\(value)")
-                .font(.title3.weight(.bold))
-            Text(label)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
+private struct WeekDayChip: View {
+    var day: Date
+    var isToday: Bool
+    var isSelected: Bool
+    var eventCount: Int
+    var taskCount: Int
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Text(day, format: .dateTime.weekday(.narrow))
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(isSelected ? .white : .secondary)
+                Text(day, format: .dateTime.day())
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(isSelected ? .white : (isToday ? Color.accentColor : .primary))
+                HStack(spacing: 3) {
+                    if eventCount > 0 {
+                        Circle()
+                            .fill(isSelected ? Color.white : Color.teal)
+                            .frame(width: 5, height: 5)
+                    }
+                    if taskCount > 0 {
+                        Circle()
+                            .fill(isSelected ? Color.white : Color.orange)
+                            .frame(width: 5, height: 5)
+                    }
+                }
+                .frame(height: 6)
+            }
+            .frame(width: 38, height: 54)
+            .background {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(isSelected ? Color.accentColor : (isToday ? Color.accentColor.opacity(0.14) : Color.clear))
+            }
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(accessibilityLabel)
+    }
+
+    private var accessibilityLabel: String {
+        var parts = [day.formatted(.dateTime.weekday(.wide).day())]
+        if eventCount > 0 { parts.append("\(eventCount) event\(eventCount == 1 ? "" : "s")") }
+        if taskCount > 0 { parts.append("\(taskCount) task\(taskCount == 1 ? "" : "s") due") }
+        return parts.joined(separator: ", ")
     }
 }
 
