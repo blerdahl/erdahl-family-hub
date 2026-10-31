@@ -327,6 +327,68 @@ extension View {
     }
 }
 
+struct HubSectionCard<Content: View>: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var icon: String
+    var title: String
+    var tint: Color
+    var trailing: (() -> AnyView)?
+    @ViewBuilder var content: () -> Content
+
+    init(icon: String, title: String, tint: Color, @ViewBuilder content: @escaping () -> Content) {
+        self.icon = icon
+        self.title = title
+        self.tint = tint
+        self.trailing = nil
+        self.content = content
+    }
+
+    init<Trailing: View>(
+        icon: String,
+        title: String,
+        tint: Color,
+        @ViewBuilder trailing: @escaping () -> Trailing,
+        @ViewBuilder content: @escaping () -> Content
+    ) {
+        self.icon = icon
+        self.title = title
+        self.tint = tint
+        self.trailing = { AnyView(trailing()) }
+        self.content = content
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: icon)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(tint)
+                Text(title)
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(.primary)
+                Spacer(minLength: 8)
+                if let trailing {
+                    trailing()
+                }
+            }
+            content()
+        }
+        .padding(16)
+        .padding(.leading, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(HubColor.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(alignment: .leading) {
+            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                .fill(tint)
+                .frame(width: 5)
+                .padding(.vertical, 12)
+                .padding(.leading, 6)
+        }
+        .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.32 : 0.06), radius: 10, y: 4)
+    }
+}
+
 struct SymbolBadge: View {
     var systemName: String
     var tint: Color
