@@ -31,6 +31,31 @@ struct JackUpcomingVisit: Equatable, Sendable {
     var vaccines: [String]
 }
 
+/// The CDC's "Learn the Signs. Act Early." developmental domains, used to
+/// pick a consistent icon and color for each checkpoint item.
+enum MilestoneDomain: String, Equatable, Hashable, Sendable {
+    case motor
+    case social
+    case language
+    case cognitive
+    case health
+
+    var symbolName: String {
+        switch self {
+        case .motor: "figure.walk"
+        case .social: "face.smiling.fill"
+        case .language: "bubble.left.and.bubble.right.fill"
+        case .cognitive: "brain.head.profile"
+        case .health: "heart.text.square.fill"
+        }
+    }
+}
+
+struct JackMilestoneGuideItem: Equatable, Hashable, Sendable {
+    var domain: MilestoneDomain
+    var text: String
+}
+
 /// "Looking ahead" card for the Kids tab: a same-pace projection for today,
 /// short trend arrows, and two static, general-guidance references
 /// (developmental checkpoints and the well-child visit schedule). None of
@@ -40,7 +65,7 @@ struct JackInsightsData: Equatable, Sendable {
     var milkProjection: JackMilkProjection?
     var trends: [JackTrend]
     var milestoneAgeLabel: String
-    var upcomingMilestones: [String]
+    var upcomingMilestones: [JackMilestoneGuideItem]
     var nextVisit: JackUpcomingVisit?
 
     /// Used only when Huckleberry hasn't recorded a birthdate for the child.
@@ -168,7 +193,7 @@ struct JackInsightsData: Equatable, Sendable {
         return "\(hours)h \(remain)m"
     }
 
-    private static func ageInMonths(birthdate: Date, now: Date, calendar: Calendar) -> Int {
+    static func ageInMonths(birthdate: Date, now: Date, calendar: Calendar) -> Int {
         let birthDay = calendar.startOfDay(for: birthdate)
         let today = calendar.startOfDay(for: now)
         guard birthDay <= today else { return 0 }
@@ -183,49 +208,49 @@ enum JackMilestoneGuide {
     struct Checkpoint {
         var ageInMonths: Int
         var ageLabel: String
-        var items: [String]
+        var items: [JackMilestoneGuideItem]
     }
 
     static let checkpoints: [Checkpoint] = [
         Checkpoint(ageInMonths: 2, ageLabel: "2 months", items: [
-            "Calms down when spoken to or picked up",
-            "Smiles when you talk to or smile at them",
-            "Holds head up during tummy time"
+            JackMilestoneGuideItem(domain: .social, text: "Calms down when spoken to or picked up"),
+            JackMilestoneGuideItem(domain: .social, text: "Smiles when you talk to or smile at them"),
+            JackMilestoneGuideItem(domain: .motor, text: "Holds head up during tummy time")
         ]),
         Checkpoint(ageInMonths: 4, ageLabel: "4 months", items: [
-            "Smiles on their own to get your attention",
-            "Holds head steady without support",
-            "Pushes up onto elbows during tummy time"
+            JackMilestoneGuideItem(domain: .social, text: "Smiles on their own to get your attention"),
+            JackMilestoneGuideItem(domain: .motor, text: "Holds head steady without support"),
+            JackMilestoneGuideItem(domain: .motor, text: "Pushes up onto elbows during tummy time")
         ]),
         Checkpoint(ageInMonths: 6, ageLabel: "6 months", items: [
-            "Knows familiar people",
-            "Makes vowel and consonant sounds (babbling)",
-            "Rolls from tummy to back"
+            JackMilestoneGuideItem(domain: .social, text: "Knows familiar people"),
+            JackMilestoneGuideItem(domain: .language, text: "Makes vowel and consonant sounds (babbling)"),
+            JackMilestoneGuideItem(domain: .motor, text: "Rolls from tummy to back")
         ]),
         Checkpoint(ageInMonths: 9, ageLabel: "9 months", items: [
-            "Looks when you call their name",
-            "Plays games like peek-a-boo",
-            "Sits without support"
+            JackMilestoneGuideItem(domain: .social, text: "Looks when you call their name"),
+            JackMilestoneGuideItem(domain: .social, text: "Plays games like peek-a-boo"),
+            JackMilestoneGuideItem(domain: .motor, text: "Sits without support")
         ]),
         Checkpoint(ageInMonths: 12, ageLabel: "12 months", items: [
-            "Waves bye-bye",
-            "Calls a parent \u{201c}mama\u{201d} or \u{201c}dada\u{201d} or another special name",
-            "Pulls up to stand, holding onto furniture"
+            JackMilestoneGuideItem(domain: .social, text: "Waves bye-bye"),
+            JackMilestoneGuideItem(domain: .language, text: "Calls a parent \u{201c}mama\u{201d} or \u{201c}dada\u{201d} or another special name"),
+            JackMilestoneGuideItem(domain: .motor, text: "Pulls up to stand, holding onto furniture")
         ]),
         Checkpoint(ageInMonths: 15, ageLabel: "15 months", items: [
-            "Tries to say one or two words besides \u{201c}mama\u{201d} or \u{201c}dada\u{201d}",
-            "Tries to use things the right way, like a cup or phone",
-            "Takes a few steps on their own"
+            JackMilestoneGuideItem(domain: .language, text: "Tries to say one or two words besides \u{201c}mama\u{201d} or \u{201c}dada\u{201d}"),
+            JackMilestoneGuideItem(domain: .cognitive, text: "Tries to use things the right way, like a cup or phone"),
+            JackMilestoneGuideItem(domain: .motor, text: "Takes a few steps on their own")
         ]),
         Checkpoint(ageInMonths: 18, ageLabel: "18 months", items: [
-            "Points to show you something interesting",
-            "Walks without holding onto anything",
-            "Tries to use a spoon"
+            JackMilestoneGuideItem(domain: .social, text: "Points to show you something interesting"),
+            JackMilestoneGuideItem(domain: .motor, text: "Walks without holding onto anything"),
+            JackMilestoneGuideItem(domain: .cognitive, text: "Tries to use a spoon")
         ]),
         Checkpoint(ageInMonths: 24, ageLabel: "2 years", items: [
-            "Points to things in a book when asked",
-            "Says at least two words together",
-            "Kicks a ball"
+            JackMilestoneGuideItem(domain: .language, text: "Points to things in a book when asked"),
+            JackMilestoneGuideItem(domain: .language, text: "Says at least two words together"),
+            JackMilestoneGuideItem(domain: .motor, text: "Kicks a ball")
         ])
     ]
 
