@@ -8,11 +8,20 @@ struct HomeView: View {
     @Environment(HubNavigation.self) private var navigation
     @Environment(TaskNotificationScheduler.self) private var notifications
 
+    @State private var quickAddText = ""
+    @State private var quickAddKind: QuickAddKind = .grocery
+    @State private var quickAddConfirmation: String?
+    @FocusState private var quickAddFocused: Bool
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     header
+
+                    if reminders.access == .granted && reminders.hasLoaded {
+                        quickAddCard
+                    }
 
                     if settings.householdPerson == nil {
                         identityCard
@@ -89,6 +98,93 @@ struct HomeView: View {
         }
         .padding(16)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    // MARK: - Quick add
+
+    fileprivate enum QuickAddKind: String {
+        case grocery
+        case todo
+    }
+
+    private var quickAddCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Picker("Add to", selection: $quickAddKind) {
+                    Text("Grocery").tag(QuickAddKind.grocery)
+                    Text("To-do").tag(QuickAddKind.todo)
+                }
+                .pickerStyle(.segmented)
+                .frame(maxWidth: 200)
+                Spacer()
+                if let quickAddConfirmation {
+                    Label(quickAddConfirmation, systemImage: "checkmark.circle.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.green)
+                        .transition(.opacity)
+                }
+            }
+            HStack(spacing: 12) {
+                TextField(quickAddPrompt, text: $quickAddText)
+                    .textFieldStyle(.plain)
+                    .focused($quickAddFocused)
+                    .submitLabel(.done)
+                    .onSubmit(submitQuickAdd)
+                Button(action: submitQuickAdd) {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.title2)
+                        .symbolRenderingMode(.hierarchical)
+                }
+                .disabled(quickAddText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .accessibilityLabel("Add item")
+            }
+        }
+        .padding(16)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .animation(.default, value: quickAddConfirmation)
+    }
+
+    private var quickAddPrompt: String {
+        quickAddKind == .grocery ? "Add a grocery item" : "Add a to-do"
+    }
+
+    private var quickAddTodoBucket: ReminderBucket {
+        reminders.resolvedHouse?.allowsModifications == true ? .house : .tasks
+    }
+
+    private func submitQuickAdd() {
+        let title = quickAddText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { return }
+        let kind = quickAddKind
+        quickAddText = ""
+        Haptics.tap()
+        Task {
+            do {
+                switch kind {
+                case .grocery:
+                    try await reminders.addGrocery(title: title)
+                case .todo:
+                    var draft = TodoDraft.create(bucket: quickAddTodoBucket)
+                    draft.title = title
+                    try await reminders.saveTodo(draft)
+                }
+                showQuickAddConfirmation(for: kind)
+            } catch {
+                quickAddText = title
+                reminders.report(error)
+            }
+        }
+    }
+
+    private func showQuickAddConfirmation(for kind: QuickAddKind) {
+        let message = kind == .grocery ? "Added to Groceries" : "Added to To-Dos"
+        quickAddConfirmation = message
+        Task {
+            try? await Task.sleep(for: .seconds(1.6))
+            if quickAddConfirmation == message {
+                quickAddConfirmation = nil
+            }
+        }
     }
 
     // MARK: - Up next
