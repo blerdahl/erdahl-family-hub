@@ -278,61 +278,69 @@ struct JackView: View {
     }
 
     private func feedChart(_ data: JackDashboardData) -> some View {
-        Chart(data.days) { day in
+        let maxValue = max(data.days.map(\.feedCount).max() ?? 0, 1)
+        return Chart(data.days) { day in
             BarMark(
                 x: .value("Day", day.start, unit: .day),
                 y: .value("Feeds", day.feedCount)
             )
             .foregroundStyle(Color.accentColor)
             .cornerRadius(4)
-            .annotation(position: .top) {
-                if day.feedCount > 0 {
+            .annotation(position: .overlay, alignment: .top) {
+                if day.feedCount > 0, Double(day.feedCount) >= Double(maxValue) * 0.2 {
                     Text("\(day.feedCount)")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .padding(.top, 3)
                 }
             }
         }
         .chartLegend(.hidden)
-        .chartYScale(domain: 0.0...Double(max(data.days.map(\.feedCount).max() ?? 0, 1)))
+        .chartYScale(domain: 0.0...Double(maxValue))
         .chartXAxis {
             AxisMarks(values: .stride(by: .day)) { _ in
                 AxisValueLabel(format: .dateTime.weekday(.narrow), centered: true)
             }
         }
-        .chartYAxis { AxisMarks(position: .leading) }
+        .chartYAxis(.hidden)
         .accessibilityLabel("Feeds per day for the last 7 days")
     }
 
     private func milkChart(_ data: JackDashboardData, unit: VolumeUnit) -> some View {
-        Chart(data.days) { day in
+        let maxValue = max(data.days.map(\.milk).max() ?? 0, 1.0)
+        return Chart(data.days) { day in
             BarMark(
                 x: .value("Day", day.start, unit: .day),
                 y: .value(unit.label, day.milk)
             )
             .foregroundStyle(Color("HubHoney"))
             .cornerRadius(4)
-            .annotation(position: .top) {
-                if day.milk > 0 {
+            .annotation(position: .overlay, alignment: .top) {
+                if day.milk > 0, day.milk >= maxValue * 0.2 {
                     Text(VolumeText.bothUnits(day.milk, unit: unit))
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .padding(.top, 3)
                 }
             }
         }
         .chartLegend(.hidden)
-        .chartYScale(domain: 0.0...max(data.days.map(\.milk).max() ?? 0, 1.0))
+        .chartYScale(domain: 0.0...maxValue)
         .chartXAxis {
             AxisMarks(values: .stride(by: .day)) { _ in
                 AxisValueLabel(format: .dateTime.weekday(.narrow), centered: true)
             }
         }
-        .chartYAxis { AxisMarks(position: .leading) }
+        .chartYAxis(.hidden)
         .accessibilityLabel("Bottle milk per day in \(unit.label)")
     }
 
     private func diaperChart(_ data: JackDashboardData) -> some View {
-        let peak = data.days.map { $0.wet + $0.dirty + $0.both + $0.dry }.max() ?? 0
+        let peak = max(data.days.map { $0.wet + $0.dirty + $0.both + $0.dry }.max() ?? 0, 1)
         return Chart(data.diaperBars) { bar in
             BarMark(
                 x: .value("Day", bar.start, unit: .day),
@@ -340,11 +348,13 @@ struct JackView: View {
             )
             .foregroundStyle(by: .value("Type", bar.type))
             .cornerRadius(4)
-            .annotation(position: .top) {
-                if bar.count > 0 {
+            .annotation(position: .overlay, alignment: .center) {
+                if bar.count > 0, Double(bar.count) >= Double(peak) * 0.15 {
                     Text("\(bar.count)")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                 }
             }
         }
@@ -355,13 +365,13 @@ struct JackView: View {
             "Dry": Color.secondary
         ])
         .chartLegend(position: .bottom, alignment: .leading)
-        .chartYScale(domain: 0.0...Double(max(peak, 1)))
+        .chartYScale(domain: 0.0...Double(peak))
         .chartXAxis {
             AxisMarks(values: .stride(by: .day)) { _ in
                 AxisValueLabel(format: .dateTime.weekday(.narrow), centered: true)
             }
         }
-        .chartYAxis { AxisMarks(position: .leading) }
+        .chartYAxis(.hidden)
         .accessibilityLabel("Diapers per day by type")
     }
 }
