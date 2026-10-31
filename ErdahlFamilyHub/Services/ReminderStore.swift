@@ -118,6 +118,7 @@ final class ReminderStore: HubErrorReporting {
         if completed, groceryItems.contains(where: { $0.id == id }) {
             rememberNeedsStock(id)
         }
+        var rotation: (choreID: String, assignee: HouseholdPerson?)?
         try await mutate {
             guard let reminder = eventStore.calendarItem(withIdentifier: id) as? EKReminder else {
                 throw HubError(message: "That item is no longer in Reminders.")
@@ -126,7 +127,7 @@ final class ReminderStore: HubErrorReporting {
             let notes = reminder.notes ?? ""
             let isChore = ChoreTag.choreID(in: notes) != nil && reminder.recurrenceRules?.isEmpty == false
             if completed && isChore {
-                try completeChore(reminder)
+                rotation = try completeChore(reminder)
             } else {
                 reminder.isCompleted = completed
                 if !completed {
@@ -135,6 +136,9 @@ final class ReminderStore: HubErrorReporting {
                 try eventStore.save(reminder, commit: true)
                 replace(id) { $0.isCompleted = completed }
             }
+        }
+        if let rotation {
+            await familySync.save(key: FamilySyncKey.choreAssignee(rotation.choreID), payload: Self.assigneePayload(rotation.assignee))
         }
     }
 
@@ -186,6 +190,7 @@ final class ReminderStore: HubErrorReporting {
             reminder.notes = notes.nilIfBlank
             try eventStore.save(reminder, commit: true)
         }
+        await familySync.save(key: FamilySyncKey.aisle(id), payload: Self.aislePayload(aisle))
     }
 
     func setAssignee(_ person: HouseholdPerson?, id: String) async throws {
@@ -318,6 +323,7 @@ final class ReminderStore: HubErrorReporting {
         let frequency = draft.frequency
         let due = ChoreSchedule.initialDate(start: draft.start, frequency: frequency, hasTime: draft.hasTime)
 
+        var savedChoreID = ""
         try await mutate {
             let reminder: EKReminder
             let existingNotes: String
@@ -329,6 +335,7 @@ final class ReminderStore: HubErrorReporting {
                 existingNotes = ""
             }
             let choreID = ChoreTag.choreID(in: existingNotes) ?? draft.choreID ?? UUID().uuidString
+            savedChoreID = choreID
             let notes = ChoreTag.choreNotes(
                 id: choreID,
                 alternates: draft.alternates,
@@ -343,6 +350,7 @@ final class ReminderStore: HubErrorReporting {
             reminder.recurrenceRules = [frequency.makeRule()]
             try eventStore.save(reminder, commit: true)
         }
+        await familySync.save(key: FamilySyncKey.choreAssignee(savedChoreID), payload: Self.assigneePayload(assignee))
     }
 
     func addMilestone(_ draft: MilestoneComposer, eventID: String?) async throws {
@@ -363,6 +371,7 @@ final class ReminderStore: HubErrorReporting {
         )
         let notes = MilestoneNote.notes(for: parsed)
         let title = MilestoneNote.reminderTitle(kind: draft.kind, value: value)
+        var savedID = ""
         try await mutate {
             let reminder = EKReminder(eventStore: eventStore)
             reminder.calendar = list
@@ -372,7 +381,9 @@ final class ReminderStore: HubErrorReporting {
             reminder.isCompleted = true
             reminder.completionDate = draft.date
             try eventStore.save(reminder, commit: true)
+            savedID = reminder.calendarItemIdentifier
         }
+        await familySync.save(key: FamilySyncKey.milestone(savedID), payload: notes)
     }
 
     /// Creates a missing list, or returns the one that already matches `name`.
@@ -422,13 +433,15 @@ final class ReminderStore: HubErrorReporting {
     }
 
     /// Completes this occurrence and writes the next one, with the recurrence
-    /// rule still attached. Alternating chores hand the next turn to the other person.
-    private func completeChore(_ reminder: EKReminder) throws {
+    /// rule still attached. Alternating chores hand the next turn to the other
+    /// person. Returns the chore series id and its new assignee so the caller
+    /// can push the rotation to `FamilySyncStore`.
+    private func completeChore(_ reminder: EKReminder) throws -> (choreID: String, assignee: HouseholdPerson?)? {
         let notes = reminder.notes ?? ""
         guard let choreID = ChoreTag.choreID(in: notes) else {
             reminder.isCompleted = true
             try eventStore.save(reminder, commit: true)
-            return
+            return nil
         }
         let due = Self.dueInfo(from: reminder)
         let dueDate = due?.date ?? Date()
@@ -458,9 +471,12 @@ final class ReminderStore: HubErrorReporting {
         try eventStore.save(reminder, commit: false)
         try eventStore.save(next, commit: false)
         try eventStore.commit()
+        return (choreID, nextPerson)
     }
 
-    private func reconcileChores(_ reminders: [EKReminder]) {
+    /// Applies any pending rotations and returns the chore series ids and new
+    /// assignees that changed, so the caller can push them to `FamilySyncStore`.
+    private func reconcileChores(_ reminders: [EKReminder]) -> [(choreID: String, assignee: HouseholdPerson)] {
         let snapshots: [ChoreSnapshot] = reminders.compactMap { reminder in
             let notes = reminder.notes ?? ""
             guard let choreID = ChoreTag.choreID(in: notes) else { return nil }
@@ -475,11 +491,13 @@ final class ReminderStore: HubErrorReporting {
             )
         }
         let updates = ChoreRotation.updates(for: snapshots)
-        guard !updates.isEmpty else { return }
+        guard !updates.isEmpty else { return [] }
         var changed = false
+        var pushed: [(choreID: String, assignee: HouseholdPerson)] = []
         for update in updates {
             guard let reminder = reminders.first(where: { $0.calendarItemIdentifier == update.id }) else { continue }
             guard reminder.calendar?.allowsContentModifications != false else { continue }
+            let choreID = ChoreTag.choreID(in: reminder.notes ?? "")
             let notes = ChoreTag.applyingRotation(
                 assignee: update.assignee,
                 rotatedFrom: update.rotatedFrom,
@@ -489,6 +507,9 @@ final class ReminderStore: HubErrorReporting {
             do {
                 try eventStore.save(reminder, commit: false)
                 changed = true
+                if let choreID {
+                    pushed.append((choreID, update.assignee))
+                }
             } catch {
                 continue
             }
@@ -496,6 +517,7 @@ final class ReminderStore: HubErrorReporting {
         if changed {
             try? eventStore.commit()
         }
+        return pushed
     }
 
     func addPantryItems(_ titles: [String]) async throws -> PantryChangeResult {
@@ -672,7 +694,10 @@ final class ReminderStore: HubErrorReporting {
         if token != generation { return }
 
         if let houseCalendar {
-            reconcileChores(fetched[houseCalendar.calendarIdentifier] ?? [])
+            let rotated = reconcileChores(fetched[houseCalendar.calendarIdentifier] ?? [])
+            for rotation in rotated {
+                await familySync.save(key: FamilySyncKey.choreAssignee(rotation.choreID), payload: Self.assigneePayload(rotation.assignee))
+            }
         }
 
         lists = mapped
@@ -699,6 +724,11 @@ final class ReminderStore: HubErrorReporting {
         let assignable = (houseCalendar.flatMap { fetched[$0.calendarIdentifier] } ?? [])
             + (tasksCalendar.flatMap { fetched[$0.calendarIdentifier] } ?? [])
         await migrateToFamilySyncIfNeeded(assignableReminders: assignable, pantryReminders: pantryReminders)
+        await migrateChoreAisleMilestoneIfNeeded(
+            choreReminders: houseCalendar.flatMap { fetched[$0.calendarIdentifier] } ?? [],
+            groceryReminders: groceriesCalendar.flatMap { fetched[$0.calendarIdentifier] } ?? [],
+            milestoneReminders: milestonesCalendar.flatMap { fetched[$0.calendarIdentifier] } ?? []
+        )
 
         if let pantrySource {
             pantryItems = pantryReminders.map { reminder in
@@ -728,21 +758,32 @@ final class ReminderStore: HubErrorReporting {
         }
     }
 
-    /// Applies the latest `FamilySyncStore` record for a reminder's assignee or
-    /// pantry use-by date over the value already parsed from Reminders, so a
-    /// change synced from the other phone shows up even before this device's
-    /// own Reminders notes or due date catch up. Chore reminders keep their
-    /// alternating assignee entirely in Reminders notes, since the rotation
-    /// logic in `completeChore`/`reconcileChores` only ever updates notes.
+    /// Applies the latest `FamilySyncStore` record for a reminder's assignee,
+    /// pantry use-by date, grocery aisle override, or milestone note over the
+    /// value already parsed from Reminders, so a change synced from the other
+    /// phone shows up even before this device's own Reminders copy catches up.
+    /// A chore's assignee is keyed by its chore series id rather than the
+    /// reminder id, since completing a chore rotates the assignee onto a new
+    /// reminder each time.
     private func overlayFamilySync(_ item: ReminderItem) -> ReminderItem {
         var item = item
-        if ChoreTag.choreID(in: item.notes) == nil,
-           let payload = familySync.value(for: FamilySyncKey.assignee(item.id)) {
+        if let choreID = ChoreTag.choreID(in: item.notes) {
+            if let payload = familySync.value(for: FamilySyncKey.choreAssignee(choreID)) {
+                item.notes = AssigneeTag.notes(applying: HouseholdPerson(rawValue: payload), to: item.notes)
+            }
+        } else if let payload = familySync.value(for: FamilySyncKey.assignee(item.id)) {
             item.notes = AssigneeTag.notes(applying: HouseholdPerson(rawValue: payload), to: item.notes)
         }
         if item.bucket == .pantry, let payload = familySync.value(for: FamilySyncKey.useBy(item.id)) {
             item.dueDate = payload == Self.clearedPayload ? nil : Self.isoFormatter.date(from: payload)
             item.dueHasTime = false
+        }
+        if item.bucket == .groceries, let payload = familySync.value(for: FamilySyncKey.aisle(item.id)) {
+            let aisle = payload == Self.clearedPayload ? nil : AisleTag.aisle(named: payload)
+            item.notes = AisleTag.notes(applying: aisle, to: item.notes)
+        }
+        if item.bucket == .milestones, let payload = familySync.value(for: FamilySyncKey.milestone(item.id)) {
+            item.notes = payload
         }
         return item
     }
@@ -772,7 +813,43 @@ final class ReminderStore: HubErrorReporting {
         defaults.set(true, forKey: Self.familySyncMigrationKey)
     }
 
+    /// Pushes chore rotation assignees, grocery aisle overrides, and Jack's
+    /// milestone notes that already live in Reminders into `FamilySyncStore`,
+    /// once, the first time each record is seen. Guarded by its own
+    /// UserDefaults flag, and skips any record that already has a synced
+    /// value so a newer value from the other phone is never overwritten by
+    /// this device's possibly-stale local copy.
+    private func migrateChoreAisleMilestoneIfNeeded(
+        choreReminders: [EKReminder],
+        groceryReminders: [EKReminder],
+        milestoneReminders: [EKReminder]
+    ) async {
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: Self.extendedFamilySyncMigrationKey) else { return }
+        for reminder in choreReminders {
+            let notes = reminder.notes ?? ""
+            guard let choreID = ChoreTag.choreID(in: notes) else { continue }
+            let key = FamilySyncKey.choreAssignee(choreID)
+            guard familySync.value(for: key) == nil else { continue }
+            await familySync.save(key: key, payload: Self.assigneePayload(AssigneeTag.person(in: notes)))
+        }
+        for reminder in groceryReminders {
+            guard let aisle = AisleTag.aisle(in: reminder.notes ?? "") else { continue }
+            let key = FamilySyncKey.aisle(reminder.calendarItemIdentifier)
+            guard familySync.value(for: key) == nil else { continue }
+            await familySync.save(key: key, payload: Self.aislePayload(aisle))
+        }
+        for reminder in milestoneReminders {
+            guard let notes = reminder.notes?.nilIfBlank else { continue }
+            let key = FamilySyncKey.milestone(reminder.calendarItemIdentifier)
+            guard familySync.value(for: key) == nil else { continue }
+            await familySync.save(key: key, payload: notes)
+        }
+        defaults.set(true, forKey: Self.extendedFamilySyncMigrationKey)
+    }
+
     private static let familySyncMigrationKey = "familySyncMigratedAssigneeAndUseBy"
+    private static let extendedFamilySyncMigrationKey = "familySyncMigratedChoreAisleMilestone"
     private static let clearedPayload = "none"
     private static let isoFormatter = ISO8601DateFormatter()
 
@@ -782,6 +859,10 @@ final class ReminderStore: HubErrorReporting {
 
     private static func useByPayload(_ date: Date?) -> String {
         date.map(isoFormatter.string(from:)) ?? clearedPayload
+    }
+
+    private static func aislePayload(_ aisle: GroceryAisle?) -> String {
+        aisle?.rawValue ?? clearedPayload
     }
 
     static func item(from reminder: EKReminder, calendar: EKCalendar, bucket: ReminderBucket) -> ReminderItem {

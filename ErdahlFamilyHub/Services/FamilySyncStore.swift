@@ -158,6 +158,9 @@ final class FamilySyncStore: ObservableObject, HubErrorReporting {
 enum FamilySyncKey {
     static func assignee(_ reminderID: String) -> String { "assignee:\(reminderID)" }
     static func useBy(_ reminderID: String) -> String { "useby:\(reminderID)" }
+    static func choreAssignee(_ choreID: String) -> String { "chore:\(choreID)" }
+    static func aisle(_ reminderID: String) -> String { "aisle:\(reminderID)" }
+    static func milestone(_ reminderID: String) -> String { "milestone:\(reminderID)" }
 }
 
 private extension FamilyExtraRecord {
