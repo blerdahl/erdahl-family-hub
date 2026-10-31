@@ -11,7 +11,7 @@ import Foundation
 /// Firestore security rules reject plain REST reads, so the official iOS SDK
 /// is the transport. Collection names match the community clients:
 /// `users`, `childs` (the spelling Huckleberry uses), `feed/{child}/intervals`,
-/// `diaper/{child}/intervals`, and `pump/{child}/intervals`.
+/// `diaper/{child}/intervals`, `pump/{child}/intervals`, and `sleep/{child}/intervals`.
 final class HuckleberryFirebaseClient: HuckleberryClient {
     static let appName = "huckleberry"
 
@@ -58,6 +58,7 @@ final class HuckleberryFirebaseClient: HuckleberryClient {
             let feeds = try await fetchIntervals(collection: "feed", childID: context.id, window: window, db: db)
             let diapers = try await fetchIntervals(collection: "diaper", childID: context.id, window: window, db: db)
             let pumps = (try? await fetchIntervals(collection: "pump", childID: context.id, window: window, db: db)) ?? []
+            let sleeps = (try? await fetchIntervals(collection: "sleep", childID: context.id, window: window, db: db)) ?? []
             return HuckleberryRawSnapshot(
                 childID: context.id,
                 childName: context.name,
@@ -65,7 +66,8 @@ final class HuckleberryFirebaseClient: HuckleberryClient {
                 preferredUnits: context.preferredUnits,
                 feedDocuments: feeds,
                 diaperDocuments: diapers,
-                pumpDocuments: pumps
+                pumpDocuments: pumps,
+                sleepDocuments: sleeps
             )
         } catch let error as HuckleberryError {
             throw error
@@ -329,6 +331,8 @@ private final class SnapshotWatch: HuckleberryObservation {
         case diaperMulti
         case pumpRange
         case pumpMulti
+        case sleepRange
+        case sleepMulti
     }
 
     private let context: HuckleberryChildContext
@@ -380,12 +384,15 @@ private final class SnapshotWatch: HuckleberryObservation {
         let feed = db.collection("feed").document(context.id).collection("intervals")
         let diaper = db.collection("diaper").document(context.id).collection("intervals")
         let pump = db.collection("pump").document(context.id).collection("intervals")
+        let sleep = db.collection("sleep").document(context.id).collection("intervals")
         listen(HuckleberryFirebaseClient.rangeQuery(feed, window: window), slot: .feedRange, required: true, generation: generation)
         listen(feed.whereField("multi", isEqualTo: true), slot: .feedMulti, required: true, generation: generation)
         listen(HuckleberryFirebaseClient.rangeQuery(diaper, window: window), slot: .diaperRange, required: true, generation: generation)
         listen(diaper.whereField("multi", isEqualTo: true), slot: .diaperMulti, required: true, generation: generation)
         listen(HuckleberryFirebaseClient.rangeQuery(pump, window: window), slot: .pumpRange, required: false, generation: generation)
         listen(pump.whereField("multi", isEqualTo: true), slot: .pumpMulti, required: false, generation: generation)
+        listen(HuckleberryFirebaseClient.rangeQuery(sleep, window: window), slot: .sleepRange, required: false, generation: generation)
+        listen(sleep.whereField("multi", isEqualTo: true), slot: .sleepMulti, required: false, generation: generation)
         listenToUnits(db: db, generation: generation)
     }
 
@@ -398,12 +405,15 @@ private final class SnapshotWatch: HuckleberryObservation {
         let feed = db.collection("feed").document(context.id).collection("intervals")
         let diaper = db.collection("diaper").document(context.id).collection("intervals")
         let pump = db.collection("pump").document(context.id).collection("intervals")
+        let sleep = db.collection("sleep").document(context.id).collection("intervals")
         listen(feed, slot: .feedRange, required: true, generation: generation)
         slots[.feedMulti] = []
         listen(diaper, slot: .diaperRange, required: true, generation: generation)
         slots[.diaperMulti] = []
         listen(pump, slot: .pumpRange, required: false, generation: generation)
         slots[.pumpMulti] = []
+        listen(sleep, slot: .sleepRange, required: false, generation: generation)
+        slots[.sleepMulti] = []
         listenToUnits(db: db, generation: generation)
     }
 
@@ -455,7 +465,10 @@ private final class SnapshotWatch: HuckleberryObservation {
 
     private func emit() {
         guard !cancelled else { return }
-        let required: [Slot] = [.feedRange, .feedMulti, .diaperRange, .diaperMulti, .pumpRange, .pumpMulti]
+        let required: [Slot] = [
+            .feedRange, .feedMulti, .diaperRange, .diaperMulti,
+            .pumpRange, .pumpMulti, .sleepRange, .sleepMulti
+        ]
         guard required.allSatisfy({ slots[$0] != nil }) else { return }
         let snapshot = HuckleberryRawSnapshot(
             childID: context.id,
@@ -464,7 +477,8 @@ private final class SnapshotWatch: HuckleberryObservation {
             preferredUnits: preferredUnits ?? context.preferredUnits,
             feedDocuments: HuckleberryFirebaseClient.merge(slots[.feedRange], slots[.feedMulti]),
             diaperDocuments: HuckleberryFirebaseClient.merge(slots[.diaperRange], slots[.diaperMulti]),
-            pumpDocuments: HuckleberryFirebaseClient.merge(slots[.pumpRange], slots[.pumpMulti])
+            pumpDocuments: HuckleberryFirebaseClient.merge(slots[.pumpRange], slots[.pumpMulti]),
+            sleepDocuments: HuckleberryFirebaseClient.merge(slots[.sleepRange], slots[.sleepMulti])
         )
         onUpdate(.success(snapshot))
     }

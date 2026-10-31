@@ -18,6 +18,7 @@ final class JackStore {
     private(set) var isLoading = false
     private(set) var summary: JackSummary?
     private(set) var dashboard: JackDashboardData?
+    private(set) var insights: JackInsightsData?
     private(set) var statusMessage: String?
     private(set) var statusIsError = false
 
@@ -143,6 +144,7 @@ final class JackStore {
         isSignedIn = false
         summary = nil
         dashboard = nil
+        insights = nil
         lastSnapshot = nil
         childID = nil
         JackLastFeedStore.clear()
@@ -226,17 +228,22 @@ final class JackStore {
             feedDocuments: snapshot.feedDocuments,
             diaperDocuments: snapshot.diaperDocuments,
             pumpDocuments: snapshot.pumpDocuments,
+            sleepDocuments: snapshot.sleepDocuments,
             window: window
         )
         childID = snapshot.childID
         dashboard = JackDashboardData.make(
             feeds: decoded.feeds,
             diapers: decoded.diapers,
+            sleeps: decoded.sleeps,
             preferredUnits: snapshot.preferredUnits,
             now: now,
             calendar: calendar,
             locale: calendar.locale ?? .current
         )
+        insights = dashboard.map {
+            JackInsightsData.make(birthdate: snapshot.birthdate, dashboard: $0, now: now, calendar: calendar)
+        }
         summary = JackSummary.make(
             childName: snapshot.childName,
             birthdate: snapshot.birthdate,

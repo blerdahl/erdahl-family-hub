@@ -10,6 +10,7 @@ struct HuckleberryDecodedLog: Equatable, Sendable {
     var feeds: [JackFeedEvent]
     var diapers: [JackDiaperEvent]
     var pumps: [JackPumpEvent]
+    var sleeps: [JackSleepEvent]
     var skippedRecords: Int
 }
 
@@ -26,16 +27,19 @@ enum HuckleberryDecoder {
         feedDocuments: [HuckleberryRawDocument],
         diaperDocuments: [HuckleberryRawDocument],
         pumpDocuments: [HuckleberryRawDocument],
+        sleepDocuments: [HuckleberryRawDocument] = [],
         window: DateInterval
     ) -> HuckleberryDecodedLog {
         var skipped = 0
         let feeds = expand(feedDocuments, window: window, skipped: &skipped, parse: parseFeed)
         let diapers = expand(diaperDocuments, window: window, skipped: &skipped, parse: parseDiaper)
         let pumps = expand(pumpDocuments, window: window, skipped: &skipped, parse: parsePump)
+        let sleeps = expand(sleepDocuments, window: window, skipped: &skipped, parse: parseSleep)
         return HuckleberryDecodedLog(
             feeds: dedupe(feeds),
             diapers: dedupe(diapers),
             pumps: dedupe(pumps),
+            sleeps: dedupe(sleeps),
             skippedRecords: skipped
         )
     }
@@ -187,6 +191,29 @@ enum HuckleberryDecoder {
             amount: amount,
             unit: VolumeUnit.parse(string(fields["units"]))
         )
+    }
+
+    /// Sleep intervals carry an `end` (or a `duration` in seconds) alongside
+    /// `start`. A row with neither is counted as skipped rather than guessed at.
+    private static func parseSleep(
+        _ id: String,
+        _ fields: [String: Any],
+        _ window: DateInterval,
+        _ skipped: inout Int
+    ) -> JackSleepEvent? {
+        guard let start = startDate(fields["start"]) else {
+            skipped += 1
+            return nil
+        }
+        guard window.contains(start) else { return nil }
+        if let end = startDate(fields["end"]), end > start {
+            return JackSleepEvent(id: id, start: start, end: end)
+        }
+        if let seconds = number(fields["duration"]), seconds.isFinite, seconds > 0 {
+            return JackSleepEvent(id: id, start: start, end: start.addingTimeInterval(seconds))
+        }
+        skipped += 1
+        return nil
     }
 
     private static func dedupe<Event: Identifiable>(_ events: [Event]) -> [Event] where Event.ID == String {

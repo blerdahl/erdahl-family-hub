@@ -51,6 +51,8 @@
 		EFD00000000000000000000C /* TaskNotificationPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFD00000000000000000000B /* TaskNotificationPlan.swift */; };
 		EFD00000000000000000000E /* TaskNotificationScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFD00000000000000000000D /* TaskNotificationScheduler.swift */; };
 		EFD000000000000000000010 /* JackDashboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFD00000000000000000000F /* JackDashboard.swift */; };
+		EFA10000000000000000001B /* JackInsights.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFA10000000000000000001A /* JackInsights.swift */; };
+		EFA10000000000000000001D /* LookingAheadSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFA10000000000000000001C /* LookingAheadSection.swift */; };
 		EFD000000000000000000012 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFD000000000000000000011 /* HomeView.swift */; };
 		EFD000000000000000000014 /* RecipeImportSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFD000000000000000000013 /* RecipeImportSheet.swift */; };
 		EFD000000000000000000016 /* CameraPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFD000000000000000000015 /* CameraPicker.swift */; };
@@ -131,6 +133,8 @@
 		EFD00000000000000000000B /* TaskNotificationPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskNotificationPlan.swift; sourceTree = "<group>"; };
 		EFD00000000000000000000D /* TaskNotificationScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskNotificationScheduler.swift; sourceTree = "<group>"; };
 		EFD00000000000000000000F /* JackDashboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackDashboard.swift; sourceTree = "<group>"; };
+		EFA10000000000000000001A /* JackInsights.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackInsights.swift; sourceTree = "<group>"; };
+		EFA10000000000000000001C /* LookingAheadSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LookingAheadSection.swift; sourceTree = "<group>"; };
 		EFD000000000000000000011 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		EFD000000000000000000013 /* RecipeImportSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeImportSheet.swift; sourceTree = "<group>"; };
 		EFD000000000000000000015 /* CameraPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraPicker.swift; sourceTree = "<group>"; };
@@ -244,6 +248,7 @@
 				EFE000000000000000000001 /* AisleTag.swift */,
 				EFE000000000000000000003 /* ChoreTag.swift */,
 				EFD00000000000000000000F /* JackDashboard.swift */,
+				EFA10000000000000000001A /* JackInsights.swift */,
 				EFE000000000000000000007 /* JackLastFeed.swift */,
 				EFD000000000000000000005 /* IngredientParser.swift */,
 				EFF10000000000000000000D /* AskActions.swift */,
@@ -378,6 +383,7 @@
 				EFB000000000000000000055 /* JackView.swift */,
 				EFB000000000000000000057 /* HuckleberrySignInForm.swift */,
 				EFE00000000000000000000F /* MilestonesSection.swift */,
+				EFA10000000000000000001C /* LookingAheadSection.swift */,
 			);
 			path = Jack;
 			sourceTree = "<group>";
@@ -569,6 +575,8 @@
 				EFD00000000000000000000C /* TaskNotificationPlan.swift in Sources */,
 				EFD00000000000000000000E /* TaskNotificationScheduler.swift in Sources */,
 				EFD000000000000000000010 /* JackDashboard.swift in Sources */,
+				EFA10000000000000000001B /* JackInsights.swift in Sources */,
+				EFA10000000000000000001D /* LookingAheadSection.swift in Sources */,
 				EFD000000000000000000012 /* HomeView.swift in Sources */,
 				EFD000000000000000000014 /* RecipeImportSheet.swift in Sources */,
 				EFD000000000000000000016 /* CameraPicker.swift in Sources */,

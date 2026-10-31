@@ -54,6 +54,7 @@ struct HuckleberryRawSnapshot {
     var feedDocuments: [HuckleberryRawDocument]
     var diaperDocuments: [HuckleberryRawDocument]
     var pumpDocuments: [HuckleberryRawDocument]
+    var sleepDocuments: [HuckleberryRawDocument] = []
 }
 
 protocol HuckleberryObservation: AnyObject {
