@@ -7,6 +7,7 @@ struct HomeView: View {
     @Environment(HubSettings.self) private var settings
     @Environment(HubNavigation.self) private var navigation
     @Environment(TaskNotificationScheduler.self) private var notifications
+    @Environment(WeatherStore.self) private var weather
 
     @State private var quickAddText = ""
     @State private var quickAddKind: QuickAddKind = .grocery
@@ -18,6 +19,8 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     header
+
+                    weatherCard
 
                     if reminders.access == .granted && reminders.hasLoaded {
                         quickAddCard
@@ -62,6 +65,7 @@ struct HomeView: View {
         .task {
             await reminders.prepare()
             await schedule.prepare()
+            weather.start()
         }
     }
 
@@ -98,6 +102,39 @@ struct HomeView: View {
         }
         .padding(16)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    // MARK: - Weather
+
+    @ViewBuilder
+    private var weatherCard: some View {
+        if let snapshot = weather.snapshot {
+            HStack(spacing: 14) {
+                Image(systemName: snapshot.symbolName)
+                    .font(.largeTitle)
+                    .symbolRenderingMode(.multicolor)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(snapshot.temperature)
+                        .font(.title2.weight(.bold))
+                    HStack(spacing: 6) {
+                        Text("H:\(snapshot.high)")
+                        Text("L:\(snapshot.low)")
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Link(" Weather", destination: weatherAttributionURL)
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(16)
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        }
+    }
+
+    private var weatherAttributionURL: URL {
+        URL(string: "https://weatherkit.apple.com/legal-attribution.html")!
     }
 
     // MARK: - Quick add

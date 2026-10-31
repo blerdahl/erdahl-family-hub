@@ -15,6 +15,7 @@ final class AppGraph {
     let jack: JackStore
     let navigation: HubNavigation
     let notifications: TaskNotificationScheduler
+    let weather: WeatherStore
 
     init(defaults: UserDefaults = .standard) {
         let eventStore = EKEventStore()
@@ -27,6 +28,7 @@ final class AppGraph {
         jack = JackStore(client: HuckleberryFirebaseClient(), credentials: HuckleberryCredentialStore())
         navigation = HubNavigation()
         notifications = TaskNotificationScheduler()
+        weather = WeatherStore()
     }
 }
 
@@ -68,6 +70,7 @@ struct RootView: View {
         .environment(graph.jack)
         .environment(graph.navigation)
         .environment(graph.notifications)
+        .environment(graph.weather)
         .tint(.accentColor)
         .fontDesign(.rounded)
     }
