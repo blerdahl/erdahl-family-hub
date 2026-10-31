@@ -45,6 +45,8 @@
 	<string>Photos you pick for recipes and Pantry. Photos stay on this phone.</string>
 	<key>NSContactsUsageDescription</key>
 	<string>Shows the family contacts you choose, including doctors, so you can call or text them. Contacts stay on this phone.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Shows the local weather for the Home tab.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
 	<string>Reads and updates shared Groceries, Pantry, to-dos, and milestones.</string>
 	<key>NSRemindersUsageDescription</key>
