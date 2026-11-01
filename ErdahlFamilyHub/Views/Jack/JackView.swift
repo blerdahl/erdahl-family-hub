@@ -172,20 +172,18 @@ struct JackView: View {
             }
 
             if !summary.recent.isEmpty {
+                let rows = timelineRows(for: summary.recent, now: Date())
                 Section("Today") {
-                    ForEach(summary.recent) { entry in
-                        HStack(spacing: 12) {
-                            SymbolBadge(systemName: entry.symbolName, tint: Color.accentColor, size: 32)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(entry.title)
-                                    .font(.body.weight(.semibold))
-                                Text(entry.timeLabel)
-                                    .font(.footnote)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .accessibilityElement(children: .combine)
+                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                        JackTimelineRow(
+                            row: row,
+                            isFirst: index == 0,
+                            isLast: index == rows.count - 1
+                        )
                     }
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
                 }
             }
 
@@ -213,6 +211,22 @@ struct JackView: View {
             await reminders.refresh()
         }
         .hubCanvas()
+    }
+
+    private func timelineRows(for entries: [JackTimelineEntry], now: Date) -> [JackTimelineRowKind] {
+        var rows: [JackTimelineRowKind] = []
+        var didInsertNow = false
+        for entry in entries {
+            if !didInsertNow, entry.start <= now {
+                rows.append(.now(now))
+                didInsertNow = true
+            }
+            rows.append(.entry(entry))
+        }
+        if !didInsertNow {
+            rows.append(.now(now))
+        }
+        return rows
     }
 
     private func header(_ summary: JackSummary) -> String {
@@ -375,6 +389,110 @@ struct JackView: View {
         }
         .chartYAxis(.hidden)
         .accessibilityLabel("Diapers per day by type")
+    }
+}
+
+private enum JackTimelineRowKind: Identifiable {
+    case now(Date)
+    case entry(JackTimelineEntry)
+
+    var id: String {
+        switch self {
+        case .now: "now-marker"
+        case .entry(let entry): entry.id
+        }
+    }
+}
+
+extension JackTimelineKind {
+    var tint: Color {
+        switch self {
+        case .feed: Color.accentColor
+        case .diaper: HubColor.jordyn
+        case .pump: Color("HubHoney")
+        case .sleep: Color.indigo
+        }
+    }
+}
+
+/// One row of the Today timeline: a fixed-width time column, a connecting
+/// line with a colored node, and the event details to the right.
+private struct JackTimelineRow: View {
+    var row: JackTimelineRowKind
+    var isFirst: Bool
+    var isLast: Bool
+
+    private static let timeColumnWidth: CGFloat = 60
+    private static let nodeSize: CGFloat = 28
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text(timeText)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .frame(width: Self.timeColumnWidth, alignment: .trailing)
+                .padding(.top, 6)
+
+            VStack(spacing: 0) {
+                Rectangle()
+                    .fill(isFirst ? Color.clear : Color.secondary.opacity(0.22))
+                    .frame(width: 2)
+                    .frame(minHeight: 4)
+                node
+                    .accessibilityHidden(true)
+                Rectangle()
+                    .fill(isLast ? Color.clear : Color.secondary.opacity(0.22))
+                    .frame(width: 2)
+                    .frame(minHeight: 4)
+            }
+
+            details
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private var node: some View {
+        switch row {
+        case .now:
+            Circle()
+                .fill(Color.accentColor)
+                .frame(width: 10, height: 10)
+                .frame(width: Self.nodeSize, height: Self.nodeSize)
+        case .entry(let entry):
+            ZStack {
+                Circle()
+                    .fill(entry.kind.tint.opacity(0.18))
+                Image(systemName: entry.symbolName)
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(entry.kind.tint)
+            }
+            .frame(width: Self.nodeSize, height: Self.nodeSize)
+        }
+    }
+
+    @ViewBuilder
+    private var details: some View {
+        switch row {
+        case .now:
+            Text("Now")
+                .font(.footnote.weight(.bold))
+                .foregroundStyle(Color.accentColor)
+                .padding(.top, 2)
+        case .entry(let entry):
+            Text(entry.title)
+                .font(.body.weight(.semibold))
+        }
+    }
+
+    private var timeText: String {
+        switch row {
+        case .now(let date): date.formatted(date: .omitted, time: .shortened)
+        case .entry(let entry): entry.timeLabel
+        }
     }
 }
 
