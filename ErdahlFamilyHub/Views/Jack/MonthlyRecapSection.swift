@@ -62,6 +62,7 @@ struct MonthlyRecapView: View {
     @Environment(JackStore.self) private var jack
     @Environment(ReminderStore.self) private var reminders
     @Environment(MilestonePhotoStore.self) private var photos
+    @Environment(JackMemoryStore.self) private var memories
     @Environment(\.dismiss) private var dismiss
 
     var initialMonth: Int
@@ -96,6 +97,7 @@ struct MonthlyRecapView: View {
             monthNumber: monthNumber,
             interval: interval,
             milestoneEntries: MilestoneNote.entries(from: reminders.milestoneItems),
+            memoryEntries: memories.entries,
             hasPhoto: photos.hasPhoto,
             log: log,
             calendar: jack.calendar,
@@ -136,6 +138,7 @@ struct MonthlyRecapView: View {
         .task {
             await reminders.prepare()
             await photos.fetchAll()
+            await memories.fetchAll()
         }
         .task(id: monthNumber) {
             await loadMonth()
@@ -147,6 +150,7 @@ struct MonthlyRecapView: View {
             monthHeader(recap)
             photoGrid(recap)
             milestonesList(recap)
+            memoriesCard(recap)
             averagesCard(recap)
         }
         .padding(16)
@@ -185,22 +189,56 @@ struct MonthlyRecapView: View {
 
     private func photoGrid(_ recap: JackMonthlyRecap) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Milestone photos")
+            Text("Photos this month")
                 .font(.headline)
-            if recap.photoMilestones.isEmpty {
-                Text("No milestone photos this month.")
+            if recap.photoItems.isEmpty {
+                Text("No photos logged this month.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             } else {
                 LazyVGrid(columns: columns, spacing: 8) {
-                    ForEach(recap.photoMilestones) { milestone in
-                        if let image = photos.thumbnail(for: milestone.id) {
+                    ForEach(recap.photoItems) { item in
+                        if let image = photos.thumbnail(for: item.key) {
                             Image(uiImage: image)
                                 .resizable()
                                 .scaledToFill()
                                 .frame(height: 110)
                                 .clipShape(RoundedRectangle(cornerRadius: 12))
-                                .accessibilityLabel(milestone.title)
+                                .accessibilityLabel(item.title)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .hubCard()
+    }
+
+    private func memoriesCard(_ recap: JackMonthlyRecap) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Firsts & memories")
+                .font(.headline)
+            if recap.memories.isEmpty {
+                Text("Nothing logged this month.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(recap.memories) { memory in
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack {
+                            Text(memory.title)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(Color.accentColor)
+                            Spacer()
+                            Text(memory.dateLabel)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        if !memory.note.isEmpty {
+                            Text(memory.note)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -341,10 +379,10 @@ private struct MonthlyRecapShareCard: View {
                     .foregroundStyle(.gray)
             }
 
-            if !recap.photoMilestones.isEmpty {
+            if !recap.photoItems.isEmpty {
                 LazyVGrid(columns: columns, spacing: 6) {
-                    ForEach(recap.photoMilestones.prefix(6)) { milestone in
-                        if let image = photos.thumbnail(for: milestone.id) {
+                    ForEach(recap.photoItems.prefix(6)) { item in
+                        if let image = photos.thumbnail(for: item.key) {
                             Image(uiImage: image)
                                 .resizable()
                                 .scaledToFill()
@@ -362,6 +400,19 @@ private struct MonthlyRecapShareCard: View {
                         .foregroundStyle(.black)
                     ForEach(recap.milestones.prefix(5)) { milestone in
                         Text("• \(milestone.value)")
+                            .font(.subheadline)
+                            .foregroundStyle(.black)
+                    }
+                }
+            }
+
+            if !recap.memories.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Firsts & memories")
+                        .font(.headline)
+                        .foregroundStyle(.black)
+                    ForEach(recap.memories.prefix(5)) { memory in
+                        Text("• \(memory.title)")
                             .font(.subheadline)
                             .foregroundStyle(.black)
                     }

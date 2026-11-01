@@ -8,9 +8,10 @@ private struct MilestonePhotoMeta: Codable {
     var updatedAt: Date
 }
 
-/// Optional photo attached to a Jack milestone, keyed by the milestone's
-/// Reminders identifier. The JPEG always lands in Application Support first;
-/// CloudKit is a best-effort mirror on top so Jordyn's phone sees it too.
+/// Optional photo attached to a Jack milestone or memory, keyed by the
+/// milestone's Reminders identifier or, for a memory, `JackMemoryPhotoKey`.
+/// The JPEG always lands in Application Support first; CloudKit is a
+/// best-effort mirror on top so Jordyn's phone sees it too.
 ///
 /// Mirrors `FamilySyncStore`'s shape: a local JSON cache plus a public
 /// `MilestonePhoto` record type (`milestoneKey` String, `image` Asset,

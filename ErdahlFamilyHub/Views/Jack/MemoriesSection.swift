@@ -1,0 +1,246 @@
+import PhotosUI
+import SwiftUI
+import UIKit
+
+/// Jack's "firsts and memories" photo journal: moments worth keeping that
+/// aren't tracked as milestones (no reminders list backing them). Shown as
+/// a photo grid with age labels, newest first. Synced through
+/// `JackMemoryStore`/`FamilySyncStore` so both phones see the same journal;
+/// photos reuse `MilestonePhotoStore`.
+struct MemoriesSection: View {
+    @Environment(JackMemoryStore.self) private var memories
+    @Environment(JackStore.self) private var jack
+    @Environment(MilestonePhotoStore.self) private var photos
+
+    @State private var showingAdd = false
+    @State private var editingEntry: MemoryEntry?
+
+    private let columns = [
+        GridItem(.flexible(), spacing: 8),
+        GridItem(.flexible(), spacing: 8),
+        GridItem(.flexible(), spacing: 8)
+    ]
+
+    private var birthdate: Date { jack.birthdate ?? JackInsightsData.fallbackBirthdate }
+
+    var body: some View {
+        Section {
+            if memories.entries.isEmpty {
+                Text("Nothing logged yet.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else {
+                LazyVGrid(columns: columns, spacing: 8) {
+                    ForEach(memories.entries) { entry in
+                        memoryTile(entry)
+                    }
+                }
+                .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
+            }
+            Button {
+                showingAdd = true
+            } label: {
+                Label("Log a first", systemImage: "plus")
+            }
+        } header: {
+            HStack {
+                Text("Firsts & memories")
+                Spacer()
+                InfoButton(
+                    title: "Firsts & memories",
+                    message: "A photo journal of firsts, beyond the milestones tracker. Saved to both phones. Tap a tile to edit, or swipe it for more options."
+                )
+            }
+        }
+        .sheet(isPresented: $showingAdd) {
+            MemoryEditorSheet(entry: nil)
+        }
+        .sheet(item: $editingEntry) { entry in
+            MemoryEditorSheet(entry: entry)
+        }
+        .task {
+            await memories.fetchAll()
+            await photos.fetchAll()
+        }
+    }
+
+    private func memoryTile(_ entry: MemoryEntry) -> some View {
+        let photoKey = JackMemoryPhotoKey.make(for: entry.id)
+        return Button {
+            editingEntry = entry
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                ZStack {
+                    if let image = photos.thumbnail(for: photoKey) {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFill()
+                    } else {
+                        Rectangle()
+                            .fill(Color.secondary.opacity(0.12))
+                        Image(systemName: "star.fill")
+                            .font(.system(size: 20))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .frame(height: 100)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+
+                Text(entry.title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                Text(ageLabel(for: entry))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .buttonStyle(.plain)
+        .swipeActions {
+            Button(role: .destructive) {
+                remove(entry)
+            } label: {
+                Label("Delete", systemImage: "trash")
+            }
+        }
+    }
+
+    private func ageLabel(for entry: MemoryEntry) -> String {
+        MilestoneNote.ageLabel(from: birthdate, to: entry.date, calendar: jack.calendar) ?? entry.dateLabel
+    }
+
+    private func remove(_ entry: MemoryEntry) {
+        Task {
+            await memories.delete(id: entry.id)
+            photos.removePhoto(for: JackMemoryPhotoKey.make(for: entry.id))
+        }
+    }
+}
+
+struct MemoryEditorSheet: View {
+    @Environment(JackMemoryStore.self) private var memories
+    @Environment(MilestonePhotoStore.self) private var photos
+    @Environment(\.dismiss) private var dismiss
+
+    /// Non-nil when editing an existing memory rather than logging a new one.
+    var entry: MemoryEntry?
+
+    @State private var title: String
+    @State private var date: Date
+    @State private var note: String
+    @State private var photoImage: UIImage?
+    @State private var showingPhotosPicker = false
+    @State private var showingCamera = false
+    @State private var photoItem: PhotosPickerItem?
+    @State private var isSaving = false
+
+    init(entry: MemoryEntry?) {
+        self.entry = entry
+        _title = State(initialValue: entry?.title ?? "")
+        _date = State(initialValue: entry?.date ?? Date())
+        _note = State(initialValue: entry?.note ?? "")
+    }
+
+    private var photoKey: String? {
+        entry.map { JackMemoryPhotoKey.make(for: $0.id) }
+    }
+
+    private var canSave: Bool {
+        !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isSaving
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("First smile", text: $title)
+                    TextField("Note", text: $note, axis: .vertical)
+                        .lineLimit(2...4)
+                    DatePicker("Date", selection: $date, displayedComponents: [.date])
+                }
+
+                Section("Photo") {
+                    photoRow
+                    Button("Choose Photo") { showingPhotosPicker = true }
+                    if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                        Button("Take Photo") { showingCamera = true }
+                    }
+                    if photoImage != nil {
+                        Button("Remove Photo", role: .destructive) { photoImage = nil }
+                    }
+                }
+            }
+            .navigationTitle(entry == nil ? "Log a First" : "Edit")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { save() }
+                        .disabled(!canSave)
+                }
+            }
+            .photosPicker(isPresented: $showingPhotosPicker, selection: $photoItem, matching: .images)
+            .onChange(of: photoItem) { _, item in
+                guard let item else { return }
+                Task {
+                    if let data = try? await item.loadTransferable(type: Data.self),
+                       let image = UIImage(data: data) {
+                        photoImage = image
+                    }
+                    photoItem = nil
+                }
+            }
+            .fullScreenCover(isPresented: $showingCamera) {
+                CameraPicker(isPresented: $showingCamera) { image in
+                    photoImage = image
+                }
+                .ignoresSafeArea()
+            }
+            .task {
+                if let photoKey, let cached = photos.thumbnail(for: photoKey) {
+                    photoImage = cached
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var photoRow: some View {
+        if let photoImage {
+            Image(uiImage: photoImage)
+                .resizable()
+                .scaledToFit()
+                .frame(height: 160)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func save() {
+        let saved = entry ?? MemoryEntry.create(
+            title: title.trimmingCharacters(in: .whitespacesAndNewlines),
+            date: date,
+            note: note.trimmingCharacters(in: .whitespacesAndNewlines)
+        )
+        let updated = MemoryEntry(
+            id: saved.id,
+            title: title.trimmingCharacters(in: .whitespacesAndNewlines),
+            date: date,
+            note: note.trimmingCharacters(in: .whitespacesAndNewlines)
+        )
+        isSaving = true
+        Task {
+            await memories.save(updated)
+            let key = JackMemoryPhotoKey.make(for: updated.id)
+            if let photoImage {
+                await photos.savePhoto(photoImage, for: key)
+            } else if photos.hasPhoto(for: key) {
+                photos.removePhoto(for: key)
+            }
+            isSaving = false
+            dismiss()
+        }
+    }
+}
