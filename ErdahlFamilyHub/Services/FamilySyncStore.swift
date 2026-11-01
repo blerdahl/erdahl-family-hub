@@ -172,6 +172,7 @@ enum FamilySyncKey {
     static func growth(_ entryID: String) -> String { "growth:\(entryID)" }
     static func solidFood(_ entryID: String) -> String { "solidfood:\(entryID)" }
     static let solidsUnlocked = "solidsUnlocked"
+    static func vaccine(_ itemID: String) -> String { "vaccine:\(itemID)" }
 }
 
 private extension FamilyExtraRecord {
