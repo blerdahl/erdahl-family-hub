@@ -17,28 +17,17 @@ struct RootTabView: View {
     var body: some View {
         @Bindable var hub = navigation
         ZStack(alignment: .bottomTrailing) {
-            TabView(selection: $hub.tab) {
-                HomeView()
-                    .tabItem { Label("Home", systemImage: "house.fill") }
-                    .tag(HubTab.home)
-
-                GroceriesView()
-                    .tabItem { Label("Groceries", systemImage: "cart.fill") }
-                    .badge(reminders.incompleteGroceryCount)
-                    .tag(HubTab.groceries)
-
-                TodosView()
-                    .tabItem { Label("To-Dos", systemImage: "checklist") }
-                    .badge(reminders.overdueCount)
-                    .tag(HubTab.todos)
-
-                ScheduleView()
-                    .tabItem { Label("Schedule", systemImage: "calendar") }
-                    .tag(HubTab.schedule)
-
-                JackView()
-                    .tabItem { Label("Kids", systemImage: "figure.and.child.holdinghands") }
-                    .tag(HubTab.kids)
+            Group {
+                if #available(iOS 18.0, *) {
+                    TabView(selection: $hub.tab) {
+                        tabs
+                    }
+                    .tabViewStyle(.sidebarAdaptable)
+                } else {
+                    TabView(selection: $hub.tab) {
+                        tabs
+                    }
+                }
             }
 
             AskFloatingButton {
@@ -83,6 +72,31 @@ struct RootTabView: View {
         } message: {
             Text(activeError ?? "")
         }
+    }
+
+    @ViewBuilder
+    private var tabs: some View {
+        HomeView()
+            .tabItem { Label("Home", systemImage: "house.fill") }
+            .tag(HubTab.home)
+
+        GroceriesView()
+            .tabItem { Label("Groceries", systemImage: "cart.fill") }
+            .badge(reminders.incompleteGroceryCount)
+            .tag(HubTab.groceries)
+
+        TodosView()
+            .tabItem { Label("To-Dos", systemImage: "checklist") }
+            .badge(reminders.overdueCount)
+            .tag(HubTab.todos)
+
+        ScheduleView()
+            .tabItem { Label("Schedule", systemImage: "calendar") }
+            .tag(HubTab.schedule)
+
+        JackView()
+            .tabItem { Label("Kids", systemImage: "figure.and.child.holdinghands") }
+            .tag(HubTab.kids)
     }
 
     private var activeError: String? {

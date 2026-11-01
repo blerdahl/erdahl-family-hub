@@ -44,6 +44,7 @@ struct JackView: View {
             MilestonesSection()
         }
         .hubCanvas()
+        .hubReadableWidth()
         .refreshable {
             await reminders.refresh()
         }
@@ -211,6 +212,7 @@ struct JackView: View {
             await reminders.refresh()
         }
         .hubCanvas()
+        .hubReadableWidth()
     }
 
     private func timelineRows(for entries: [JackTimelineEntry], now: Date) -> [JackTimelineRowKind] {
