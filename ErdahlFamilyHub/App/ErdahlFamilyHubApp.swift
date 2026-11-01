@@ -16,6 +16,7 @@ final class AppGraph {
     let navigation: HubNavigation
     let notifications: TaskNotificationScheduler
     let weather: WeatherStore
+    let milestonePhotos: MilestonePhotoStore
 
     init(defaults: UserDefaults = .standard) {
         let eventStore = EKEventStore()
@@ -29,6 +30,7 @@ final class AppGraph {
         navigation = HubNavigation()
         notifications = TaskNotificationScheduler()
         weather = WeatherStore()
+        milestonePhotos = MilestonePhotoStore()
     }
 }
 
@@ -71,6 +73,7 @@ struct RootView: View {
         .environment(graph.navigation)
         .environment(graph.notifications)
         .environment(graph.weather)
+        .environment(graph.milestonePhotos)
         .tint(.accentColor)
         .fontDesign(.rounded)
     }

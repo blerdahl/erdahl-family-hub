@@ -8,6 +8,7 @@ struct RootTabView: View {
     @Environment(FamilyStore.self) private var family
     @Environment(WiFiCredentialStore.self) private var wifi
     @Environment(JackStore.self) private var jack
+    @Environment(MilestonePhotoStore.self) private var milestonePhotos
     @Environment(HubSettings.self) private var settings
     @Environment(HubNavigation.self) private var navigation
     @Environment(TaskNotificationScheduler.self) private var notifications
@@ -100,7 +101,7 @@ struct RootTabView: View {
     }
 
     private var activeError: String? {
-        reminders.errorMessage ?? schedule.errorMessage ?? family.errorMessage ?? wifi.errorMessage
+        reminders.errorMessage ?? schedule.errorMessage ?? family.errorMessage ?? wifi.errorMessage ?? milestonePhotos.errorMessage
     }
 
     private var errorPresented: Binding<Bool> {
@@ -117,8 +118,10 @@ struct RootTabView: View {
             schedule.errorMessage = nil
         } else if family.errorMessage != nil {
             family.errorMessage = nil
-        } else {
+        } else if wifi.errorMessage != nil {
             wifi.errorMessage = nil
+        } else {
+            milestonePhotos.errorMessage = nil
         }
     }
 }

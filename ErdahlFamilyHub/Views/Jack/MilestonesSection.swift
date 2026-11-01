@@ -1,11 +1,14 @@
 import Charts
+import PhotosUI
 import SwiftUI
+import UIKit
 
 struct MilestonesSection: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(CalendarStore.self) private var schedule
     @Environment(HubSettings.self) private var settings
     @Environment(JackStore.self) private var jack
+    @Environment(MilestonePhotoStore.self) private var photos
 
     @State private var showingAdd = false
     @State private var infoMessage: String?
@@ -26,6 +29,7 @@ struct MilestonesSection: View {
                 .task {
                     await reminders.prepare()
                     await schedule.prepare()
+                    await photos.fetchAll()
                 }
         } header: {
             HStack {
@@ -113,24 +117,28 @@ struct MilestonesSection: View {
     }
 
     private func achievedContent(_ entry: MilestoneEntry) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(entry.kind.title)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color.accentColor)
-                Spacer()
-                Text(ageAtMilestoneLabel(for: entry))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(entry.kind.title)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
+                    Spacer()
+                    Text(ageAtMilestoneLabel(for: entry))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Text(entry.value.isEmpty ? entry.kind.title : entry.value)
+                    .font(.body.weight(.semibold))
+                if let note = entry.note.nilIfBlank {
+                    Text(note)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
             }
-            Text(entry.value.isEmpty ? entry.kind.title : entry.value)
-                .font(.body.weight(.semibold))
-            if let note = entry.note.nilIfBlank {
-                Text(note)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-            }
+            Spacer(minLength: 0)
+            MilestonePhotoControl(milestoneID: entry.id)
         }
         .padding(.vertical, 2)
     }
@@ -265,6 +273,75 @@ private struct MilestoneTimelineRow<Content: View>: View {
                     .frame(maxHeight: .infinity)
             }
             content
+        }
+    }
+}
+
+/// Thumbnail on a milestone row that doubles as the entry point for adding,
+/// replacing, or removing that milestone's photo.
+private struct MilestonePhotoControl: View {
+    @Environment(MilestonePhotoStore.self) private var photos
+    var milestoneID: String
+
+    @State private var showingSourceChoice = false
+    @State private var showingPhotosPicker = false
+    @State private var showingCamera = false
+    @State private var photoItem: PhotosPickerItem?
+
+    var body: some View {
+        Button {
+            showingSourceChoice = true
+        } label: {
+            thumbnail
+        }
+        .buttonStyle(.plain)
+        .confirmationDialog("Milestone Photo", isPresented: $showingSourceChoice) {
+            Button("Choose Photo") { showingPhotosPicker = true }
+            if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                Button("Take Photo") { showingCamera = true }
+            }
+            if photos.hasPhoto(for: milestoneID) {
+                Button("Remove Photo", role: .destructive) {
+                    photos.removePhoto(for: milestoneID)
+                }
+            }
+        }
+        .photosPicker(isPresented: $showingPhotosPicker, selection: $photoItem, matching: .images)
+        .onChange(of: photoItem) { _, item in
+            guard let item else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self),
+                   let image = UIImage(data: data) {
+                    await photos.savePhoto(image, for: milestoneID)
+                }
+                photoItem = nil
+            }
+        }
+        .fullScreenCover(isPresented: $showingCamera) {
+            CameraPicker(isPresented: $showingCamera) { image in
+                Task { await photos.savePhoto(image, for: milestoneID) }
+            }
+            .ignoresSafeArea()
+        }
+    }
+
+    @ViewBuilder
+    private var thumbnail: some View {
+        if let image = photos.thumbnail(for: milestoneID) {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFill()
+                .frame(width: 44, height: 44)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+        } else {
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Color.secondary.opacity(0.12))
+                .frame(width: 44, height: 44)
+                .overlay {
+                    Image(systemName: "camera")
+                        .font(.system(size: 15))
+                        .foregroundStyle(.secondary)
+                }
         }
     }
 }
