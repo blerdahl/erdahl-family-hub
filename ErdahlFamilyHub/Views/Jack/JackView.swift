@@ -42,12 +42,7 @@ struct JackView: View {
         Form {
             HuckleberryAccountSection()
             MilestonesSection()
-            MemoriesSection()
-            GrowthSection()
-            SolidsSection()
-            VaccineSection()
-            TeethSection()
-            HealthSection()
+            KidsSectionTilesSection()
             MonthlyRecapSection()
         }
         .hubCanvas()
@@ -145,17 +140,7 @@ struct JackView: View {
 
             MilestonesSection()
 
-            MemoriesSection()
-
-            GrowthSection()
-
-            SolidsSection()
-
-            VaccineSection()
-
-            TeethSection()
-
-            HealthSection()
+            KidsSectionTilesSection()
 
             MonthlyRecapSection()
 
