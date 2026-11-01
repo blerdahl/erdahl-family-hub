@@ -70,6 +70,14 @@ final class FamilySyncStore: ObservableObject, HubErrorReporting {
         records[key]?.payload
     }
 
+    /// The most recent `updatedAt` among cached records whose key starts
+    /// with `keyPrefix`, or `nil` if none exist. Used to derive "last
+    /// logged" activity for a feature without a bespoke date field, since
+    /// every `FamilyExtraRecord` already carries its own write time.
+    func latestUpdate(keyPrefix: String) -> Date? {
+        records.latestUpdate(keyPrefix: keyPrefix)
+    }
+
     /// Writes the key locally right away, then tries to push it to CloudKit.
     /// The local write always succeeds; the cloud push is best-effort.
     func save(key: String, payload: String) async {
@@ -178,6 +186,20 @@ enum FamilySyncKey {
     static func medicineInterval(_ medicineKey: String) -> String { "medicineinterval:\(medicineKey)" }
     static func tooth(_ toothID: String) -> String { "tooth:\(toothID)" }
     static func memory(_ memoryID: String) -> String { "memory:\(memoryID)" }
+    static func sectionPin(_ kind: String) -> String { "sectionpin:\(kind)" }
+}
+
+extension [String: FamilyExtraRecord] {
+    /// The most recent `updatedAt` among records whose key starts with
+    /// `keyPrefix`. Shared by `FamilySyncStore` and anything that keeps its
+    /// own `@Observable` mirror of `records` (like `JackSectionOrderStore`),
+    /// so both compute "last logged" the same way.
+    func latestUpdate(keyPrefix: String) -> Date? {
+        values
+            .filter { $0.key.hasPrefix(keyPrefix) }
+            .map(\.updatedAt)
+            .max()
+    }
 }
 
 private extension FamilyExtraRecord {

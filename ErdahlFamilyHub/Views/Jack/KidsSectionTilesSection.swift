@@ -1,0 +1,176 @@
+import SwiftUI
+
+/// Tile grid for Jack's growth, sleep, solids, vaccine, medicine, teeth, and
+/// memories sections. Each tile links to that section's full content
+/// instead of showing it inline, so the Kids tab stays short as more
+/// tracking features get added.
+///
+/// Tiles are ordered by recent activity (`JackKidsSectionPlanner`): sections
+/// logged in the last 7 days lead, most recent first; sections untouched
+/// for 14+ days collapse into "More" underneath, unless they're currently
+/// age-relevant (solids/teeth once Jack is 4+ months); a manual pin always
+/// wins and is synced through `FamilySyncStore` via `JackSectionOrderStore`.
+struct KidsSectionTilesSection: View {
+    @Environment(JackStore.self) private var jack
+    @Environment(JackSectionOrderStore.self) private var order
+
+    @State private var showingMore = false
+
+    private let columns = [
+        GridItem(.flexible(), spacing: 12),
+        GridItem(.flexible(), spacing: 12)
+    ]
+
+    private var birthdate: Date { jack.birthdate ?? JackInsightsData.fallbackBirthdate }
+
+    private var ageInMonths: Double {
+        WHOGrowthCurve.ageInMonths(birthdate: birthdate, date: jack.clock())
+    }
+
+    private var lastActivity: [JackSectionKind: Date?] {
+        [
+            .growth: order.latestUpdate(keyPrefix: "growth:"),
+            .sleep: (jack.sleepPattern?.hasData == true) ? jack.clock() : nil,
+            .solids: order.latestUpdate(keyPrefix: "solidfood:"),
+            .vaccines: order.latestUpdate(keyPrefix: "vaccine:"),
+            .medicine: [
+                order.latestUpdate(keyPrefix: "medicinedose:"),
+                order.latestUpdate(keyPrefix: "temperature:")
+            ].compactMap { $0 }.max(),
+            .teeth: order.latestUpdate(keyPrefix: "tooth:"),
+            .memories: order.latestUpdate(keyPrefix: "memory:")
+        ]
+    }
+
+    private var plan: JackKidsSectionPlan {
+        JackKidsSectionPlanner.plan(
+            lastActivity: lastActivity,
+            pinned: order.pinned,
+            ageInMonths: ageInMonths,
+            now: jack.clock(),
+            calendar: jack.calendar
+        )
+    }
+
+    var body: some View {
+        Section {
+            LazyVGrid(columns: columns, spacing: 12) {
+                ForEach(plan.top) { kind in
+                    tile(for: kind)
+                }
+            }
+            .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+            .listRowBackground(Color.clear)
+
+            if !plan.more.isEmpty {
+                DisclosureGroup("More", isExpanded: $showingMore) {
+                    ForEach(plan.more) { kind in
+                        NavigationLink {
+                            destination(for: kind)
+                        } label: {
+                            Label(kind.title, systemImage: kind.symbolName)
+                        }
+                        .contextMenu { pinMenu(for: kind) }
+                    }
+                }
+            }
+        } header: {
+            Text("Jack's log")
+        }
+    }
+
+    private func tile(for kind: JackSectionKind) -> some View {
+        NavigationLink {
+            destination(for: kind)
+        } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    SymbolBadge(systemName: kind.symbolName, tint: kind.tint, size: 32)
+                    Spacer()
+                    if order.isPinned(kind) {
+                        Image(systemName: "pin.fill")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Text(kind.title)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.primary)
+                Text(activityLabel(for: kind))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
+            .hubCard(radius: 18)
+        }
+        .buttonStyle(.plain)
+        .contextMenu { pinMenu(for: kind) }
+    }
+
+    @ViewBuilder
+    private func pinMenu(for kind: JackSectionKind) -> some View {
+        Button {
+            Task { await order.togglePin(kind) }
+        } label: {
+            if order.isPinned(kind) {
+                Label("Unpin", systemImage: "pin.slash")
+            } else {
+                Label("Pin to top", systemImage: "pin")
+            }
+        }
+    }
+
+    private func activityLabel(for kind: JackSectionKind) -> String {
+        if let date = lastActivity[kind] ?? nil {
+            return "Updated \(date.formatted(.relative(presentation: .named)))"
+        }
+        return "No logs yet"
+    }
+
+    @ViewBuilder
+    private func destination(for kind: JackSectionKind) -> some View {
+        List {
+            switch kind {
+            case .growth: GrowthSection()
+            case .sleep: SleepSection()
+            case .solids: SolidsSection()
+            case .vaccines: VaccineSection()
+            case .medicine: HealthSection()
+            case .teeth: TeethSection()
+            case .memories: MemoriesSection()
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle(kind.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .hubCanvas()
+    }
+}
+
+private extension JackSectionKind {
+    var symbolName: String {
+        switch self {
+        case .growth: "chart.line.uptrend.xyaxis"
+        case .sleep: "moon.zzz.fill"
+        case .solids: "fork.knife"
+        case .vaccines: "syringe.fill"
+        case .medicine: "pills.fill"
+        case .teeth: "mouth.fill"
+        case .memories: "photo.on.rectangle.angled"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .growth: Color.accentColor
+        case .sleep: .indigo
+        case .solids: Color("HubHoney")
+        case .vaccines: HubColor.jordyn
+        case .medicine: HubColor.ben
+        case .teeth: .mint
+        case .memories: .pink
+        }
+    }
+}
