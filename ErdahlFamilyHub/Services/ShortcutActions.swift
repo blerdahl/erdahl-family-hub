@@ -67,7 +67,7 @@ enum ShortcutActions {
         try await prepareReminders(eventStore)
         let settings = HubSettings()
         if onlyMine, settings.householdPerson == nil {
-            return "Set Who am I in Erdahl Family Hub to hear your overdue tasks."
+            return "Set Who am I in FamWise to hear your overdue tasks."
         }
         guard let list = calendar(id: settings.houseListID, name: settings.houseListName, eventStore: eventStore) else {
             throw HubError(message: "Can’t find a Reminders list named “\(settings.houseListName)”.")
@@ -129,7 +129,7 @@ enum ShortcutActions {
         }
         let updated = EKEventStore.authorizationStatus(for: .reminder)
         guard AccessMapping.reminders(updated) == .granted else {
-            throw HubError(message: "Allow full Reminders access in Erdahl Family Hub, then try again.")
+            throw HubError(message: "Allow full Reminders access in FamWise, then try again.")
         }
     }
 
