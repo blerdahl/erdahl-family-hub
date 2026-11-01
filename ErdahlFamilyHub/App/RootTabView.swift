@@ -69,6 +69,11 @@ struct RootTabView: View {
                 schedule.reloadAnchor()
                 family.refresh()
                 await jack.refreshIfSignedIn()
+                // No aps-environment entitlement, so there's no silent push
+                // to tell us the other parent changed something in the
+                // family zone; catch up here instead, each time the app
+                // comes to the foreground.
+                await milestonePhotos.fetchAll()
                 notifications.scheduleAppRefresh()
                 await notifications.rescheduleWeeklySummary(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
             }
