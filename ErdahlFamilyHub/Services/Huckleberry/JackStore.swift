@@ -7,6 +7,10 @@ import Observation
 @Observable
 final class JackStore {
     private let client: HuckleberryClient
+    /// Selected kid's name from `FamilyProfile`, applied to Huckleberry reads and summaries.
+    @ObservationIgnored var childNameProvider: (() -> String?)?
+    /// Selected kid's birthday from `FamilyProfile`, preferred over the Huckleberry date.
+    @ObservationIgnored var childBirthdayProvider: (() -> Date?)?
     private let credentials: HuckleberryCredentialStoring
 
     var calendar: Calendar
@@ -168,6 +172,7 @@ final class JackStore {
         do {
             let now = clock()
             let window = JackCalendar.reportingWindow(containing: now, calendar: calendar)
+            applyPreferredChildName()
             let snapshot = try await client.loadSnapshot(window: window, calendar: calendar)
             guard generation == loadGeneration else { return }
             lastSnapshot = snapshot
@@ -193,6 +198,7 @@ final class JackStore {
     /// which need a full month rather than the last week.
     func loadMonthlyLog(window: DateInterval) async throws -> HuckleberryDecodedLog {
         guard isSignedIn else { throw HuckleberryError.notSignedIn }
+        applyPreferredChildName()
         let snapshot = try await client.loadSnapshot(window: window, calendar: calendar)
         return HuckleberryDecoder.decode(
             feedDocuments: snapshot.feedDocuments,
@@ -240,7 +246,19 @@ final class JackStore {
         }
     }
 
+    private func profileChildName() -> String? {
+        guard let name = childNameProvider?() else { return nil }
+        return name.nilIfBlank
+    }
+
+    private func applyPreferredChildName() {
+        client.preferredChildName = profileChildName()
+    }
+
     private func apply(_ snapshot: HuckleberryRawSnapshot, now: Date) {
+        let profileName = profileChildName()
+        let name = profileName ?? snapshot.childName.nilIfBlank ?? "Child"
+        let birthday = childBirthdayProvider?() ?? snapshot.birthdate
         let window = JackCalendar.reportingWindow(containing: now, calendar: calendar)
         let decoded = HuckleberryDecoder.decode(
             feedDocuments: snapshot.feedDocuments,
@@ -250,7 +268,7 @@ final class JackStore {
             window: window
         )
         childID = snapshot.childID
-        birthdate = snapshot.birthdate
+        birthdate = birthday
         dashboard = JackDashboardData.make(
             feeds: decoded.feeds,
             diapers: decoded.diapers,
@@ -261,12 +279,12 @@ final class JackStore {
             locale: calendar.locale ?? .current
         )
         insights = dashboard.map {
-            JackInsightsData.make(birthdate: snapshot.birthdate, dashboard: $0, now: now, calendar: calendar)
+            JackInsightsData.make(birthdate: birthday, dashboard: $0, now: now, calendar: calendar)
         }
         sleepPattern = JackSleepPatternData.make(sleeps: decoded.sleeps, now: now, calendar: calendar)
         summary = JackSummary.make(
-            childName: snapshot.childName,
-            birthdate: snapshot.birthdate,
+            childName: name,
+            birthdate: birthday,
             preferredUnits: snapshot.preferredUnits,
             feeds: decoded.feeds,
             diapers: decoded.diapers,
@@ -280,14 +298,14 @@ final class JackStore {
         if let last = decoded.feeds.max(by: { $0.start < $1.start }) {
             JackLastFeedStore.save(
                 JackLastFeedRecord(
-                    childName: snapshot.childName,
+                    childName: name,
                     kind: JackSummary.feedTitle(last),
                     at: last.start
                 )
             )
         } else {
             JackLastFeedStore.save(
-                JackLastFeedRecord(childName: snapshot.childName, kind: nil, at: nil)
+                JackLastFeedRecord(childName: name, kind: nil, at: nil)
             )
         }
     }

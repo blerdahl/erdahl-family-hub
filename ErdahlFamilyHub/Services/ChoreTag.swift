@@ -140,23 +140,25 @@ struct ChoreAssigneeUpdate: Equatable {
     var rotatedFrom: String
 }
 
-/// Who does the next turn. Alternating swaps Ben and Jordyn. An unassigned
-/// chore stays unassigned, and a chore that does not alternate keeps its person.
+/// Who does the next turn. Alternating cycles through the configured adults
+/// in order, so with two adults it swaps between them the same way it always
+/// did. With fewer than two adults there is nobody to hand off to, so the
+/// chore keeps its current person. An unassigned chore stays unassigned, and
+/// a chore that does not alternate keeps its person.
 enum ChoreRotation {
-    static func nextAssignee(current: HouseholdPerson?, alternates: Bool) -> HouseholdPerson? {
-        guard alternates, let person = current else { return current }
-        switch person {
-        case .ben:
-            return .jordyn
-        case .jordyn:
-            return .ben
+    static func nextAssignee(current: HouseholdPerson?, alternates: Bool, adults: [FamilyAdultProfile]) -> HouseholdPerson? {
+        guard alternates, let person = current, adults.count > 1,
+              let index = adults.firstIndex(where: { $0.id == person.rawValue }) else {
+            return current
         }
+        let next = adults[(index + 1) % adults.count]
+        return HouseholdPerson(adultID: next.id)
     }
 
     /// One update per chore series. The open reminder rotates when it still
     /// carries the same person as the latest completion and this completion
     /// has not already been applied (`rotatedFrom`).
-    static func updates(for snapshots: [ChoreSnapshot]) -> [ChoreAssigneeUpdate] {
+    static func updates(for snapshots: [ChoreSnapshot], adults: [FamilyAdultProfile]) -> [ChoreAssigneeUpdate] {
         let ids = Set(snapshots.map(\.choreID))
         var result: [ChoreAssigneeUpdate] = []
         for choreID in ids.sorted() {
@@ -166,7 +168,7 @@ enum ChoreRotation {
             guard let latest = latestCompleted(in: group) else { continue }
             guard current.rotatedFrom != latest.id else { continue }
             guard current.assignee == latest.assignee else { continue }
-            guard let next = nextAssignee(current: latest.assignee, alternates: true) else { continue }
+            guard let next = nextAssignee(current: latest.assignee, alternates: true, adults: adults) else { continue }
             result.append(ChoreAssigneeUpdate(id: current.id, assignee: next, rotatedFrom: latest.id))
         }
         return result
@@ -305,10 +307,11 @@ enum ChoreTag {
         alternates: Bool,
         rotatedFrom: String?,
         assignee: HouseholdPerson?,
-        body: String
+        body: String,
+        adults: [FamilyAdultProfile]
     ) -> String {
         let base = compose(id: id, alternates: alternates, rotatedFrom: rotatedFrom, body: body)
-        return AssigneeTag.notes(applying: assignee, to: base)
+        return AssigneeTag.notes(applying: assignee, to: base, adults: adults)
     }
 
     static func applyingStoredLines(from source: String, to notes: String) -> String {
@@ -324,13 +327,14 @@ enum ChoreTag {
 
     /// Swaps the assignee and records which completion caused it, leaving the
     /// chore id, rotate line, aisle line, and any other notes in place.
-    static func applyingRotation(assignee: HouseholdPerson, rotatedFrom: String, to notes: String) -> String {
+    static func applyingRotation(assignee: HouseholdPerson, rotatedFrom: String, to notes: String, adults: [FamilyAdultProfile]) -> String {
         var kept = lines(in: notes).filter { line in
             value(after: "rotated-from:", in: line) == nil && value(after: "assigned:", in: line) == nil
         }
         kept = trimmed(kept)
         kept.append("Rotated-From: \(rotatedFrom)")
-        kept.append("Assigned: \(assignee.rawValue)")
+        let token = AssigneeTag.resolvedPerson(stored: assignee.rawValue, adults: adults)?.rawValue ?? assignee.rawValue
+        kept.append("Assigned: \(token)")
         return kept.joined(separator: "\n")
     }
 
@@ -398,9 +402,9 @@ enum ReminderNotes {
 
     /// The to-do editor shows the plain note. Aisle, chore, and assignment
     /// lines from the saved reminder are written back around that text.
-    static func merging(body: String, assignee: HouseholdPerson?, source: String) -> String {
+    static func merging(body: String, assignee: HouseholdPerson?, source: String, adults: [FamilyAdultProfile]) -> String {
         let withAisle = AisleTag.notes(applying: AisleTag.aisle(in: source), to: body)
         let withChore = ChoreTag.applyingStoredLines(from: source, to: withAisle)
-        return AssigneeTag.notes(applying: assignee, to: withChore)
+        return AssigneeTag.notes(applying: assignee, to: withChore, adults: adults)
     }
 }

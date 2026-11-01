@@ -53,20 +53,26 @@ enum ShortcutActions {
         let reminder = EKReminder(eventStore: eventStore)
         reminder.calendar = list
         reminder.title = title
-        let notes = AssigneeTag.notes(applying: assignee, to: "")
+        let adults = currentAdults()
+        let notes = AssigneeTag.notes(applying: assignee, to: "", adults: adults)
         reminder.notes = notes.nilIfBlank
         try eventStore.save(reminder, commit: true)
         if let assignee {
-            return "Added \(title) to Erdahl House for \(assignee.rawValue)."
+            return "Added \(title) to the house list for \(assignee.name(in: adults))."
         }
-        return "Added \(title) to Erdahl House."
+        return "Added \(title) to the house list."
     }
 
     static func overdueMessage(onlyMine: Bool) async throws -> String {
         let eventStore = EKEventStore()
         try await prepareReminders(eventStore)
         let settings = HubSettings()
-        if onlyMine, settings.householdPerson == nil {
+        let adults = currentAdults()
+        let identity = settings.householdPerson.flatMap { AssigneeTag.resolvedPerson(stored: $0.rawValue, adults: adults) }
+        if let identity, identity.rawValue != settings.householdPerson?.rawValue {
+            settings.setHouseholdPerson(identity)
+        }
+        if onlyMine, identity == nil {
             return "Set Who am I in FamWise to hear your overdue tasks."
         }
         guard let list = calendar(id: settings.houseListID, name: settings.houseListName, eventStore: eventStore) else {
@@ -75,9 +81,9 @@ enum ShortcutActions {
         let reminders = await fetchReminders(in: list, eventStore: eventStore)
         var overdue: [ReminderItem] = []
         for reminder in reminders {
-            let item = ReminderStore.item(from: reminder, calendar: list, bucket: .house)
+            let item = ReminderStore.item(from: reminder, calendar: list, bucket: .house, adults: adults)
             guard item.isOverdue else { continue }
-            if onlyMine, item.assignee != settings.householdPerson {
+            if onlyMine, item.assignee != identity {
                 continue
             }
             overdue.append(item)
@@ -90,29 +96,29 @@ enum ShortcutActions {
             }
             return lhs.displayTitle.localizedCaseInsensitiveCompare(rhs.displayTitle) == .orderedAscending
         }
-        return spokenOverdue(overdue, onlyMine: onlyMine, person: settings.householdPerson)
+        return spokenOverdue(overdue, onlyMine: onlyMine, person: identity, adults: adults)
     }
 
     static func lastFeedMessage(now: Date = Date()) -> String {
         JackLastFeedSpeech.message(record: JackLastFeedStore.load(), now: now)
     }
 
-    private static func spokenOverdue(_ items: [ReminderItem], onlyMine: Bool, person: HouseholdPerson?) -> String {
+    private static func spokenOverdue(_ items: [ReminderItem], onlyMine: Bool, person: HouseholdPerson?, adults: [FamilyAdultProfile]) -> String {
         if items.isEmpty {
             if onlyMine, let person {
-                return "Nothing assigned to \(person.rawValue) is overdue on the Erdahl House list."
+                return "Nothing assigned to \(person.name(in: adults)) is overdue on the house list."
             }
-            return "Nothing on the Erdahl House list is overdue."
+            return "Nothing on the house list is overdue."
         }
         let spoken = items.prefix(8).map { item in
             if !onlyMine, let assignee = item.assignee {
-                return "\(item.displayTitle) (\(assignee.rawValue))"
+                return "\(item.displayTitle) (\(assignee.name(in: adults)))"
             }
             return item.displayTitle
         }
         var sentence = "\(items.count) overdue"
         if onlyMine, let person {
-            sentence += " for \(person.rawValue)"
+            sentence += " for \(person.name(in: adults))"
         }
         sentence += ": \(spoken.joined(separator: ", "))"
         if items.count > 8 {
@@ -120,6 +126,11 @@ enum ShortcutActions {
         }
         sentence += "."
         return sentence
+    }
+
+    private static func currentAdults() -> [FamilyAdultProfile] {
+        let sync = FamilySyncStore()
+        return FamilyProfileStore(familySync: sync).profile?.adults ?? []
     }
 
     private static func prepareReminders(_ eventStore: EKEventStore) async throws {

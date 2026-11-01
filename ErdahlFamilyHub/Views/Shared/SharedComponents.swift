@@ -42,6 +42,7 @@ extension View {
 }
 
 struct HouseholdIdentityPrompt: View {
+    var adults: [FamilyAdultProfile]
     var message: String
     var choose: (HouseholdPerson) -> Void
 
@@ -52,10 +53,19 @@ struct HouseholdIdentityPrompt: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
-                Button("I’m Ben") { choose(.ben) }
-                    .buttonStyle(.borderedProminent)
-                Button("I’m Jordyn") { choose(.jordyn) }
-                    .buttonStyle(.bordered)
+                ForEach(Array(adults.enumerated()), id: \.element.id) { index, adult in
+                    if index == 0 {
+                        Button("I’m \(adult.name)") {
+                            choose(HouseholdPerson(adultID: adult.id))
+                        }
+                        .buttonStyle(.borderedProminent)
+                    } else {
+                        Button("I’m \(adult.name)") {
+                            choose(HouseholdPerson(adultID: adult.id))
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

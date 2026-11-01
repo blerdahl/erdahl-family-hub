@@ -51,7 +51,12 @@ struct JackMonthlyRecap: Identifiable, Equatable {
     var averages: JackMonthlyRecapAverages
 
     var id: Int { monthNumber }
-    var title: String { "Jack at \(monthNumber) month\(monthNumber == 1 ? "" : "s")" }
+
+    func title(childName: String) -> String {
+        let trimmed = childName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = trimmed.isEmpty ? "Child" : trimmed
+        return "\(name) at \(monthNumber) month\(monthNumber == 1 ? "" : "s")"
+    }
     var photoMilestones: [JackMonthlyRecapMilestone] { milestones.filter(\.hasPhoto) }
     var photoMemories: [JackMonthlyRecapMemory] { memories.filter(\.hasPhoto) }
 

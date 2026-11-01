@@ -20,6 +20,24 @@ struct FamilyAdultProfile: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
+extension Array where Element == FamilyAdultProfile {
+    /// Looks an adult up by id, then falls back to matching `legacyName`
+    /// case-insensitively. This is how a pre-`FamilyProfile` assignment like
+    /// `Assigned: Ben` keeps resolving to whichever adult is currently named
+    /// "Ben" (the seeded adult, for an install that predates this feature).
+    func first(matchingID id: String, orLegacyName legacyName: String? = nil) -> FamilyAdultProfile? {
+        if let match = first(where: { $0.id == id }) {
+            return match
+        }
+        guard let legacyName else { return nil }
+        return first { $0.name.caseInsensitiveCompare(legacyName) == .orderedSame }
+    }
+
+    func named(_ name: String) -> FamilyAdultProfile? {
+        first { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+    }
+}
+
 struct FamilyKidProfile: Codable, Equatable, Identifiable, Sendable {
     var id: String
     var name: String
@@ -43,17 +61,24 @@ struct FamilyProfile: Codable, Equatable, Sendable {
 
     static let empty = FamilyProfile(familyName: "", adults: [], kids: [])
 
+    /// Stable ids for the auto-seeded family. Pre-profile assignment values
+    /// `Ben` and `Jordyn` migrate to these ids, so a later rename does not
+    /// detach old reminders.
+    static let seededBenAdultID = "seeded-adult-ben"
+    static let seededJordynAdultID = "seeded-adult-jordyn"
+    static let seededJackKidID = "seeded-kid-jack"
+
     /// What an install that already had family data before this feature
     /// shipped gets auto-seeded with, so it skips onboarding but still has a
     /// profile to see and edit in Settings.
     static let seededForExistingInstall = FamilyProfile(
         familyName: "",
         adults: [
-            FamilyAdultProfile.create(name: "Ben", color: .blue),
-            FamilyAdultProfile.create(name: "Jordyn", color: .pink)
+            FamilyAdultProfile(id: seededBenAdultID, name: "Ben", color: .blue),
+            FamilyAdultProfile(id: seededJordynAdultID, name: "Jordyn", color: .pink)
         ],
         kids: [
-            FamilyKidProfile.create(name: "Jack", birthday: FamilyProfile.date(year: 2026, month: 1, day: 1))
+            FamilyKidProfile(id: seededJackKidID, name: "Jack", birthday: FamilyProfile.date(year: 2026, month: 1, day: 1))
         ]
     )
 

@@ -3,38 +3,38 @@ import XCTest
 
 final class AssigneeTagTests: XCTestCase {
     func testReadsASingleAssignmentLine() {
-        XCTAssertEqual(AssigneeTag.person(in: "Assigned: Ben"), .ben)
-        XCTAssertEqual(AssigneeTag.person(in: "  assigned: JORDYN  "), .jordyn)
-        XCTAssertEqual(AssigneeTag.person(in: "Buy milk\r\nAssigned: Jordyn\r\nOrganic"), .jordyn)
+        XCTAssertEqual(AssigneeTag.person(in: "Assigned: Ben", adults: FamilyProfile.seededForExistingInstall.adults), .seededBen)
+        XCTAssertEqual(AssigneeTag.person(in: "  assigned: JORDYN  ", adults: FamilyProfile.seededForExistingInstall.adults), .seededJordyn)
+        XCTAssertEqual(AssigneeTag.person(in: "Buy milk\r\nAssigned: Jordyn\r\nOrganic", adults: FamilyProfile.seededForExistingInstall.adults), .seededJordyn)
     }
 
     func testIgnoresNamesThatAreNotBenOrJordyn() {
-        XCTAssertNil(AssigneeTag.person(in: "Assigned: Benjamin"))
-        XCTAssertNil(AssigneeTag.person(in: "Assigned: Ben extra"))
-        XCTAssertNil(AssigneeTag.person(in: "See Assigned: Ben today"))
-        XCTAssertNil(AssigneeTag.person(in: "Assigned:"))
-        XCTAssertNil(AssigneeTag.person(in: ""))
+        XCTAssertNil(AssigneeTag.person(in: "Assigned: Benjamin", adults: FamilyProfile.seededForExistingInstall.adults))
+        XCTAssertNil(AssigneeTag.person(in: "Assigned: Ben extra", adults: FamilyProfile.seededForExistingInstall.adults))
+        XCTAssertNil(AssigneeTag.person(in: "See Assigned: Ben today", adults: FamilyProfile.seededForExistingInstall.adults))
+        XCTAssertNil(AssigneeTag.person(in: "Assigned:", adults: FamilyProfile.seededForExistingInstall.adults))
+        XCTAssertNil(AssigneeTag.person(in: "", adults: FamilyProfile.seededForExistingInstall.adults))
     }
 
     func testFirstAssignmentWinsUntilItIsRewritten() {
-        XCTAssertEqual(AssigneeTag.person(in: "Assigned: Jordyn\nAssigned: Ben"), .jordyn)
+        XCTAssertEqual(AssigneeTag.person(in: "Assigned: Jordyn\nAssigned: Ben", adults: FamilyProfile.seededForExistingInstall.adults), .seededJordyn)
     }
 
     func testApplyingAPersonLeavesTheOtherLinesIntact() {
         XCTAssertEqual(
-            AssigneeTag.notes(applying: .ben, to: "Buy milk\nAssigned: Jordyn\nOrganic"),
-            "Buy milk\nOrganic\nAssigned: Ben"
+            AssigneeTag.notes(applying: .seededBen, to: "Buy milk\nAssigned: Jordyn\nOrganic", adults: FamilyProfile.seededForExistingInstall.adults),
+            "Buy milk\nOrganic\nAssigned: seeded-adult-ben"
         )
         XCTAssertEqual(AssigneeTag.body(in: "Buy milk\nOrganic\nAssigned: Ben"), "Buy milk\nOrganic")
     }
 
     func testClearingTheAssignmentRemovesOnlyThatLine() {
         XCTAssertEqual(
-            AssigneeTag.notes(applying: nil, to: "Hello\nAssigned: Ben\n"),
+            AssigneeTag.notes(applying: nil, to: "Hello\nAssigned: Ben\n", adults: FamilyProfile.seededForExistingInstall.adults),
             "Hello"
         )
-        XCTAssertEqual(AssigneeTag.notes(applying: .jordyn, to: "Hello"), "Hello\nAssigned: Jordyn")
-        XCTAssertEqual(AssigneeTag.notes(applying: nil, to: "Assigned: Ben"), "")
+        XCTAssertEqual(AssigneeTag.notes(applying: .seededJordyn, to: "Hello", adults: FamilyProfile.seededForExistingInstall.adults), "Hello\nAssigned: seeded-adult-jordyn")
+        XCTAssertEqual(AssigneeTag.notes(applying: nil, to: "Assigned: Ben", adults: FamilyProfile.seededForExistingInstall.adults), "")
     }
 }
 
@@ -225,7 +225,7 @@ final class TaskNotificationPlanTests: XCTestCase {
 
     func testAssignedTaskIsInTheDigestAndTheDueAlert() {
         let alerts = plan(tasks: [
-            task(id: "call", title: "Call school", due: chicago(2026, 10, 29, 17, 0), hasTime: true, assignee: .ben)
+            task(id: "call", title: "Call school", due: chicago(2026, 10, 29, 17, 0), hasTime: true, assignee: .seededBen)
         ])
         XCTAssertTrue(alerts.contains { $0.id == "hub-due-call" })
         let digest = alerts.first { $0.id == TaskNotificationPlan.digestID }
@@ -241,7 +241,7 @@ final class TaskNotificationPlanTests: XCTestCase {
 
     func testOverdueAssignedTaskIsOnlyInTheDigest() {
         let alerts = plan(tasks: [
-            task(id: "late", title: "Pay the bill", due: chicago(2026, 10, 28, 9, 0), hasTime: true, assignee: .ben)
+            task(id: "late", title: "Pay the bill", due: chicago(2026, 10, 28, 9, 0), hasTime: true, assignee: .seededBen)
         ])
         XCTAssertEqual(alerts.map(\.id), [TaskNotificationPlan.digestID])
         XCTAssertTrue(alerts[0].body.contains("Overdue"))
@@ -250,21 +250,21 @@ final class TaskNotificationPlanTests: XCTestCase {
 
     func testTheOtherPersonsTaskIsSilent() {
         let alerts = plan(tasks: [
-            task(id: "hers", title: "Jordyn’s errand", due: chicago(2026, 10, 29, 17, 0), hasTime: true, assignee: .jordyn)
+            task(id: "hers", title: "Jordyn’s errand", due: chicago(2026, 10, 29, 17, 0), hasTime: true, assignee: .seededJordyn)
         ])
         XCTAssertTrue(alerts.isEmpty)
     }
 
     func testDateOnlyReminderFiresAtNineOnThatMorning() {
         let tomorrow = plan(tasks: [
-            task(id: "form", title: "Sign the form", due: chicago(2026, 10, 30, 0, 0), hasTime: false, assignee: .ben)
+            task(id: "form", title: "Sign the form", due: chicago(2026, 10, 30, 0, 0), hasTime: false, assignee: .seededBen)
         ])
         let due = tomorrow.first { $0.id == "hub-due-form" }
         XCTAssertEqual(due?.fireDate, chicago(2026, 10, 30, 9, 0))
         XCTAssertNil(tomorrow.first { $0.id == TaskNotificationPlan.digestID })
 
         let today = plan(tasks: [
-            task(id: "today", title: "Sign the form", due: chicago(2026, 10, 29, 0, 0), hasTime: false, assignee: .ben)
+            task(id: "today", title: "Sign the form", due: chicago(2026, 10, 29, 0, 0), hasTime: false, assignee: .seededBen)
         ])
         XCTAssertNil(today.first { $0.id == "hub-due-today" })
         XCTAssertTrue(today.contains { $0.id == TaskNotificationPlan.digestID && $0.body.contains("Due today") })
@@ -272,14 +272,14 @@ final class TaskNotificationPlanTests: XCTestCase {
 
     func testAnExistingReminderAlarmSkipsTheDueAlert() {
         let alerts = plan(tasks: [
-            task(id: "alarm", title: "Trash", due: chicago(2026, 10, 29, 17, 0), hasTime: true, assignee: .ben, hasAlarm: true)
+            task(id: "alarm", title: "Trash", due: chicago(2026, 10, 29, 17, 0), hasTime: true, assignee: .seededBen, hasAlarm: true)
         ])
         XCTAssertNil(alerts.first { $0.id == "hub-due-alarm" })
         XCTAssertNotNil(alerts.first { $0.id == TaskNotificationPlan.digestID })
     }
 
     func testNoIdentityOrAFinishedTaskSchedulesNothing() {
-        let task = task(id: "x", title: "X", due: chicago(2026, 10, 29, 17, 0), hasTime: true, assignee: .ben)
+        let task = task(id: "x", title: "X", due: chicago(2026, 10, 29, 17, 0), hasTime: true, assignee: .seededBen)
         XCTAssertTrue(plan(tasks: [task], identity: nil).isEmpty)
         var done = task
         done.isCompleted = true
@@ -288,7 +288,7 @@ final class TaskNotificationPlanTests: XCTestCase {
 
     func testDigestCanBeOnWhileDueAlertsAreOff() {
         let alerts = plan(
-            tasks: [task(id: "late", title: "Pay the bill", due: chicago(2026, 10, 28, 9, 0), hasTime: true, assignee: .ben)],
+            tasks: [task(id: "late", title: "Pay the bill", due: chicago(2026, 10, 28, 9, 0), hasTime: true, assignee: .seededBen)],
             dueAlertsEnabled: false
         )
         XCTAssertEqual(alerts.map(\.id), [TaskNotificationPlan.digestID])
@@ -314,7 +314,8 @@ final class TaskNotificationPlanTests: XCTestCase {
     private func plan(
         tasks: [NotifiableTask],
         useByItems: [NotifiableUseBy] = [],
-        identity: HouseholdPerson? = .ben,
+        identity: HouseholdPerson? = .seededBen,
+        identityName: String? = "Ben",
         dueAlertsEnabled: Bool = true,
         digestEnabled: Bool = true
     ) -> [PlannedAlert] {
@@ -322,6 +323,7 @@ final class TaskNotificationPlanTests: XCTestCase {
             tasks: tasks,
             useByItems: useByItems,
             identity: identity,
+            identityName: identityName,
             dueAlertsEnabled: dueAlertsEnabled,
             digestEnabled: digestEnabled,
             digestHour: 18,

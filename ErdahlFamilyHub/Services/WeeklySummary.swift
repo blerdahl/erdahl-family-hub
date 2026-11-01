@@ -3,10 +3,15 @@ import Foundation
 /// Stats for the "Week in review" sheet and its Sunday notification. All
 /// fields are display-ready strings/counts so the same values can be baked
 /// into the notification body and shown in the sheet.
+struct AdultCompletionCount: Equatable, Identifiable {
+    var id: String
+    var name: String
+    var count: Int
+}
+
 struct WeeklySummaryData: Equatable {
     var weekRangeText: String
-    var benCompletedCount: Int
-    var jordynCompletedCount: Int
+    var completedByAdult: [AdultCompletionCount]
     var feedingAverageText: String?
     var feedingTrendText: String?
     var feedingTrendDirection: JackTrendDirection?
@@ -50,14 +55,20 @@ enum WeeklySummary {
         nextWeekEventCount: Int,
         currentLog: HuckleberryDecodedLog?,
         priorLog: HuckleberryDecodedLog?,
-        calendar: Calendar
+        calendar: Calendar,
+        adults: [FamilyAdultProfile]
     ) -> WeeklySummaryData {
         let completed = todos.filter { item in
             guard item.isCompleted, let date = item.completionDate else { return false }
             return pastWeek.contains(date)
         }
-        let benCount = completed.filter { $0.assignee == .ben }.count
-        let jordynCount = completed.filter { $0.assignee == .jordyn }.count
+        let completedByAdult = adults.map { adult in
+            AdultCompletionCount(
+                id: adult.id,
+                name: adult.name,
+                count: completed.filter { $0.assignee?.rawValue == adult.id }.count
+            )
+        }
 
         let dueNextWeekTodos = todos.filter { item in
             guard !item.isCompleted, let due = item.dueDate else { return false }
@@ -69,8 +80,7 @@ enum WeeklySummary {
 
         return WeeklySummaryData(
             weekRangeText: dateRangeText(pastWeek, calendar: calendar),
-            benCompletedCount: benCount,
-            jordynCompletedCount: jordynCount,
+            completedByAdult: completedByAdult,
             feedingAverageText: feeding?.averageText,
             feedingTrendText: feeding?.trendText,
             feedingTrendDirection: feeding?.direction,
@@ -90,6 +100,7 @@ enum WeeklySummary {
         reminders: ReminderStore,
         schedule: CalendarStore,
         jack: JackStore,
+        adults: [FamilyAdultProfile],
         now: Date = Date(),
         calendar: Calendar = .current
     ) async -> WeeklySummaryData {
@@ -113,7 +124,8 @@ enum WeeklySummary {
             nextWeekEventCount: nextWeekEventCount,
             currentLog: currentLog,
             priorLog: priorLog,
-            calendar: calendar
+            calendar: calendar,
+            adults: adults
         )
     }
 
@@ -224,7 +236,10 @@ enum WeeklySummaryPlan {
     }
 
     private static func body(_ summary: WeeklySummaryData) -> String {
-        var lines = ["Ben: \(summary.benCompletedCount) done · Jordyn: \(summary.jordynCompletedCount) done"]
+        var lines: [String] = []
+        if !summary.completedByAdult.isEmpty {
+            lines.append(summary.completedByAdult.map { "\($0.name): \($0.count) done" }.joined(separator: " · "))
+        }
         if let feeding = summary.feedingAverageText {
             lines.append(summary.feedingTrendText.map { "Feeding: \(feeding) (\($0))" } ?? "Feeding: \(feeding)")
         }

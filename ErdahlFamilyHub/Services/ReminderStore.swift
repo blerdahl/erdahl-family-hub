@@ -9,6 +9,7 @@ final class ReminderStore: HubErrorReporting {
     private let eventStore: EKEventStore
     private let settings: HubSettings
     private let familySync: FamilySyncStore
+    private let familyProfile: FamilyProfileStore
 
     private(set) var authorization: EKAuthorizationStatus
     private(set) var lists: [ReminderListInfo] = []
@@ -27,11 +28,19 @@ final class ReminderStore: HubErrorReporting {
     private var generation = 0
     private var reloadChain: Task<Void, Never>?
 
-    init(eventStore: EKEventStore, settings: HubSettings, familySync: FamilySyncStore) {
+    init(eventStore: EKEventStore, settings: HubSettings, familySync: FamilySyncStore, familyProfile: FamilyProfileStore) {
         self.eventStore = eventStore
         self.settings = settings
         self.familySync = familySync
+        self.familyProfile = familyProfile
         authorization = EKEventStore.authorizationStatus(for: .reminder)
+    }
+
+    /// The configured adults, in profile order. Assignment, filters, and
+    /// chore rotation are all built from this rather than a fixed pair of
+    /// people.
+    private var adults: [FamilyAdultProfile] {
+        familyProfile.profile?.adults ?? []
     }
 
     var access: HubAccess {
@@ -199,7 +208,7 @@ final class ReminderStore: HubErrorReporting {
                 throw HubError(message: "That item is no longer in Reminders.")
             }
             try ensureWritable(reminder)
-            let notes = AssigneeTag.notes(applying: person, to: reminder.notes ?? "")
+            let notes = AssigneeTag.notes(applying: person, to: reminder.notes ?? "", adults: adults)
             reminder.notes = notes.nilIfBlank
             try eventStore.save(reminder, commit: true)
         }
@@ -292,7 +301,7 @@ final class ReminderStore: HubErrorReporting {
             }
             reminder.calendar = calendar
             reminder.title = title
-            let notes = ReminderNotes.merging(body: draft.notes, assignee: draft.assignee, source: sourceNotes)
+            let notes = ReminderNotes.merging(body: draft.notes, assignee: draft.assignee, source: sourceNotes, adults: adults)
             reminder.notes = notes.nilIfBlank
             if draft.hasDueDate {
                 reminder.dueDateComponents = Self.components(for: draft.dueDate, hasTime: draft.dueHasTime)
@@ -318,7 +327,7 @@ final class ReminderStore: HubErrorReporting {
         }
         var assignee = draft.assignee
         if draft.alternates && assignee == nil {
-            assignee = .ben
+            assignee = adults.first.map { HouseholdPerson(adultID: $0.id) }
         }
         let frequency = draft.frequency
         let due = ChoreSchedule.initialDate(start: draft.start, frequency: frequency, hasTime: draft.hasTime)
@@ -341,7 +350,8 @@ final class ReminderStore: HubErrorReporting {
                 alternates: draft.alternates,
                 rotatedFrom: ChoreTag.rotatedFrom(in: existingNotes),
                 assignee: assignee,
-                body: ChoreTag.body(in: AssigneeTag.body(in: existingNotes))
+                body: ChoreTag.body(in: AssigneeTag.body(in: existingNotes)),
+                adults: adults
             )
             reminder.calendar = calendar
             reminder.title = title
@@ -424,7 +434,7 @@ final class ReminderStore: HubErrorReporting {
 
     private func milestonesCalendar() throws -> EKCalendar {
         guard let calendar = resolveCalendar(id: settings.milestonesListID, name: settings.milestonesListName) else {
-            throw HubError(message: "Can’t find a Reminders list named “\(settings.milestonesListName)”. Create it on Jack’s page.")
+            throw HubError(message: "Can’t find a Reminders list named “\(settings.milestonesListName)”. Create it on the Kids tab.")
         }
         guard calendar.allowsContentModifications else {
             throw HubError(message: "“\(calendar.title)” is read-only.")
@@ -449,8 +459,9 @@ final class ReminderStore: HubErrorReporting {
         let frequency = ChoreFrequency.from(rules: reminder.recurrenceRules, due: dueDate) ?? .daily
         let nextDue = ChoreSchedule.nextDate(after: dueDate, frequency: frequency)
         let nextPerson = ChoreRotation.nextAssignee(
-            current: AssigneeTag.person(in: notes),
-            alternates: ChoreTag.alternates(in: notes)
+            current: AssigneeTag.person(in: notes, adults: adults),
+            alternates: ChoreTag.alternates(in: notes),
+            adults: adults
         )
         let body = ChoreTag.body(in: AssigneeTag.body(in: notes))
         reminder.recurrenceRules = nil
@@ -464,7 +475,8 @@ final class ReminderStore: HubErrorReporting {
             alternates: ChoreTag.alternates(in: notes),
             rotatedFrom: reminder.calendarItemIdentifier,
             assignee: nextPerson,
-            body: body
+            body: body,
+            adults: adults
         ).nilIfBlank
         next.dueDateComponents = Self.components(for: nextDue, hasTime: hasTime)
         next.recurrenceRules = [frequency.makeRule()]
@@ -483,14 +495,14 @@ final class ReminderStore: HubErrorReporting {
             return ChoreSnapshot(
                 id: reminder.calendarItemIdentifier,
                 choreID: choreID,
-                assignee: AssigneeTag.person(in: notes),
+                assignee: AssigneeTag.person(in: notes, adults: adults),
                 alternates: ChoreTag.alternates(in: notes),
                 isCompleted: reminder.isCompleted,
                 completedAt: reminder.completionDate,
                 rotatedFrom: ChoreTag.rotatedFrom(in: notes)
             )
         }
-        let updates = ChoreRotation.updates(for: snapshots)
+        let updates = ChoreRotation.updates(for: snapshots, adults: adults)
         guard !updates.isEmpty else { return [] }
         var changed = false
         var pushed: [(choreID: String, assignee: HouseholdPerson)] = []
@@ -501,7 +513,8 @@ final class ReminderStore: HubErrorReporting {
             let notes = ChoreTag.applyingRotation(
                 assignee: update.assignee,
                 rotatedFrom: update.rotatedFrom,
-                to: reminder.notes ?? ""
+                to: reminder.notes ?? "",
+                adults: adults
             )
             reminder.notes = notes.nilIfBlank
             do {
@@ -693,6 +706,11 @@ final class ReminderStore: HubErrorReporting {
         await familySync.fetchAll()
         if token != generation { return }
 
+        let assignmentReminders = (houseCalendar.flatMap { fetched[$0.calendarIdentifier] } ?? [])
+            + (tasksCalendar.flatMap { fetched[$0.calendarIdentifier] } ?? [])
+            + (groceriesCalendar.flatMap { fetched[$0.calendarIdentifier] } ?? [])
+        await migrateLegacyAssigneeStorage(reminders: assignmentReminders)
+
         if let houseCalendar {
             let rotated = reconcileChores(fetched[houseCalendar.calendarIdentifier] ?? [])
             for rotation in rotated {
@@ -732,7 +750,7 @@ final class ReminderStore: HubErrorReporting {
 
         if let pantrySource {
             pantryItems = pantryReminders.map { reminder in
-                overlayFamilySync(Self.item(from: reminder, calendar: pantrySource, bucket: .pantry))
+                overlayFamilySync(Self.item(from: reminder, calendar: pantrySource, bucket: .pantry, adults: adults))
             }
         } else {
             pantryItems = []
@@ -754,7 +772,7 @@ final class ReminderStore: HubErrorReporting {
     private func items(from fetched: [String: [EKReminder]], calendar: EKCalendar?, bucket: ReminderBucket) -> [ReminderItem] {
         guard let calendar else { return [] }
         return (fetched[calendar.calendarIdentifier] ?? []).map { reminder in
-            overlayFamilySync(Self.item(from: reminder, calendar: calendar, bucket: bucket))
+            overlayFamilySync(Self.item(from: reminder, calendar: calendar, bucket: bucket, adults: adults))
         }
     }
 
@@ -769,10 +787,14 @@ final class ReminderStore: HubErrorReporting {
         var item = item
         if let choreID = ChoreTag.choreID(in: item.notes) {
             if let payload = familySync.value(for: FamilySyncKey.choreAssignee(choreID)) {
-                item.notes = AssigneeTag.notes(applying: HouseholdPerson(rawValue: payload), to: item.notes)
+                let person = person(fromPayload: payload)
+                item.notes = AssigneeTag.notes(applying: person, to: item.notes, adults: adults)
+                item.assignee = person
             }
         } else if let payload = familySync.value(for: FamilySyncKey.assignee(item.id)) {
-            item.notes = AssigneeTag.notes(applying: HouseholdPerson(rawValue: payload), to: item.notes)
+            let person = person(fromPayload: payload)
+            item.notes = AssigneeTag.notes(applying: person, to: item.notes, adults: adults)
+            item.assignee = person
         }
         if item.bucket == .pantry, let payload = familySync.value(for: FamilySyncKey.useBy(item.id)) {
             item.dueDate = payload == Self.clearedPayload ? nil : Self.isoFormatter.date(from: payload)
@@ -799,7 +821,7 @@ final class ReminderStore: HubErrorReporting {
         guard !defaults.bool(forKey: Self.familySyncMigrationKey) else { return }
         for reminder in assignableReminders {
             let notes = reminder.notes ?? ""
-            guard ChoreTag.choreID(in: notes) == nil, let person = AssigneeTag.person(in: notes) else { continue }
+            guard ChoreTag.choreID(in: notes) == nil, let person = AssigneeTag.person(in: notes, adults: adults) else { continue }
             let key = FamilySyncKey.assignee(reminder.calendarItemIdentifier)
             guard familySync.value(for: key) == nil else { continue }
             await familySync.save(key: key, payload: Self.assigneePayload(person))
@@ -831,7 +853,7 @@ final class ReminderStore: HubErrorReporting {
             guard let choreID = ChoreTag.choreID(in: notes) else { continue }
             let key = FamilySyncKey.choreAssignee(choreID)
             guard familySync.value(for: key) == nil else { continue }
-            await familySync.save(key: key, payload: Self.assigneePayload(AssigneeTag.person(in: notes)))
+            await familySync.save(key: key, payload: Self.assigneePayload(AssigneeTag.person(in: notes, adults: adults)))
         }
         for reminder in groceryReminders {
             guard let aisle = AisleTag.aisle(in: reminder.notes ?? "") else { continue }
@@ -850,11 +872,64 @@ final class ReminderStore: HubErrorReporting {
 
     private static let familySyncMigrationKey = "familySyncMigratedAssigneeAndUseBy"
     private static let extendedFamilySyncMigrationKey = "familySyncMigratedChoreAisleMilestone"
+    private static let legacyAssigneeMigrationKey = "legacyAssigneeIDsMigrated"
     private static let clearedPayload = "none"
+
+    /// Rewrites stored `Ben` / `Jordyn` assignment values (and any assignment
+    /// still stored as a display name) to the adult's id, in both reminder
+    /// notes and `FamilySyncStore` payloads. Skips until a profile exists so
+    /// a launch before onboarding does not freeze the flag.
+    private func migrateLegacyAssigneeStorage(reminders: [EKReminder]) async {
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: Self.legacyAssigneeMigrationKey) else { return }
+        guard !adults.isEmpty else { return }
+
+        let storedAssignments = familySync.records.filter { entry in
+            entry.key.hasPrefix("assignee:") || entry.key.hasPrefix("chore:")
+        }
+        for (key, record) in storedAssignments {
+            guard record.payload != Self.clearedPayload else { continue }
+            guard let person = AssigneeTag.resolvedPerson(stored: record.payload, adults: adults) else { continue }
+            guard person.rawValue != record.payload else { continue }
+            await familySync.save(key: key, payload: person.rawValue)
+        }
+
+        var changed = false
+        for reminder in reminders {
+            let notes = reminder.notes ?? ""
+            guard let token = AssigneeTag.assignmentToken(in: notes),
+                  let person = AssigneeTag.resolvedPerson(stored: token, adults: adults),
+                  person.rawValue != token else { continue }
+            guard reminder.calendar?.allowsContentModifications != false else { continue }
+            let rewritten = AssigneeTag.notes(applying: person, to: notes, adults: adults)
+            guard rewritten != notes else { continue }
+            reminder.notes = rewritten.nilIfBlank
+            do {
+                try eventStore.save(reminder, commit: false)
+                changed = true
+            } catch {
+                continue
+            }
+        }
+        if changed {
+            try? eventStore.commit()
+        }
+        defaults.set(true, forKey: Self.legacyAssigneeMigrationKey)
+    }
     private static let isoFormatter = ISO8601DateFormatter()
 
     private static func assigneePayload(_ person: HouseholdPerson?) -> String {
         person?.rawValue ?? clearedPayload
+    }
+
+    private func person(fromPayload payload: String) -> HouseholdPerson? {
+        guard payload != Self.clearedPayload else { return nil }
+        if let resolved = AssigneeTag.resolvedPerson(stored: payload, adults: adults) {
+            return resolved
+        }
+        // Profile not loaded yet: keep the raw token so a refresh does not
+        // clear an assignment we cannot resolve.
+        return adults.isEmpty ? HouseholdPerson(rawValue: payload) : nil
     }
 
     private static func useByPayload(_ date: Date?) -> String {
@@ -865,12 +940,13 @@ final class ReminderStore: HubErrorReporting {
         aisle?.rawValue ?? clearedPayload
     }
 
-    static func item(from reminder: EKReminder, calendar: EKCalendar, bucket: ReminderBucket) -> ReminderItem {
+    static func item(from reminder: EKReminder, calendar: EKCalendar, bucket: ReminderBucket, adults: [FamilyAdultProfile]) -> ReminderItem {
         let due = dueInfo(from: reminder)
+        let notes = reminder.notes ?? ""
         return ReminderItem(
             id: reminder.calendarItemIdentifier,
             title: reminder.title ?? "",
-            notes: reminder.notes ?? "",
+            notes: notes,
             isCompleted: reminder.isCompleted,
             dueDate: due?.date,
             dueHasTime: due?.hasTime ?? false,
@@ -880,7 +956,8 @@ final class ReminderStore: HubErrorReporting {
             listName: calendar.title,
             bucket: bucket,
             hasAlarm: reminder.hasAlarms,
-            choreFrequency: ChoreFrequency.from(rules: reminder.recurrenceRules, due: due?.date)
+            choreFrequency: ChoreFrequency.from(rules: reminder.recurrenceRules, due: due?.date),
+            assignee: AssigneeTag.person(in: notes, adults: adults)
         )
     }
 

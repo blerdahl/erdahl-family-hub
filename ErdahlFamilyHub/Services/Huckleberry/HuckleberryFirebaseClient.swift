@@ -15,6 +15,8 @@ import Foundation
 final class HuckleberryFirebaseClient: HuckleberryClient {
     static let appName = "huckleberry"
 
+    var preferredChildName: String?
+
     var isSignedIn: Bool {
         guard let app = FirebaseApp.app(name: Self.appName) else { return false }
         return Auth.auth(app: app).currentUser != nil
@@ -98,10 +100,11 @@ final class HuckleberryFirebaseClient: HuckleberryClient {
         let children = childChoices(from: userData)
         guard !children.isEmpty else { throw HuckleberryError.noChild }
 
-        let nicknameHasJack = children.contains { name in
-            name.nickname?.range(of: "jack", options: [.caseInsensitive, .diacriticInsensitive]) != nil
+        let preferred = preferredChildName?.nilIfBlank
+        let nicknameMatchesPreferred = children.contains { choice in
+            HuckleberryChildPicker.matches(choice.nickname, preferredName: preferred)
         }
-        let idsToFetch = (children.count > 1 && !nicknameHasJack) ? children.map(\.id) : []
+        let idsToFetch = (children.count > 1 && !nicknameMatchesPreferred) ? children.map(\.id) : []
         var names: [String: String] = [:]
         var birthValues: [String: Any] = [:]
         for id in idsToFetch {
@@ -113,7 +116,8 @@ final class HuckleberryFirebaseClient: HuckleberryClient {
         guard let childID = HuckleberryChildPicker.pick(
             children: children,
             namesByID: names,
-            lastChildID: lastChildID
+            lastChildID: lastChildID,
+            preferredName: preferred
         ) else {
             throw HuckleberryError.noChild
         }
@@ -124,7 +128,7 @@ final class HuckleberryFirebaseClient: HuckleberryClient {
         }
 
         let nickname = children.first { $0.id == childID }?.nickname
-        let name = names[childID]?.nilIfBlank ?? nickname?.nilIfBlank ?? "Jack"
+        let name = names[childID]?.nilIfBlank ?? nickname?.nilIfBlank ?? preferred ?? "Child"
         return HuckleberryChildContext(
             id: childID,
             name: name,
