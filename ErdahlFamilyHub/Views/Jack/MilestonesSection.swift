@@ -1,7 +1,5 @@
 import Charts
-import PhotosUI
 import SwiftUI
-import UIKit
 
 struct MilestonesSection: View {
     @Environment(ReminderStore.self) private var reminders
@@ -138,7 +136,7 @@ struct MilestonesSection: View {
                 }
             }
             Spacer(minLength: 0)
-            MilestonePhotoControl(milestoneID: entry.id)
+            JackPhotoControl(photoKey: entry.id)
         }
         .padding(.vertical, 2)
     }
@@ -273,75 +271,6 @@ private struct MilestoneTimelineRow<Content: View>: View {
                     .frame(maxHeight: .infinity)
             }
             content
-        }
-    }
-}
-
-/// Thumbnail on a milestone row that doubles as the entry point for adding,
-/// replacing, or removing that milestone's photo.
-private struct MilestonePhotoControl: View {
-    @Environment(MilestonePhotoStore.self) private var photos
-    var milestoneID: String
-
-    @State private var showingSourceChoice = false
-    @State private var showingPhotosPicker = false
-    @State private var showingCamera = false
-    @State private var photoItem: PhotosPickerItem?
-
-    var body: some View {
-        Button {
-            showingSourceChoice = true
-        } label: {
-            thumbnail
-        }
-        .buttonStyle(.plain)
-        .confirmationDialog("Milestone Photo", isPresented: $showingSourceChoice) {
-            Button("Choose Photo") { showingPhotosPicker = true }
-            if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                Button("Take Photo") { showingCamera = true }
-            }
-            if photos.hasPhoto(for: milestoneID) {
-                Button("Remove Photo", role: .destructive) {
-                    photos.removePhoto(for: milestoneID)
-                }
-            }
-        }
-        .photosPicker(isPresented: $showingPhotosPicker, selection: $photoItem, matching: .images)
-        .onChange(of: photoItem) { _, item in
-            guard let item else { return }
-            Task {
-                if let data = try? await item.loadTransferable(type: Data.self),
-                   let image = UIImage(data: data) {
-                    await photos.savePhoto(image, for: milestoneID)
-                }
-                photoItem = nil
-            }
-        }
-        .fullScreenCover(isPresented: $showingCamera) {
-            CameraPicker(isPresented: $showingCamera) { image in
-                Task { await photos.savePhoto(image, for: milestoneID) }
-            }
-            .ignoresSafeArea()
-        }
-    }
-
-    @ViewBuilder
-    private var thumbnail: some View {
-        if let image = photos.thumbnail(for: milestoneID) {
-            Image(uiImage: image)
-                .resizable()
-                .scaledToFill()
-                .frame(width: 44, height: 44)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-        } else {
-            RoundedRectangle(cornerRadius: 8)
-                .fill(Color.secondary.opacity(0.12))
-                .frame(width: 44, height: 44)
-                .overlay {
-                    Image(systemName: "camera")
-                        .font(.system(size: 15))
-                        .foregroundStyle(.secondary)
-                }
         }
     }
 }

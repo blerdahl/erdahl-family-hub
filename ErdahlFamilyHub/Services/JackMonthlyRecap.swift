@@ -9,6 +9,25 @@ struct JackMonthlyRecapMilestone: Identifiable, Equatable {
     var hasPhoto: Bool
 }
 
+struct JackMonthlyRecapMemory: Identifiable, Equatable {
+    var id: String
+    var title: String
+    var dateLabel: String
+    var note: String
+    var hasPhoto: Bool
+
+    /// Where `MilestonePhotoStore` keeps this memory's photo, if any.
+    var photoKey: String { JackMemoryPhotoKey.make(for: id) }
+}
+
+/// One photo shown in a monthly recap's combined grid, regardless of
+/// whether it came from a milestone or a "firsts & memories" entry.
+struct JackMonthlyRecapPhoto: Identifiable, Equatable {
+    var id: String
+    var key: String
+    var title: String
+}
+
 struct JackMonthlyRecapAverages: Equatable {
     var feedsPerDayText: String?
     var milkPerDayText: String?
@@ -28,11 +47,20 @@ struct JackMonthlyRecap: Identifiable, Equatable {
     var interval: DateInterval
     var dateRangeText: String
     var milestones: [JackMonthlyRecapMilestone]
+    var memories: [JackMonthlyRecapMemory]
     var averages: JackMonthlyRecapAverages
 
     var id: Int { monthNumber }
     var title: String { "Jack at \(monthNumber) month\(monthNumber == 1 ? "" : "s")" }
     var photoMilestones: [JackMonthlyRecapMilestone] { milestones.filter(\.hasPhoto) }
+    var photoMemories: [JackMonthlyRecapMemory] { memories.filter(\.hasPhoto) }
+
+    /// Milestone and memory photos merged into one list for the recap's
+    /// combined photo grid.
+    var photoItems: [JackMonthlyRecapPhoto] {
+        photoMilestones.map { JackMonthlyRecapPhoto(id: $0.id, key: $0.id, title: $0.title) }
+            + photoMemories.map { JackMonthlyRecapPhoto(id: $0.id, key: $0.photoKey, title: $0.title) }
+    }
 
     /// `log` is nil when Huckleberry hasn't been loaded for this window yet
     /// (or the account isn't signed in), in which case the averages are
@@ -41,6 +69,7 @@ struct JackMonthlyRecap: Identifiable, Equatable {
         monthNumber: Int,
         interval: DateInterval,
         milestoneEntries: [MilestoneEntry],
+        memoryEntries: [MemoryEntry],
         hasPhoto: (String) -> Bool,
         log: HuckleberryDecodedLog?,
         calendar: Calendar,
@@ -60,11 +89,24 @@ struct JackMonthlyRecap: Identifiable, Equatable {
                     hasPhoto: hasPhoto(entry.id)
                 )
             }
+        let memories = memoryEntries
+            .filter { interval.contains($0.date) }
+            .sorted { $0.date < $1.date }
+            .map { entry in
+                JackMonthlyRecapMemory(
+                    id: entry.id,
+                    title: entry.title,
+                    dateLabel: entry.dateLabel,
+                    note: entry.note,
+                    hasPhoto: hasPhoto(JackMemoryPhotoKey.make(for: entry.id))
+                )
+            }
         return JackMonthlyRecap(
             monthNumber: monthNumber,
             interval: interval,
             dateRangeText: dateRangeText(interval, calendar: calendar),
             milestones: milestones,
+            memories: memories,
             averages: averages(
                 log: log,
                 interval: interval,
