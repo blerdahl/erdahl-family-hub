@@ -186,6 +186,21 @@ final class JackStore {
         await refresh()
     }
 
+    /// Loads a decoded Huckleberry log for an arbitrary window, independent
+    /// of the 7-day dashboard window. Used for monthly recap averages,
+    /// which need a full month rather than the last week.
+    func loadMonthlyLog(window: DateInterval) async throws -> HuckleberryDecodedLog {
+        guard isSignedIn else { throw HuckleberryError.notSignedIn }
+        let snapshot = try await client.loadSnapshot(window: window, calendar: calendar)
+        return HuckleberryDecoder.decode(
+            feedDocuments: snapshot.feedDocuments,
+            diaperDocuments: snapshot.diaperDocuments,
+            pumpDocuments: snapshot.pumpDocuments,
+            sleepDocuments: snapshot.sleepDocuments,
+            window: window
+        )
+    }
+
     /// Rebuilds "today" and the time-since labels from the last read, without
     /// talking to Huckleberry. Used once a minute and when the app wakes.
     func recomputeFromCache() {

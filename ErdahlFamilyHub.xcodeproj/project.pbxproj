@@ -83,6 +83,9 @@
 		EFF300000000000000000002 /* MealIdeas.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF300000000000000000001 /* MealIdeas.swift */; };
 		EFF400000000000000000002 /* MealIdeasCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF400000000000000000001 /* MealIdeasCard.swift */; };
 		EFF500000000000000000002 /* MilestonePhotoStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF500000000000000000001 /* MilestonePhotoStore.swift */; };
+		EFF600000000000000000002 /* JackMonthlyRecap.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF600000000000000000001 /* JackMonthlyRecap.swift */; };
+		EFF700000000000000000002 /* MonthlyRecapSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF700000000000000000001 /* MonthlyRecapSection.swift */; };
+		EFF800000000000000000002 /* JackMonthlyRecapTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF800000000000000000001 /* JackMonthlyRecapTests.swift */; };
 		EFB000000000000000000084 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = EFB000000000000000000081 /* FirebaseCore */; };
 		EFB000000000000000000085 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = EFB000000000000000000082 /* FirebaseAuth */; };
 		EFB000000000000000000086 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = EFB000000000000000000083 /* FirebaseFirestore */; };
@@ -156,6 +159,9 @@
 		EFF300000000000000000001 /* MealIdeas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealIdeas.swift; sourceTree = "<group>"; };
 		EFF400000000000000000001 /* MealIdeasCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealIdeasCard.swift; sourceTree = "<group>"; };
 		EFF500000000000000000001 /* MilestonePhotoStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MilestonePhotoStore.swift; sourceTree = "<group>"; };
+		EFF600000000000000000001 /* JackMonthlyRecap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackMonthlyRecap.swift; sourceTree = "<group>"; };
+		EFF700000000000000000001 /* MonthlyRecapSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonthlyRecapSection.swift; sourceTree = "<group>"; };
+		EFF800000000000000000001 /* JackMonthlyRecapTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackMonthlyRecapTests.swift; sourceTree = "<group>"; };
 		EFF100000000000000000005 /* OpenFoodFacts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenFoodFacts.swift; sourceTree = "<group>"; };
 		EFF100000000000000000007 /* PhotoCandidates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoCandidates.swift; sourceTree = "<group>"; };
 		EFF100000000000000000009 /* ShelfPhotoReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfPhotoReader.swift; sourceTree = "<group>"; };
@@ -268,6 +274,7 @@
 				EFF100000000000000000009 /* ShelfPhotoReader.swift */,
 				EFE000000000000000000005 /* MilestoneNote.swift */,
 				EFF500000000000000000001 /* MilestonePhotoStore.swift */,
+				EFF600000000000000000001 /* JackMonthlyRecap.swift */,
 				EFD000000000000000000007 /* RecipeJSONLD.swift */,
 				EFD000000000000000000009 /* RecipePageClient.swift */,
 				EFB000000000000000000018 /* ReminderStore.swift */,
@@ -393,6 +400,7 @@
 				EFB000000000000000000057 /* HuckleberrySignInForm.swift */,
 				EFE00000000000000000000F /* MilestonesSection.swift */,
 				EFA10000000000000000001C /* LookingAheadSection.swift */,
+				EFF700000000000000000001 /* MonthlyRecapSection.swift */,
 			);
 			path = Jack;
 			sourceTree = "<group>";
@@ -432,6 +440,7 @@
 				EFE000000000000000000011 /* HouseholdFeatureTests.swift */,
 				EFF100000000000000000019 /* PantryFeatureTests.swift */,
 				EFC000000000000000000013 /* ScheduleCalendarSettingsTests.swift */,
+				EFF800000000000000000001 /* JackMonthlyRecapTests.swift */,
 			);
 			path = ErdahlFamilyHubTests;
 			sourceTree = "<group>";
@@ -614,6 +623,8 @@
 				EFF300000000000000000002 /* MealIdeas.swift in Sources */,
 				EFF400000000000000000002 /* MealIdeasCard.swift in Sources */,
 				EFF500000000000000000002 /* MilestonePhotoStore.swift in Sources */,
+				EFF600000000000000000002 /* JackMonthlyRecap.swift in Sources */,
+				EFF700000000000000000002 /* MonthlyRecapSection.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -627,6 +638,7 @@
 				EFD000000000000000000019 /* HubParsingTests.swift in Sources */,
 				EFE000000000000000000012 /* HouseholdFeatureTests.swift in Sources */,
 				EFF10000000000000000001A /* PantryFeatureTests.swift in Sources */,
+				EFF800000000000000000002 /* JackMonthlyRecapTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
