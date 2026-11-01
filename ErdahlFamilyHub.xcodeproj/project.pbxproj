@@ -89,6 +89,9 @@
 		EFG1000000000000000000004 /* JackGrowthStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG1000000000000000000003 /* JackGrowthStore.swift */; };
 		EFG1000000000000000000006 /* GrowthSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG1000000000000000000005 /* GrowthSection.swift */; };
 		EFG1000000000000000000008 /* JackGrowthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG1000000000000000000007 /* JackGrowthTests.swift */; };
+		EFG2000000000000000000002 /* JackSolidsModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG2000000000000000000001 /* JackSolidsModels.swift */; };
+		EFG2000000000000000000004 /* JackSolidsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG2000000000000000000003 /* JackSolidsStore.swift */; };
+		EFG2000000000000000000006 /* SolidsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG2000000000000000000005 /* SolidsSection.swift */; };
 		EFF600000000000000000002 /* JackMonthlyRecap.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF600000000000000000001 /* JackMonthlyRecap.swift */; };
 		EFF700000000000000000002 /* MonthlyRecapSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF700000000000000000001 /* MonthlyRecapSection.swift */; };
 		EFF900000000000000000002 /* WeeklySummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF900000000000000000001 /* WeeklySummary.swift */; };
@@ -174,6 +177,9 @@
 		EFG1000000000000000000003 /* JackGrowthStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackGrowthStore.swift; sourceTree = "<group>"; };
 		EFG1000000000000000000005 /* GrowthSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrowthSection.swift; sourceTree = "<group>"; };
 		EFG1000000000000000000007 /* JackGrowthTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackGrowthTests.swift; sourceTree = "<group>"; };
+		EFG2000000000000000000001 /* JackSolidsModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackSolidsModels.swift; sourceTree = "<group>"; };
+		EFG2000000000000000000003 /* JackSolidsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackSolidsStore.swift; sourceTree = "<group>"; };
+		EFG2000000000000000000005 /* SolidsSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolidsSection.swift; sourceTree = "<group>"; };
 		EFF600000000000000000001 /* JackMonthlyRecap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackMonthlyRecap.swift; sourceTree = "<group>"; };
 		EFF700000000000000000001 /* MonthlyRecapSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonthlyRecapSection.swift; sourceTree = "<group>"; };
 		EFF900000000000000000001 /* WeeklySummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklySummary.swift; sourceTree = "<group>"; };
@@ -263,6 +269,7 @@
 				EFB00000000000000000000B /* HubModels.swift */,
 				EFB000000000000000000045 /* JackModels.swift */,
 				EFG1000000000000000000001 /* JackGrowthModels.swift */,
+				EFG2000000000000000000001 /* JackSolidsModels.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -294,6 +301,7 @@
 				EFE000000000000000000005 /* MilestoneNote.swift */,
 				EFF500000000000000000001 /* MilestonePhotoStore.swift */,
 				EFG1000000000000000000003 /* JackGrowthStore.swift */,
+				EFG2000000000000000000003 /* JackSolidsStore.swift */,
 				EFF600000000000000000001 /* JackMonthlyRecap.swift */,
 				EFD000000000000000000007 /* RecipeJSONLD.swift */,
 				EFD000000000000000000009 /* RecipePageClient.swift */,
@@ -425,6 +433,7 @@
 				EFA10000000000000000001C /* LookingAheadSection.swift */,
 				EFF700000000000000000001 /* MonthlyRecapSection.swift */,
 				EFG1000000000000000000005 /* GrowthSection.swift */,
+				EFG2000000000000000000005 /* SolidsSection.swift */,
 				EF7A81A64CBCE64F9D0560ED /* SleepSection.swift */,
 			);
 			path = Jack;
@@ -655,6 +664,9 @@
 				EFG1000000000000000000002 /* JackGrowthModels.swift in Sources */,
 				EFG1000000000000000000004 /* JackGrowthStore.swift in Sources */,
 				EFG1000000000000000000006 /* GrowthSection.swift in Sources */,
+				EFG2000000000000000000002 /* JackSolidsModels.swift in Sources */,
+				EFG2000000000000000000004 /* JackSolidsStore.swift in Sources */,
+				EFG2000000000000000000006 /* SolidsSection.swift in Sources */,
 				EFF600000000000000000002 /* JackMonthlyRecap.swift in Sources */,
 				EFF700000000000000000002 /* MonthlyRecapSection.swift in Sources */,
 				EFF900000000000000000002 /* WeeklySummary.swift in Sources */,
