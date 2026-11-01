@@ -1,3 +1,4 @@
+import CloudKit
 import PhotosUI
 import SwiftUI
 import UIKit
@@ -9,12 +10,15 @@ import UIKit
 struct FamilyProfileEditView: View {
     @Environment(FamilyProfileStore.self) private var familyProfileStore
     @Environment(MilestonePhotoStore.self) private var photos
+    @Environment(FamilyCloud.self) private var familyCloud
 
     @State private var familyName: String
     @State private var adults: [FamilyAdultProfile]
     @State private var kids: [FamilyKidProfile]
     @State private var photoItem: PhotosPickerItem?
     @State private var photoTargetKidID: String?
+    @State private var activeShare: CKShare?
+    @State private var showShareSheet = false
 
     init(profile: FamilyProfile) {
         _familyName = State(initialValue: profile.familyName)
@@ -50,6 +54,8 @@ struct FamilyProfileEditView: View {
                     Label("Add child", systemImage: "plus.circle.fill")
                 }
             }
+
+            partnerSection
         }
         .navigationTitle("Family")
         .navigationBarTitleDisplayMode(.inline)
@@ -58,6 +64,38 @@ struct FamilyProfileEditView: View {
         .onChange(of: adults) { _, _ in save() }
         .onChange(of: kids) { _, _ in save() }
         .onChange(of: photoItem) { _, item in loadPickedPhoto(item) }
+        .sheet(isPresented: $showShareSheet) {
+            if let activeShare, let container = familyCloud.sharingContainer {
+                CloudSharingView(share: activeShare, container: container)
+            }
+        }
+    }
+
+    private var partnerSection: some View {
+        Section {
+            if EFHCloudKit.isAvailable {
+                Button {
+                    Task { await invitePartner() }
+                } label: {
+                    Label("Invite Partner", systemImage: "person.badge.plus")
+                }
+                .disabled(familyCloud.isSettingUp)
+            } else {
+                Text("Turn on iCloud for this phone to invite a partner.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        } header: {
+            Text("Partner Access")
+        } footer: {
+            Text("Invites your partner to this family through their own Apple ID. Nobody shares a login.")
+        }
+    }
+
+    private func invitePartner() async {
+        guard let share = await familyCloud.createOrFetchShare() else { return }
+        activeShare = share
+        showShareSheet = true
     }
 
     private func adultRow(_ adult: Binding<FamilyAdultProfile>) -> some View {

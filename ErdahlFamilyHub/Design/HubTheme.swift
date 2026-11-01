@@ -711,6 +711,7 @@ private struct HubPreviewModifier: ViewModifier {
             .environment(graph.jackTeeth)
             .environment(graph.jackSectionOrder)
             .environment(graph.familyProfile)
+            .environment(graph.familyCloud)
             .tint(.accentColor)
     }
 }
