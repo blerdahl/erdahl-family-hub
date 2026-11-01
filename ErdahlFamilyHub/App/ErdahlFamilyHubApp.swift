@@ -25,12 +25,14 @@ final class AppGraph {
     let jackMemories: JackMemoryStore
     let jackSectionOrder: JackSectionOrderStore
     let familyProfile: FamilyProfileStore
+    let familyCloud: FamilyCloud
 
     init(defaults: UserDefaults = .standard) {
         let eventStore = EKEventStore()
         settings = HubSettings(defaults: defaults)
         familySync = FamilySyncStore()
         familyProfile = FamilyProfileStore(familySync: familySync)
+        familyCloud = FamilyCloud(defaults: defaults)
         reminders = ReminderStore(eventStore: eventStore, settings: settings, familySync: familySync, familyProfile: familyProfile)
         schedule = CalendarStore(eventStore: eventStore, settings: settings)
         family = FamilyStore(settings: settings)
@@ -60,12 +62,14 @@ final class AppGraph {
 
 @main
 struct ErdahlFamilyHubApp: App {
+    @UIApplicationDelegateAdaptor(FamilyCloudAppDelegate.self) private var appDelegate
     @State private var graph: AppGraph
 
     init() {
         HubAppearance.install()
         let graph = AppGraph()
         _graph = State(initialValue: graph)
+        appDelegate.familyCloud = graph.familyCloud
         graph.notifications.start(
             reminders: graph.reminders,
             settings: graph.settings,
@@ -107,6 +111,7 @@ struct RootView: View {
         .environment(graph.jackMemories)
         .environment(graph.jackSectionOrder)
         .environment(graph.familyProfile)
+        .environment(graph.familyCloud)
         .tint(.accentColor)
         .fontDesign(.rounded)
         .fullScreenCover(isPresented: Binding(
