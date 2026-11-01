@@ -650,6 +650,7 @@ private struct HubPreviewModifier: ViewModifier {
             .environment(graph.notifications)
             .environment(graph.weather)
             .environment(graph.jackGrowth)
+            .environment(graph.jackSolids)
             .tint(.accentColor)
     }
 }

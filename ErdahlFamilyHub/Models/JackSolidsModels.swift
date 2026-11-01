@@ -1,0 +1,129 @@
+import Foundation
+
+enum SolidFoodReaction: String, Codable, CaseIterable, Identifiable, Equatable, Sendable {
+    case loved
+    case ok
+    case disliked
+    case reaction
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .loved: "Loved it"
+        case .ok: "Ok with it"
+        case .disliked: "Disliked it"
+        case .reaction: "Had a reaction"
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .loved: "heart.fill"
+        case .ok: "hand.thumbsup.fill"
+        case .disliked: "hand.thumbsdown.fill"
+        case .reaction: "exclamationmark.triangle.fill"
+        }
+    }
+}
+
+/// One food Jack has tried: when, and how it went. Synced through
+/// `FamilySyncStore`, one record per food, so either phone can log a food
+/// and both end up with the same list.
+struct SolidFoodEntry: Codable, Equatable, Identifiable, Sendable {
+    var id: String
+    var name: String
+    var firstTriedDate: Date
+    var reaction: SolidFoodReaction
+    var note: String
+
+    static func create(name: String = "", date: Date = Date()) -> SolidFoodEntry {
+        SolidFoodEntry(id: UUID().uuidString, name: name, firstTriedDate: date, reaction: .ok, note: "")
+    }
+}
+
+/// The foods most often called out for early, deliberate introduction in
+/// general pediatric guidance. General guidance only, not medical advice —
+/// talk to Jack's pediatrician before introducing allergens.
+enum CommonAllergen: String, CaseIterable, Identifiable, Equatable, Sendable {
+    case peanut
+    case egg
+    case dairy
+    case treeNuts
+    case wheat
+    case soy
+    case fish
+    case shellfish
+    case sesame
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .peanut: "Peanut"
+        case .egg: "Egg"
+        case .dairy: "Dairy"
+        case .treeNuts: "Tree nuts"
+        case .wheat: "Wheat"
+        case .soy: "Soy"
+        case .fish: "Fish"
+        case .shellfish: "Shellfish"
+        case .sesame: "Sesame"
+        }
+    }
+
+    /// Matched case-insensitively against logged food names, so a food like
+    /// "peanut butter" marks peanut as tried without a separate toggle that
+    /// would need to be kept in sync with the food log by hand.
+    fileprivate var keywords: [String] {
+        switch self {
+        case .peanut: ["peanut"]
+        case .egg: ["egg"]
+        case .dairy: ["dairy", "milk", "cheese", "yogurt", "yoghurt"]
+        case .treeNuts: ["almond", "cashew", "walnut", "pecan", "pistachio", "hazelnut", "tree nut"]
+        case .wheat: ["wheat", "bread", "pasta", "cracker"]
+        case .soy: ["soy", "tofu", "edamame"]
+        case .fish: ["fish", "salmon", "tuna", "cod"]
+        case .shellfish: ["shrimp", "crab", "lobster", "shellfish"]
+        case .sesame: ["sesame", "tahini"]
+        }
+    }
+}
+
+struct AllergenStatus: Identifiable, Equatable, Sendable {
+    var allergen: CommonAllergen
+    var isTried: Bool
+    var firstTriedDate: Date?
+
+    var id: String { allergen.id }
+}
+
+enum AllergenTracker {
+    /// Tried/not-tried status for each common allergen, inferred from
+    /// whether any logged food's name matches it.
+    static func statuses(foods: [SolidFoodEntry]) -> [AllergenStatus] {
+        CommonAllergen.allCases.map { allergen in
+            let matches = foods
+                .filter { food in
+                    let name = food.name.lowercased()
+                    return allergen.keywords.contains { name.contains($0) }
+                }
+                .sorted { $0.firstTriedDate < $1.firstTriedDate }
+            return AllergenStatus(
+                allergen: allergen,
+                isTried: !matches.isEmpty,
+                firstTriedDate: matches.first?.firstTriedDate
+            )
+        }
+    }
+}
+
+/// Babies are typically ready to start solids around 4 months old; the
+/// "Starting solids" card stays collapsed until then unless opened by hand.
+enum SolidsReadiness {
+    static let readyAgeMonths: Double = 4
+
+    static func isTypicallyReady(ageInMonths: Double) -> Bool {
+        ageInMonths >= readyAgeMonths
+    }
+}

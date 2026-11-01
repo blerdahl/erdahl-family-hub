@@ -18,6 +18,7 @@ final class AppGraph {
     let weather: WeatherStore
     let milestonePhotos: MilestonePhotoStore
     let jackGrowth: JackGrowthStore
+    let jackSolids: JackSolidsStore
 
     init(defaults: UserDefaults = .standard) {
         let eventStore = EKEventStore()
@@ -33,6 +34,7 @@ final class AppGraph {
         weather = WeatherStore()
         milestonePhotos = MilestonePhotoStore()
         jackGrowth = JackGrowthStore(familySync: familySync)
+        jackSolids = JackSolidsStore(familySync: familySync)
     }
 }
 
@@ -77,6 +79,7 @@ struct RootView: View {
         .environment(graph.weather)
         .environment(graph.milestonePhotos)
         .environment(graph.jackGrowth)
+        .environment(graph.jackSolids)
         .tint(.accentColor)
         .fontDesign(.rounded)
     }

@@ -43,6 +43,7 @@ struct JackView: View {
             HuckleberryAccountSection()
             MilestonesSection()
             GrowthSection()
+            SolidsSection()
             MonthlyRecapSection()
         }
         .hubCanvas()
@@ -141,6 +142,8 @@ struct JackView: View {
             MilestonesSection()
 
             GrowthSection()
+
+            SolidsSection()
 
             MonthlyRecapSection()
 

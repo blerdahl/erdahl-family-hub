@@ -1,0 +1,225 @@
+import SwiftUI
+
+/// Jack's solid foods log: what he's tried, how it went, and which common
+/// allergens have been introduced. General guidance only, not medical
+/// advice — see the info button for the full disclaimer. Stays behind a
+/// "Starting solids" card until he's about 4 months old, unless a parent
+/// opens it early.
+struct SolidsSection: View {
+    @Environment(JackSolidsStore.self) private var solids
+    @Environment(JackStore.self) private var jack
+
+    @State private var showingAdd = false
+
+    private var birthdate: Date { jack.birthdate ?? JackInsightsData.fallbackBirthdate }
+
+    private var ageInMonths: Double {
+        WHOGrowthCurve.ageInMonths(birthdate: birthdate, date: jack.clock())
+    }
+
+    private var isUnlocked: Bool {
+        solids.isUnlockedManually || SolidsReadiness.isTypicallyReady(ageInMonths: ageInMonths)
+    }
+
+    var body: some View {
+        Section {
+            if isUnlocked {
+                unlockedContent
+            } else {
+                teaser
+            }
+        } header: {
+            HStack {
+                Text("Starting solids")
+                Spacer()
+                InfoButton(
+                    title: "Starting solids",
+                    message: "General guidance, not medical advice. Introduce one new allergen at a time and watch for a reaction before trying the next. Talk to Jack’s pediatrician about when and how to start."
+                )
+            }
+        }
+        .task {
+            await solids.fetchAll()
+        }
+    }
+
+    private var teaser: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Most babies are ready to start solids around 4 months old. Jack is \(ageLabel) old.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            Button("Start the solids log now") {
+                Task { await solids.unlock() }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private var ageLabel: String {
+        let months = Int(ageInMonths.rounded(.down))
+        return months == 1 ? "1 month" : "\(months) months"
+    }
+
+    @ViewBuilder
+    private var unlockedContent: some View {
+        Text("General guidance, not medical advice.")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+
+        Button {
+            showingAdd = true
+        } label: {
+            Label("Log a food", systemImage: "plus")
+        }
+
+        if solids.foods.isEmpty {
+            Text("No foods logged yet.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        } else {
+            ForEach(solids.foods.reversed()) { entry in
+                foodRow(entry)
+                    .swipeActions {
+                        Button(role: .destructive) {
+                            Task { await solids.delete(id: entry.id) }
+                        } label: {
+                            Label("Delete", systemImage: "trash")
+                        }
+                    }
+            }
+        }
+
+        DisclosureGroup("Common allergens") {
+            ForEach(AllergenTracker.statuses(foods: solids.foods)) { status in
+                allergenRow(status)
+            }
+            Text("Introduce one new allergen at a time, and wait a couple of days before the next, so a reaction is easy to trace.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.top, 4)
+        }
+
+        Color.clear
+            .frame(width: 0, height: 0)
+            .listRowInsets(EdgeInsets())
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+            .accessibilityHidden(true)
+            .sheet(isPresented: $showingAdd) {
+                SolidFoodEditorSheet()
+            }
+    }
+
+    private func foodRow(_ entry: SolidFoodEntry) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(entry.name.isEmpty ? "Food" : entry.name)
+                    .font(.body.weight(.semibold))
+                Spacer()
+                Label(entry.reaction.title, systemImage: entry.reaction.symbolName)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(tint(for: entry.reaction))
+            }
+            Text(entry.firstTriedDate.formatted(date: .abbreviated, time: .omitted))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            if let note = entry.note.nilIfBlank {
+                Text(note)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    private func tint(for reaction: SolidFoodReaction) -> Color {
+        switch reaction {
+        case .loved: Color.accentColor
+        case .ok: Color.secondary
+        case .disliked: Color("HubHoney")
+        case .reaction: Color.red
+        }
+    }
+
+    private func allergenRow(_ status: AllergenStatus) -> some View {
+        HStack {
+            Image(systemName: status.isTried ? "checkmark.circle.fill" : "circle")
+                .foregroundStyle(status.isTried ? Color.accentColor : Color.secondary)
+            Text(status.allergen.title)
+            Spacer()
+            if status.isTried, let date = status.firstTriedDate {
+                Text(date.formatted(date: .abbreviated, time: .omitted))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("Not tried")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+struct SolidFoodEditorSheet: View {
+    @Environment(JackSolidsStore.self) private var solids
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var name = ""
+    @State private var date = Date()
+    @State private var reaction: SolidFoodReaction = .ok
+    @State private var note = ""
+    @State private var isSaving = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Food", text: $name)
+                    DatePicker("First tried", selection: $date, displayedComponents: .date)
+                }
+
+                Section("Reaction") {
+                    Picker("Reaction", selection: $reaction) {
+                        ForEach(SolidFoodReaction.allCases) { reaction in
+                            Text(reaction.title).tag(reaction)
+                        }
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                }
+
+                Section {
+                    TextField("Note", text: $note, axis: .vertical)
+                        .lineLimit(2...4)
+                } footer: {
+                    if reaction == .reaction {
+                        Text("Worth a note on what happened, and a call to Jack’s pediatrician if it was more than mild.")
+                    }
+                }
+            }
+            .navigationTitle("Log a Food")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { save() }
+                        .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSaving)
+                }
+            }
+        }
+    }
+
+    private func save() {
+        var entry = SolidFoodEntry.create(name: name.trimmingCharacters(in: .whitespacesAndNewlines), date: date)
+        entry.reaction = reaction
+        entry.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        isSaving = true
+        Task {
+            await solids.save(entry)
+            isSaving = false
+            dismiss()
+        }
+    }
+}
