@@ -1,0 +1,156 @@
+import PhotosUI
+import SwiftUI
+import UIKit
+
+/// Editable family name, adults, and kids, backed by `FamilyProfileStore`
+/// (and `MilestonePhotoStore` for a kid's optional photo). Opened from the
+/// Family section in Settings; every field saves as it changes, the same as
+/// the rest of Settings.
+struct FamilyProfileEditView: View {
+    @Environment(FamilyProfileStore.self) private var familyProfileStore
+    @Environment(MilestonePhotoStore.self) private var photos
+
+    @State private var familyName: String
+    @State private var adults: [FamilyAdultProfile]
+    @State private var kids: [FamilyKidProfile]
+    @State private var photoItem: PhotosPickerItem?
+    @State private var photoTargetKidID: String?
+
+    init(profile: FamilyProfile) {
+        _familyName = State(initialValue: profile.familyName)
+        _adults = State(initialValue: profile.adults)
+        _kids = State(initialValue: profile.kids)
+    }
+
+    var body: some View {
+        Form {
+            Section("Family name") {
+                TextField("Family name", text: $familyName)
+                    .textInputAutocapitalization(.words)
+            }
+
+            Section("Adults") {
+                ForEach($adults) { $adult in
+                    adultRow($adult)
+                }
+                Button {
+                    adults.append(FamilyAdultProfile.create(name: "", color: nextColor()))
+                } label: {
+                    Label("Add adult", systemImage: "plus.circle.fill")
+                }
+            }
+
+            Section("Kids") {
+                ForEach($kids) { $kid in
+                    kidRow($kid)
+                }
+                Button {
+                    kids.append(FamilyKidProfile.create(name: "", birthday: Date()))
+                } label: {
+                    Label("Add child", systemImage: "plus.circle.fill")
+                }
+            }
+        }
+        .navigationTitle("Family")
+        .navigationBarTitleDisplayMode(.inline)
+        .photosPicker(isPresented: showingPhotosPicker, selection: $photoItem, matching: .images)
+        .onChange(of: familyName) { _, _ in save() }
+        .onChange(of: adults) { _, _ in save() }
+        .onChange(of: kids) { _, _ in save() }
+        .onChange(of: photoItem) { _, item in loadPickedPhoto(item) }
+    }
+
+    private func adultRow(_ adult: Binding<FamilyAdultProfile>) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                TextField("Name", text: adult.name)
+                    .textInputAutocapitalization(.words)
+                Button {
+                    adults.removeAll { $0.id == adult.wrappedValue.id }
+                } label: {
+                    Image(systemName: "minus.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+            FamilyColorPicker(selection: adult.color)
+        }
+    }
+
+    private func kidRow(_ kid: Binding<FamilyKidProfile>) -> some View {
+        let kidID = kid.wrappedValue.id
+        let photoKey = FamilyKidPhotoKey.make(for: kidID)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                TextField("Name", text: kid.name)
+                    .textInputAutocapitalization(.words)
+                Button {
+                    kids.removeAll { $0.id == kidID }
+                    photos.removePhoto(for: photoKey)
+                } label: {
+                    Image(systemName: "minus.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+            DatePicker("Birthday", selection: kid.birthday, displayedComponents: .date)
+            HStack {
+                if let thumbnail = photos.thumbnail(for: photoKey) {
+                    Image(uiImage: thumbnail)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 44, height: 44)
+                        .clipShape(Circle())
+                }
+                Button(photos.hasPhoto(for: photoKey) ? "Change Photo" : "Add Photo") {
+                    photoTargetKidID = kidID
+                }
+                if photos.hasPhoto(for: photoKey) {
+                    Button("Remove", role: .destructive) {
+                        photos.removePhoto(for: photoKey)
+                    }
+                }
+            }
+            .font(.footnote)
+        }
+    }
+
+    private var showingPhotosPicker: Binding<Bool> {
+        Binding(
+            get: { photoTargetKidID != nil },
+            set: { if !$0 { photoTargetKidID = nil } }
+        )
+    }
+
+    private func loadPickedPhoto(_ item: PhotosPickerItem?) {
+        guard let item, let kidID = photoTargetKidID else { return }
+        Task {
+            if let data = try? await item.loadTransferable(type: Data.self),
+               let image = UIImage(data: data) {
+                await photos.savePhoto(image, for: FamilyKidPhotoKey.make(for: kidID))
+            }
+            photoItem = nil
+            photoTargetKidID = nil
+        }
+    }
+
+    private func nextColor() -> FamilyMemberColor {
+        let used = Set(adults.map(\.color))
+        return FamilyMemberColor.allCases.first { !used.contains($0) } ?? .blue
+    }
+
+    private func save() {
+        Task {
+            await familyProfileStore.save(
+                FamilyProfile(familyName: familyName, adults: adults, kids: kids)
+            )
+        }
+    }
+}
+
+#Preview("Family Profile") {
+    NavigationStack {
+        FamilyProfileEditView(profile: .seededForExistingInstall)
+    }
+    .hubPreview()
+}

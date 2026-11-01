@@ -6,6 +6,7 @@ struct SettingsView: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(CalendarStore.self) private var schedule
     @Environment(FamilyStore.self) private var family
+    @Environment(FamilyProfileStore.self) private var familyProfileStore
     @Environment(JackStore.self) private var jack
     @Environment(TaskNotificationScheduler.self) private var notifications
     @Environment(\.dismiss) private var dismiss
@@ -22,6 +23,7 @@ struct SettingsView: View {
             phoneSection
             notificationsSection
             calendarSection
+            ourFamilySection
             familySection
             HuckleberryAccountSection()
             wifiSection
@@ -53,6 +55,7 @@ struct SettingsView: View {
             if family.access == .granted {
                 family.refresh()
             }
+            await familyProfileStore.fetch()
             notificationAuthorization = await notifications.authorizationStatus()
         }
     }
@@ -240,6 +243,23 @@ struct SettingsView: View {
                     message: "Birthdays and holiday calendars start off. A calendar that shows up later turns on by itself. New events use the calendar below unless you pick another while editing."
                 )
             }
+        }
+    }
+
+    private var ourFamilySection: some View {
+        let profile = familyProfileStore.profile ?? .empty
+        return Section {
+            NavigationLink {
+                FamilyProfileEditView(profile: profile)
+            } label: {
+                LabeledContent(profile.familyName.isEmpty ? "Family" : profile.familyName) {
+                    Text("\(profile.adults.count) adults · \(profile.kids.count) kids")
+                }
+            }
+        } header: {
+            Text("Our Family")
+        } footer: {
+            Text("Family name, adults, and kids, shared with this family.")
         }
     }
 
