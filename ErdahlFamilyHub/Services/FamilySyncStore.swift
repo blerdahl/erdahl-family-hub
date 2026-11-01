@@ -176,6 +176,7 @@ enum FamilySyncKey {
     static func medicineDose(_ doseID: String) -> String { "medicinedose:\(doseID)" }
     static func temperature(_ readingID: String) -> String { "temperature:\(readingID)" }
     static func medicineInterval(_ medicineKey: String) -> String { "medicineinterval:\(medicineKey)" }
+    static func tooth(_ toothID: String) -> String { "tooth:\(toothID)" }
 }
 
 private extension FamilyExtraRecord {

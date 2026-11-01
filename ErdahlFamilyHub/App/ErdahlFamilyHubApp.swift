@@ -21,6 +21,7 @@ final class AppGraph {
     let jackSolids: JackSolidsStore
     let jackVaccines: JackVaccineStore
     let jackHealth: JackHealthStore
+    let jackTeeth: JackTeethStore
 
     init(defaults: UserDefaults = .standard) {
         let eventStore = EKEventStore()
@@ -39,6 +40,7 @@ final class AppGraph {
         jackSolids = JackSolidsStore(familySync: familySync)
         jackVaccines = JackVaccineStore(familySync: familySync)
         jackHealth = JackHealthStore(familySync: familySync)
+        jackTeeth = JackTeethStore(familySync: familySync)
     }
 }
 
@@ -86,6 +88,7 @@ struct RootView: View {
         .environment(graph.jackSolids)
         .environment(graph.jackVaccines)
         .environment(graph.jackHealth)
+        .environment(graph.jackTeeth)
         .tint(.accentColor)
         .fontDesign(.rounded)
     }
