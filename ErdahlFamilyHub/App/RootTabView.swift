@@ -42,6 +42,9 @@ struct RootTabView: View {
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
+        .sheet(isPresented: $hub.showWeeklyReview) {
+            WeekInReviewView()
+        }
         .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in
             Task {
                 await reminders.refresh()
@@ -52,6 +55,7 @@ struct RootTabView: View {
             await jack.restoreIfNeeded()
             notifications.scheduleAppRefresh()
             await notifications.reschedule(reminders: reminders, settings: settings)
+            await notifications.rescheduleWeeklySummary(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
         }
         .onChange(of: reminders.revision) { _, _ in
             Task {
@@ -66,6 +70,7 @@ struct RootTabView: View {
                 family.refresh()
                 await jack.refreshIfSignedIn()
                 notifications.scheduleAppRefresh()
+                await notifications.rescheduleWeeklySummary(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
             }
         }
         .alert("Something went wrong", isPresented: errorPresented) {

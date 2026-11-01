@@ -85,6 +85,9 @@
 		EFF500000000000000000002 /* MilestonePhotoStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF500000000000000000001 /* MilestonePhotoStore.swift */; };
 		EFF600000000000000000002 /* JackMonthlyRecap.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF600000000000000000001 /* JackMonthlyRecap.swift */; };
 		EFF700000000000000000002 /* MonthlyRecapSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF700000000000000000001 /* MonthlyRecapSection.swift */; };
+		EFF900000000000000000002 /* WeeklySummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF900000000000000000001 /* WeeklySummary.swift */; };
+		EFFA00000000000000000002 /* WeekInReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFFA00000000000000000001 /* WeekInReviewView.swift */; };
+		EFFB00000000000000000002 /* WeeklySummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFFB00000000000000000001 /* WeeklySummaryTests.swift */; };
 		EFF800000000000000000002 /* JackMonthlyRecapTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF800000000000000000001 /* JackMonthlyRecapTests.swift */; };
 		EFB000000000000000000084 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = EFB000000000000000000081 /* FirebaseCore */; };
 		EFB000000000000000000085 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = EFB000000000000000000082 /* FirebaseAuth */; };
@@ -161,6 +164,9 @@
 		EFF500000000000000000001 /* MilestonePhotoStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MilestonePhotoStore.swift; sourceTree = "<group>"; };
 		EFF600000000000000000001 /* JackMonthlyRecap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackMonthlyRecap.swift; sourceTree = "<group>"; };
 		EFF700000000000000000001 /* MonthlyRecapSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonthlyRecapSection.swift; sourceTree = "<group>"; };
+		EFF900000000000000000001 /* WeeklySummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklySummary.swift; sourceTree = "<group>"; };
+		EFFA00000000000000000001 /* WeekInReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeekInReviewView.swift; sourceTree = "<group>"; };
+		EFFB00000000000000000001 /* WeeklySummaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklySummaryTests.swift; sourceTree = "<group>"; };
 		EFF800000000000000000001 /* JackMonthlyRecapTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackMonthlyRecapTests.swift; sourceTree = "<group>"; };
 		EFF100000000000000000005 /* OpenFoodFacts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenFoodFacts.swift; sourceTree = "<group>"; };
 		EFF100000000000000000007 /* PhotoCandidates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoCandidates.swift; sourceTree = "<group>"; };
@@ -285,6 +291,7 @@
 				EFB00000000000000000001A /* WiFiCredentialStore.swift */,
 				EFB00000000000000000008B /* FamilySyncStore.swift */,
 				EFF200000000000000000001 /* WeatherStore.swift */,
+				EFF900000000000000000001 /* WeeklySummary.swift */,
 				EFB000000000000000000087 /* Huckleberry */,
 			);
 			path = Services;
@@ -380,6 +387,7 @@
 			isa = PBXGroup;
 			children = (
 				EFB00000000000000000002A /* SharedComponents.swift */,
+				EFFA00000000000000000001 /* WeekInReviewView.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -441,6 +449,7 @@
 				EFF100000000000000000019 /* PantryFeatureTests.swift */,
 				EFC000000000000000000013 /* ScheduleCalendarSettingsTests.swift */,
 				EFF800000000000000000001 /* JackMonthlyRecapTests.swift */,
+				EFFB00000000000000000001 /* WeeklySummaryTests.swift */,
 			);
 			path = ErdahlFamilyHubTests;
 			sourceTree = "<group>";
@@ -625,6 +634,8 @@
 				EFF500000000000000000002 /* MilestonePhotoStore.swift in Sources */,
 				EFF600000000000000000002 /* JackMonthlyRecap.swift in Sources */,
 				EFF700000000000000000002 /* MonthlyRecapSection.swift in Sources */,
+				EFF900000000000000000002 /* WeeklySummary.swift in Sources */,
+				EFFA00000000000000000002 /* WeekInReviewView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -639,6 +650,7 @@
 				EFE000000000000000000012 /* HouseholdFeatureTests.swift in Sources */,
 				EFF10000000000000000001A /* PantryFeatureTests.swift in Sources */,
 				EFF800000000000000000002 /* JackMonthlyRecapTests.swift in Sources */,
+				EFFB00000000000000000002 /* WeeklySummaryTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

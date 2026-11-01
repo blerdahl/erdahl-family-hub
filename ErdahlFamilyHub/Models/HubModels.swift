@@ -101,6 +101,8 @@ struct ReminderItem: Identifiable, Hashable {
     var isCompleted: Bool
     var dueDate: Date?
     var dueHasTime: Bool
+    /// When `isCompleted` was set. Used to tally who finished what in a given week.
+    var completionDate: Date?
     var createdAt: Date
     var listID: String
     var listName: String

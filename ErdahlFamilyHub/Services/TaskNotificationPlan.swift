@@ -30,6 +30,8 @@ struct PlannedAlert: Equatable, Identifiable {
     var repeatsDaily: Bool
     var hour: Int?
     var minute: Int?
+    /// Set only for the weekly summary. `1` is Sunday, matching `Calendar`'s weekday component.
+    var weekday: Int?
     var timeZoneIdentifier: String?
 }
 
@@ -42,6 +44,7 @@ enum TaskNotificationPlan {
     static let duePrefix = "hub-due-"
     static let useByPrefix = "hub-useby-"
     static let digestID = "hub-digest"
+    static let weeklySummaryID = "hub-weekly-summary"
     static let refreshIdentifier = "com.erdahl.familyhub.task-refresh"
     static let fireTimestampKey = "fire"
     static let centralTimeZoneID = "America/Chicago"
@@ -121,6 +124,25 @@ enum TaskNotificationPlan {
         return clock.date(byAdding: .day, value: 1, to: today)
     }
 
+    /// Next occurrence of `weekday` (1 = Sunday) at `hour`:`minute` in `timeZone`,
+    /// at or after `now`. Rolls to the following week once that time has passed.
+    static func nextWeeklyDate(after now: Date, weekday: Int, hour: Int, minute: Int, timeZone: TimeZone) -> Date? {
+        var clock = Calendar(identifier: .gregorian)
+        clock.timeZone = timeZone
+        let currentWeekday = clock.component(.weekday, from: now)
+        var daysForward = weekday - currentWeekday
+        if daysForward < 0 { daysForward += 7 }
+        guard let candidateDay = clock.date(byAdding: .day, value: daysForward, to: now) else { return nil }
+        var parts = clock.dateComponents([.year, .month, .day], from: candidateDay)
+        parts.hour = hour
+        parts.minute = minute
+        parts.second = 0
+        parts.timeZone = timeZone
+        guard let candidate = clock.date(from: parts) else { return nil }
+        if candidate > now { return candidate }
+        return clock.date(byAdding: .day, value: 7, to: candidate)
+    }
+
     private static func dueAlert(
         for task: NotifiableTask,
         identity: HouseholdPerson,
@@ -148,6 +170,7 @@ enum TaskNotificationPlan {
             repeatsDaily: false,
             hour: nil,
             minute: nil,
+            weekday: nil,
             timeZoneIdentifier: nil
         )
     }
@@ -172,6 +195,7 @@ enum TaskNotificationPlan {
             repeatsDaily: false,
             hour: nil,
             minute: nil,
+            weekday: nil,
             timeZoneIdentifier: nil
         )
     }
@@ -207,6 +231,7 @@ enum TaskNotificationPlan {
             repeatsDaily: true,
             hour: hour,
             minute: minute,
+            weekday: nil,
             timeZoneIdentifier: centralTimeZoneID
         )
     }

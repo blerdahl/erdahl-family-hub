@@ -874,6 +874,7 @@ final class ReminderStore: HubErrorReporting {
             isCompleted: reminder.isCompleted,
             dueDate: due?.date,
             dueHasTime: due?.hasTime ?? false,
+            completionDate: reminder.completionDate,
             createdAt: reminder.creationDate ?? .distantPast,
             listID: calendar.calendarIdentifier,
             listName: calendar.title,
