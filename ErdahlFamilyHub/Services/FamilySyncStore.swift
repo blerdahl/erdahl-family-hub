@@ -11,8 +11,8 @@ struct FamilyExtraRecord: Codable, Equatable {
     var updatedAt: Date
 }
 
-/// Shared CloudKit on/off check used by every store that mirrors local data
-/// to the public database (`FamilySyncStore`, `MilestonePhotoStore`, ...).
+/// Shared CloudKit on/off check used by `FamilyCloud` and by the legacy
+/// public-database fallback in `FamilySyncStore` and `MilestonePhotoStore`.
 /// CloudKit is only touched when both `EFHCloudKitEnabled` is true in
 /// Info.plist and the device has an active iCloud account.
 enum EFHCloudKit {
@@ -31,10 +31,14 @@ enum EFHCloudKit {
 
 /// Syncs small key/value JSON blobs between family members' devices.
 ///
-/// CloudKit's private database is per-Apple-ID, so it can't be used to share
-/// data between Ben and Jordyn's separate accounts. This store uses the
-/// **public** database under one fixed container instead, keyed by `key` so
-/// every device reads and writes the same record.
+/// Reads and writes go through `FamilyCloud`'s private "Family" zone,
+/// shared zone-wide with a `CKShare` between the two parents' own Apple
+/// IDs, rather than a database visible to every install of the app — see
+/// `FamilyCloud` and differentiation.md's "Private and on-device" principle.
+/// An install that predates zone sharing also reads the old shared
+/// **public** database as a fallback until `FamilyCloud` finishes copying
+/// its records into the zone (`FamilyCloud.migratePublicRecordsIfNeeded`);
+/// a new family's install never has anything there and never writes to it.
 ///
 /// CloudKit is only touched when both `EFHCloudKitEnabled` is true in
 /// Info.plist and the device has an active iCloud account; otherwise every
@@ -42,7 +46,7 @@ enum EFHCloudKit {
 /// offline or without the entitlement.
 @MainActor
 final class FamilySyncStore: ObservableObject, HubErrorReporting {
-    private static let recordType = "FamilyExtra"
+    static let recordType = "FamilyExtra"
 
     fileprivate enum Field {
         static let key = "key"
@@ -53,18 +57,36 @@ final class FamilySyncStore: ObservableObject, HubErrorReporting {
     @Published private(set) var records: [String: FamilyExtraRecord] = [:]
     @Published var errorMessage: String?
 
+    private let familyCloud: FamilyCloud
+    private let defaults: UserDefaults
     private let cacheURL: URL
 
-    init() {
+    init(familyCloud: FamilyCloud, defaults: UserDefaults = .standard) {
+        self.familyCloud = familyCloud
+        self.defaults = defaults
         let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         cacheURL = directory.appendingPathComponent("FamilyExtras.json")
         records = Self.loadCache(from: cacheURL)
     }
 
-    private var publicDatabase: CKDatabase? {
-        EFHCloudKit.publicDatabase
+    /// The change token from the last successful zone delta fetch, so the
+    /// next one only pulls what changed since then.
+    private var zoneChangeToken: CKServerChangeToken? {
+        get {
+            guard let data = defaults.data(forKey: Self.zoneChangeTokenKey) else { return nil }
+            return try? NSKeyedUnarchiver.unarchivedObject(ofClass: CKServerChangeToken.self, from: data)
+        }
+        set {
+            guard let newValue, let data = try? NSKeyedArchiver.archivedData(withRootObject: newValue, requiringSecureCoding: true) else {
+                defaults.removeObject(forKey: Self.zoneChangeTokenKey)
+                return
+            }
+            defaults.set(data, forKey: Self.zoneChangeTokenKey)
+        }
     }
+
+    private static let zoneChangeTokenKey = "familySync.zoneChangeToken"
 
     func value(for key: String) -> String? {
         records[key]?.payload
@@ -78,46 +100,78 @@ final class FamilySyncStore: ObservableObject, HubErrorReporting {
         records.latestUpdate(keyPrefix: keyPrefix)
     }
 
-    /// Writes the key locally right away, then tries to push it to CloudKit.
-    /// The local write always succeeds; the cloud push is best-effort.
+    /// Writes the key locally right away, then tries to push it to the
+    /// family zone. The local write always succeeds; the cloud push is
+    /// best-effort, and never touches the legacy public database.
     func save(key: String, payload: String) async {
         let record = FamilyExtraRecord(key: key, payload: payload, updatedAt: Date())
         applyLocally(record)
 
-        guard let database = publicDatabase else { return }
+        guard await familyCloud.ensureZoneReady(), let database = familyCloud.database, let zoneID = familyCloud.zoneID else { return }
         do {
-            try await push(record, to: database)
+            try await push(record, to: database, zoneID: zoneID)
         } catch {
             report(error)
         }
     }
 
-    /// Fetches the latest value for `key` from CloudKit and merges it in
-    /// with last-writer-wins semantics, then returns whatever is cached
-    /// locally (which is the remote value unless the local one is newer).
+    /// Fetches the latest value for `key` from the family zone (and, until
+    /// this device's migration finishes, the legacy public database too)
+    /// and merges it in with last-writer-wins semantics, then returns
+    /// whatever is cached locally.
     @discardableResult
     func fetch(key: String) async -> FamilyExtraRecord? {
-        guard let database = publicDatabase else { return records[key] }
-        do {
-            let ckRecord = try await database.record(for: CKRecord.ID(recordName: key))
-            if let remote = FamilyExtraRecord(ckRecord: ckRecord) {
-                applyLocally(remote)
+        if await familyCloud.ensureZoneReady(), let database = familyCloud.database, let zoneID = familyCloud.zoneID {
+            do {
+                let ckRecord = try await database.record(for: CKRecord.ID(recordName: key, zoneID: zoneID))
+                if let remote = FamilyExtraRecord(ckRecord: ckRecord) {
+                    applyLocally(remote)
+                }
+            } catch let error as CKError where error.code == .unknownItem {
+                // No remote record yet in the zone; keep whatever is cached locally.
+            } catch {
+                report(error)
             }
-        } catch let error as CKError where error.code == .unknownItem {
-            // No remote record yet; keep whatever is cached locally.
-        } catch {
-            report(error)
+        }
+        if !familyCloud.hasMigratedPublicRecords, let legacyDatabase = EFHCloudKit.publicDatabase {
+            do {
+                let ckRecord = try await legacyDatabase.record(for: CKRecord.ID(recordName: key))
+                if let remote = FamilyExtraRecord(ckRecord: ckRecord) {
+                    applyLocally(remote)
+                }
+            } catch let error as CKError where error.code == .unknownItem {
+                // No legacy record either.
+            } catch {
+                report(error)
+            }
         }
         return records[key]
     }
 
-    /// Pulls every `FamilyExtra` record from CloudKit and merges each one in
-    /// with last-writer-wins semantics.
+    /// Pulls everything that changed in the family zone since the last
+    /// sync and merges each one in with last-writer-wins semantics. Until
+    /// this device's one-time migration out of the legacy public database
+    /// finishes, also pulls everything from there the same way, so an
+    /// existing install keeps seeing both sides while it catches up.
     func fetchAll() async {
-        guard let database = publicDatabase else { return }
+        await familyCloud.migratePublicRecordsIfNeeded()
+
+        if await familyCloud.ensureZoneReady(), let changes = await familyCloud.fetchZoneChanges(since: zoneChangeToken) {
+            for ckRecord in changes.changed where ckRecord.recordType == Self.recordType {
+                if let remote = FamilyExtraRecord(ckRecord: ckRecord) {
+                    applyLocally(remote)
+                }
+            }
+            for deletedID in changes.deletedIDs {
+                removeLocally(key: deletedID.recordName)
+            }
+            zoneChangeToken = changes.token
+        }
+
+        guard !familyCloud.hasMigratedPublicRecords, let legacyDatabase = EFHCloudKit.publicDatabase else { return }
         do {
             let query = CKQuery(recordType: Self.recordType, predicate: NSPredicate(value: true))
-            let (matches, _) = try await database.records(matching: query)
+            let (matches, _) = try await legacyDatabase.records(matching: query)
             for (_, result) in matches {
                 if case .success(let ckRecord) = result, let remote = FamilyExtraRecord(ckRecord: ckRecord) {
                     applyLocally(remote)
@@ -128,8 +182,8 @@ final class FamilySyncStore: ObservableObject, HubErrorReporting {
         }
     }
 
-    private func push(_ record: FamilyExtraRecord, to database: CKDatabase) async throws {
-        let recordID = CKRecord.ID(recordName: record.key)
+    private func push(_ record: FamilyExtraRecord, to database: CKDatabase, zoneID: CKRecordZone.ID) async throws {
+        let recordID = CKRecord.ID(recordName: record.key, zoneID: zoneID)
         let ckRecord: CKRecord
         if let existing = try? await database.record(for: recordID) {
             ckRecord = existing
@@ -149,6 +203,13 @@ final class FamilySyncStore: ObservableObject, HubErrorReporting {
             return
         }
         records[record.key] = record
+        saveCache()
+    }
+
+    /// Drops a record the family zone no longer has, reported through
+    /// `CKFetchRecordZoneChangesOperation`'s deleted-record ids.
+    private func removeLocally(key: String) {
+        guard records.removeValue(forKey: key) != nil else { return }
         saveCache()
     }
 

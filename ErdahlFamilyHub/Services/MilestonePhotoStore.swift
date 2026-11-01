@@ -10,18 +10,21 @@ private struct MilestonePhotoMeta: Codable {
 
 /// Optional photo attached to a Jack milestone or memory, keyed by the
 /// milestone's Reminders identifier or, for a memory, `JackMemoryPhotoKey`.
-/// The JPEG always lands in Application Support first; CloudKit is a
-/// best-effort mirror on top so Jordyn's phone sees it too.
-///
-/// Mirrors `FamilySyncStore`'s shape: a local JSON cache plus a public
-/// `MilestonePhoto` record type (`milestoneKey` String, `image` Asset,
-/// `updatedAt` Date), gated by the same `EFHCloudKit` check.
+/// The JPEG always lands in Application Support first; `FamilyCloud`'s
+/// private "Family" zone is a best-effort mirror on top so Jordyn's phone
+/// sees it too, the same way `FamilySyncStore` works — see `FamilyCloud`
+/// and differentiation.md's "Private and on-device" principle. An install
+/// that predates zone sharing also reads the old shared public database as
+/// a fallback until `FamilyCloud` finishes copying its records into the
+/// zone; a new family's install never has anything there and never writes
+/// to it.
 @MainActor
 @Observable
 final class MilestonePhotoStore: HubErrorReporting {
-    private static let recordType = "MilestonePhoto"
+    static let recordType = "MilestonePhoto"
     private static let maxDimension: CGFloat = 1600
     private static let jpegQuality: CGFloat = 0.7
+    private static let zoneChangeTokenKey = "milestonePhotos.zoneChangeToken"
 
     fileprivate enum Field {
         static let milestoneKey = "milestoneKey"
@@ -32,18 +35,38 @@ final class MilestonePhotoStore: HubErrorReporting {
     private(set) var photoIDs: Set<String> = []
     var errorMessage: String?
 
+    private let familyCloud: FamilyCloud
+    private let defaults: UserDefaults
     private let photosDirectory: URL
     private let metaURL: URL
     private var meta: [String: MilestonePhotoMeta] = [:]
     private let cache = NSCache<NSString, UIImage>()
 
-    init() {
+    init(familyCloud: FamilyCloud, defaults: UserDefaults = .standard) {
+        self.familyCloud = familyCloud
+        self.defaults = defaults
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         photosDirectory = base.appendingPathComponent("MilestonePhotos", isDirectory: true)
         try? FileManager.default.createDirectory(at: photosDirectory, withIntermediateDirectories: true)
         metaURL = base.appendingPathComponent("MilestonePhotos.json")
         meta = Self.loadMeta(from: metaURL)
         photoIDs = Set(meta.keys).filter { FileManager.default.fileExists(atPath: Self.fileURL(for: $0, in: photosDirectory).path) }
+    }
+
+    /// The change token from the last successful zone delta fetch, so the
+    /// next one only pulls what changed since then.
+    private var zoneChangeToken: CKServerChangeToken? {
+        get {
+            guard let data = defaults.data(forKey: Self.zoneChangeTokenKey) else { return nil }
+            return try? NSKeyedUnarchiver.unarchivedObject(ofClass: CKServerChangeToken.self, from: data)
+        }
+        set {
+            guard let newValue, let data = try? NSKeyedArchiver.archivedData(withRootObject: newValue, requiringSecureCoding: true) else {
+                defaults.removeObject(forKey: Self.zoneChangeTokenKey)
+                return
+            }
+            defaults.set(data, forKey: Self.zoneChangeTokenKey)
+        }
     }
 
     func hasPhoto(for milestoneID: String) -> Bool {
@@ -65,7 +88,8 @@ final class MilestonePhotoStore: HubErrorReporting {
     }
 
     /// Downscales to at most 1600px on the long side, saves the JPEG
-    /// locally right away, then best-effort pushes it to CloudKit.
+    /// locally right away, then best-effort pushes it to the family zone.
+    /// Never writes to the legacy public database.
     func savePhoto(_ image: UIImage, for milestoneID: String) async {
         guard let jpeg = Self.downscaledJPEG(image) else { return }
         let url = Self.fileURL(for: milestoneID, in: photosDirectory)
@@ -81,8 +105,8 @@ final class MilestonePhotoStore: HubErrorReporting {
         photoIDs.insert(milestoneID)
         cache.removeObject(forKey: milestoneID as NSString)
 
-        guard let database = EFHCloudKit.publicDatabase else { return }
-        try? await push(jpeg, record: record, to: database)
+        guard await familyCloud.ensureZoneReady(), let database = familyCloud.database, let zoneID = familyCloud.zoneID else { return }
+        try? await push(jpeg, record: record, to: database, zoneID: zoneID)
     }
 
     func removePhoto(for milestoneID: String) {
@@ -92,23 +116,48 @@ final class MilestonePhotoStore: HubErrorReporting {
         photoIDs.remove(milestoneID)
         cache.removeObject(forKey: milestoneID as NSString)
 
-        guard let database = EFHCloudKit.publicDatabase else { return }
+        guard let database = familyCloud.database, let zoneID = familyCloud.zoneID else { return }
         Task {
-            try? await database.deleteRecord(withID: CKRecord.ID(recordName: milestoneID))
+            try? await database.deleteRecord(withID: CKRecord.ID(recordName: milestoneID, zoneID: zoneID))
         }
     }
 
-    /// Pulls every `MilestonePhoto` record from CloudKit and saves any that
-    /// are new or newer than what is cached locally, so a photo Jordyn added
-    /// shows up here too.
+    /// Pulls everything that changed in the family zone since the last
+    /// sync and saves any that are new or newer than what is cached
+    /// locally. Until this device's one-time migration out of the legacy
+    /// public database finishes, also pulls everything from there the same
+    /// way, so an existing install keeps seeing both sides while it catches
+    /// up.
     func fetchAll() async {
-        guard let database = EFHCloudKit.publicDatabase else { return }
+        await familyCloud.migratePublicRecordsIfNeeded()
+
+        if await familyCloud.ensureZoneReady(), let changes = await familyCloud.fetchZoneChanges(since: zoneChangeToken) {
+            for ckRecord in changes.changed where ckRecord.recordType == Self.recordType {
+                await applyRemote(ckRecord)
+            }
+            for deletedID in changes.deletedIDs {
+                removeLocal(milestoneID: deletedID.recordName)
+            }
+            zoneChangeToken = changes.token
+        }
+
+        guard !familyCloud.hasMigratedPublicRecords, let legacyDatabase = EFHCloudKit.publicDatabase else { return }
         let query = CKQuery(recordType: Self.recordType, predicate: NSPredicate(value: true))
-        guard let (matches, _) = try? await database.records(matching: query) else { return }
+        guard let (matches, _) = try? await legacyDatabase.records(matching: query) else { return }
         for (_, result) in matches {
             guard case .success(let ckRecord) = result else { continue }
             await applyRemote(ckRecord)
         }
+    }
+
+    /// Drops a photo the family zone no longer has, reported through
+    /// `CKFetchRecordZoneChangesOperation`'s deleted-record ids.
+    private func removeLocal(milestoneID: String) {
+        guard meta.removeValue(forKey: milestoneID) != nil else { return }
+        saveMeta()
+        try? FileManager.default.removeItem(at: Self.fileURL(for: milestoneID, in: photosDirectory))
+        photoIDs.remove(milestoneID)
+        cache.removeObject(forKey: milestoneID as NSString)
     }
 
     private func applyRemote(_ ckRecord: CKRecord) async {
@@ -131,8 +180,8 @@ final class MilestonePhotoStore: HubErrorReporting {
         cache.removeObject(forKey: milestoneID as NSString)
     }
 
-    private func push(_ jpeg: Data, record: MilestonePhotoMeta, to database: CKDatabase) async throws {
-        let recordID = CKRecord.ID(recordName: record.milestoneID)
+    private func push(_ jpeg: Data, record: MilestonePhotoMeta, to database: CKDatabase, zoneID: CKRecordZone.ID) async throws {
+        let recordID = CKRecord.ID(recordName: record.milestoneID, zoneID: zoneID)
         let ckRecord: CKRecord
         if let existing = try? await database.record(for: recordID) {
             ckRecord = existing

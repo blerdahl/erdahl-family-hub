@@ -129,7 +129,7 @@ enum ShortcutActions {
     }
 
     private static func currentAdults() -> [FamilyAdultProfile] {
-        let sync = FamilySyncStore()
+        let sync = FamilySyncStore(familyCloud: FamilyCloud())
         return FamilyProfileStore(familySync: sync).profile?.adults ?? []
     }
 

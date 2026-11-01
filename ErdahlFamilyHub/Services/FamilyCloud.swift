@@ -2,12 +2,11 @@ import CloudKit
 import Foundation
 import Observation
 
-/// First step of moving family data off `FamilySyncStore`'s public database
-/// (shared between every install under one container, with no real privacy
-/// boundary) and onto a zone that is private to one family and explicitly
-/// shared between the two parents' own Apple IDs — differentiation.md's
-/// "Built for two partners... through CloudKit sharing, so no one shares a
-/// login" principle.
+/// Moves family data off the public database (shared between every install
+/// under one container, with no real privacy boundary) and onto a zone that
+/// is private to one family and explicitly shared between the two parents'
+/// own Apple IDs — differentiation.md's "Built for two partners... through
+/// CloudKit sharing, so no one shares a login" principle.
 ///
 /// The family owner (whichever phone sets up sharing first) keeps a custom
 /// "Family" zone in their own PRIVATE database and shares the whole zone
@@ -15,11 +14,11 @@ import Observation
 /// writes the same zone through `sharedCloudDatabase` instead of a private
 /// database of their own.
 ///
-/// This only stands up the zone, the share, and the invite/accept flow.
-/// Nothing reads or writes family data through it yet — `FamilySyncStore`
-/// and every existing caller are untouched, so Ben, Jordyn, and Jack's data
-/// keeps working exactly as before until a later pass migrates callers over
-/// one at a time.
+/// Besides the zone, the share, and the invite/accept flow, this is also
+/// where `FamilySyncStore` and `MilestonePhotoStore` get the zone and
+/// database they read and write through, and where the one-time copy of
+/// this family's pre-sharing data out of the public database happens (see
+/// `migratePublicRecordsIfNeeded`).
 ///
 /// Gated the same way as `EFHCloudKit`: silently unavailable unless
 /// `EFHCloudKitEnabled` is set and the device has an iCloud account. Every
@@ -34,6 +33,12 @@ final class FamilyCloud: HubErrorReporting {
     var errorMessage: String?
     private(set) var share: CKShare?
     private(set) var isSettingUp = false
+
+    /// True once the owner's zone is confirmed to exist in CloudKit this
+    /// launch, so repeated calls from `FamilySyncStore` and
+    /// `MilestonePhotoStore` don't each re-check it over the network.
+    private var hasEnsuredZone = false
+    private var isMigratingPublicRecords = false
 
     private let defaults: UserDefaults
 
@@ -59,6 +64,15 @@ final class FamilyCloud: HubErrorReporting {
     private(set) var isParticipant: Bool {
         get { defaults.bool(forKey: Key.isParticipant) }
         set { defaults.set(newValue, forKey: Key.isParticipant) }
+    }
+
+    /// True once this device has copied this family's pre-sharing
+    /// `FamilyExtra` and `MilestonePhoto` records out of the public
+    /// database and into the private zone (or confirmed there was nothing
+    /// to copy). Sticky per device, like `isParticipant`.
+    private(set) var hasMigratedPublicRecords: Bool {
+        get { defaults.bool(forKey: Key.hasMigratedPublicRecords) }
+        set { defaults.set(newValue, forKey: Key.hasMigratedPublicRecords) }
     }
 
     /// The owner-scoped zone id a participant captured from the share's
@@ -149,6 +163,116 @@ final class FamilyCloud: HubErrorReporting {
         }
     }
 
+    /// Makes sure this device can read and write the family zone before
+    /// `FamilySyncStore` or `MilestonePhotoStore` touch it: a participant's
+    /// zone already exists (the owner created it when sharing), and the
+    /// owner creates it here on first use. Cached in memory for the rest of
+    /// this launch so every fetch doesn't re-check CloudKit.
+    func ensureZoneReady() async -> Bool {
+        guard let zoneID else { return false }
+        if isParticipant || hasEnsuredZone { return true }
+        guard let database else { return false }
+        do {
+            try await ensureZoneExists(zoneID, in: database)
+            hasEnsuredZone = true
+            return true
+        } catch {
+            report(error)
+            return false
+        }
+    }
+
+    /// Everything that changed in the family zone since `token`, fetched
+    /// through `CKFetchRecordZoneChangesOperation` so a sync after the
+    /// first one only pulls the delta rather than every record. `nil` when
+    /// CloudKit or the zone isn't ready. The caller filters `changed` by
+    /// its own record type (the zone holds more than one) and is
+    /// responsible for persisting the returned token for next time.
+    func fetchZoneChanges(since token: CKServerChangeToken?) async -> (changed: [CKRecord], deletedIDs: [CKRecord.ID], token: CKServerChangeToken?)? {
+        guard let zoneID, let database else { return nil }
+
+        let configuration = CKFetchRecordZoneChangesOperation.ZoneConfiguration()
+        configuration.previousServerChangeToken = token
+        let operation = CKFetchRecordZoneChangesOperation(
+            recordZoneIDs: [zoneID],
+            configurationsByRecordZoneID: [zoneID: configuration]
+        )
+        operation.fetchAllChanges = true
+
+        var changed: [CKRecord] = []
+        var deletedIDs: [CKRecord.ID] = []
+        var newToken: CKServerChangeToken?
+
+        operation.recordWasChangedBlock = { _, result in
+            if case .success(let record) = result { changed.append(record) }
+        }
+        operation.recordWithIDWasDeletedBlock = { recordID, _ in
+            deletedIDs.append(recordID)
+        }
+        operation.recordZoneFetchResultBlock = { _, result in
+            if case .success(let success) = result {
+                newToken = success.serverChangeToken
+            }
+        }
+
+        return await withCheckedContinuation { [weak self] continuation in
+            operation.fetchRecordZoneChangesResultBlock = { result in
+                if case .failure(let error) = result {
+                    Task { @MainActor in self?.report(error) }
+                }
+                continuation.resume(returning: (changed, deletedIDs, newToken))
+            }
+            database.add(operation)
+        }
+    }
+
+    /// Record types this family's data lived under in the public database
+    /// before zone sharing existed, migrated once by `migratePublicRecordsIfNeeded`.
+    private static let migratedRecordTypes = [FamilySyncStore.recordType, MilestonePhotoStore.recordType]
+
+    /// Copies this family's existing `FamilyExtra` and `MilestonePhoto`
+    /// records out of the shared public database and into the private
+    /// "Family" zone, once, and only on the device that owns that zone —
+    /// never a participant, since the owner's copy already reaches them
+    /// through the share once they accept it. Deletes each public original
+    /// right after it's safely copied, so the public database ends up
+    /// empty once this finishes. That's what keeps a brand-new family's own
+    /// first run of this same check — every install runs it once — from
+    /// finding (and copying in) another family's old data: there's nothing
+    /// left there to find once an existing install like Ben and Jordyn's
+    /// has migrated.
+    func migratePublicRecordsIfNeeded() async {
+        guard !hasMigratedPublicRecords, !isParticipant, !isMigratingPublicRecords else { return }
+        guard let publicDatabase = EFHCloudKit.publicDatabase else { return }
+        isMigratingPublicRecords = true
+        defer { isMigratingPublicRecords = false }
+
+        guard await ensureZoneReady(), let zoneID, let privateDatabase = database else { return }
+        do {
+            for recordType in Self.migratedRecordTypes {
+                try await copyRecords(ofType: recordType, from: publicDatabase, to: privateDatabase, zoneID: zoneID)
+            }
+            hasMigratedPublicRecords = true
+        } catch {
+            report(error)
+        }
+    }
+
+    private func copyRecords(ofType recordType: String, from source: CKDatabase, to destination: CKDatabase, zoneID: CKRecordZone.ID) async throws {
+        let query = CKQuery(recordType: recordType, predicate: NSPredicate(value: true))
+        let (matches, _) = try await source.records(matching: query)
+        for (_, result) in matches {
+            guard case .success(let record) = result else { continue }
+            let copyID = CKRecord.ID(recordName: record.recordID.recordName, zoneID: zoneID)
+            let copy = CKRecord(recordType: record.recordType, recordID: copyID)
+            for key in record.allKeys() {
+                copy[key] = record[key]
+            }
+            _ = try await destination.save(copy)
+            try? await source.deleteRecord(withID: record.recordID)
+        }
+    }
+
     private func ensureZoneExists(_ zoneID: CKRecordZone.ID, in database: CKDatabase) async throws {
         do {
             _ = try await database.recordZone(for: zoneID)
@@ -169,5 +293,6 @@ final class FamilyCloud: HubErrorReporting {
     private enum Key {
         static let isParticipant = "familyCloud.isParticipant"
         static let participantZoneOwnerName = "familyCloud.participantZoneOwnerName"
+        static let hasMigratedPublicRecords = "familyCloud.hasMigratedPublicRecords"
     }
 }
