@@ -112,15 +112,14 @@ private struct ToothShapeView: View {
             .frame(width: size.width, height: size.height)
     }
 
-    @ViewBuilder
-    private var shape: some Shape {
+    private var shape: AnyShape {
         switch type {
         case .centralIncisor, .lateralIncisor:
-            Capsule()
+            AnyShape(Capsule())
         case .canine:
-            Circle()
+            AnyShape(Circle())
         case .firstMolar, .secondMolar:
-            RoundedRectangle(cornerRadius: 6)
+            AnyShape(RoundedRectangle(cornerRadius: 6))
         }
     }
 }
