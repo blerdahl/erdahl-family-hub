@@ -58,12 +58,12 @@ final class AisleTagTests: XCTestCase {
         let notes = AisleTag.notes(applying: .produce, to: "For: soup\nAssigned: Ben")
         XCTAssertEqual(notes, "For: soup\nAssigned: Ben\nAisle: Produce")
         XCTAssertEqual(AisleTag.aisle(in: notes), .produce)
-        XCTAssertEqual(AssigneeTag.person(in: notes), .ben)
+        XCTAssertEqual(AssigneeTag.person(in: notes, adults: FamilyProfile.seededForExistingInstall.adults), .seededBen)
 
-        let rewritten = AssigneeTag.notes(applying: .jordyn, to: notes)
-        XCTAssertEqual(rewritten, "For: soup\nAisle: Produce\nAssigned: Jordyn")
+        let rewritten = AssigneeTag.notes(applying: .seededJordyn, to: notes, adults: FamilyProfile.seededForExistingInstall.adults)
+        XCTAssertEqual(rewritten, "For: soup\nAisle: Produce\nAssigned: seeded-adult-jordyn")
         XCTAssertEqual(AisleTag.aisle(in: rewritten), .produce)
-        XCTAssertEqual(AssigneeTag.person(in: rewritten), .jordyn)
+        XCTAssertEqual(AssigneeTag.person(in: rewritten, adults: FamilyProfile.seededForExistingInstall.adults), .seededJordyn)
         XCTAssertEqual(AisleTag.body(in: rewritten), "For: soup")
     }
 
@@ -79,71 +79,71 @@ final class AisleTagTests: XCTestCase {
 
 final class ChoreRotationTests: XCTestCase {
     func testNextAssigneeSwapsOnlyWhenAlternating() {
-        XCTAssertEqual(ChoreRotation.nextAssignee(current: .ben, alternates: true), .jordyn)
-        XCTAssertEqual(ChoreRotation.nextAssignee(current: .jordyn, alternates: true), .ben)
-        XCTAssertEqual(ChoreRotation.nextAssignee(current: .ben, alternates: false), .ben)
-        XCTAssertEqual(ChoreRotation.nextAssignee(current: .jordyn, alternates: false), .jordyn)
-        XCTAssertNil(ChoreRotation.nextAssignee(current: nil, alternates: true))
-        XCTAssertNil(ChoreRotation.nextAssignee(current: nil, alternates: false))
+        XCTAssertEqual(ChoreRotation.nextAssignee(current: .seededBen, alternates: true, adults: FamilyProfile.seededForExistingInstall.adults), .seededJordyn)
+        XCTAssertEqual(ChoreRotation.nextAssignee(current: .seededJordyn, alternates: true, adults: FamilyProfile.seededForExistingInstall.adults), .seededBen)
+        XCTAssertEqual(ChoreRotation.nextAssignee(current: .seededBen, alternates: false, adults: FamilyProfile.seededForExistingInstall.adults), .seededBen)
+        XCTAssertEqual(ChoreRotation.nextAssignee(current: .seededJordyn, alternates: false, adults: FamilyProfile.seededForExistingInstall.adults), .seededJordyn)
+        XCTAssertNil(ChoreRotation.nextAssignee(current: nil, alternates: true, adults: FamilyProfile.seededForExistingInstall.adults))
+        XCTAssertNil(ChoreRotation.nextAssignee(current: nil, alternates: false, adults: FamilyProfile.seededForExistingInstall.adults))
     }
 
     func testOpenChoreRotatesOnceAfterTheLatestCompletion() {
-        let completed = snapshot("done", chore: "bottles", assignee: .ben, alternates: true, completed: true, at: date(1), rotatedFrom: nil)
-        let open = snapshot("open", chore: "bottles", assignee: .ben, alternates: true, completed: false, at: nil, rotatedFrom: nil)
+        let completed = snapshot("done", chore: "bottles", assignee: .seededBen, alternates: true, completed: true, at: date(1), rotatedFrom: nil)
+        let open = snapshot("open", chore: "bottles", assignee: .seededBen, alternates: true, completed: false, at: nil, rotatedFrom: nil)
         XCTAssertEqual(
-            ChoreRotation.updates(for: [completed, open]),
-            [ChoreAssigneeUpdate(id: "open", assignee: .jordyn, rotatedFrom: "done")]
+            ChoreRotation.updates(for: [completed, open], adults: FamilyProfile.seededForExistingInstall.adults),
+            [ChoreAssigneeUpdate(id: "open", assignee: .seededJordyn, rotatedFrom: "done")]
         )
     }
 
     func testAlreadyRotatedChoreIsLeftAlone() {
-        let completed = snapshot("done", chore: "bottles", assignee: .ben, alternates: true, completed: true, at: date(1), rotatedFrom: nil)
-        let open = snapshot("open", chore: "bottles", assignee: .jordyn, alternates: true, completed: false, at: nil, rotatedFrom: "done")
-        XCTAssertEqual(ChoreRotation.updates(for: [open, completed]), [])
+        let completed = snapshot("done", chore: "bottles", assignee: .seededBen, alternates: true, completed: true, at: date(1), rotatedFrom: nil)
+        let open = snapshot("open", chore: "bottles", assignee: .seededJordyn, alternates: true, completed: false, at: nil, rotatedFrom: "done")
+        XCTAssertEqual(ChoreRotation.updates(for: [open, completed], adults: FamilyProfile.seededForExistingInstall.adults), [])
     }
 
     func testAManualChangeAfterRotationIsKept() {
-        let completed = snapshot("done", chore: "bottles", assignee: .ben, alternates: true, completed: true, at: date(1), rotatedFrom: nil)
-        let open = snapshot("open", chore: "bottles", assignee: .ben, alternates: true, completed: false, at: nil, rotatedFrom: "done")
-        XCTAssertEqual(ChoreRotation.updates(for: [completed, open]), [])
+        let completed = snapshot("done", chore: "bottles", assignee: .seededBen, alternates: true, completed: true, at: date(1), rotatedFrom: nil)
+        let open = snapshot("open", chore: "bottles", assignee: .seededBen, alternates: true, completed: false, at: nil, rotatedFrom: "done")
+        XCTAssertEqual(ChoreRotation.updates(for: [completed, open], adults: FamilyProfile.seededForExistingInstall.adults), [])
     }
 
     func testNewestCompletionWins() {
-        let older = snapshot("old", chore: "trash", assignee: .jordyn, alternates: true, completed: true, at: date(1), rotatedFrom: nil)
-        let newer = snapshot("new", chore: "trash", assignee: .ben, alternates: true, completed: true, at: date(2), rotatedFrom: nil)
-        let open = snapshot("open", chore: "trash", assignee: .ben, alternates: true, completed: false, at: nil, rotatedFrom: "old")
+        let older = snapshot("old", chore: "trash", assignee: .seededJordyn, alternates: true, completed: true, at: date(1), rotatedFrom: nil)
+        let newer = snapshot("new", chore: "trash", assignee: .seededBen, alternates: true, completed: true, at: date(2), rotatedFrom: nil)
+        let open = snapshot("open", chore: "trash", assignee: .seededBen, alternates: true, completed: false, at: nil, rotatedFrom: "old")
         XCTAssertEqual(
-            ChoreRotation.updates(for: [older, open, newer]),
-            [ChoreAssigneeUpdate(id: "open", assignee: .jordyn, rotatedFrom: "new")]
+            ChoreRotation.updates(for: [older, open, newer], adults: FamilyProfile.seededForExistingInstall.adults),
+            [ChoreAssigneeUpdate(id: "open", assignee: .seededJordyn, rotatedFrom: "new")]
         )
     }
 
     func testNonAlternatingAndUnassignedChoresDoNotMove() {
-        let completed = snapshot("done", chore: "laundry", assignee: .ben, alternates: false, completed: true, at: date(1), rotatedFrom: nil)
-        let open = snapshot("open", chore: "laundry", assignee: .ben, alternates: false, completed: false, at: nil, rotatedFrom: nil)
-        XCTAssertEqual(ChoreRotation.updates(for: [completed, open]), [])
+        let completed = snapshot("done", chore: "laundry", assignee: .seededBen, alternates: false, completed: true, at: date(1), rotatedFrom: nil)
+        let open = snapshot("open", chore: "laundry", assignee: .seededBen, alternates: false, completed: false, at: nil, rotatedFrom: nil)
+        XCTAssertEqual(ChoreRotation.updates(for: [completed, open], adults: FamilyProfile.seededForExistingInstall.adults), [])
 
         let unassignedDone = snapshot("done-2", chore: "crib", assignee: nil, alternates: true, completed: true, at: date(1), rotatedFrom: nil)
         let unassignedOpen = snapshot("open-2", chore: "crib", assignee: nil, alternates: true, completed: false, at: nil, rotatedFrom: nil)
-        XCTAssertEqual(ChoreRotation.updates(for: [unassignedDone, unassignedOpen]), [])
+        XCTAssertEqual(ChoreRotation.updates(for: [unassignedDone, unassignedOpen], adults: FamilyProfile.seededForExistingInstall.adults), [])
     }
 
     func testSeparateChoresDoNotInterfere() {
-        let bottlesDone = snapshot("b-done", chore: "bottles", assignee: .ben, alternates: true, completed: true, at: date(1), rotatedFrom: nil)
-        let bottlesOpen = snapshot("b-open", chore: "bottles", assignee: .jordyn, alternates: true, completed: false, at: nil, rotatedFrom: "b-done")
-        let trashDone = snapshot("t-done", chore: "trash", assignee: .jordyn, alternates: true, completed: true, at: date(1), rotatedFrom: nil)
-        let trashOpen = snapshot("t-open", chore: "trash", assignee: .jordyn, alternates: true, completed: false, at: nil, rotatedFrom: nil)
+        let bottlesDone = snapshot("b-done", chore: "bottles", assignee: .seededBen, alternates: true, completed: true, at: date(1), rotatedFrom: nil)
+        let bottlesOpen = snapshot("b-open", chore: "bottles", assignee: .seededJordyn, alternates: true, completed: false, at: nil, rotatedFrom: "b-done")
+        let trashDone = snapshot("t-done", chore: "trash", assignee: .seededJordyn, alternates: true, completed: true, at: date(1), rotatedFrom: nil)
+        let trashOpen = snapshot("t-open", chore: "trash", assignee: .seededJordyn, alternates: true, completed: false, at: nil, rotatedFrom: nil)
         XCTAssertEqual(
-            ChoreRotation.updates(for: [bottlesDone, trashOpen, bottlesOpen, trashDone]),
-            [ChoreAssigneeUpdate(id: "t-open", assignee: .ben, rotatedFrom: "t-done")]
+            ChoreRotation.updates(for: [bottlesDone, trashOpen, bottlesOpen, trashDone], adults: FamilyProfile.seededForExistingInstall.adults),
+            [ChoreAssigneeUpdate(id: "t-open", assignee: .seededBen, rotatedFrom: "t-done")]
         )
     }
 
     func testTwoOpenRemindersAreNotGuessed() {
-        let completed = snapshot("done", chore: "bottles", assignee: .ben, alternates: true, completed: true, at: date(1), rotatedFrom: nil)
-        let first = snapshot("one", chore: "bottles", assignee: .ben, alternates: true, completed: false, at: nil, rotatedFrom: nil)
-        let second = snapshot("two", chore: "bottles", assignee: .ben, alternates: true, completed: false, at: nil, rotatedFrom: nil)
-        XCTAssertEqual(ChoreRotation.updates(for: [completed, first, second]), [])
+        let completed = snapshot("done", chore: "bottles", assignee: .seededBen, alternates: true, completed: true, at: date(1), rotatedFrom: nil)
+        let first = snapshot("one", chore: "bottles", assignee: .seededBen, alternates: true, completed: false, at: nil, rotatedFrom: nil)
+        let second = snapshot("two", chore: "bottles", assignee: .seededBen, alternates: true, completed: false, at: nil, rotatedFrom: nil)
+        XCTAssertEqual(ChoreRotation.updates(for: [completed, first, second], adults: FamilyProfile.seededForExistingInstall.adults), [])
     }
 
     func testNextDateMovesPastTheCompletedDay() {

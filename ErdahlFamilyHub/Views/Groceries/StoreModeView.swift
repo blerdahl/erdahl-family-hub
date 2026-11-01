@@ -6,6 +6,7 @@ import UIKit
 /// checkbox in Groceries, so it stocks the pantry through the usual logic.
 struct StoreModeView: View {
     @Environment(ReminderStore.self) private var reminders
+    @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(\.dismiss) private var dismiss
 
     @State private var initialTotal: Int?
@@ -94,7 +95,7 @@ struct StoreModeView: View {
                         .font(.title3.weight(.semibold))
                         .foregroundStyle(Color.primary)
                     if let person = item.assignee {
-                        Text(person.rawValue)
+                        Text(person.name(in: familyProfile.profile?.adults ?? []))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

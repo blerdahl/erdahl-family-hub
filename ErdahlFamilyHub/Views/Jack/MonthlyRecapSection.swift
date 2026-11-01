@@ -6,10 +6,11 @@ import UIKit
 /// recap sheet with the previous/next controls.
 struct MonthlyRecapSection: View {
     @Environment(JackStore.self) private var jack
+    @Environment(FamilyProfileStore.self) private var familyProfile
 
     @State private var showingRecap = false
 
-    private var birthdate: Date { jack.birthdate ?? JackInsightsData.fallbackBirthdate }
+    private var birthdate: Date { familyProfile.kidBirthday ?? jack.birthdate ?? JackInsightsData.fallbackBirthdate }
 
     private var latestMonth: Int {
         JackMonthlyRecapCalendar.latestCompletedMonth(birthdate: birthdate, now: jack.clock(), calendar: jack.calendar)
@@ -24,7 +25,7 @@ struct MonthlyRecapSection: View {
                     HStack(spacing: 12) {
                         SymbolBadge(systemName: "gift.fill", tint: Color("HubHoney"), size: 40)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Jack at \(latestMonth) month\(latestMonth == 1 ? "" : "s")")
+                            Text("\(familyProfile.kidName) at \(latestMonth) month\(latestMonth == 1 ? "" : "s")")
                                 .font(.body.weight(.semibold))
                                 .foregroundStyle(.primary)
                             Text("Photos, milestones, and averages from the month")
@@ -44,7 +45,7 @@ struct MonthlyRecapSection: View {
                     Spacer()
                     InfoButton(
                         title: "Monthly recap",
-                        message: "A recap for each month Jack has crossed, with that month's milestone photos, milestones, and feeding and sleep averages. Open it to look back at earlier months."
+                        message: "A recap for each month \(familyProfile.kidName) has crossed, with that month's milestone photos, milestones, and feeding and sleep averages. Open it to look back at earlier months."
                     )
                 }
             }
@@ -63,6 +64,7 @@ struct MonthlyRecapView: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(MilestonePhotoStore.self) private var photos
     @Environment(JackMemoryStore.self) private var memories
+    @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(\.dismiss) private var dismiss
 
     var initialMonth: Int
@@ -85,7 +87,7 @@ struct MonthlyRecapView: View {
         _monthNumber = State(initialValue: initialMonth)
     }
 
-    private var birthdate: Date { jack.birthdate ?? JackInsightsData.fallbackBirthdate }
+    private var birthdate: Date { familyProfile.kidBirthday ?? jack.birthdate ?? JackInsightsData.fallbackBirthdate }
 
     private var interval: DateInterval? {
         JackMonthlyRecapCalendar.interval(forMonth: monthNumber, birthdate: birthdate, calendar: jack.calendar)
@@ -119,7 +121,7 @@ struct MonthlyRecapView: View {
                 }
             }
             .hubCanvas()
-            .navigationTitle(recap?.title ?? "Monthly recap")
+            .navigationTitle(recap.map { $0.title(childName: familyProfile.kidName) } ?? "Monthly recap")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -129,7 +131,7 @@ struct MonthlyRecapView: View {
                     if let shareImage, let recap {
                         ShareLink(
                             item: shareImage,
-                            preview: SharePreview(recap.title, image: shareImage)
+                            preview: SharePreview(recap.title(childName: familyProfile.kidName), image: shareImage)
                         )
                     }
                 }
@@ -167,7 +169,7 @@ struct MonthlyRecapView: View {
             .disabled(monthNumber <= 1)
 
             VStack(spacing: 2) {
-                Text(recap.title)
+                Text(recap.title(childName: familyProfile.kidName))
                     .font(.title2.weight(.bold))
                 Text(recap.dateRangeText)
                     .font(.caption)
@@ -347,7 +349,7 @@ struct MonthlyRecapView: View {
 
     private func renderShareImage() {
         guard let recap else { return }
-        let renderer = ImageRenderer(content: MonthlyRecapShareCard(recap: recap, photos: photos))
+        let renderer = ImageRenderer(content: MonthlyRecapShareCard(recap: recap, photos: photos, childName: familyProfile.kidName))
         renderer.scale = UIScreen.main.scale
         if let uiImage = renderer.uiImage {
             shareImage = Image(uiImage: uiImage)
@@ -361,6 +363,7 @@ struct MonthlyRecapView: View {
 private struct MonthlyRecapShareCard: View {
     var recap: JackMonthlyRecap
     var photos: MilestonePhotoStore
+    var childName: String
 
     private let columns = [
         GridItem(.flexible(), spacing: 6),
@@ -371,7 +374,7 @@ private struct MonthlyRecapShareCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(recap.title)
+                Text(recap.title(childName: childName))
                     .font(.system(size: 26, weight: .bold, design: .rounded))
                     .foregroundStyle(.black)
                 Text(recap.dateRangeText)

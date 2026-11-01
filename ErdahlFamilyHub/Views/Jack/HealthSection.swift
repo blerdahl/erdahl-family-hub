@@ -8,12 +8,15 @@ import SwiftUI
 struct HealthSection: View {
     @Environment(JackHealthStore.self) private var health
     @Environment(JackStore.self) private var jack
+    @Environment(FamilyProfileStore.self) private var familyProfile
 
     @State private var showingDoseEditor = false
     @State private var showingTemperatureEditor = false
     @State private var editingInterval: MedicineIntervalEdit?
 
-    private var birthdate: Date { jack.birthdate ?? JackInsightsData.fallbackBirthdate }
+    private var birthdate: Date { familyProfile.kidBirthday ?? jack.birthdate ?? JackInsightsData.fallbackBirthdate }
+
+    private var childName: String { familyProfile.kidName }
 
     private var ageInMonths: Double {
         WHOGrowthCurve.ageInMonths(birthdate: birthdate, date: jack.clock())
@@ -30,7 +33,7 @@ struct HealthSection: View {
 
     var body: some View {
         Section {
-            Text("General guidance, not medical advice. Logs what you gave — talk to Jack’s pediatrician about dosing amounts.")
+            Text("General guidance, not medical advice. Logs what you gave — talk to \(childName)’s pediatrician about dosing amounts.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
@@ -85,7 +88,7 @@ struct HealthSection: View {
                 Spacer()
                 InfoButton(
                     title: "Medicine & fevers",
-                    message: "General guidance, not medical advice. The app doesn’t suggest dosing amounts — log what Jack’s pediatrician or the package directed, and set the minimum time between doses yourself. Ibuprofen isn’t recommended for infants under 6 months; check with Jack’s pediatrician first."
+                    message: "General guidance, not medical advice. The app doesn’t suggest dosing amounts — log what \(childName)’s pediatrician or the package directed, and set the minimum time between doses yourself. Ibuprofen isn’t recommended for infants under 6 months; check with \(childName)’s pediatrician first."
                 )
             }
         }
@@ -180,7 +183,10 @@ private struct MedicineIntervalEdit: Identifiable {
 
 struct MedicineDoseEditorSheet: View {
     @Environment(JackHealthStore.self) private var health
+    @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(\.dismiss) private var dismiss
+
+    private var childName: String { familyProfile.kidName }
 
     let ageInMonths: Double
 
@@ -256,7 +262,7 @@ struct MedicineDoseEditorSheet: View {
                     TextField("Amount given, e.g. 5 mL", text: $amount)
                     DatePicker("Time", selection: $time)
                 } footer: {
-                    Text("Log the amount Jack’s pediatrician or the package directed. The app doesn’t suggest dosing amounts.")
+                    Text("Log the amount \(childName)’s pediatrician or the package directed. The app doesn’t suggest dosing amounts.")
                 }
 
                 Section {

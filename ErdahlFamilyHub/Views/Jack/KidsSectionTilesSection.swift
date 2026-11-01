@@ -13,6 +13,7 @@ import SwiftUI
 struct KidsSectionTilesSection: View {
     @Environment(JackStore.self) private var jack
     @Environment(JackSectionOrderStore.self) private var order
+    @Environment(FamilyProfileStore.self) private var familyProfile
 
     @State private var showingMore = false
 
@@ -21,7 +22,7 @@ struct KidsSectionTilesSection: View {
         GridItem(.flexible(), spacing: 12)
     ]
 
-    private var birthdate: Date { jack.birthdate ?? JackInsightsData.fallbackBirthdate }
+    private var birthdate: Date { familyProfile.kidBirthday ?? jack.birthdate ?? JackInsightsData.fallbackBirthdate }
 
     private var ageInMonths: Double {
         WHOGrowthCurve.ageInMonths(birthdate: birthdate, date: jack.clock())
@@ -75,7 +76,7 @@ struct KidsSectionTilesSection: View {
                 }
             }
         } header: {
-            Text("Jack's log")
+            Text("\(familyProfile.kidName)’s log")
         }
     }
 

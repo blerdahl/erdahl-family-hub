@@ -6,6 +6,7 @@ struct MilestonesSection: View {
     @Environment(CalendarStore.self) private var schedule
     @Environment(HubSettings.self) private var settings
     @Environment(JackStore.self) private var jack
+    @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(MilestonePhotoStore.self) private var photos
 
     @State private var showingAdd = false
@@ -160,7 +161,7 @@ struct MilestonesSection: View {
     }
 
     private func ageAtMilestoneLabel(for entry: MilestoneEntry) -> String {
-        guard let birthdate = jack.birthdate,
+        guard let birthdate = familyProfile.kidBirthday ?? jack.birthdate,
               let ageLabel = MilestoneNote.ageLabel(from: birthdate, to: entry.date, calendar: jack.calendar) else {
             return entry.dateLabel
         }
@@ -168,7 +169,7 @@ struct MilestonesSection: View {
     }
 
     private var currentCheckpoint: JackMilestoneGuide.Checkpoint {
-        let birthdate = jack.birthdate ?? JackInsightsData.fallbackBirthdate
+        let birthdate = familyProfile.kidBirthday ?? jack.birthdate ?? JackInsightsData.fallbackBirthdate
         let months = JackInsightsData.ageInMonths(birthdate: birthdate, now: jack.clock(), calendar: jack.calendar)
         return JackMilestoneGuide.upcoming(forAgeInMonths: months)
     }
@@ -204,7 +205,7 @@ struct MilestonesSection: View {
         .chartYAxis {
             AxisMarks(position: .leading)
         }
-        .accessibilityLabel("Jack’s weight in pounds")
+        .accessibilityLabel("\(familyProfile.kidName)’s weight in pounds")
     }
 
     private var entries: [MilestoneEntry] {
@@ -278,6 +279,7 @@ private struct MilestoneTimelineRow<Content: View>: View {
 struct MilestoneEditorSheet: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(CalendarStore.self) private var schedule
+    @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(\.dismiss) private var dismiss
 
     @State private var draft = MilestoneComposer.create()
@@ -344,7 +346,7 @@ struct MilestoneEditorSheet: View {
             var calendarWarning: String?
             if composer.kind == .doctor {
                 do {
-                    eventID = try schedule.addJackVisit(title: composer.value, start: composer.date, note: composer.note)
+                    eventID = try schedule.addJackVisit(title: composer.value, start: composer.date, note: composer.note, childName: familyProfile.kidName)
                 } catch {
                     calendarWarning = error.localizedDescription
                 }

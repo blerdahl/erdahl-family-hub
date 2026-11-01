@@ -4,6 +4,7 @@ import SwiftUI
 /// (milestones and the well-child visit schedule). Not medical advice.
 struct LookingAheadSection: View {
     @Environment(JackStore.self) private var jack
+    @Environment(FamilyProfileStore.self) private var familyProfile
 
     var body: some View {
         Section {
@@ -32,7 +33,7 @@ struct LookingAheadSection: View {
                 visitRow(visit)
             }
 
-            Text("General guidance, not medical advice. Confirm timing with Jack’s pediatrician.")
+            Text("General guidance, not medical advice. Confirm timing with \(familyProfile.kidName)’s pediatrician.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         } header: {
@@ -41,7 +42,7 @@ struct LookingAheadSection: View {
                 Spacer()
                 InfoButton(
                     title: "Looking ahead",
-                    message: "Estimates from Jack’s on-device Huckleberry history, plus a general milestone and well-child visit guide. Not medical advice."
+                    message: "Estimates from \(familyProfile.kidName)’s on-device Huckleberry history, plus a general milestone and well-child visit guide. Not medical advice."
                 )
             }
         }

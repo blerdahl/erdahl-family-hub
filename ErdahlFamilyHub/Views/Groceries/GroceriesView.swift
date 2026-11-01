@@ -41,6 +41,7 @@ struct GroceriesView: View {
 private struct GroceryListView: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(HubSettings.self) private var settings
+    @Environment(FamilyProfileStore.self) private var familyProfile
 
     @State private var newItem = ""
     @State private var search = ""
@@ -369,8 +370,11 @@ private struct GroceryListView: View {
         }
         .contextMenu {
             Button("Rename", systemImage: "pencil") { beginRename(item) }
-            Button("Assign to Ben") { assign(item, to: .ben) }
-            Button("Assign to Jordyn") { assign(item, to: .jordyn) }
+            ForEach(familyProfile.profile?.adults ?? []) { adult in
+                Button("Assign to \(adult.name)") {
+                    assign(item, to: HouseholdPerson(adultID: adult.id))
+                }
+            }
             if item.assignee != nil {
                 Button("Clear assignment") { assign(item, to: nil) }
             }

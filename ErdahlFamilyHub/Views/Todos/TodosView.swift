@@ -3,6 +3,7 @@ import SwiftUI
 struct TodosView: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(HubSettings.self) private var settings
+    @Environment(FamilyProfileStore.self) private var familyProfile
 
     @State private var listFilter: TodoFilter = .all
     @State private var assigneeFilter: AssigneeFilter = .all
@@ -169,7 +170,7 @@ struct TodosView: View {
         Button {
             listFilter = .house
         } label: {
-            menuLabel("Erdahl House", selected: listFilter == .house)
+            menuLabel("House", selected: listFilter == .house)
         }
         Button {
             listFilter = .tasks
@@ -369,8 +370,11 @@ struct TodosView: View {
         }
         .contextMenu {
             Button("Edit", systemImage: "pencil") { open(item) }
-            Button("Assign to Ben") { assign(item, to: .ben) }
-            Button("Assign to Jordyn") { assign(item, to: .jordyn) }
+            ForEach(familyProfile.profile?.adults ?? []) { adult in
+                Button("Assign to \(adult.name)") {
+                    assign(item, to: HouseholdPerson(adultID: adult.id))
+                }
+            }
             if item.assignee != nil {
                 Button("Clear assignment") { assign(item, to: nil) }
             }
@@ -487,7 +491,7 @@ struct TodosView: View {
         case .tasks:
             base = reminders.todos.filter { $0.bucket == .tasks }
         }
-        let assigned = base.filter { assigneeFilter.matches($0, identity: settings.householdPerson) }
+        let assigned = base.filter { assigneeFilter.matches($0) }
         return matchingSearch(assigned)
     }
 
@@ -575,14 +579,10 @@ struct TodosView: View {
     }
 
     private var quickAssignee: HouseholdPerson? {
-        switch assigneeFilter {
-        case .ben:
-            return .ben
-        case .jordyn:
-            return .jordyn
-        case .all, .unassigned:
-            return nil
+        if case .person(let person) = assigneeFilter {
+            return person
         }
+        return nil
     }
 
     private func isChore(_ item: ReminderItem) -> Bool {
@@ -683,6 +683,7 @@ private struct TodoSection: Identifiable {
 struct TodoEditorSheet: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(HubSettings.self) private var settings
+    @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(\.dismiss) private var dismiss
 
     @State private var draft: TodoDraft
@@ -703,8 +704,9 @@ struct TodoEditorSheet: View {
                         .lineLimit(2...6)
                     Picker("Assigned to", selection: $draft.assignee) {
                         Text("Nobody").tag(HouseholdPerson?.none)
-                        Text("Ben").tag(HouseholdPerson?.some(.ben))
-                        Text("Jordyn").tag(HouseholdPerson?.some(.jordyn))
+                        ForEach(familyProfile.profile?.adults ?? []) { adult in
+                            Text(adult.name).tag(HouseholdPerson?.some(HouseholdPerson(adultID: adult.id)))
+                        }
                     }
                 } footer: {
                     Text("Saved as Assigned: in the notes.")

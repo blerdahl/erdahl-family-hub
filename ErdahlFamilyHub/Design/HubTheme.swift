@@ -23,13 +23,8 @@ enum HubAppearance {
 }
 
 extension HouseholdPerson {
-    var color: Color {
-        switch self {
-        case .ben:
-            return HubColor.ben
-        case .jordyn:
-            return HubColor.jordyn
-        }
+    func color(in adults: [FamilyAdultProfile]) -> Color {
+        adults.first(where: { $0.id == rawValue })?.color.color ?? Color.secondary
     }
 }
 
@@ -78,33 +73,35 @@ struct FamilyColorPicker: View {
 }
 
 extension EventCalendarBadge {
-    /// Ben’s and Jordyn’s calendars keep their person color. Everything else keeps the calendar color.
-    var personColor: Color {
-        if let person = HouseholdAppearance.person(namedIn: title) {
-            return person.color
+    /// A calendar named after one of the family's adults keeps that adult's
+    /// color. Everything else keeps the calendar color.
+    func personColor(adults: [FamilyAdultProfile]) -> Color {
+        if let person = HouseholdAppearance.person(namedIn: title, adults: adults) {
+            return person.color(in: adults)
         }
         return tint
     }
 }
 
 extension CalendarEventItem {
-    var personMarker: Color? {
+    func personMarker(adults: [FamilyAdultProfile]) -> Color? {
         let titles = badges.isEmpty ? [calendarTitle] : badges.map(\.title)
-        guard let person = HouseholdAppearance.owner(in: titles) else { return nil }
-        return person.color
+        guard let person = HouseholdAppearance.owner(in: titles, adults: adults) else { return nil }
+        return person.color(in: adults)
     }
 }
 
 struct AssigneeChip: View {
     var person: HouseholdPerson
+    var adults: [FamilyAdultProfile]
 
     var body: some View {
-        Text(person.rawValue)
+        Text(person.name(in: adults))
             .font(.caption2.weight(.semibold))
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
-            .background(person.color.opacity(0.18), in: Capsule())
-            .foregroundStyle(person.color)
+            .background(person.color(in: adults).opacity(0.18), in: Capsule())
+            .foregroundStyle(person.color(in: adults))
     }
 }
 
@@ -167,32 +164,30 @@ extension HubErrorReporting {
 }
 
 enum HouseholdAppearance {
-    /// A calendar whose name is Ben or Jordyn, as a whole word.
-    /// “Benjamin” and “Birthday” do not count. Both names in one title is unknown.
-    static func person(namedIn text: String) -> HouseholdPerson? {
+    /// A calendar whose name matches one of the family's adults, as a whole
+    /// word (so “Benjamin” and “Birthday” do not count as “Ben”). More than
+    /// one adult's name in one title is unknown.
+    static func person(namedIn text: String, adults: [FamilyAdultProfile]) -> HouseholdPerson? {
         let folded = text.folding(
             options: [.caseInsensitive, .diacriticInsensitive],
             locale: Locale(identifier: "en_US_POSIX")
         )
-        let words = folded.split { !$0.isLetter }.map(String.init)
-        let hasJordyn = words.contains("jordyn")
-        let hasBen = words.contains("ben")
-        if hasJordyn && hasBen {
-            return nil
+        let words = Set(folded.split { !$0.isLetter }.map(String.init))
+        let matches = adults.filter { adult in
+            let foldedName = adult.name.folding(
+                options: [.caseInsensitive, .diacriticInsensitive],
+                locale: Locale(identifier: "en_US_POSIX")
+            )
+            return !foldedName.isEmpty && words.contains(foldedName)
         }
-        if hasJordyn {
-            return .jordyn
-        }
-        if hasBen {
-            return .ben
-        }
-        return nil
+        guard matches.count == 1, let match = matches.first else { return nil }
+        return HouseholdPerson(adultID: match.id)
     }
 
-    static func owner(in titles: [String]) -> HouseholdPerson? {
+    static func owner(in titles: [String], adults: [FamilyAdultProfile]) -> HouseholdPerson? {
         var found: HouseholdPerson?
         for title in titles {
-            guard let person = person(namedIn: title) else { continue }
+            guard let person = person(namedIn: title, adults: adults) else { continue }
             if let found, found != person {
                 return nil
             }
@@ -468,16 +463,20 @@ struct SymbolBadge: View {
 }
 
 struct PersonMark: View {
+    @Environment(FamilyProfileStore.self) private var familyProfile
     var person: HouseholdPerson
     var size: CGFloat = 26
 
     var body: some View {
-        Text(String(person.rawValue.prefix(1)))
+        let adults = familyProfile.profile?.adults ?? []
+        let name = person.name(in: adults)
+        let color = person.color(in: adults)
+        Text(String(name.prefix(1)))
             .font(.system(size: size * 0.42, weight: .bold, design: .rounded))
-            .foregroundStyle(person.color)
+            .foregroundStyle(color)
             .frame(width: size, height: size)
-            .background(person.color.opacity(0.18), in: Circle())
-            .accessibilityLabel(person.rawValue)
+            .background(color.opacity(0.18), in: Circle())
+            .accessibilityLabel(name)
     }
 }
 
@@ -540,13 +539,20 @@ struct CheckCircle: View {
 
 struct HouseholdFilterBar: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(FamilyProfileStore.self) private var familyProfile
     @Binding var filter: AssigneeFilter
 
-    private static let segments: [AssigneeFilter] = [.all, .ben, .jordyn]
+    private var adults: [FamilyAdultProfile] {
+        familyProfile.profile?.adults ?? []
+    }
+
+    private var segments: [AssigneeFilter] {
+        [.all] + adults.map { AssigneeFilter.person(HouseholdPerson(adultID: $0.id)) } + [.unassigned]
+    }
 
     var body: some View {
         HStack(spacing: 2) {
-            ForEach(Self.segments) { item in
+            ForEach(segments) { item in
                 segmentButton(item)
             }
         }
@@ -560,7 +566,7 @@ struct HouseholdFilterBar: View {
         return Button {
             filter = item
         } label: {
-            Text(item.rawValue)
+            Text(title(for: item))
                 .font(.caption.weight(.semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
@@ -573,12 +579,18 @@ struct HouseholdFilterBar: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
+    private func title(for item: AssigneeFilter) -> String {
+        switch item {
+        case .all: return "All"
+        case .unassigned: return "Unassigned"
+        case .person(let person): return person.name(in: adults)
+        }
+    }
+
     private func tint(for item: AssigneeFilter) -> Color {
         switch item {
-        case .ben:
-            return HubColor.ben
-        case .jordyn:
-            return HubColor.jordyn
+        case .person(let person):
+            return person.color(in: adults)
         case .all, .unassigned:
             return Color.accentColor
         }

@@ -16,6 +16,7 @@ struct AskView: View {
     @Environment(CalendarStore.self) private var schedule
     @Environment(JackStore.self) private var jack
     @Environment(HubSettings.self) private var settings
+    @Environment(FamilyProfileStore.self) private var familyProfile
 
     @State private var messages: [AskMessage] = []
     @State private var draft = ""
@@ -36,7 +37,7 @@ struct AskView: View {
                         .padding(.top, 8)
                 }
                 if messages.isEmpty || !AskAvailability.modelIsReady {
-                    AskChips { phrase in
+                    AskChips(kidName: familyProfile.kidName) { phrase in
                         send(phrase)
                     }
                 }
@@ -50,7 +51,7 @@ struct AskView: View {
         .task {
             await reminders.prepare()
             await schedule.prepare()
-            let next = AskToolHost(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
+            let next = AskToolHost(reminders: reminders, schedule: schedule, jack: jack, settings: settings, familyProfile: familyProfile)
             host = next
             AskToolHost.current = next
         }
@@ -124,21 +125,28 @@ struct AskView: View {
             await schedule.prepare()
         }
         if host == nil {
-            let next = AskToolHost(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
+            let next = AskToolHost(reminders: reminders, schedule: schedule, jack: jack, settings: settings, familyProfile: familyProfile)
             host = next
             AskToolHost.current = next
         } else {
             AskToolHost.current = host
         }
         if #available(iOS 26, *), AskAvailability.modelIsReady {
-            await AskModelChat.shared.respond(to: text) { partial in
+            await AskModelChat.shared.respond(to: text, family: askFamily) { partial in
                 replace(assistantID, with: partial)
             }
             return
         }
-        let command = AskCommandParser.parse(text)
+        let command = AskCommandParser.parse(text, family: askFamily)
         let answer = await host?.reply(to: command) ?? "Household data isn’t loaded."
         replace(assistantID, with: answer)
+    }
+
+    private var askFamily: AskFamilyContext {
+        AskFamilyContext(
+            adults: familyProfile.profile?.adults ?? [],
+            kidNames: familyProfile.profile?.kids.map(\.name) ?? []
+        )
     }
 
     private func replace(_ id: UUID, with text: String) {
@@ -160,12 +168,13 @@ private struct AskEmptyMark: View {
 }
 
 private struct AskChips: View {
+    var kidName: String
     var send: (String) -> Void
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(AskCommandParser.suggestions, id: \.self) { phrase in
+                ForEach(AskCommandParser.suggestions(kidName: kidName), id: \.self) { phrase in
                     Button {
                         send(phrase)
                     } label: {
