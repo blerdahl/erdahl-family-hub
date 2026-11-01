@@ -24,6 +24,7 @@ final class AppGraph {
     let jackTeeth: JackTeethStore
     let jackMemories: JackMemoryStore
     let jackSectionOrder: JackSectionOrderStore
+    let familyProfile: FamilyProfileStore
 
     init(defaults: UserDefaults = .standard) {
         let eventStore = EKEventStore()
@@ -45,6 +46,8 @@ final class AppGraph {
         jackTeeth = JackTeethStore(familySync: familySync)
         jackMemories = JackMemoryStore(familySync: familySync)
         jackSectionOrder = JackSectionOrderStore(familySync: familySync)
+        familyProfile = FamilyProfileStore(familySync: familySync)
+        familyProfile.prepareForLaunch(settings: settings)
     }
 }
 
@@ -95,8 +98,15 @@ struct RootView: View {
         .environment(graph.jackTeeth)
         .environment(graph.jackMemories)
         .environment(graph.jackSectionOrder)
+        .environment(graph.familyProfile)
         .tint(.accentColor)
         .fontDesign(.rounded)
+        .fullScreenCover(isPresented: Binding(
+            get: { graph.familyProfile.needsOnboarding },
+            set: { _ in }
+        )) {
+            OnboardingView()
+        }
     }
 }
 
