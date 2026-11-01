@@ -253,6 +253,7 @@ final class JackStore {
             feeds: decoded.feeds,
             diapers: decoded.diapers,
             pumps: decoded.pumps,
+            sleeps: decoded.sleeps,
             skippedRecords: decoded.skippedRecords,
             now: now,
             calendar: calendar,

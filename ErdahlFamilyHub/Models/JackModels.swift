@@ -119,8 +119,16 @@ struct JackSleepEvent: Equatable, Identifiable, Sendable {
     var durationSeconds: Double { max(0, end.timeIntervalSince(start)) }
 }
 
+enum JackTimelineKind: String, Equatable, Sendable {
+    case feed
+    case diaper
+    case pump
+    case sleep
+}
+
 struct JackTimelineEntry: Identifiable, Equatable, Sendable {
     var id: String
+    var kind: JackTimelineKind
     var title: String
     var timeLabel: String
     var symbolName: String
@@ -163,6 +171,7 @@ struct JackSummary: Equatable, Sendable {
         feeds: [JackFeedEvent],
         diapers: [JackDiaperEvent],
         pumps: [JackPumpEvent],
+        sleeps: [JackSleepEvent] = [],
         skippedRecords: Int,
         now: Date,
         calendar: Calendar,
@@ -178,10 +187,14 @@ struct JackSummary: Equatable, Sendable {
         let pumps = pumps
             .filter { window.contains($0.start) }
             .sorted { $0.start < $1.start }
+        let sleeps = sleeps
+            .filter { window.contains($0.start) }
+            .sorted { $0.start < $1.start }
 
         let diapersToday = diapers.filter { calendar.isDate($0.start, inSameDayAs: now) }
         let feedsToday = feeds.filter { calendar.isDate($0.start, inSameDayAs: now) }
         let pumpsToday = pumps.filter { calendar.isDate($0.start, inSameDayAs: now) }
+        let sleepsToday = sleeps.filter { calendar.isDate($0.start, inSameDayAs: now) }
 
         let lastDiaper = diapers.last
         let lastFeed = feeds.last
@@ -207,6 +220,7 @@ struct JackSummary: Equatable, Sendable {
                 feeds: feedsToday,
                 diapers: diapersToday,
                 pumps: pumpsToday,
+                sleeps: sleepsToday,
                 calendar: calendar
             ),
             skippedRecords: skippedRecords
@@ -333,6 +347,16 @@ struct JackSummary: Equatable, Sendable {
         return "Pump · \(VolumeText.bothUnits(amount, unit: unit))"
     }
 
+    static func sleepTitle(_ sleep: JackSleepEvent) -> String {
+        let minutes = Int((sleep.durationSeconds / 60).rounded())
+        if minutes < 1 { return "Slept · under 1 min" }
+        if minutes < 60 { return "Slept · \(minutes) min" }
+        let hours = minutes / 60
+        let remain = minutes % 60
+        let hourPart = hours == 1 ? "1 hr" : "\(hours) hr"
+        return remain == 0 ? "Slept · \(hourPart)" : "Slept · \(hourPart) \(remain) min"
+    }
+
     private static func preferredUnit(
         explicit: String?,
         bottles: [JackFeedEvent],
@@ -366,12 +390,14 @@ struct JackSummary: Equatable, Sendable {
         feeds: [JackFeedEvent],
         diapers: [JackDiaperEvent],
         pumps: [JackPumpEvent],
+        sleeps: [JackSleepEvent],
         calendar: Calendar
     ) -> [JackTimelineEntry] {
         var entries: [JackTimelineEntry] = []
         entries += feeds.map { feed in
             JackTimelineEntry(
                 id: "feed-\(feed.id)",
+                kind: .feed,
                 title: feedTitle(feed),
                 timeLabel: timeLabel(feed.start, calendar: calendar),
                 symbolName: symbolName(for: feed.kind),
@@ -381,6 +407,7 @@ struct JackSummary: Equatable, Sendable {
         entries += diapers.map { diaper in
             JackTimelineEntry(
                 id: "diaper-\(diaper.id)",
+                kind: .diaper,
                 title: diaper.kind.title,
                 timeLabel: timeLabel(diaper.start, calendar: calendar),
                 symbolName: diaper.kind.symbolName,
@@ -390,10 +417,21 @@ struct JackSummary: Equatable, Sendable {
         entries += pumps.map { pump in
             JackTimelineEntry(
                 id: "pump-\(pump.id)",
+                kind: .pump,
                 title: pumpTitle(pump),
                 timeLabel: timeLabel(pump.start, calendar: calendar),
                 symbolName: "timer",
                 start: pump.start
+            )
+        }
+        entries += sleeps.map { sleep in
+            JackTimelineEntry(
+                id: "sleep-\(sleep.id)",
+                kind: .sleep,
+                title: sleepTitle(sleep),
+                timeLabel: timeLabel(sleep.start, calendar: calendar),
+                symbolName: "moon.zzz.fill",
+                start: sleep.start
             )
         }
         return entries
