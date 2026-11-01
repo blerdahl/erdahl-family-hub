@@ -92,6 +92,25 @@ extension View {
     }
 }
 
+/// Centers content and caps its width on iPad/regular-width layouts so text and
+/// cards stay a comfortable reading width instead of stretching edge to edge.
+struct HubReadableWidthModifier: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    var maxWidth: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: horizontalSizeClass == .regular ? maxWidth : .infinity)
+            .frame(maxWidth: .infinity)
+    }
+}
+
+extension View {
+    func hubReadableWidth(_ maxWidth: CGFloat = 700) -> some View {
+        modifier(HubReadableWidthModifier(maxWidth: maxWidth))
+    }
+}
+
 @MainActor
 protocol HubErrorReporting: AnyObject {
     var errorMessage: String? { get set }

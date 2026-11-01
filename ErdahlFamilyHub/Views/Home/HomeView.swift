@@ -54,6 +54,7 @@ struct HomeView: View {
                     }
                 }
                 .padding(16)
+                .hubReadableWidth()
             }
             .background(HubBackground())
             .hubSettings()
