@@ -8,6 +8,7 @@ struct HomeView: View {
     @Environment(HubNavigation.self) private var navigation
     @Environment(TaskNotificationScheduler.self) private var notifications
     @Environment(WeatherStore.self) private var weather
+    @Environment(FamilyProfileStore.self) private var familyProfile
 
     @State private var quickAddText = ""
     @State private var quickAddKind: QuickAddKind = .grocery
@@ -93,12 +94,14 @@ struct HomeView: View {
         default: base = "Good evening"
         }
         guard let person = settings.householdPerson else { return base }
-        return "\(base), \(person.rawValue)"
+        let name = person.name(in: familyProfile.profile?.adults ?? [])
+        guard name != "Someone" else { return base }
+        return "\(base), \(name)"
     }
 
     private var identityCard: some View {
         HubSectionCard(icon: "person.fill.questionmark", title: "Welcome", tint: .accentColor) {
-            HouseholdIdentityPrompt(message: "Who uses this phone?") { person in
+            HouseholdIdentityPrompt(adults: familyProfile.profile?.adults ?? [], message: "Who uses this phone?") { person in
                 Task {
                     await notifications.choosePerson(person, settings: settings, reminders: reminders)
                 }
@@ -325,7 +328,7 @@ struct HomeView: View {
                     systemImage: "fork.knife",
                     tint: HubColor.jordyn,
                     value: ago,
-                    label: "Jack fed"
+                    label: "\(familyProfile.kidName) fed"
                 )
             )
         }
@@ -393,7 +396,7 @@ struct HomeView: View {
     }
 
     private func nextFeedCard(_ estimate: JackNextFeedEstimate) -> some View {
-        HubSectionCard(icon: "fork.knife", title: "Jack", tint: HubColor.jordyn) {
+        HubSectionCard(icon: "fork.knife", title: familyProfile.kidName, tint: HubColor.jordyn) {
             HStack(spacing: 12) {
                 Text(estimate.displayText)
                     .font(.subheadline.weight(.semibold))
@@ -506,7 +509,7 @@ struct HomeView: View {
                 ForEach(todayEvents.prefix(4)) { event in
                     HStack(spacing: 10) {
                         RoundedRectangle(cornerRadius: 2, style: .continuous)
-                            .fill(event.personMarker ?? event.tint)
+                            .fill(event.personMarker(adults: familyProfile.profile?.adults ?? []) ?? event.tint)
                             .frame(width: 4, height: 22)
                         Text(shortTime(event))
                             .font(.caption.weight(.bold))
@@ -624,7 +627,7 @@ struct HomeView: View {
                 ForEach(dayEvents) { event in
                     HStack(spacing: 10) {
                         RoundedRectangle(cornerRadius: 2, style: .continuous)
-                            .fill(event.personMarker ?? event.tint)
+                            .fill(event.personMarker(adults: familyProfile.profile?.adults ?? []) ?? event.tint)
                             .frame(width: 4, height: 18)
                         Text(shortTime(event))
                             .font(.caption.weight(.bold))

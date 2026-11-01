@@ -499,17 +499,19 @@ struct HuckleberryChildChoice: Equatable, Sendable {
 }
 
 enum HuckleberryChildPicker {
-    /// Prefer a child whose nickname or profile name contains "Jack", then the
-    /// account's last-opened child, then the first child.
+    /// Prefer a child whose nickname or profile name contains `preferredName`
+    /// (the kid selected in FamWise), then the account's last-opened child,
+    /// then the first child.
     static func pick(
         children: [HuckleberryChildChoice],
         namesByID: [String: String] = [:],
-        lastChildID: String?
+        lastChildID: String?,
+        preferredName: String? = nil
     ) -> String? {
-        if let match = children.first(where: { containsJack($0.nickname) }) {
+        if let match = children.first(where: { matches($0.nickname, preferredName: preferredName) }) {
             return match.id
         }
-        if let match = children.first(where: { containsJack(namesByID[$0.id]) }) {
+        if let match = children.first(where: { matches(namesByID[$0.id], preferredName: preferredName) }) {
             return match.id
         }
         if let lastChildID, children.contains(where: { $0.id == lastChildID }) {
@@ -518,8 +520,10 @@ enum HuckleberryChildPicker {
         return children.first?.id
     }
 
-    private static func containsJack(_ name: String?) -> Bool {
-        guard let name else { return false }
-        return name.range(of: "jack", options: [.caseInsensitive, .diacriticInsensitive]) != nil
+    static func matches(_ name: String?, preferredName: String?) -> Bool {
+        guard let name, let preferred = preferredName?.trimmingCharacters(in: .whitespacesAndNewlines), !preferred.isEmpty else {
+            return false
+        }
+        return name.range(of: preferred, options: [.caseInsensitive, .diacriticInsensitive]) != nil
     }
 }

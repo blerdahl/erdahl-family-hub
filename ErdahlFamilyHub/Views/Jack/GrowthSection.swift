@@ -8,11 +8,14 @@ struct GrowthSection: View {
     @Environment(JackGrowthStore.self) private var growth
     @Environment(JackStore.self) private var jack
     @Environment(ReminderStore.self) private var reminders
+    @Environment(FamilyProfileStore.self) private var familyProfile
 
     @State private var metric: WHOGrowthMetric = .weight
     @State private var showingAdd = false
 
-    private var birthdate: Date { jack.birthdate ?? JackInsightsData.fallbackBirthdate }
+    private var birthdate: Date { familyProfile.kidBirthday ?? jack.birthdate ?? JackInsightsData.fallbackBirthdate }
+
+    private var childName: String { familyProfile.kidName }
 
     var body: some View {
         Section {
@@ -81,7 +84,7 @@ struct GrowthSection: View {
                 Spacer()
                 InfoButton(
                     title: "Growth charts",
-                    message: "General guidance, not medical advice. The shaded curves are the WHO Child Growth Standards for boys, 0–24 months, condensed to five percentiles. Talk to Jack’s pediatrician about questions on his growth."
+                    message: "General guidance, not medical advice. The shaded curves are the WHO Child Growth Standards for boys, 0–24 months, condensed to five percentiles. Talk to \(childName)’s pediatrician about questions on growth."
                 )
             }
         }
@@ -114,7 +117,7 @@ struct GrowthSection: View {
                     y: .value(metric.unitLabel, point.value)
                 )
             }
-            .foregroundStyle(by: .value("Series", "Jack"))
+            .foregroundStyle(by: .value("Series", childName))
             .interpolationMethod(.catmullRom)
         }
         .chartForegroundStyleScale([
@@ -123,7 +126,7 @@ struct GrowthSection: View {
             "50th": Color.secondary.opacity(0.85),
             "85th": Color.secondary.opacity(0.45),
             "97th": Color.secondary.opacity(0.3),
-            "Jack": Color.accentColor
+            childName: Color.accentColor
         ])
         .chartLegend(.hidden)
         .chartXScale(domain: 0...WHOGrowthCurve.maxAgeMonths)
@@ -163,7 +166,7 @@ struct GrowthSection: View {
     private var legend: some View {
         VStack(alignment: .leading, spacing: 4) {
             legendRow(color: Color.secondary.opacity(0.45), label: "WHO 3rd–97th percentile (boys)")
-            legendRow(color: Color.accentColor, label: "Jack")
+            legendRow(color: Color.accentColor, label: childName)
         }
         .font(.caption2)
         .foregroundStyle(.secondary)
@@ -186,7 +189,7 @@ struct GrowthSection: View {
             return nil
         }
         let dateText = latest.date.formatted(date: .abbreviated, time: .omitted)
-        return "Jack is tracking around the \(Self.ordinal(Int(rank.rounded()))) percentile for \(metric.title.lowercased()) (as of \(dateText))."
+        return "\(childName) is tracking around the \(Self.ordinal(Int(rank.rounded()))) percentile for \(metric.title.lowercased()) (as of \(dateText))."
     }
 
     private static func ordinal(_ value: Int) -> String {

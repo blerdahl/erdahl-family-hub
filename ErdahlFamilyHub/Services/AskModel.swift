@@ -119,10 +119,17 @@ final class AskModelChat {
     static let shared = AskModelChat()
 
     private var session: LanguageModelSession?
+    private var sessionFamily: AskFamilyContext?
 
-    func respond(to prompt: String, update: @escaping @MainActor (String) -> Void) async {
-        let session = self.session ?? makeSession()
-        self.session = session
+    func respond(to prompt: String, family: AskFamilyContext, update: @escaping @MainActor (String) -> Void) async {
+        let session: LanguageModelSession
+        if let existing = self.session, sessionFamily == family {
+            session = existing
+        } else {
+            session = makeSession(family: family)
+            self.session = session
+            sessionFamily = family
+        }
         do {
             let stream = session.streamResponse(to: prompt)
             var latest = ""
@@ -139,7 +146,7 @@ final class AskModelChat {
                 self.session = nil
             }
             if outcome.tryCommand, let host = AskToolHost.current {
-                let command = AskCommandParser.parse(prompt)
+                let command = AskCommandParser.parse(prompt, family: family)
                 if command != .unrecognized {
                     let text = await host.reply(to: command)
                     update(text)
@@ -150,23 +157,25 @@ final class AskModelChat {
         }
     }
 
-    private func makeSession() -> LanguageModelSession {
-        LanguageModelSession(
+    private func makeSession(family: AskFamilyContext) -> LanguageModelSession {
+        let adultNames = family.adults.map(\.name).filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        let kidName = family.kidNames.first?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return LanguageModelSession(
             tools: [
-                OpenTasksTool(),
-                AddTaskTool(),
+                OpenTasksTool(adultNames: adultNames),
+                AddTaskTool(adultNames: adultNames),
                 AddGroceryTool(),
                 ListGroceriesTool(),
                 CheckPantryTool(),
                 ScheduleTool(),
-                JackSummaryTool()
+                JackSummaryTool(kidName: kidName)
             ],
             instructions: """
-                You help the Erdahl family. Be brief and warm.
+                You help this family. Be brief and warm.
                 Only state facts the tools return. If a tool has no data, say so.
-                Do not invent tasks, groceries, pantry items, events, or Jack’s care.
-                Ben and Jordyn are the adults. Jack is their baby.
-                Use a tool for tasks, groceries, the pantry, the schedule, and Jack.
+                Do not invent tasks, groceries, pantry items, events, or a child's care.
+                Use the adult and child names the tools mention.
+                Use a tool for tasks, groceries, the pantry, the schedule, and the child.
                 Keep the answer to a few short sentences.
                 """
         )
@@ -190,12 +199,20 @@ final class AskModelChat {
 @available(iOS 26, *)
 private struct OpenTasksTool: Tool {
     let name = "open_tasks"
-    let description = "Overdue and open household tasks. Person can be Ben, Jordyn, me, or empty."
+    let description: String
     let includesSchemaInInstructions = true
+
+    init(adultNames: [String]) {
+        if adultNames.isEmpty {
+            description = "Overdue and open household tasks. Person can be an adult's name, me, or empty."
+        } else {
+            description = "Overdue and open household tasks. Person can be \(adultNames.joined(separator: ", ")), me, or empty."
+        }
+    }
 
     @Generable
     struct Arguments {
-        @Guide(description: "Ben, Jordyn, me, or empty for everyone")
+        @Guide(description: "An adult's name, me, or empty for everyone")
         var person: String?
     }
 
@@ -211,14 +228,22 @@ private struct OpenTasksTool: Tool {
 @available(iOS 26, *)
 private struct AddTaskTool: Tool {
     let name = "add_task"
-    let description = "Add a household task. Assignee is optional: Ben, Jordyn, or me."
+    let description: String
     let includesSchemaInInstructions = true
+
+    init(adultNames: [String]) {
+        if adultNames.isEmpty {
+            description = "Add a household task. Assignee is optional: an adult's name, me, or empty."
+        } else {
+            description = "Add a household task. Assignee is optional: \(adultNames.joined(separator: ", ")), me, or empty."
+        }
+    }
 
     @Generable
     struct Arguments {
         @Guide(description: "The task title")
         var title: String
-        @Guide(description: "Ben, Jordyn, me, or empty")
+        @Guide(description: "An adult's name, me, or empty")
         var person: String?
     }
 
@@ -319,8 +344,13 @@ private struct ScheduleTool: Tool {
 @available(iOS 26, *)
 private struct JackSummaryTool: Tool {
     let name = "jack_summary"
-    let description = "Jack’s latest summary: last feed, last diaper, and today’s counts."
+    let description: String
     let includesSchemaInInstructions = true
+
+    init(kidName: String) {
+        let name = kidName.isEmpty ? "The child" : kidName
+        description = "\(name)’s latest summary: last feed, last diaper, and today’s counts."
+    }
 
     @Generable
     struct Arguments {

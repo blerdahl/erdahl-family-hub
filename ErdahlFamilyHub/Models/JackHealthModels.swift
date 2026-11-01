@@ -94,7 +94,7 @@ enum JackMedicineCatalog {
         title: "Ibuprofen",
         defaultMinimumIntervalHours: 6,
         minimumAgeMonths: 6,
-        ageWarning: "Not for infants under 6 months — check with Jack’s pediatrician before giving."
+        ageWarning: "Not for infants under 6 months — check with a pediatrician before giving."
     )
 
     static let known: [MedicineCatalogItem] = [acetaminophen, ibuprofen]

@@ -17,10 +17,10 @@ final class WeeklySummaryTests: XCTestCase {
         let nextWeek = WeeklySummaryPeriod.nextWeek(after: now, calendar: calendar)
 
         let todos = [
-            todo(id: "1", assignee: .ben, isCompleted: true, completionDate: chicago(2026, 10, 28, 9, 0)),
-            todo(id: "2", assignee: .jordyn, isCompleted: true, completionDate: chicago(2026, 10, 29, 9, 0)),
-            todo(id: "3", assignee: .ben, isCompleted: true, completionDate: chicago(2026, 10, 20, 9, 0)), // too old
-            todo(id: "4", assignee: .ben, isCompleted: false, completionDate: nil), // not done
+            todo(id: "1", assignee: .seededBen, isCompleted: true, completionDate: chicago(2026, 10, 28, 9, 0)),
+            todo(id: "2", assignee: .seededJordyn, isCompleted: true, completionDate: chicago(2026, 10, 29, 9, 0)),
+            todo(id: "3", assignee: .seededBen, isCompleted: true, completionDate: chicago(2026, 10, 20, 9, 0)), // too old
+            todo(id: "4", assignee: .seededBen, isCompleted: false, completionDate: nil), // not done
             todo(id: "5", assignee: nil, isCompleted: true, completionDate: chicago(2026, 10, 30, 9, 0)) // unassigned
         ]
 
@@ -31,11 +31,12 @@ final class WeeklySummaryTests: XCTestCase {
             nextWeekEventCount: 0,
             currentLog: nil,
             priorLog: nil,
-            calendar: calendar
+            calendar: calendar,
+            adults: FamilyProfile.seededForExistingInstall.adults
         )
 
-        XCTAssertEqual(summary.benCompletedCount, 1)
-        XCTAssertEqual(summary.jordynCompletedCount, 1)
+        XCTAssertEqual(summary.completedByAdult.first { $0.id == FamilyProfile.seededBenAdultID }?.count, 1)
+        XCTAssertEqual(summary.completedByAdult.first { $0.id == FamilyProfile.seededJordynAdultID }?.count, 1)
     }
 
     func testDueNextWeekCombinesIncompleteTodosAndEvents() {
@@ -43,9 +44,9 @@ final class WeeklySummaryTests: XCTestCase {
         let nextWeek = WeeklySummaryPeriod.nextWeek(after: now, calendar: calendar)
 
         let todos = [
-            todo(id: "due-next-week", assignee: .ben, isCompleted: false, completionDate: nil, dueDate: chicago(2026, 11, 4, 9, 0)),
-            todo(id: "due-today", assignee: .ben, isCompleted: false, completionDate: nil, dueDate: chicago(2026, 11, 1, 9, 0)),
-            todo(id: "already-done", assignee: .ben, isCompleted: true, completionDate: chicago(2026, 10, 29, 9, 0), dueDate: chicago(2026, 11, 5, 9, 0))
+            todo(id: "due-next-week", assignee: .seededBen, isCompleted: false, completionDate: nil, dueDate: chicago(2026, 11, 4, 9, 0)),
+            todo(id: "due-today", assignee: .seededBen, isCompleted: false, completionDate: nil, dueDate: chicago(2026, 11, 1, 9, 0)),
+            todo(id: "already-done", assignee: .seededBen, isCompleted: true, completionDate: chicago(2026, 10, 29, 9, 0), dueDate: chicago(2026, 11, 5, 9, 0))
         ]
 
         let summary = WeeklySummary.make(
@@ -55,7 +56,8 @@ final class WeeklySummaryTests: XCTestCase {
             nextWeekEventCount: 3,
             currentLog: nil,
             priorLog: nil,
-            calendar: calendar
+            calendar: calendar,
+            adults: []
         )
 
         XCTAssertEqual(summary.dueNextWeekCount, 4) // 1 todo + 3 events
@@ -90,7 +92,8 @@ final class WeeklySummaryTests: XCTestCase {
             nextWeekEventCount: 0,
             currentLog: current,
             priorLog: prior,
-            calendar: calendar
+            calendar: calendar,
+            adults: []
         )
 
         XCTAssertNotNil(summary.feedingAverageText)
@@ -110,7 +113,8 @@ final class WeeklySummaryTests: XCTestCase {
             nextWeekEventCount: 0,
             currentLog: nil,
             priorLog: nil,
-            calendar: calendar
+            calendar: calendar,
+            adults: []
         )
 
         XCTAssertNil(summary.feedingAverageText)
@@ -150,8 +154,10 @@ final class WeeklySummaryTests: XCTestCase {
     func testWeeklySummaryPlanSchedulesARepeatingSundayAlert() {
         let summary = WeeklySummaryData(
             weekRangeText: "Oct 26 – Nov 1",
-            benCompletedCount: 2,
-            jordynCompletedCount: 1,
+            completedByAdult: [
+                AdultCompletionCount(id: FamilyProfile.seededBenAdultID, name: "Ben", count: 2),
+                AdultCompletionCount(id: FamilyProfile.seededJordynAdultID, name: "Jordyn", count: 1)
+            ],
             feedingAverageText: "20.0 oz/day",
             feedingTrendText: "vs 18.0 oz/day last week",
             feedingTrendDirection: .up,

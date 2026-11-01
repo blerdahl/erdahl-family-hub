@@ -10,12 +10,18 @@ final class AskToolHost {
     let schedule: CalendarStore
     let jack: JackStore
     let settings: HubSettings
+    let familyProfile: FamilyProfileStore
 
-    init(reminders: ReminderStore, schedule: CalendarStore, jack: JackStore, settings: HubSettings) {
+    init(reminders: ReminderStore, schedule: CalendarStore, jack: JackStore, settings: HubSettings, familyProfile: FamilyProfileStore) {
         self.reminders = reminders
         self.schedule = schedule
         self.jack = jack
         self.settings = settings
+        self.familyProfile = familyProfile
+    }
+
+    private var adults: [FamilyAdultProfile] {
+        familyProfile.profile?.adults ?? []
     }
 
     func reply(to command: AskCommand) async -> String {
@@ -47,7 +53,7 @@ final class AskToolHost {
         }
         let overdue = filtered.items.filter(\.isOverdue)
         let open = filtered.items.filter { !$0.isOverdue }
-        return AskSpeech.tasks(overdue: overdue, open: open, label: filtered.label)
+        return AskSpeech.tasks(overdue: overdue, open: open, label: filtered.label, adults: adults)
     }
 
     func addTask(title: String, person raw: String?) async -> String {
@@ -99,7 +105,7 @@ final class AskToolHost {
     }
 
     func jackSummary() -> String {
-        AskSpeech.jack(jack.summary)
+        AskSpeech.jack(jack.summary, childName: familyProfile.kidName)
     }
 
     private func addGroceries(_ titles: [String]) async -> String {
@@ -157,7 +163,7 @@ final class AskToolHost {
             return error.localizedDescription
         }
         if let assignee {
-            return "Added \(title) for \(assignee.rawValue)."
+            return "Added \(title) for \(assignee.name(in: adults))."
         }
         return "Added \(title)."
     }
@@ -177,7 +183,7 @@ final class AskToolHost {
         if filtered.needsIdentity {
             return "Set who uses this phone first."
         }
-        return AskSpeech.overdue(filtered.items, label: filtered.label)
+        return AskSpeech.overdue(filtered.items, label: filtered.label, adults: adults)
     }
 
     private func resolveAssignee(_ raw: String?) -> (person: HouseholdPerson?, needsIdentity: Bool) {
@@ -191,11 +197,8 @@ final class AskToolHost {
             guard let person = settings.householdPerson else { return (nil, true) }
             return (person, false)
         }
-        if folded == "ben" {
-            return (.ben, false)
-        }
-        if folded == "jordyn" {
-            return (.jordyn, false)
+        if let person = AssigneeTag.resolvedPerson(stored: trimmed, adults: adults) {
+            return (person, false)
         }
         return (nil, false)
     }
@@ -209,20 +212,17 @@ final class AskToolHost {
         )
         if folded == "me" || folded == "mine" {
             guard let person = settings.householdPerson else { return ([], nil, true) }
-            return (items.filter { $0.assignee == person }, person.rawValue, false)
+            return (items.filter { $0.assignee == person }, person.name(in: adults), false)
         }
-        if folded == "ben" {
-            return (items.filter { $0.assignee == .ben }, "Ben", false)
-        }
-        if folded == "jordyn" {
-            return (items.filter { $0.assignee == .jordyn }, "Jordyn", false)
+        if let person = AssigneeTag.resolvedPerson(stored: trimmed, adults: adults) {
+            return (items.filter { $0.assignee == person }, person.name(in: adults), false)
         }
         return (items, nil, false)
     }
 }
 
 enum AskSpeech {
-    static func tasks(overdue: [ReminderItem], open: [ReminderItem], label: String?) -> String {
+    static func tasks(overdue: [ReminderItem], open: [ReminderItem], label: String?, adults: [FamilyAdultProfile]) -> String {
         if overdue.isEmpty && open.isEmpty {
             if let label {
                 return "Nothing open for \(label)."
@@ -231,15 +231,15 @@ enum AskSpeech {
         }
         var parts: [String] = []
         if !overdue.isEmpty {
-            parts.append("Overdue: \(names(overdue, includeAssignee: label == nil)).")
+            parts.append("Overdue: \(names(overdue, includeAssignee: label == nil, adults: adults)).")
         }
         if !open.isEmpty {
-            parts.append("Open: \(names(open, includeAssignee: label == nil)).")
+            parts.append("Open: \(names(open, includeAssignee: label == nil, adults: adults)).")
         }
         return parts.joined(separator: " ")
     }
 
-    static func overdue(_ items: [ReminderItem], label: String?) -> String {
+    static func overdue(_ items: [ReminderItem], label: String?, adults: [FamilyAdultProfile]) -> String {
         if items.isEmpty {
             if let label {
                 return "Nothing overdue for \(label)."
@@ -250,7 +250,7 @@ enum AskSpeech {
         if let label {
             sentence += " for \(label)"
         }
-        sentence += ": \(names(items, includeAssignee: label == nil))."
+        sentence += ": \(names(items, includeAssignee: label == nil, adults: adults))."
         return sentence
     }
 
@@ -296,9 +296,10 @@ enum AskSpeech {
         return sentence
     }
 
-    static func jack(_ summary: JackSummary?) -> String {
+    static func jack(_ summary: JackSummary?, childName: String) -> String {
         guard let summary else {
-            return "No Huckleberry summary yet. Open Jack and sign in."
+            let name = childName.trimmingCharacters(in: .whitespacesAndNewlines).nilIfBlank ?? "Kids"
+            return "No Huckleberry summary yet. Open \(name) and sign in."
         }
         var parts: [String] = []
         if let ago = summary.lastFeedAgo?.nilIfBlank {
@@ -348,10 +349,10 @@ enum AskSpeech {
         }
     }
 
-    private static func names(_ items: [ReminderItem], includeAssignee: Bool) -> String {
+    private static func names(_ items: [ReminderItem], includeAssignee: Bool, adults: [FamilyAdultProfile]) -> String {
         let spoken = items.prefix(8).map { item in
             if includeAssignee, let person = item.assignee {
-                return "\(item.displayTitle) (\(person.rawValue))"
+                return "\(item.displayTitle) (\(person.name(in: adults)))"
             }
             return item.displayTitle
         }

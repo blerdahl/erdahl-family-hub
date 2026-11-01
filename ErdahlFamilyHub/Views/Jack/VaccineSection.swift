@@ -6,10 +6,11 @@ import SwiftUI
 struct VaccineSection: View {
     @Environment(JackVaccineStore.self) private var vaccines
     @Environment(JackStore.self) private var jack
+    @Environment(FamilyProfileStore.self) private var familyProfile
 
     @State private var editingItem: VaccineScheduleItem?
 
-    private var birthdate: Date { jack.birthdate ?? JackInsightsData.fallbackBirthdate }
+    private var birthdate: Date { familyProfile.kidBirthday ?? jack.birthdate ?? JackInsightsData.fallbackBirthdate }
 
     private var ageInMonths: Double {
         WHOGrowthCurve.ageInMonths(birthdate: birthdate, date: jack.clock())
@@ -49,7 +50,7 @@ struct VaccineSection: View {
                 Spacer()
                 InfoButton(
                     title: "Vaccines",
-                    message: "General guidance based on the CDC’s 0–18 month immunization schedule, not medical advice. Actual timing and dosing depend on the vaccine brand Jack’s pediatrician uses — confirm with them."
+                    message: "General guidance based on the CDC’s 0–18 month immunization schedule, not medical advice. Actual timing and dosing depend on the vaccine brand \(familyProfile.kidName)’s pediatrician uses — confirm with them."
                 )
             }
         }

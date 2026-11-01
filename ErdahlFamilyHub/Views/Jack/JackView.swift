@@ -5,6 +5,7 @@ struct JackView: View {
     @Environment(JackStore.self) private var jack
     @Environment(ReminderStore.self) private var reminders
     @Environment(CalendarStore.self) private var schedule
+    @Environment(FamilyProfileStore.self) private var familyProfile
 
     private let columns = [
         GridItem(.flexible(), spacing: 12),
@@ -14,9 +15,23 @@ struct JackView: View {
     var body: some View {
         NavigationStack {
             content
-                .navigationTitle("Jack")
+                .navigationTitle(familyProfile.kidName)
                 .navigationBarTitleDisplayMode(.large)
                 .hubSettings()
+                .toolbar {
+                    if (familyProfile.profile?.kids.count ?? 0) > 1 {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Picker("Child", selection: kidSelection) {
+                                ForEach(familyProfile.profile?.kids ?? []) { kid in
+                                    Text(kid.name.nilIfBlank ?? "Child").tag(kid.id)
+                                }
+                            }
+                        }
+                    }
+                }
+                .onChange(of: familyProfile.selectedKidID) { _, _ in
+                    Task { await jack.refresh() }
+                }
         }
         .task {
             await jack.restoreIfNeeded()
@@ -57,7 +72,7 @@ struct JackView: View {
         if let summary = jack.summary {
             summaryList(summary)
         } else if jack.isLoading || jack.isAuthenticating {
-            LoadingState(title: "Loading Jack’s day")
+            LoadingState(title: "Loading \(familyProfile.kidName)’s day")
         } else {
             HubEmptyState(
                 systemImage: "figure.and.child.holdinghands",
@@ -239,11 +254,23 @@ struct JackView: View {
         return rows
     }
 
+    private var kidSelection: Binding<String> {
+        Binding(
+            get: { familyProfile.selectedKid?.id ?? "" },
+            set: { familyProfile.selectKid($0) }
+        )
+    }
+
     private func header(_ summary: JackSummary) -> String {
-        if let age = summary.ageText {
-            return "\(summary.childName) · \(age)"
+        let name = familyProfile.kidName
+        let birthday = familyProfile.kidBirthday ?? jack.birthdate
+        if let birthday, let age = JackSummary.ageText(birthdate: birthday, now: jack.clock(), calendar: jack.calendar) {
+            return "\(name) · \(age)"
         }
-        return summary.childName
+        if let age = summary.ageText {
+            return "\(name) · \(age)"
+        }
+        return name
     }
 
     private func statTile(symbol: String, tint: Color, value: String, label: String) -> some View {

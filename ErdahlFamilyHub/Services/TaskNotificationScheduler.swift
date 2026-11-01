@@ -12,14 +12,16 @@ import UserNotifications
 final class TaskNotificationScheduler {
     @ObservationIgnored private var reminders: ReminderStore?
     @ObservationIgnored private var settings: HubSettings?
+    @ObservationIgnored private var familyProfile: FamilyProfileStore?
     @ObservationIgnored private weak var navigation: HubNavigation?
     private var didRegister = false
     @ObservationIgnored private let bridge = NotificationCenterBridge()
 
-    func start(reminders: ReminderStore, settings: HubSettings, navigation: HubNavigation) {
+    func start(reminders: ReminderStore, settings: HubSettings, navigation: HubNavigation, familyProfile: FamilyProfileStore) {
         self.reminders = reminders
         self.settings = settings
         self.navigation = navigation
+        self.familyProfile = familyProfile
         bridge.owner = self
         UNUserNotificationCenter.current().delegate = bridge
         TaskRefreshBox.scheduler = self
@@ -71,10 +73,15 @@ final class TaskNotificationScheduler {
         let useByItems = uniqueUseByItems(from: reminders)
         let desired: [PlannedAlert]
         if allowed {
+            let adults = familyProfile?.profile?.adults ?? []
+            let identityName = settings.householdPerson.flatMap { person in
+                adults.first { $0.id == person.rawValue }?.name
+            }
             desired = TaskNotificationPlan.make(
                 tasks: tasks,
                 useByItems: useByItems,
                 identity: settings.householdPerson,
+                identityName: identityName,
                 dueAlertsEnabled: settings.dueNotificationsEnabled,
                 digestEnabled: settings.digestNotificationsEnabled,
                 digestHour: settings.digestHour,
@@ -105,7 +112,8 @@ final class TaskNotificationScheduler {
             return
         }
         let now = Date()
-        let summary = await WeeklySummary.load(reminders: reminders, schedule: schedule, jack: jack, now: now)
+        let adults = familyProfile?.profile?.adults ?? []
+        let summary = await WeeklySummary.load(reminders: reminders, schedule: schedule, jack: jack, adults: adults, now: now)
         let desired = WeeklySummaryPlan.make(summary: summary, now: now).map { [$0] } ?? []
         await reconcile(desired, owned: Self.isWeeklySummary, center: center)
     }

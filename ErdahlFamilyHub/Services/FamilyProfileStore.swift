@@ -13,21 +13,52 @@ import Observation
 @Observable
 final class FamilyProfileStore {
     private static let key = "familyProfile"
+    private static let selectedKidKey = "selectedKidID"
 
     private let familySync: FamilySyncStore
+    private let defaults: UserDefaults
     private var cancellable: AnyCancellable?
 
     private(set) var profile: FamilyProfile?
     private(set) var needsOnboarding = false
+    /// Which kid the Kids tab, Home, and related copy are showing. Per device.
+    private(set) var selectedKidID: String?
 
-    init(familySync: FamilySyncStore) {
+    init(familySync: FamilySyncStore, defaults: UserDefaults = .standard) {
         self.familySync = familySync
+        self.defaults = defaults
         profile = Self.decode(familySync.records[Self.key]?.payload)
+        selectedKidID = defaults.string(forKey: Self.selectedKidKey)
         cancellable = familySync.$records
             .receive(on: DispatchQueue.main)
             .sink { [weak self] records in
                 self?.profile = Self.decode(records[Self.key]?.payload)
             }
+    }
+
+    /// The kid the rest of the app should name. Falls back to the first kid
+    /// when nothing is selected or the saved id was removed.
+    var selectedKid: FamilyKidProfile? {
+        let kids = profile?.kids ?? []
+        guard !kids.isEmpty else { return nil }
+        if let selectedKidID, let match = kids.first(where: { $0.id == selectedKidID }) {
+            return match
+        }
+        return kids[0]
+    }
+
+    var kidName: String {
+        let raw = selectedKid?.name.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return raw.isEmpty ? "Child" : raw
+    }
+
+    var kidBirthday: Date? {
+        selectedKid?.birthday
+    }
+
+    func selectKid(_ id: String) {
+        selectedKidID = id
+        defaults.set(id, forKey: Self.selectedKidKey)
     }
 
     func fetch() async {
@@ -38,18 +69,32 @@ final class FamilyProfileStore {
     /// a profile already exists, whether that profile came from onboarding,
     /// seeding, or the other phone.
     func prepareForLaunch(settings: HubSettings) {
-        guard profile == nil else { return }
-        let alreadyHasData = Self.installAlreadyHasData(
-            hasHouseholdPerson: settings.householdPerson != nil,
-            hasCareRoles: !settings.careRoles.isEmpty,
-            hasFamilyContacts: !settings.familyContactIDs.isEmpty,
-            hasSyncedRecords: !familySync.records.isEmpty
-        )
-        if alreadyHasData {
-            Task { await save(.seededForExistingInstall) }
-        } else {
-            needsOnboarding = true
+        if profile == nil {
+            let alreadyHasData = Self.installAlreadyHasData(
+                hasHouseholdPerson: settings.householdPerson != nil,
+                hasCareRoles: !settings.careRoles.isEmpty,
+                hasFamilyContacts: !settings.familyContactIDs.isEmpty,
+                hasSyncedRecords: !familySync.records.isEmpty
+            )
+            if alreadyHasData {
+                let seeded = FamilyProfile.seededForExistingInstall
+                profile = seeded
+                Task { await save(seeded) }
+            } else {
+                needsOnboarding = true
+            }
         }
+        migrateHouseholdPerson(settings)
+    }
+
+    /// Rewrites a stored "Ben" / "Jordyn" (or a current display name) to that
+    /// adult's id so "who am I" matches assignment filters.
+    private func migrateHouseholdPerson(_ settings: HubSettings) {
+        guard let stored = settings.householdPerson?.rawValue else { return }
+        let adults = profile?.adults ?? []
+        guard let resolved = AssigneeTag.resolvedPerson(stored: stored, adults: adults) else { return }
+        guard resolved.rawValue != stored else { return }
+        settings.setHouseholdPerson(resolved)
     }
 
     func save(_ profile: FamilyProfile) async {

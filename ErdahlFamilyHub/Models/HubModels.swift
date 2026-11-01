@@ -39,7 +39,7 @@ enum ReminderBucket: String, Hashable, Codable {
 
 enum TodoFilter: String, CaseIterable, Identifiable {
     case all = "All"
-    case house = "Erdahl House"
+    case house = "House"
     case tasks = "Tasks"
 
     var id: String { rawValue }
@@ -111,15 +111,13 @@ struct ReminderItem: Identifiable, Hashable {
     var hasAlarm: Bool
     /// Set when the reminder has a recurrence rule. Chore templates use it.
     var choreFrequency: ChoreFrequency?
+    /// Parsed from an `Assigned:` line in the notes against the adults known
+    /// at load time, by `ReminderStore`. The title is not used.
+    var assignee: HouseholdPerson?
 
     var displayTitle: String {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? "Untitled" : trimmed
-    }
-
-    /// Parsed from an `Assigned:` line in the notes. The title is not used.
-    var assignee: HouseholdPerson? {
-        AssigneeTag.person(in: notes)
     }
 
     /// Notes with assignment, aisle, and chore lines removed, for display and editing.

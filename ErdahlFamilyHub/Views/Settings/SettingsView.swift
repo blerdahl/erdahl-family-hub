@@ -123,7 +123,7 @@ struct SettingsView: View {
                     resolved: reminders.resolvedTasks
                 )
                 listPicker(
-                    title: "Jack Milestones",
+                    title: "Milestones",
                     expectedName: settings.milestonesListName,
                     selection: listBinding(
                         id: settings.milestonesListID,
@@ -161,13 +161,14 @@ struct SettingsView: View {
         Section {
             Picker("Who am I", selection: identitySelection) {
                 Text("Not set").tag(HouseholdPerson?.none)
-                Text("Ben").tag(HouseholdPerson?.some(.ben))
-                Text("Jordyn").tag(HouseholdPerson?.some(.jordyn))
+                ForEach(familyProfileStore.profile?.adults ?? []) { adult in
+                    Text(adult.name).tag(HouseholdPerson?.some(HouseholdPerson(adultID: adult.id)))
+                }
             }
         } header: {
             Text("This phone")
         } footer: {
-            Text("Used for Mine.")
+            Text("Used for notifications and for what’s overdue for you.")
         }
     }
 
@@ -186,7 +187,7 @@ struct SettingsView: View {
                 Spacer()
                 InfoButton(
                     title: "Notifications",
-                    message: "A due time notifies at that time. A date without a time notifies at 9:00 AM. Items that already have an alarm are left alone. The digest lists your overdue and due-today items. Unassigned items with a due date can notify this phone too. The weekly summary notifies every Sunday at 6 PM with the week’s to-dos, Jack’s feeding and sleep, and what’s due next week."
+                    message: "A due time notifies at that time. A date without a time notifies at 9:00 AM. Items that already have an alarm are left alone. The digest lists your overdue and due-today items. Unassigned items with a due date can notify this phone too. The weekly summary notifies every Sunday at 6 PM with the week’s to-dos, your child’s feeding and sleep, and what’s due next week."
                 )
             }
         }
@@ -333,7 +334,7 @@ struct SettingsView: View {
                 Spacer()
                 InfoButton(
                     title: "How lists stay shared",
-                    message: "Groceries, pantry, to-dos, chores, and milestones are reminders. Pantry quantity, unit, and category are notes lines. Events are calendar items. Assignment is an Assigned: line in the notes. An aisle override is an Aisle: line. Who uses this phone, appearance, and Wi-Fi stay on this phone. Jack’s diapers and feeds are read from Huckleberry."
+                    message: "Groceries, pantry, to-dos, chores, and milestones are reminders. Pantry quantity, unit, and category are notes lines. Events are calendar items. Assignment is an Assigned: line in the notes. An aisle override is an Aisle: line. Who uses this phone, appearance, and Wi-Fi stay on this phone. Diapers and feeds are read from Huckleberry."
                 )
             }
         } header: {
@@ -344,7 +345,7 @@ struct SettingsView: View {
     private var aboutSection: some View {
         Section {
             LabeledContent("Version", value: versionText)
-            Text("Groceries, pantry, to-dos, the calendar, family, Wi-Fi, Jack, and Ask.")
+            Text("Groceries, pantry, to-dos, the calendar, family, Wi-Fi, kids, and Ask.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         } header: {
@@ -387,7 +388,7 @@ struct SettingsView: View {
                             settings.setGroceriesList(id: id, name: name)
                         case "House to-dos":
                             settings.setHouseList(id: id, name: name)
-                        case "Jack Milestones":
+                        case "Milestones":
                             settings.setMilestonesList(id: id, name: name)
                         case "Pantry":
                             settings.setPantryList(id: id, name: name)

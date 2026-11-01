@@ -30,7 +30,8 @@ final class AppGraph {
         let eventStore = EKEventStore()
         settings = HubSettings(defaults: defaults)
         familySync = FamilySyncStore()
-        reminders = ReminderStore(eventStore: eventStore, settings: settings, familySync: familySync)
+        familyProfile = FamilyProfileStore(familySync: familySync)
+        reminders = ReminderStore(eventStore: eventStore, settings: settings, familySync: familySync, familyProfile: familyProfile)
         schedule = CalendarStore(eventStore: eventStore, settings: settings)
         family = FamilyStore(settings: settings)
         wifi = WiFiCredentialStore()
@@ -46,8 +47,14 @@ final class AppGraph {
         jackTeeth = JackTeethStore(familySync: familySync)
         jackMemories = JackMemoryStore(familySync: familySync)
         jackSectionOrder = JackSectionOrderStore(familySync: familySync)
-        familyProfile = FamilyProfileStore(familySync: familySync)
         familyProfile.prepareForLaunch(settings: settings)
+        let profile = familyProfile
+        jack.childNameProvider = {
+            profile.selectedKid?.name
+        }
+        jack.childBirthdayProvider = {
+            profile.selectedKid?.birthday
+        }
     }
 }
 
@@ -62,7 +69,8 @@ struct ErdahlFamilyHubApp: App {
         graph.notifications.start(
             reminders: graph.reminders,
             settings: graph.settings,
-            navigation: graph.navigation
+            navigation: graph.navigation,
+            familyProfile: graph.familyProfile
         )
         ErdahlShortcuts.updateAppShortcutParameters()
     }

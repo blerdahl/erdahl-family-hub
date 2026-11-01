@@ -5,6 +5,7 @@ import SwiftUI
 /// advice — see the info button for the full disclaimer.
 struct TeethSection: View {
     @Environment(JackTeethStore.self) private var teeth
+    @Environment(FamilyProfileStore.self) private var familyProfile
 
     @State private var editingTooth: Tooth?
 
@@ -33,7 +34,7 @@ struct TeethSection: View {
                 Spacer()
                 InfoButton(
                     title: "Teeth",
-                    message: "General guidance, not medical advice. Eruption ages shown are typical ranges — every child's timing and order varies. Ask Jack’s pediatrician or dentist about anything that concerns you."
+                    message: "General guidance, not medical advice. Eruption ages shown are typical ranges — every child's timing and order varies. Ask \(familyProfile.kidName)’s pediatrician or dentist about anything that concerns you."
                 )
             }
         }
