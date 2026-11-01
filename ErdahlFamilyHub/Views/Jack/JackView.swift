@@ -45,6 +45,7 @@ struct JackView: View {
             GrowthSection()
             SolidsSection()
             VaccineSection()
+            TeethSection()
             HealthSection()
             MonthlyRecapSection()
         }
@@ -148,6 +149,8 @@ struct JackView: View {
             SolidsSection()
 
             VaccineSection()
+
+            TeethSection()
 
             HealthSection()
 
