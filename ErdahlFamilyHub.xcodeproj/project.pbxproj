@@ -80,6 +80,8 @@
 		EFF100000000000000000018 /* AskView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF100000000000000000017 /* AskView.swift */; };
 		EFF10000000000000000001A /* PantryFeatureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF100000000000000000019 /* PantryFeatureTests.swift */; };
 		EFF10000000000000000001D /* StoreModeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF10000000000000000001C /* StoreModeView.swift */; };
+		EFF300000000000000000002 /* MealIdeas.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF300000000000000000001 /* MealIdeas.swift */; };
+		EFF400000000000000000002 /* MealIdeasCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF400000000000000000001 /* MealIdeasCard.swift */; };
 		EFB000000000000000000084 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = EFB000000000000000000081 /* FirebaseCore */; };
 		EFB000000000000000000085 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = EFB000000000000000000082 /* FirebaseAuth */; };
 		EFB000000000000000000086 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = EFB000000000000000000083 /* FirebaseFirestore */; };
@@ -150,6 +152,8 @@
 		EFE000000000000000000011 /* HouseholdFeatureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HouseholdFeatureTests.swift; sourceTree = "<group>"; };
 		EFF100000000000000000001 /* PantryTag.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantryTag.swift; sourceTree = "<group>"; };
 		EFF100000000000000000003 /* PantryLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantryLogic.swift; sourceTree = "<group>"; };
+		EFF300000000000000000001 /* MealIdeas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealIdeas.swift; sourceTree = "<group>"; };
+		EFF400000000000000000001 /* MealIdeasCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealIdeasCard.swift; sourceTree = "<group>"; };
 		EFF100000000000000000005 /* OpenFoodFacts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenFoodFacts.swift; sourceTree = "<group>"; };
 		EFF100000000000000000007 /* PhotoCandidates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoCandidates.swift; sourceTree = "<group>"; };
 		EFF100000000000000000009 /* ShelfPhotoReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfPhotoReader.swift; sourceTree = "<group>"; };
@@ -257,6 +261,7 @@
 				EFF100000000000000000005 /* OpenFoodFacts.swift */,
 				EFF100000000000000000003 /* PantryLogic.swift */,
 				EFF100000000000000000001 /* PantryTag.swift */,
+				EFF300000000000000000001 /* MealIdeas.swift */,
 				EFF100000000000000000007 /* PhotoCandidates.swift */,
 				EFF100000000000000000009 /* ShelfPhotoReader.swift */,
 				EFE000000000000000000005 /* MilestoneNote.swift */,
@@ -329,6 +334,7 @@
 				EFB000000000000000000021 /* GroceriesView.swift */,
 				EFF100000000000000000013 /* PantryIntakeSheet.swift */,
 				EFF100000000000000000011 /* PantryView.swift */,
+				EFF400000000000000000001 /* MealIdeasCard.swift */,
 				EFD000000000000000000013 /* RecipeImportSheet.swift */,
 				EFF10000000000000000001C /* StoreModeView.swift */,
 			);
@@ -602,6 +608,8 @@
 				EFF100000000000000000016 /* BarcodeScannerView.swift in Sources */,
 				EFF100000000000000000018 /* AskView.swift in Sources */,
 				EFF200000000000000000002 /* WeatherStore.swift in Sources */,
+				EFF300000000000000000002 /* MealIdeas.swift in Sources */,
+				EFF400000000000000000002 /* MealIdeasCard.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
