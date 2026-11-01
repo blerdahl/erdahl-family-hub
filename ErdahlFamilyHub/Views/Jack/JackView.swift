@@ -178,6 +178,8 @@ struct JackView: View {
                 }
             }
 
+            SleepSection()
+
             if !summary.recent.isEmpty {
                 let rows = timelineRows(for: summary.recent, now: Date())
                 Section("Today") {

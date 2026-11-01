@@ -19,6 +19,7 @@ final class JackStore {
     private(set) var summary: JackSummary?
     private(set) var dashboard: JackDashboardData?
     private(set) var insights: JackInsightsData?
+    private(set) var sleepPattern: JackSleepPatternData?
     private(set) var birthdate: Date?
     private(set) var statusMessage: String?
     private(set) var statusIsError = false
@@ -146,6 +147,7 @@ final class JackStore {
         summary = nil
         dashboard = nil
         insights = nil
+        sleepPattern = nil
         lastSnapshot = nil
         childID = nil
         JackLastFeedStore.clear()
@@ -261,6 +263,7 @@ final class JackStore {
         insights = dashboard.map {
             JackInsightsData.make(birthdate: snapshot.birthdate, dashboard: $0, now: now, calendar: calendar)
         }
+        sleepPattern = JackSleepPatternData.make(sleeps: decoded.sleeps, now: now, calendar: calendar)
         summary = JackSummary.make(
             childName: snapshot.childName,
             birthdate: snapshot.birthdate,
