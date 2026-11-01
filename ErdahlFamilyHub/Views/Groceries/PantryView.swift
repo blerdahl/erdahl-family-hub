@@ -69,6 +69,9 @@ struct PantryView: View {
     @State private var showingIntake = false
     @State private var infoMessage: String?
     @State private var customDateTarget: ReminderItem?
+    @State private var mealIdeas: [MealIdea] = []
+    @State private var mealIdeaSource: MealIdeaSource = .builtIn
+    @State private var mealIdeasLoading = false
     @FocusState private var addFocused: Bool
 
     var body: some View {
@@ -96,6 +99,7 @@ struct PantryView: View {
                 )
             }
             .task { await openListIfNeeded() }
+            .task(id: mealIdeaKey) { await loadMealIdeas() }
     }
 
     @ViewBuilder
@@ -170,6 +174,20 @@ struct PantryView: View {
                     .listRowSeparator(.hidden)
                 }
             } else {
+                Section {
+                    MealIdeasCard(
+                        ideas: mealIdeas,
+                        source: mealIdeaSource,
+                        isLoading: mealIdeasLoading,
+                        canAddGroceries: canAddToGroceries,
+                        addMissing: addMissingToGroceries
+                    )
+                } header: {
+                    Text("Meal ideas")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .textCase(nil)
+                }
                 if !useSoonItems.isEmpty {
                     Section {
                         ForEach(useSoonItems) { item in
@@ -235,6 +253,20 @@ struct PantryView: View {
 
     private var canEdit: Bool {
         reminders.resolvedPantry?.allowsModifications != false && reminders.access == .granted
+    }
+
+    private var canAddToGroceries: Bool {
+        reminders.resolvedGroceries?.allowsModifications == true
+    }
+
+    /// Changes when the active pantry items or their use-by dates change, so
+    /// the meal-idea generation reruns only when it actually matters.
+    private var mealIdeaKey: String {
+        reminders.pantryItems
+            .filter { !$0.isCompleted }
+            .map { "\($0.id)|\($0.dueDate?.timeIntervalSinceReferenceDate ?? 0)" }
+            .sorted()
+            .joined(separator: ",")
     }
 
     /// Expired or due within two days, soonest first.
@@ -324,6 +356,33 @@ struct PantryView: View {
         Task {
             do { try await reminders.setPantryUseBy(date, id: item.id) }
             catch { reminders.report(error) }
+        }
+    }
+
+    private func loadMealIdeas() async {
+        guard !mealIdeaKey.isEmpty else {
+            mealIdeas = []
+            return
+        }
+        mealIdeasLoading = true
+        let result = await MealIdeaSuggestions.make(pantryItems: reminders.pantryItems)
+        guard !Task.isCancelled else { return }
+        mealIdeas = result.ideas
+        mealIdeaSource = result.source
+        mealIdeasLoading = false
+    }
+
+    private func addMissingToGroceries(_ idea: MealIdea) {
+        guard canAddToGroceries else { return }
+        let additions = idea.missingIngredients.map { GroceryAddition(title: $0, notes: "") }
+        guard !additions.isEmpty else { return }
+        Task {
+            do {
+                let result = try await reminders.addGroceries(additions)
+                infoMessage = result.message
+            } catch {
+                reminders.report(error)
+            }
         }
     }
 
