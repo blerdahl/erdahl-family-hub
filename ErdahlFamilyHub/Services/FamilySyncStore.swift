@@ -169,6 +169,7 @@ enum FamilySyncKey {
     static func choreAssignee(_ choreID: String) -> String { "chore:\(choreID)" }
     static func aisle(_ reminderID: String) -> String { "aisle:\(reminderID)" }
     static func milestone(_ reminderID: String) -> String { "milestone:\(reminderID)" }
+    static func growth(_ entryID: String) -> String { "growth:\(entryID)" }
 }
 
 private extension FamilyExtraRecord {
