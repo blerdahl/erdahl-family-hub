@@ -1,5 +1,12 @@
 import Foundation
 
+struct AskFamilyContext: Equatable {
+    var adults: [FamilyAdultProfile]
+    var kidNames: [String]
+
+    static let empty = AskFamilyContext(adults: [], kidNames: [])
+}
+
 enum AskPersonScope: Equatable {
     case everyone
     case mine
@@ -19,20 +26,24 @@ enum AskCommand: Equatable {
 
 /// Deterministic phrases for when the on-device model is off or this OS can’t run it.
 enum AskCommandParser {
-    static let suggestions: [String] = [
-        "What's overdue",
-        "What's overdue for me",
-        "Do we have eggs",
-        "Today's schedule",
-        "When did Jack last eat",
-        "Add milk and bread to groceries"
-    ]
+    static func suggestions(kidName: String) -> [String] {
+        let trimmed = kidName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let child = trimmed.isEmpty ? "the baby" : trimmed
+        return [
+            "What's overdue",
+            "What's overdue for me",
+            "Do we have eggs",
+            "Today's schedule",
+            "When did \(child) last eat",
+            "Add milk and bread to groceries"
+        ]
+    }
 
-    static func parse(_ raw: String) -> AskCommand {
+    static func parse(_ raw: String, family: AskFamilyContext = .empty) -> AskCommand {
         let text = normalize(raw)
         guard !text.isEmpty else { return .unrecognized }
         let folded = fold(text)
-        if isLastFeed(folded) {
+        if isLastFeed(folded, kidNames: family.kidNames) {
             return .lastFeed
         }
         if isWeekSchedule(folded) {
@@ -41,13 +52,13 @@ enum AskCommandParser {
         if isTodaySchedule(folded) {
             return .todaySchedule
         }
-        if let scope = overdueScope(folded) {
+        if let scope = overdueScope(folded, adults: family.adults) {
             return .overdue(scope)
         }
         if let query = pantryQuery(text, folded: folded) {
             return .pantry(query)
         }
-        if let task = taskCommand(text, folded: folded) {
+        if let task = taskCommand(text, folded: folded, adults: family.adults) {
             return task
         }
         if let groceries = groceryCommand(text, folded: folded) {
@@ -74,12 +85,16 @@ enum AskCommandParser {
         )
     }
 
-    private static func isLastFeed(_ folded: String) -> Bool {
-        if folded.contains("jack last eat") {
+    private static func isLastFeed(_ folded: String, kidNames: [String]) -> Bool {
+        if folded == "last feed" || folded == "when did the baby last eat" || folded == "when did they last eat" {
             return true
         }
-        if folded == "last feed" || folded == "when did jack eat" {
-            return true
+        for name in kidNames {
+            let foldedName = fold(name)
+            guard !foldedName.isEmpty else { continue }
+            if folded == "when did \(foldedName) last eat" || folded == "when did \(foldedName) eat" || folded.contains("\(foldedName) last eat") {
+                return true
+            }
         }
         return false
     }
@@ -104,17 +119,14 @@ enum AskCommandParser {
         return false
     }
 
-    private static func overdueScope(_ folded: String) -> AskPersonScope? {
+    private static func overdueScope(_ folded: String, adults: [FamilyAdultProfile]) -> AskPersonScope? {
         guard folded.contains("overdue") else { return nil }
         guard !folded.hasPrefix("add ") else { return nil }
         if folded.contains("for me") || folded.contains("for mine") {
             return .mine
         }
-        if folded.contains("for jordyn") {
-            return .person(.jordyn)
-        }
-        if folded.contains("for ben") {
-            return .person(.ben)
+        if let person = personMentioned(in: folded, adults: adults) {
+            return .person(person)
         }
         return .everyone
     }
@@ -157,12 +169,12 @@ enum AskCommandParser {
         return value
     }
 
-    private static func taskCommand(_ text: String, folded: String) -> AskCommand? {
+    private static func taskCommand(_ text: String, folded: String, adults: [FamilyAdultProfile]) -> AskCommand? {
         let prefixes = ["add a task ", "add task ", "new task "]
         for prefix in prefixes {
             guard folded.hasPrefix(prefix) else { continue }
             guard var title = dropPrefix(prefix, from: text) else { continue }
-            let assignment = personSuffix(from: title)
+            let assignment = personSuffix(from: title, adults: adults)
             title = assignment.title.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !title.isEmpty else { return .unrecognized }
             return .addTask(title: title, assignee: assignment.person, forMe: assignment.forMe)
@@ -208,18 +220,37 @@ enum AskCommandParser {
             .filter { !$0.isEmpty }
     }
 
-    private static func personSuffix(from text: String) -> (title: String, person: HouseholdPerson?, forMe: Bool) {
+    private static func personSuffix(from text: String, adults: [FamilyAdultProfile]) -> (title: String, person: HouseholdPerson?, forMe: Bool) {
         let folded = fold(text)
-        let suffixes: [(String, HouseholdPerson?, Bool)] = [
-            (" for jordyn", .jordyn, false),
-            (" for ben", .ben, false),
-            (" for me", nil, true)
-        ]
-        for suffix in suffixes where folded.hasSuffix(suffix.0) {
-            let title = String(text.dropLast(suffix.0.count)).trimmingCharacters(in: .whitespacesAndNewlines)
-            return (title, suffix.1, suffix.2)
+        if folded.hasSuffix(" for me") {
+            let title = String(text.dropLast(" for me".count)).trimmingCharacters(in: .whitespacesAndNewlines)
+            return (title, nil, true)
+        }
+        let ordered = adults.sorted { $0.name.count > $1.name.count }
+        for adult in ordered {
+            let name = fold(adult.name)
+            guard !name.isEmpty else { continue }
+            let suffix = " for \(name)"
+            guard folded.hasSuffix(suffix) else { continue }
+            let title = String(text.dropLast(suffix.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+            return (title, HouseholdPerson(adultID: adult.id), false)
         }
         return (text, nil, false)
+    }
+
+    /// "for <name>" as its own words, so "ben" does not match inside "benjamin".
+    private static func personMentioned(in folded: String, adults: [FamilyAdultProfile]) -> HouseholdPerson? {
+        let ordered = adults.sorted { $0.name.count > $1.name.count }
+        for adult in ordered {
+            let name = fold(adult.name)
+            guard !name.isEmpty else { continue }
+            let escaped = NSRegularExpression.escapedPattern(for: name)
+            let pattern = "for \(escaped)(?:\\s|$)"
+            if folded.range(of: pattern, options: .regularExpression) != nil {
+                return HouseholdPerson(adultID: adult.id)
+            }
+        }
+        return nil
     }
 
     private static func dropPrefix(_ prefix: String, from text: String) -> String? {

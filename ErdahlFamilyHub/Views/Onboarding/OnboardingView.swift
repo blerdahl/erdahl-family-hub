@@ -185,7 +185,7 @@ struct OnboardingView: View {
     }
 
     private var inviteMessage: String {
-        "Join me on FamWise so we can keep our family's groceries, to-dos, schedule, and Jack's info in sync."
+        "Join me on FamWise so we can keep our family's groceries, to-dos, schedule, and kids' info in sync."
     }
 
     private var footer: some View {

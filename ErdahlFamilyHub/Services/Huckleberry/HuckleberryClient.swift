@@ -18,7 +18,7 @@ enum HuckleberryError: LocalizedError, Equatable {
         case .noChild:
             "This Huckleberry account doesn’t list a child yet."
         case .notSignedIn:
-            "Sign in to Huckleberry to see Jack’s diapers and feeds."
+            "Sign in to Huckleberry to see diapers and feeds."
         case .configuration:
             "Huckleberry couldn’t be configured on this iPhone."
         case .unavailable:
@@ -65,6 +65,8 @@ protocol HuckleberryObservation: AnyObject {
 /// or delete anything in Huckleberry. Logging stays in the Huckleberry app.
 protocol HuckleberryClient: AnyObject {
     var isSignedIn: Bool { get }
+    /// Profile kid name used to choose which Huckleberry child to read.
+    var preferredChildName: String? { get set }
 
     func signIn(email: String, password: String) async throws -> HuckleberrySession
     func restorePersistedUser() async throws -> HuckleberrySession?

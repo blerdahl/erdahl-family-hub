@@ -6,6 +6,7 @@ import SwiftUI
 /// guidance only, not medical advice — see the info button.
 struct SleepSection: View {
     @Environment(JackStore.self) private var jack
+    @Environment(FamilyProfileStore.self) private var familyProfile
 
     private let columns = [
         GridItem(.flexible(), spacing: 12),
@@ -34,7 +35,7 @@ struct SleepSection: View {
                     Spacer()
                     InfoButton(
                         title: "Sleep",
-                        message: "General guidance, not medical advice. Naps and night sleep are split from Jack’s Huckleberry sleep log using a simple clock-time rule (sessions starting between 6pm and 6am count as night sleep); it isn’t a clinical assessment. Talk to Jack’s pediatrician about questions on his sleep."
+                        message: "General guidance, not medical advice. Naps and night sleep are split from \(familyProfile.kidName)’s Huckleberry sleep log using a simple clock-time rule (sessions starting between 6pm and 6am count as night sleep); it isn’t a clinical assessment. Talk to \(familyProfile.kidName)’s pediatrician about questions on sleep."
                     )
                 }
             }
@@ -115,7 +116,7 @@ struct SleepSection: View {
         var sentences: [String] = []
         if let napsText = pattern.typicalNapsPerDayText, let naps = pattern.typicalNapsPerDay {
             let rounded = Int(naps.rounded())
-            sentences.append("Jack usually naps about \(napsText) time\(rounded == 1 ? "" : "s") a day.")
+            sentences.append("\(familyProfile.kidName) usually naps about \(napsText) time\(rounded == 1 ? "" : "s") a day.")
         }
         if let daytime = pattern.typicalDaytimeText, let night = pattern.typicalNightText {
             sentences.append("That's roughly \(daytime) of daytime sleep and \(night) overnight.")

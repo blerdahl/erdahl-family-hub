@@ -295,8 +295,8 @@ final class CalendarStore: HubErrorReporting {
         load(containing: anchor)
     }
 
-    /// Doctor visits from Jack’s milestones. The alarm is 24 hours before the start.
-    func addJackVisit(title: String, start: Date, note: String) throws -> String {
+    /// Doctor visits from the Kids tab. The alarm is 24 hours before the start.
+    func addJackVisit(title: String, start: Date, note: String, childName: String) throws -> String {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             throw HubError(message: "Add a name for the visit.")
@@ -310,8 +310,9 @@ final class CalendarStore: HubErrorReporting {
         }
         let event = EKEvent(eventStore: eventStore)
         event.calendar = calendar
-        event.title = "Jack · \(trimmed)"
-        var lines = ["Jack Milestones"]
+        let child = childName.trimmingCharacters(in: .whitespacesAndNewlines).nilIfBlank ?? "Visit"
+        event.title = "\(child) · \(trimmed)"
+        var lines = ["Milestones"]
         if let trimmedNote = note.nilIfBlank {
             lines.append(trimmedNote)
         }

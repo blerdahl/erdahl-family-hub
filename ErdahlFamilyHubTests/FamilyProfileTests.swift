@@ -5,7 +5,9 @@ final class FamilyProfileTests: XCTestCase {
     func testSeededProfileForExistingInstallHasBenJordynAndJack() {
         let profile = FamilyProfile.seededForExistingInstall
         XCTAssertEqual(profile.adults.map(\.name), ["Ben", "Jordyn"])
+        XCTAssertEqual(profile.adults.map(\.id), [FamilyProfile.seededBenAdultID, FamilyProfile.seededJordynAdultID])
         XCTAssertEqual(profile.kids.map(\.name), ["Jack"])
+        XCTAssertEqual(profile.kids.map(\.id), [FamilyProfile.seededJackKidID])
 
         let components = Calendar(identifier: .gregorian).dateComponents(
             [.year, .month, .day],

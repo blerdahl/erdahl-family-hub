@@ -1,26 +1,5 @@
 import AppIntents
 
-enum ShortcutPerson: String, AppEnum {
-    case ben
-    case jordyn
-
-    static var typeDisplayRepresentation = TypeDisplayRepresentation(name: "Person")
-
-    static var caseDisplayRepresentations: [ShortcutPerson: DisplayRepresentation] = [
-        .ben: DisplayRepresentation(title: "Ben"),
-        .jordyn: DisplayRepresentation(title: "Jordyn")
-    ]
-
-    var person: HouseholdPerson {
-        switch self {
-        case .ben:
-            return .ben
-        case .jordyn:
-            return .jordyn
-        }
-    }
-}
-
 struct AddGroceryIntent: AppIntent {
     static var title: LocalizedStringResource = "Add to Groceries"
     static var description = IntentDescription("Adds an item to the Groceries list and skips duplicates.")
@@ -44,7 +23,7 @@ struct AddGroceryIntent: AppIntent {
 
 struct WhatsOverdueIntent: AppIntent {
     static var title: LocalizedStringResource = "What's Overdue"
-    static var description = IntentDescription("Reads overdue Erdahl House tasks. Turn on Only Mine to limit them to Who am I.")
+    static var description = IntentDescription("Reads overdue house tasks. Turn on Only Mine to limit them to Who am I.")
     static var openAppWhenRun = false
 
     @Parameter(title: "Only Mine", default: false)
@@ -62,7 +41,7 @@ struct WhatsOverdueIntent: AppIntent {
 
 struct MyOverdueIntent: AppIntent {
     static var title: LocalizedStringResource = "What's Overdue for Me"
-    static var description = IntentDescription("Reads overdue Erdahl House tasks assigned to the person chosen under Who am I.")
+    static var description = IntentDescription("Reads overdue house tasks assigned to the person chosen under Who am I.")
     static var openAppWhenRun = false
 
     func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<String> {
@@ -73,7 +52,7 @@ struct MyOverdueIntent: AppIntent {
 
 struct AddTaskIntent: AppIntent {
     static var title: LocalizedStringResource = "Add a Task"
-    static var description = IntentDescription("Adds a task to the Erdahl House list. Assignee is optional.")
+    static var description = IntentDescription("Adds a task to the house list.")
     static var openAppWhenRun = false
 
     @Parameter(
@@ -82,22 +61,19 @@ struct AddTaskIntent: AppIntent {
     )
     var task: String
 
-    @Parameter(title: "Assignee")
-    var assignee: ShortcutPerson?
-
     static var parameterSummary: some ParameterSummary {
         Summary("Add \(\.$task)")
     }
 
     func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<String> {
-        let message = try await ShortcutActions.addTask(title: task, assignee: assignee?.person)
+        let message = try await ShortcutActions.addTask(title: task, assignee: nil)
         return .result(value: message, dialog: IntentDialog(stringLiteral: message))
     }
 }
 
 struct LastFeedIntent: AppIntent {
-    static var title: LocalizedStringResource = "When Did Jack Last Eat"
-    static var description = IntentDescription("Reads Jack’s last feed from the latest Huckleberry summary.")
+    static var title: LocalizedStringResource = "When Did the Baby Last Eat"
+    static var description = IntentDescription("Reads the latest feed from the Huckleberry summary.")
     static var openAppWhenRun = false
 
     func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<String> {
@@ -147,21 +123,12 @@ struct ErdahlShortcuts: AppShortcutsProvider {
             systemImageName: "checklist"
         )
         AppShortcut(
-            intent: AddTaskIntent(),
-            phrases: [
-                "Add a task for \(\.$assignee) in \(.applicationName)",
-                "Add a house task for \(\.$assignee) in \(.applicationName)"
-            ],
-            shortTitle: "Add a Task for Someone",
-            systemImageName: "person.badge.plus"
-        )
-        AppShortcut(
             intent: LastFeedIntent(),
             phrases: [
-                "When did Jack last eat in \(.applicationName)",
-                "When did Jack last eat with \(.applicationName)"
+                "When did the baby last eat in \(.applicationName)",
+                "Log a feed in \(.applicationName)"
             ],
-            shortTitle: "When Did Jack Last Eat",
+            shortTitle: "Last Feed",
             systemImageName: "fork.knife"
         )
     }

@@ -241,6 +241,11 @@ final class PhotoCandidateTests: XCTestCase {
 }
 
 final class AskCommandParserTests: XCTestCase {
+    private let family = AskFamilyContext(
+        adults: FamilyProfile.seededForExistingInstall.adults,
+        kidNames: ["Jack"]
+    )
+
     func testParsesTheCommandPhrases() {
         XCTAssertEqual(AskCommandParser.parse("add eggs"), .addGroceries(["eggs"]))
         XCTAssertEqual(AskCommandParser.parse("Add Eggs"), .addGroceries(["Eggs"]))
@@ -249,8 +254,8 @@ final class AskCommandParserTests: XCTestCase {
             .addGroceries(["milk", "bread"])
         )
         XCTAssertEqual(
-            AskCommandParser.parse("add task take out trash for Jordyn"),
-            .addTask(title: "take out trash", assignee: .jordyn, forMe: false)
+            AskCommandParser.parse("add task take out trash for Jordyn", family: family),
+            .addTask(title: "take out trash", assignee: .seededJordyn, forMe: false)
         )
         XCTAssertEqual(
             AskCommandParser.parse("add task take out trash for me"),
@@ -259,10 +264,10 @@ final class AskCommandParserTests: XCTestCase {
         XCTAssertEqual(AskCommandParser.parse("what's overdue"), .overdue(.everyone))
         XCTAssertEqual(AskCommandParser.parse("whats overdue"), .overdue(.everyone))
         XCTAssertEqual(AskCommandParser.parse("What's overdue for me"), .overdue(.mine))
-        XCTAssertEqual(AskCommandParser.parse("what is overdue for Jordyn"), .overdue(.person(.jordyn)))
+        XCTAssertEqual(AskCommandParser.parse("what is overdue for Jordyn", family: family), .overdue(.person(.seededJordyn)))
         XCTAssertEqual(AskCommandParser.parse("do we have eggs"), .pantry("eggs"))
         XCTAssertEqual(AskCommandParser.parse("do we have eggs?"), .pantry("eggs"))
-        XCTAssertEqual(AskCommandParser.parse("when did Jack last eat"), .lastFeed)
+        XCTAssertEqual(AskCommandParser.parse("when did Jack last eat", family: family), .lastFeed)
         XCTAssertEqual(AskCommandParser.parse("today's schedule"), .todaySchedule)
         XCTAssertEqual(AskCommandParser.parse("today\u{2019}s schedule"), .todaySchedule)
         XCTAssertEqual(AskCommandParser.parse("hello"), .unrecognized)

@@ -56,6 +56,7 @@ enum TaskNotificationPlan {
         tasks: [NotifiableTask],
         useByItems: [NotifiableUseBy],
         identity: HouseholdPerson?,
+        identityName: String?,
         dueAlertsEnabled: Bool,
         digestEnabled: Bool,
         digestHour: Int,
@@ -81,6 +82,7 @@ enum TaskNotificationPlan {
         if digestEnabled, let digest = digestAlert(
             tasks: tasks,
             identity: identity,
+            identityName: identityName,
             hour: clamp(digestHour, 0, 23),
             minute: clamp(digestMinute, 0, 59),
             now: now,
@@ -203,6 +205,7 @@ enum TaskNotificationPlan {
     private static func digestAlert(
         tasks: [NotifiableTask],
         identity: HouseholdPerson,
+        identityName: String?,
         hour: Int,
         minute: Int,
         now: Date,
@@ -225,7 +228,7 @@ enum TaskNotificationPlan {
         guard !overdue.isEmpty || !dueToday.isEmpty else { return nil }
         return PlannedAlert(
             id: digestID,
-            title: "Tasks for \(identity.rawValue)",
+            title: "Tasks for \((identityName ?? "").nilIfBlank ?? "you")",
             body: digestBody(overdue: overdue, dueToday: dueToday),
             fireDate: fireDate,
             repeatsDaily: true,

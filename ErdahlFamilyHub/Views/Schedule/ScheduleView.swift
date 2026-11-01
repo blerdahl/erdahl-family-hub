@@ -14,6 +14,7 @@ private struct EventRoute: Identifiable, Hashable {
 
 struct ScheduleView: View {
     @Environment(CalendarStore.self) private var schedule
+    @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var selectedDay = Date()
@@ -300,7 +301,7 @@ struct ScheduleView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(4)
                         .padding(.leading, stripeWidth(event))
-                        .background((event.personMarker ?? event.tint).opacity(0.22), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .background((event.personMarker(adults: familyProfile.profile?.adults ?? []) ?? event.tint).opacity(0.22), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                         .overlay(alignment: .leading) {
                             calendarStripes(event)
                         }
@@ -379,7 +380,7 @@ struct ScheduleView: View {
             if index > 0 {
                 text = text + Text(" · ").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             }
-            text = text + Text(badge.title).font(.caption.weight(.semibold)).foregroundStyle(badge.personColor)
+            text = text + Text(badge.title).font(.caption.weight(.semibold)).foregroundStyle(badge.personColor(adults: familyProfile.profile?.adults ?? []))
         }
         return text.accessibilityHidden(true)
     }
@@ -391,7 +392,7 @@ struct ScheduleView: View {
         return HStack(spacing: 2) {
             ForEach(Array(badges.enumerated()), id: \.offset) { _, badge in
                 RoundedRectangle(cornerRadius: 2, style: .continuous)
-                    .fill(badge.personColor)
+                    .fill(badge.personColor(adults: familyProfile.profile?.adults ?? []))
                     .frame(width: 4)
             }
         }

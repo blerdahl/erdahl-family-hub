@@ -10,6 +10,7 @@ import UIKit
 struct MemoriesSection: View {
     @Environment(JackMemoryStore.self) private var memories
     @Environment(JackStore.self) private var jack
+    @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(MilestonePhotoStore.self) private var photos
 
     @State private var showingAdd = false
@@ -21,7 +22,7 @@ struct MemoriesSection: View {
         GridItem(.flexible(), spacing: 8)
     ]
 
-    private var birthdate: Date { jack.birthdate ?? JackInsightsData.fallbackBirthdate }
+    private var birthdate: Date { familyProfile.kidBirthday ?? jack.birthdate ?? JackInsightsData.fallbackBirthdate }
 
     var body: some View {
         Section {

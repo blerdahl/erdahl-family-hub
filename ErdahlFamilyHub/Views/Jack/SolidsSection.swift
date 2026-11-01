@@ -8,10 +8,11 @@ import SwiftUI
 struct SolidsSection: View {
     @Environment(JackSolidsStore.self) private var solids
     @Environment(JackStore.self) private var jack
+    @Environment(FamilyProfileStore.self) private var familyProfile
 
     @State private var showingAdd = false
 
-    private var birthdate: Date { jack.birthdate ?? JackInsightsData.fallbackBirthdate }
+    private var birthdate: Date { familyProfile.kidBirthday ?? jack.birthdate ?? JackInsightsData.fallbackBirthdate }
 
     private var ageInMonths: Double {
         WHOGrowthCurve.ageInMonths(birthdate: birthdate, date: jack.clock())
@@ -34,7 +35,7 @@ struct SolidsSection: View {
                 Spacer()
                 InfoButton(
                     title: "Starting solids",
-                    message: "General guidance, not medical advice. Introduce one new allergen at a time and watch for a reaction before trying the next. Talk to Jack’s pediatrician about when and how to start."
+                    message: "General guidance, not medical advice. Introduce one new allergen at a time and watch for a reaction before trying the next. Talk to \(familyProfile.kidName)’s pediatrician about when and how to start."
                 )
             }
         }
@@ -45,7 +46,7 @@ struct SolidsSection: View {
 
     private var teaser: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Most babies are ready to start solids around 4 months old. Jack is \(ageLabel) old.")
+            Text("Most babies are ready to start solids around 4 months old. \(familyProfile.kidName) is \(ageLabel) old.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             Button("Start the solids log now") {
@@ -162,6 +163,7 @@ struct SolidsSection: View {
 
 struct SolidFoodEditorSheet: View {
     @Environment(JackSolidsStore.self) private var solids
+    @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(\.dismiss) private var dismiss
 
     @State private var name = ""
@@ -193,7 +195,7 @@ struct SolidFoodEditorSheet: View {
                         .lineLimit(2...4)
                 } footer: {
                     if reaction == .reaction {
-                        Text("Worth a note on what happened, and a call to Jack’s pediatrician if it was more than mild.")
+                        Text("Worth a note on what happened, and a call to \(familyProfile.kidName)’s pediatrician if it was more than mild.")
                     }
                 }
             }

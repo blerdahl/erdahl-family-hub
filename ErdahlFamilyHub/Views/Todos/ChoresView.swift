@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ChoreEditorSheet: View {
     @Environment(ReminderStore.self) private var reminders
+    @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(\.dismiss) private var dismiss
 
     @State private var draft: ChoreDraft
@@ -39,10 +40,11 @@ struct ChoreEditorSheet: View {
                 Section {
                     Picker("Assigned to", selection: $draft.assignee) {
                         Text("Nobody").tag(HouseholdPerson?.none)
-                        Text("Ben").tag(HouseholdPerson?.some(.ben))
-                        Text("Jordyn").tag(HouseholdPerson?.some(.jordyn))
+                        ForEach(familyProfile.profile?.adults ?? []) { adult in
+                            Text(adult.name).tag(HouseholdPerson?.some(HouseholdPerson(adultID: adult.id)))
+                        }
                     }
-                    Toggle("Alternate Ben and Jordyn", isOn: $draft.alternates)
+                    Toggle("Alternate turns", isOn: $draft.alternates)
                 } footer: {
                     if draft.alternates {
                         Text("The next check goes to the other person.")
@@ -92,7 +94,7 @@ struct ChoreEditorSheet: View {
     private func save() {
         var saving = draft
         if saving.alternates && saving.assignee == nil {
-            saving.assignee = .ben
+            saving.assignee = familyProfile.profile?.adults.first.map { HouseholdPerson(adultID: $0.id) }
         }
         Task {
             do {

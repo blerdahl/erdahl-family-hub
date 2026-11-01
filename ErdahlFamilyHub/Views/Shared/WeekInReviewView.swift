@@ -8,6 +8,7 @@ struct WeekInReviewView: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(CalendarStore.self) private var schedule
     @Environment(JackStore.self) private var jack
+    @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(\.dismiss) private var dismiss
 
     @State private var summary: WeeklySummaryData?
@@ -33,7 +34,12 @@ struct WeekInReviewView: View {
         .task {
             await reminders.prepare()
             await schedule.prepare()
-            summary = await WeeklySummary.load(reminders: reminders, schedule: schedule, jack: jack)
+            summary = await WeeklySummary.load(
+                reminders: reminders,
+                schedule: schedule,
+                jack: jack,
+                adults: familyProfile.profile?.adults ?? []
+            )
         }
     }
 
@@ -60,8 +66,9 @@ struct WeekInReviewView: View {
             Text("To-dos and chores")
                 .font(.headline)
             HStack(spacing: 12) {
-                personTile(person: .ben, count: summary.benCompletedCount)
-                personTile(person: .jordyn, count: summary.jordynCompletedCount)
+                ForEach(summary.completedByAdult) { row in
+                    personTile(person: HouseholdPerson(adultID: row.id), count: row.count)
+                }
             }
         }
         .padding(16)
@@ -85,7 +92,7 @@ struct WeekInReviewView: View {
 
     private func jackCard(_ summary: WeeklySummaryData) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Jack this week")
+            Text("\(familyProfile.kidName) this week")
                 .font(.headline)
             if let feedingText = summary.feedingAverageText {
                 trendRow(

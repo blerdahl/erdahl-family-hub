@@ -2,6 +2,7 @@ import SwiftUI
 
 struct HuckleberryAccountSection: View {
     @Environment(JackStore.self) private var jack
+    @Environment(FamilyProfileStore.self) private var familyProfile
 
     @State private var email = ""
     @State private var password = ""
@@ -41,7 +42,7 @@ struct HuckleberryAccountSection: View {
                     .foregroundStyle(.red)
             }
         } header: {
-            Text("Jack · Huckleberry")
+            Text("\(familyProfile.kidName) · Huckleberry")
         } footer: {
             Text("Read-only. Logging stays in Huckleberry.")
         }

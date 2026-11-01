@@ -419,7 +419,7 @@ final class HuckleberryChildPickerTests: XCTestCase {
             HuckleberryChildChoice(id: "baby", nickname: "Jack")
         ]
         XCTAssertEqual(
-            HuckleberryChildPicker.pick(children: children, lastChildID: "older"),
+            HuckleberryChildPicker.pick(children: children, lastChildID: "older", preferredName: "Jack"),
             "baby"
         )
     }
@@ -430,7 +430,7 @@ final class HuckleberryChildPickerTests: XCTestCase {
             HuckleberryChildChoice(id: "b", nickname: "Baby")
         ]
         XCTAssertEqual(
-            HuckleberryChildPicker.pick(children: children, namesByID: ["a": "Jack Erdahl"], lastChildID: "b"),
+            HuckleberryChildPicker.pick(children: children, namesByID: ["a": "Jack Erdahl"], lastChildID: "b", preferredName: "Jack"),
             "a"
         )
     }
@@ -581,6 +581,7 @@ final class JackStoreTests: XCTestCase {
 }
 
 private final class FakeHuckleberryClient: HuckleberryClient {
+    var preferredChildName: String?
     var isSignedIn = false
     var signInError: Error?
     var loadError: Error?
