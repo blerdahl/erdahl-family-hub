@@ -1,0 +1,137 @@
+import Charts
+import SwiftUI
+
+/// Nap and night sleep patterns for the Kids tab, split out of Jack's
+/// existing Huckleberry sleep log with a simple clock-time rule. General
+/// guidance only, not medical advice — see the info button.
+struct SleepSection: View {
+    @Environment(JackStore.self) private var jack
+
+    private let columns = [
+        GridItem(.flexible(), spacing: 12),
+        GridItem(.flexible(), spacing: 12)
+    ]
+
+    var body: some View {
+        if let pattern = jack.sleepPattern {
+            Section {
+                if pattern.hasData {
+                    statsGrid(pattern)
+                    sleepChart(pattern)
+                        .frame(height: 160)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8))
+                    Text(typicalDayText(pattern))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("No sleep logged this week.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            } header: {
+                HStack {
+                    Text("Sleep")
+                    Spacer()
+                    InfoButton(
+                        title: "Sleep",
+                        message: "General guidance, not medical advice. Naps and night sleep are split from Jack’s Huckleberry sleep log using a simple clock-time rule (sessions starting between 6pm and 6am count as night sleep); it isn’t a clinical assessment. Talk to Jack’s pediatrician about questions on his sleep."
+                    )
+                }
+            }
+        }
+    }
+
+    private func statsGrid(_ pattern: JackSleepPatternData) -> some View {
+        LazyVGrid(columns: columns, spacing: 12) {
+            if let naps = pattern.typicalNapsPerDayText {
+                statTile(symbol: "sun.max.fill", tint: Color("HubHoney"), value: naps, label: "naps/day")
+            }
+            if let daytime = pattern.typicalDaytimeText {
+                statTile(symbol: "cloud.sun.fill", tint: Color.accentColor, value: daytime, label: "daytime sleep")
+            }
+            if let night = pattern.typicalNightText {
+                statTile(symbol: "moon.stars.fill", tint: .indigo, value: night, label: "night sleep")
+            }
+            if let bedtime = pattern.typicalBedtimeText {
+                statTile(symbol: "bed.double.fill", tint: HubColor.jordyn, value: bedtime, label: "typical bedtime")
+            }
+            if let wake = pattern.typicalWakeTimeText {
+                statTile(symbol: "alarm.fill", tint: HubColor.ben, value: wake, label: "typical wake")
+            }
+            if let wakings = pattern.typicalNightWakingsText {
+                statTile(symbol: "moon.zzz.fill", tint: .secondary, value: wakings, label: "night wakings")
+            }
+        }
+        .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+        .listRowBackground(Color.clear)
+    }
+
+    private func statTile(symbol: String, tint: Color, value: String, label: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SymbolBadge(systemName: symbol, tint: tint, size: 32)
+            Text(value)
+                .font(.title3.weight(.bold))
+                .minimumScaleFactor(0.6)
+                .lineLimit(1)
+            Text(label)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, minHeight: 100, alignment: .topLeading)
+        .hubCard(radius: 18)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func sleepChart(_ pattern: JackSleepPatternData) -> some View {
+        let peak = max(pattern.days.map { $0.daytimeMinutes + $0.nightMinutes }.max() ?? 0, 1)
+        return Chart(pattern.sleepBars) { bar in
+            BarMark(
+                x: .value("Day", bar.start, unit: .day),
+                y: .value("Minutes", bar.minutes)
+            )
+            .foregroundStyle(by: .value("Type", bar.type))
+            .cornerRadius(4)
+        }
+        .chartForegroundStyleScale([
+            "Day": Color("HubHoney"),
+            "Night": .indigo
+        ])
+        .chartLegend(position: .bottom, alignment: .leading)
+        .chartYScale(domain: 0.0...peak)
+        .chartXAxis {
+            AxisMarks(values: .stride(by: .day)) { _ in
+                AxisValueLabel(format: .dateTime.weekday(.narrow), centered: true)
+            }
+        }
+        .chartYAxis(.hidden)
+        .accessibilityLabel("Daytime and night sleep minutes per day for the last 7 days")
+    }
+
+    /// A plain-language recap of the stats above, so the numbers read as
+    /// one typical day rather than a row of disconnected tiles.
+    private func typicalDayText(_ pattern: JackSleepPatternData) -> String {
+        var sentences: [String] = []
+        if let napsText = pattern.typicalNapsPerDayText, let naps = pattern.typicalNapsPerDay {
+            let rounded = Int(naps.rounded())
+            sentences.append("Jack usually naps about \(napsText) time\(rounded == 1 ? "" : "s") a day.")
+        }
+        if let daytime = pattern.typicalDaytimeText, let night = pattern.typicalNightText {
+            sentences.append("That's roughly \(daytime) of daytime sleep and \(night) overnight.")
+        }
+        if let bedtime = pattern.typicalBedtimeText, let wake = pattern.typicalWakeTimeText {
+            sentences.append("Bedtime is usually around \(bedtime), waking around \(wake).")
+        }
+        if let wakings = pattern.typicalNightWakings {
+            let rounded = Int(wakings.rounded())
+            sentences.append(
+                rounded <= 0
+                    ? "He typically sleeps through the night."
+                    : "He typically wakes about \(rounded) time\(rounded == 1 ? "" : "s") overnight."
+            )
+        }
+        guard !sentences.isEmpty else { return "Not enough sleep logged yet this week for a typical day." }
+        return sentences.joined(separator: " ")
+    }
+}

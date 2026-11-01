@@ -19,6 +19,8 @@
 		EFB000000000000000000019 /* ReminderStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000018 /* ReminderStore.swift */; };
 		EFB00000000000000000001B /* WiFiCredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB00000000000000000001A /* WiFiCredentialStore.swift */; };
 		EFB00000000000000000008A /* FamilySyncStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB00000000000000000008B /* FamilySyncStore.swift */; };
+		EF0733A91FB0F8BB462F08DD /* JackSleepPattern.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFD7F340B0C86302A559B5E4 /* JackSleepPattern.swift */; };
+		EF3D4C5FE7C0647EB21B28A3 /* SleepSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF7A81A64CBCE64F9D0560ED /* SleepSection.swift */; };
 		EFB00000000000000000001F /* FamilyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB00000000000000000001E /* FamilyView.swift */; };
 		EFB000000000000000000022 /* GroceriesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000021 /* GroceriesView.swift */; };
 		EFB000000000000000000025 /* ScheduleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000024 /* ScheduleView.swift */; };
@@ -112,6 +114,8 @@
 		EFB000000000000000000018 /* ReminderStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderStore.swift; sourceTree = "<group>"; };
 		EFB00000000000000000001A /* WiFiCredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiCredentialStore.swift; sourceTree = "<group>"; };
 		EFB00000000000000000008B /* FamilySyncStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilySyncStore.swift; sourceTree = "<group>"; };
+		EFD7F340B0C86302A559B5E4 /* JackSleepPattern.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackSleepPattern.swift; sourceTree = "<group>"; };
+		EF7A81A64CBCE64F9D0560ED /* SleepSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepSection.swift; sourceTree = "<group>"; };
 		EFB00000000000000000001E /* FamilyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyView.swift; sourceTree = "<group>"; };
 		EFB000000000000000000021 /* GroceriesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroceriesView.swift; sourceTree = "<group>"; };
 		EFB000000000000000000024 /* ScheduleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleView.swift; sourceTree = "<group>"; };
@@ -300,6 +304,7 @@
 				EFD00000000000000000000D /* TaskNotificationScheduler.swift */,
 				EFB00000000000000000001A /* WiFiCredentialStore.swift */,
 				EFB00000000000000000008B /* FamilySyncStore.swift */,
+				EFD7F340B0C86302A559B5E4 /* JackSleepPattern.swift */,
 				EFF200000000000000000001 /* WeatherStore.swift */,
 				EFF900000000000000000001 /* WeeklySummary.swift */,
 				EFB000000000000000000087 /* Huckleberry */,
@@ -420,6 +425,7 @@
 				EFA10000000000000000001C /* LookingAheadSection.swift */,
 				EFF700000000000000000001 /* MonthlyRecapSection.swift */,
 				EFG1000000000000000000005 /* GrowthSection.swift */,
+				EF7A81A64CBCE64F9D0560ED /* SleepSection.swift */,
 			);
 			path = Jack;
 			sourceTree = "<group>";
@@ -588,6 +594,8 @@
 				EFB000000000000000000019 /* ReminderStore.swift in Sources */,
 				EFB00000000000000000001B /* WiFiCredentialStore.swift in Sources */,
 				EFB00000000000000000008A /* FamilySyncStore.swift in Sources */,
+				EF0733A91FB0F8BB462F08DD /* JackSleepPattern.swift in Sources */,
+				EF3D4C5FE7C0647EB21B28A3 /* SleepSection.swift in Sources */,
 				EFB00000000000000000001F /* FamilyView.swift in Sources */,
 				EFB000000000000000000022 /* GroceriesView.swift in Sources */,
 				EFB000000000000000000025 /* ScheduleView.swift in Sources */,
