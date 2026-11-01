@@ -11,6 +11,24 @@ struct FamilyExtraRecord: Codable, Equatable {
     var updatedAt: Date
 }
 
+/// Shared CloudKit on/off check used by every store that mirrors local data
+/// to the public database (`FamilySyncStore`, `MilestonePhotoStore`, ...).
+/// CloudKit is only touched when both `EFHCloudKitEnabled` is true in
+/// Info.plist and the device has an active iCloud account.
+enum EFHCloudKit {
+    static let containerIdentifier = "iCloud.com.erdahl.familyhub"
+
+    static var isAvailable: Bool {
+        let enabled = Bundle.main.object(forInfoDictionaryKey: "EFHCloudKitEnabled") as? Bool ?? false
+        return enabled && FileManager.default.ubiquityIdentityToken != nil
+    }
+
+    static var publicDatabase: CKDatabase? {
+        guard isAvailable else { return nil }
+        return CKContainer(identifier: containerIdentifier).publicCloudDatabase
+    }
+}
+
 /// Syncs small key/value JSON blobs between family members' devices.
 ///
 /// CloudKit's private database is per-Apple-ID, so it can't be used to share
@@ -24,7 +42,6 @@ struct FamilyExtraRecord: Codable, Equatable {
 /// offline or without the entitlement.
 @MainActor
 final class FamilySyncStore: ObservableObject, HubErrorReporting {
-    static let containerIdentifier = "iCloud.com.erdahl.familyhub"
     private static let recordType = "FamilyExtra"
 
     fileprivate enum Field {
@@ -45,17 +62,8 @@ final class FamilySyncStore: ObservableObject, HubErrorReporting {
         records = Self.loadCache(from: cacheURL)
     }
 
-    /// True only when CloudKit sync is both enabled for this build and the
-    /// device is signed into an iCloud account. Everything else in this
-    /// store must check this before touching `CKContainer`.
-    private var isCloudKitAvailable: Bool {
-        let enabled = Bundle.main.object(forInfoDictionaryKey: "EFHCloudKitEnabled") as? Bool ?? false
-        return enabled && FileManager.default.ubiquityIdentityToken != nil
-    }
-
     private var publicDatabase: CKDatabase? {
-        guard isCloudKitAvailable else { return nil }
-        return CKContainer(identifier: Self.containerIdentifier).publicCloudDatabase
+        EFHCloudKit.publicDatabase
     }
 
     func value(for key: String) -> String? {
