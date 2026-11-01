@@ -42,6 +42,7 @@ struct JackView: View {
         Form {
             HuckleberryAccountSection()
             MilestonesSection()
+            MonthlyRecapSection()
         }
         .hubCanvas()
         .hubReadableWidth()
@@ -137,6 +138,8 @@ struct JackView: View {
             LookingAheadSection()
 
             MilestonesSection()
+
+            MonthlyRecapSection()
 
             if let dashboard = jack.dashboard {
                 Section {
