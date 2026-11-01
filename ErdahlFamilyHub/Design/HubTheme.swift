@@ -33,6 +33,50 @@ extension HouseholdPerson {
     }
 }
 
+extension FamilyMemberColor {
+    var color: Color {
+        switch self {
+        case .red: return .red
+        case .orange: return .orange
+        case .yellow: return .yellow
+        case .green: return .green
+        case .teal: return .teal
+        case .blue: return .blue
+        case .indigo: return .indigo
+        case .purple: return .purple
+        case .pink: return .pink
+        }
+    }
+}
+
+/// A row of color swatches for picking a `FamilyAdultProfile`'s color,
+/// shared by onboarding and the Family section in Settings.
+struct FamilyColorPicker: View {
+    @Binding var selection: FamilyMemberColor
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ForEach(FamilyMemberColor.allCases) { option in
+                Button {
+                    selection = option
+                } label: {
+                    Circle()
+                        .fill(option.color)
+                        .frame(width: 28, height: 28)
+                        .overlay {
+                            if selection == option {
+                                Circle().strokeBorder(Color.primary, lineWidth: 2)
+                            }
+                        }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(option.label)
+                .accessibilityAddTraits(selection == option ? .isSelected : [])
+            }
+        }
+    }
+}
+
 extension EventCalendarBadge {
     /// Ben’s and Jordyn’s calendars keep their person color. Everything else keeps the calendar color.
     var personColor: Color {
@@ -654,6 +698,7 @@ private struct HubPreviewModifier: ViewModifier {
             .environment(graph.jackVaccines)
             .environment(graph.jackTeeth)
             .environment(graph.jackSectionOrder)
+            .environment(graph.familyProfile)
             .tint(.accentColor)
     }
 }

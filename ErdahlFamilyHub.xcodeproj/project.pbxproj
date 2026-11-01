@@ -7,6 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		EFH100000000000000000002 /* FamilyProfileModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFH100000000000000000001 /* FamilyProfileModels.swift */; };
+		EFH100000000000000000004 /* FamilyProfileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFH100000000000000000003 /* FamilyProfileStore.swift */; };
+		EFH100000000000000000006 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFH100000000000000000005 /* OnboardingView.swift */; };
+		EFH100000000000000000008 /* FamilyProfileEditView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFH100000000000000000007 /* FamilyProfileEditView.swift */; };
+		EFH100000000000000000010 /* FamilyProfileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFH100000000000000000009 /* FamilyProfileTests.swift */; };
 		EFB000000000000000000004 /* ErdahlFamilyHubApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000003 /* ErdahlFamilyHubApp.swift */; };
 		EFB000000000000000000006 /* RootTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000005 /* RootTabView.swift */; };
 		EFB000000000000000000009 /* HubTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000008 /* HubTheme.swift */; };
@@ -124,6 +129,11 @@
 
 /* Begin PBXFileReference section */
 		EFB000000000000000000037 /* ErdahlFamilyHub.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ErdahlFamilyHub.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		EFH100000000000000000001 /* FamilyProfileModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyProfileModels.swift; sourceTree = "<group>"; };
+		EFH100000000000000000003 /* FamilyProfileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyProfileStore.swift; sourceTree = "<group>"; };
+		EFH100000000000000000005 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
+		EFH100000000000000000007 /* FamilyProfileEditView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyProfileEditView.swift; sourceTree = "<group>"; };
+		EFH100000000000000000009 /* FamilyProfileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyProfileTests.swift; sourceTree = "<group>"; };
 		EFB000000000000000000003 /* ErdahlFamilyHubApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ErdahlFamilyHubApp.swift; sourceTree = "<group>"; };
 		EFB000000000000000000005 /* RootTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootTabView.swift; sourceTree = "<group>"; };
 		EFB000000000000000000008 /* HubTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HubTheme.swift; sourceTree = "<group>"; };
@@ -313,6 +323,7 @@
 				EFG5000000000000000000001 /* JackTeethModels.swift */,
 				EFG6000000000000000000001 /* JackMemoryModels.swift */,
 				EFG7000000000000000000001 /* JackKidsSectionModels.swift */,
+				EFH100000000000000000001 /* FamilyProfileModels.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -350,6 +361,7 @@
 				EFG5000000000000000000003 /* JackTeethStore.swift */,
 				EFG6000000000000000000003 /* JackMemoryStore.swift */,
 				EFG7000000000000000000003 /* JackSectionOrderStore.swift */,
+				EFH100000000000000000003 /* FamilyProfileStore.swift */,
 				EFG4000000000000000000005 /* JackMedicineNotifier.swift */,
 				EFF600000000000000000001 /* JackMonthlyRecap.swift */,
 				EFD000000000000000000007 /* RecipeJSONLD.swift */,
@@ -395,8 +407,17 @@
 				EFB000000000000000000029 /* Shared */,
 				EFB00000000000000000002C /* Todos */,
 				EFB00000000000000000002F /* WiFi */,
+				EFH100000000000000000011 /* Onboarding */,
 			);
 			path = Views;
+			sourceTree = "<group>";
+		};
+		EFH100000000000000000011 /* Onboarding */ = {
+			isa = PBXGroup;
+			children = (
+				EFH100000000000000000005 /* OnboardingView.swift */,
+			);
+			path = Onboarding;
 			sourceTree = "<group>";
 		};
 		EFF10000000000000000001B /* Ask */ = {
@@ -451,6 +472,7 @@
 			children = (
 				EFC000000000000000000003 /* CalendarSelectionView.swift */,
 				EFB000000000000000000027 /* SettingsView.swift */,
+				EFH100000000000000000007 /* FamilyProfileEditView.swift */,
 			);
 			path = Settings;
 			sourceTree = "<group>";
@@ -534,6 +556,7 @@
 				EFG1000000000000000000007 /* JackGrowthTests.swift */,
 				EFG5000000000000000000007 /* JackTeethTests.swift */,
 				EFG7000000000000000000007 /* JackKidsSectionPlannerTests.swift */,
+				EFH100000000000000000009 /* FamilyProfileTests.swift */,
 			);
 			path = ErdahlFamilyHubTests;
 			sourceTree = "<group>";
@@ -745,6 +768,10 @@
 				EFF700000000000000000002 /* MonthlyRecapSection.swift in Sources */,
 				EFF900000000000000000002 /* WeeklySummary.swift in Sources */,
 				EFFA00000000000000000002 /* WeekInReviewView.swift in Sources */,
+				EFH100000000000000000002 /* FamilyProfileModels.swift in Sources */,
+				EFH100000000000000000004 /* FamilyProfileStore.swift in Sources */,
+				EFH100000000000000000006 /* OnboardingView.swift in Sources */,
+				EFH100000000000000000008 /* FamilyProfileEditView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -763,6 +790,7 @@
 				EFG1000000000000000000008 /* JackGrowthTests.swift in Sources */,
 				EFG5000000000000000000008 /* JackTeethTests.swift in Sources */,
 				EFG7000000000000000000008 /* JackKidsSectionPlannerTests.swift in Sources */,
+				EFH100000000000000000010 /* FamilyProfileTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
