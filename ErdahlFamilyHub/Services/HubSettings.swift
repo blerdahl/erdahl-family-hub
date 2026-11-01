@@ -55,6 +55,7 @@ final class HubSettings {
     private(set) var digestNotificationsEnabled: Bool
     private(set) var digestHour: Int
     private(set) var digestMinute: Int
+    private(set) var weeklySummaryNotificationsEnabled: Bool
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -114,6 +115,11 @@ final class HubSettings {
         }
         digestHour = defaults.object(forKey: Key.digestHour) as? Int ?? 18
         digestMinute = defaults.object(forKey: Key.digestMinute) as? Int ?? 0
+        if defaults.object(forKey: Key.weeklySummaryNotificationsEnabled) == nil {
+            weeklySummaryNotificationsEnabled = true
+        } else {
+            weeklySummaryNotificationsEnabled = defaults.bool(forKey: Key.weeklySummaryNotificationsEnabled)
+        }
     }
 
     func setGroceriesList(id: String, name: String) {
@@ -271,6 +277,11 @@ final class HubSettings {
         defaults.set(digestMinute, forKey: Key.digestMinute)
     }
 
+    func setWeeklySummaryNotificationsEnabled(_ enabled: Bool) {
+        weeklySummaryNotificationsEnabled = enabled
+        defaults.set(enabled, forKey: Key.weeklySummaryNotificationsEnabled)
+    }
+
     private enum Key {
         static let groceriesListID = "groceriesListID"
         static let groceriesListName = "groceriesListName"
@@ -297,5 +308,6 @@ final class HubSettings {
         static let digestNotificationsEnabled = "digestNotificationsEnabled"
         static let digestHour = "digestHour"
         static let digestMinute = "digestMinute"
+        static let weeklySummaryNotificationsEnabled = "weeklySummaryNotificationsEnabled"
     }
 }

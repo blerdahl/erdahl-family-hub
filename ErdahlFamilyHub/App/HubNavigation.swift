@@ -14,4 +14,5 @@ enum HubTab: Hashable {
 @Observable
 final class HubNavigation {
     var tab: HubTab = .home
+    var showWeeklyReview = false
 }

@@ -1,0 +1,163 @@
+import SwiftUI
+
+/// Sunday evening recap: who finished what around the house, Jack's feeding
+/// and sleep trend, and what's coming up next week. Opened by tapping the
+/// weekly summary notification; recomputed live rather than replaying the
+/// notification's own numbers, so it always matches what's in the app now.
+struct WeekInReviewView: View {
+    @Environment(ReminderStore.self) private var reminders
+    @Environment(CalendarStore.self) private var schedule
+    @Environment(JackStore.self) private var jack
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var summary: WeeklySummaryData?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                if let summary {
+                    content(summary)
+                } else {
+                    LoadingState(title: "Adding up the week")
+                }
+            }
+            .hubCanvas()
+            .navigationTitle("Week in review")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .task {
+            await reminders.prepare()
+            await schedule.prepare()
+            summary = await WeeklySummary.load(reminders: reminders, schedule: schedule, jack: jack)
+        }
+    }
+
+    private func content(_ summary: WeeklySummaryData) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(summary.weekRangeText)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+            choresCard(summary)
+
+            if summary.hasJackData {
+                jackCard(summary)
+            }
+
+            nextWeekCard(summary)
+        }
+        .padding(16)
+        .hubReadableWidth()
+    }
+
+    private func choresCard(_ summary: WeeklySummaryData) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("To-dos and chores")
+                .font(.headline)
+            HStack(spacing: 12) {
+                personTile(person: .ben, count: summary.benCompletedCount)
+                personTile(person: .jordyn, count: summary.jordynCompletedCount)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .hubCard()
+    }
+
+    private func personTile(person: HouseholdPerson, count: Int) -> some View {
+        HStack(spacing: 10) {
+            PersonMark(person: person, size: 32)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(count)")
+                    .font(.title3.weight(.bold))
+                Text("done")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func jackCard(_ summary: WeeklySummaryData) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Jack this week")
+                .font(.headline)
+            if let feedingText = summary.feedingAverageText {
+                trendRow(
+                    symbol: "waterbottle.fill",
+                    tint: Color("HubHoney"),
+                    value: feedingText,
+                    trendText: summary.feedingTrendText,
+                    direction: summary.feedingTrendDirection
+                )
+            }
+            if let sleepText = summary.sleepTotalText {
+                trendRow(
+                    symbol: "moon.zzz.fill",
+                    tint: .indigo,
+                    value: sleepText,
+                    trendText: summary.sleepTrendText,
+                    direction: summary.sleepTrendDirection
+                )
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .hubCard()
+    }
+
+    private func trendRow(
+        symbol: String,
+        tint: Color,
+        value: String,
+        trendText: String?,
+        direction: JackTrendDirection?
+    ) -> some View {
+        HStack(spacing: 12) {
+            SymbolBadge(systemName: symbol, tint: tint, size: 32)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(value)
+                    .font(.body.weight(.semibold))
+                if let trendText {
+                    HStack(spacing: 4) {
+                        if let direction {
+                            Image(systemName: direction.symbolName)
+                                .foregroundStyle(.secondary)
+                                .accessibilityHidden(true)
+                        }
+                        Text(trendText)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func nextWeekCard(_ summary: WeeklySummaryData) -> some View {
+        HStack(spacing: 12) {
+            SymbolBadge(systemName: "calendar", tint: Color.accentColor, size: 32)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(summary.dueNextWeekCount)")
+                    .font(.title3.weight(.bold))
+                Text("due next week")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .hubCard()
+    }
+}
+
+#Preview("Week in review") {
+    WeekInReviewView()
+        .hubPreview()
+}

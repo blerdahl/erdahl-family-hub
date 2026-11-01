@@ -6,6 +6,7 @@ struct SettingsView: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(CalendarStore.self) private var schedule
     @Environment(FamilyStore.self) private var family
+    @Environment(JackStore.self) private var jack
     @Environment(TaskNotificationScheduler.self) private var notifications
     @Environment(\.dismiss) private var dismiss
 
@@ -174,6 +175,7 @@ struct SettingsView: View {
             if settings.digestNotificationsEnabled {
                 DatePicker("Digest time", selection: digestTimeBinding, displayedComponents: .hourAndMinute)
             }
+            Toggle("Weekly summary", isOn: weeklySummaryNotificationsBinding)
             notificationStatus
         } header: {
             HStack {
@@ -181,7 +183,7 @@ struct SettingsView: View {
                 Spacer()
                 InfoButton(
                     title: "Notifications",
-                    message: "A due time notifies at that time. A date without a time notifies at 9:00 AM. Items that already have an alarm are left alone. The digest lists your overdue and due-today items. Unassigned items with a due date can notify this phone too."
+                    message: "A due time notifies at that time. A date without a time notifies at 9:00 AM. Items that already have an alarm are left alone. The digest lists your overdue and due-today items. Unassigned items with a due date can notify this phone too. The weekly summary notifies every Sunday at 6 PM with the week’s to-dos, Jack’s feeding and sleep, and what’s due next week."
                 )
             }
         }
@@ -486,6 +488,22 @@ struct SettingsView: View {
                 let parts = Calendar.current.dateComponents([.hour, .minute], from: newValue)
                 settings.setDigestTime(hour: parts.hour ?? 18, minute: parts.minute ?? 0)
                 Task { await notifications.reschedule(reminders: reminders, settings: settings) }
+            }
+        )
+    }
+
+    private var weeklySummaryNotificationsBinding: Binding<Bool> {
+        Binding(
+            get: { settings.weeklySummaryNotificationsEnabled },
+            set: { newValue in
+                settings.setWeeklySummaryNotificationsEnabled(newValue)
+                Task {
+                    if newValue {
+                        _ = await notifications.requestAuthorization()
+                    }
+                    notificationAuthorization = await notifications.authorizationStatus()
+                    await notifications.rescheduleWeeklySummary(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
+                }
             }
         )
     }

@@ -85,7 +85,39 @@ final class TaskNotificationScheduler {
         } else {
             desired = []
         }
-        await reconcile(desired, center: center)
+        await reconcile(desired, owned: Self.isOwnedByDueDigest, center: center)
+    }
+
+    /// Computes the Sunday "Week in review" notification fresh — the body text
+    /// bakes in this moment's stats, so this is called again on every launch
+    /// and foreground, same as `reschedule` above.
+    func rescheduleWeeklySummary(
+        reminders: ReminderStore,
+        schedule: CalendarStore,
+        jack: JackStore,
+        settings: HubSettings
+    ) async {
+        let center = UNUserNotificationCenter.current()
+        let status = await center.notificationSettings().authorizationStatus
+        let allowed = status == .authorized || status == .provisional || status == .ephemeral
+        guard allowed, settings.weeklySummaryNotificationsEnabled else {
+            await reconcile([], owned: Self.isWeeklySummary, center: center)
+            return
+        }
+        let now = Date()
+        let summary = await WeeklySummary.load(reminders: reminders, schedule: schedule, jack: jack, now: now)
+        let desired = WeeklySummaryPlan.make(summary: summary, now: now).map { [$0] } ?? []
+        await reconcile(desired, owned: Self.isWeeklySummary, center: center)
+    }
+
+    private static func isOwnedByDueDigest(_ identifier: String) -> Bool {
+        identifier == TaskNotificationPlan.digestID
+            || identifier.hasPrefix(TaskNotificationPlan.duePrefix)
+            || identifier.hasPrefix(TaskNotificationPlan.useByPrefix)
+    }
+
+    private static func isWeeklySummary(_ identifier: String) -> Bool {
+        identifier == TaskNotificationPlan.weeklySummaryID
     }
 
     /// Asks iOS for a refresh window. The system may ignore the request.
@@ -122,6 +154,10 @@ final class TaskNotificationScheduler {
         navigation?.tab = .groceries
     }
 
+    func openWeeklyReview() {
+        navigation?.showWeeklyReview = true
+    }
+
     private func uniqueTasks(from reminders: ReminderStore) -> [NotifiableTask] {
         var seen = Set<String>()
         var tasks: [NotifiableTask] = []
@@ -139,13 +175,13 @@ final class TaskNotificationScheduler {
         }
     }
 
-    private func reconcile(_ desired: [PlannedAlert], center: UNUserNotificationCenter) async {
+    private func reconcile(
+        _ desired: [PlannedAlert],
+        owned: (String) -> Bool,
+        center: UNUserNotificationCenter
+    ) async {
         let pending = await center.pendingNotificationRequests()
-        let ours = pending.filter { request in
-            request.identifier == TaskNotificationPlan.digestID
-                || request.identifier.hasPrefix(TaskNotificationPlan.duePrefix)
-                || request.identifier.hasPrefix(TaskNotificationPlan.useByPrefix)
-        }
+        let ours = pending.filter { owned($0.identifier) }
         var pendingByID: [String: UNNotificationRequest] = [:]
         for request in ours {
             pendingByID[request.identifier] = request
@@ -202,6 +238,7 @@ final class TaskNotificationScheduler {
             var components = DateComponents()
             components.hour = alert.hour
             components.minute = alert.minute
+            components.weekday = alert.weekday
             components.timeZone = TimeZone(identifier: alert.timeZoneIdentifier ?? TaskNotificationPlan.centralTimeZoneID)
             trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: true)
         } else {
@@ -241,12 +278,15 @@ private final class NotificationCenterBridge: NSObject, UNUserNotificationCenter
         let opensTodos = identifier == TaskNotificationPlan.digestID
             || identifier.hasPrefix(TaskNotificationPlan.duePrefix)
         let opensGroceries = identifier.hasPrefix(TaskNotificationPlan.useByPrefix)
+        let opensWeeklyReview = identifier == TaskNotificationPlan.weeklySummaryID
         let currentOwner = owner
         Task { @MainActor in
             if opensTodos {
                 currentOwner?.openTodos()
             } else if opensGroceries {
                 currentOwner?.openGroceries()
+            } else if opensWeeklyReview {
+                currentOwner?.openWeeklyReview()
             }
             completionHandler()
         }
