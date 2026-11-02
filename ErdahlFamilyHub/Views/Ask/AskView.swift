@@ -74,7 +74,7 @@ struct AskView: View {
                         AskEmptyMark()
                     }
                     ForEach(messages) { message in
-                        AskBubble(message: message, person: settings.householdPerson, busy: busy)
+                        AskBubble(message: message, person: settings.householdPerson, adults: familyProfile.profile?.adults ?? [], busy: busy)
                             .id(message.id)
                     }
                 }
@@ -220,6 +220,7 @@ private struct AskBubble: View {
 
     var message: AskMessage
     var person: HouseholdPerson?
+    var adults: [FamilyAdultProfile]
     var busy: Bool
 
     var body: some View {
@@ -255,7 +256,7 @@ private struct AskBubble: View {
     private var background: Color {
         switch message.role {
         case .user:
-            return person?.color ?? Color.accentColor
+            return person?.color(in: adults) ?? Color.accentColor
         case .assistant:
             return HubColor.card
         }

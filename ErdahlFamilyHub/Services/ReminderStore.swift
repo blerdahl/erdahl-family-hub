@@ -706,9 +706,10 @@ final class ReminderStore: HubErrorReporting {
         await familySync.fetchAll()
         if token != generation { return }
 
-        let assignmentReminders = (houseCalendar.flatMap { fetched[$0.calendarIdentifier] } ?? [])
-            + (tasksCalendar.flatMap { fetched[$0.calendarIdentifier] } ?? [])
-            + (groceriesCalendar.flatMap { fetched[$0.calendarIdentifier] } ?? [])
+        let houseAssignmentReminders: [EKReminder] = houseCalendar.flatMap { fetched[$0.calendarIdentifier] } ?? []
+        let tasksAssignmentReminders: [EKReminder] = tasksCalendar.flatMap { fetched[$0.calendarIdentifier] } ?? []
+        let groceriesAssignmentReminders: [EKReminder] = groceriesCalendar.flatMap { fetched[$0.calendarIdentifier] } ?? []
+        let assignmentReminders = houseAssignmentReminders + tasksAssignmentReminders + groceriesAssignmentReminders
         await migrateLegacyAssigneeStorage(reminders: assignmentReminders)
 
         if let houseCalendar {

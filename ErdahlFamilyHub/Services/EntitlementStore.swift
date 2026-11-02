@@ -24,7 +24,7 @@ final class EntitlementStore {
     }
 
     private let defaults: UserDefaults
-    private var updatesTask: Task<Void, Never>?
+    nonisolated(unsafe) private var updatesTask: Task<Void, Never>?
 
     private enum Key {
         static let debugForceFreeTier = "entitlements.debugForceFreeTier"

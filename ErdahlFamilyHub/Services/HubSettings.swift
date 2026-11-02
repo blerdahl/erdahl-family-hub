@@ -97,8 +97,8 @@ final class HubSettings {
         } else {
             careRoles = [:]
         }
-        if let raw = defaults.string(forKey: Key.householdPerson), let person = HouseholdPerson(rawValue: raw) {
-            householdPerson = person
+        if let raw = defaults.string(forKey: Key.householdPerson) {
+            householdPerson = HouseholdPerson(rawValue: raw)
         } else {
             householdPerson = nil
         }
