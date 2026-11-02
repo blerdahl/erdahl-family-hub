@@ -1,0 +1,137 @@
+import SwiftUI
+
+/// Entry point for native sleep logging in the Kids tab, so a nap or night
+/// sleep can be timed or logged manually in FamWise instead of needing
+/// Huckleberry — see docs/differentiation.md ("Household and baby in one
+/// app", "3 taps or fewer from the Home tab"). Diaper logging lands in a
+/// later step.
+struct SleepLogSection: View {
+    @Environment(JackNativeLogStore.self) private var nativeLog
+    @Environment(JackStore.self) private var jack
+    @Environment(FamilyProfileStore.self) private var familyProfile
+    @State private var showingManualEntry = false
+    @State private var isSaving = false
+
+    private var activeSleep: NativeLogEntry? {
+        guard let kidID = familyProfile.selectedKid?.id else { return nil }
+        return nativeLog.activeSleep(forKidID: kidID)
+    }
+
+    var body: some View {
+        Section {
+            if let activeSleep {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    Button {
+                        stop(activeSleep)
+                    } label: {
+                        HStack {
+                            Label("Stop sleep", systemImage: "stop.circle.fill")
+                            Spacer()
+                            Text(Self.timeText(context.date.timeIntervalSince(activeSleep.start)))
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .disabled(isSaving)
+            } else {
+                Button {
+                    start()
+                } label: {
+                    Label("Start sleep", systemImage: "moon.zzz.fill")
+                }
+                .disabled(isSaving)
+            }
+            Button {
+                showingManualEntry = true
+            } label: {
+                Label("Log sleep manually", systemImage: "plus")
+            }
+        }
+        .sheet(isPresented: $showingManualEntry) {
+            SleepLogEditorSheet()
+        }
+    }
+
+    private func start() {
+        guard let kidID = familyProfile.selectedKid?.id else { return }
+        let entry = NativeLogEntry.sleep(kidID: kidID, start: Date())
+        isSaving = true
+        Task {
+            await nativeLog.save(entry)
+            isSaving = false
+        }
+    }
+
+    private func stop(_ entry: NativeLogEntry) {
+        var updated = entry
+        updated.sleep?.end = Date()
+        isSaving = true
+        Task {
+            await nativeLog.save(updated)
+            jack.recomputeFromCache()
+            isSaving = false
+        }
+    }
+
+    private static func timeText(_ seconds: TimeInterval) -> String {
+        let total = Int(max(0, seconds).rounded())
+        let hours = total / 3600
+        let minutes = (total % 3600) / 60
+        let secs = total % 60
+        guard hours > 0 else { return String(format: "%d:%02d", minutes, secs) }
+        return String(format: "%d:%02d:%02d", hours, minutes, secs)
+    }
+}
+
+struct SleepLogEditorSheet: View {
+    @Environment(JackNativeLogStore.self) private var nativeLog
+    @Environment(JackStore.self) private var jack
+    @Environment(FamilyProfileStore.self) private var familyProfile
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var start = Date().addingTimeInterval(-30 * 60)
+    @State private var end = Date()
+    @State private var isSaving = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                DatePicker("Start", selection: $start)
+                DatePicker("End", selection: $end)
+            }
+            .navigationTitle("Log Sleep")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { save() }
+                        .disabled(!canSave || isSaving)
+                }
+            }
+        }
+    }
+
+    private var canSave: Bool {
+        end > start
+    }
+
+    private func save() {
+        guard let kidID = familyProfile.selectedKid?.id else { return }
+        let entry = NativeLogEntry.sleep(kidID: kidID, start: start, end: end)
+        isSaving = true
+        Task {
+            await nativeLog.save(entry)
+            jack.recomputeFromCache()
+            isSaving = false
+            dismiss()
+        }
+    }
+}
+
+#Preview("Log Sleep") {
+    SleepLogEditorSheet()
+        .hubPreview()
+}

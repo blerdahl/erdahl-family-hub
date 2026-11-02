@@ -6,9 +6,9 @@ import Observation
 /// both phones see the same entries without depending on the unofficial
 /// Huckleberry API. One record per entry, keyed by the entry's id, the same
 /// pattern `JackSolidsStore` uses — so a feed Ben logs and one Jordyn logs
-/// around the same time don't clobber each other. Only feed logging is
-/// wired up today; sleep and diaper come in later steps. Deleting an entry
-/// writes a tombstone payload rather than removing the record, since
+/// around the same time don't clobber each other. Feed and sleep logging
+/// are wired up; diaper comes in a later step. Deleting an entry writes a
+/// tombstone payload rather than removing the record, since
 /// `FamilySyncStore` has no delete.
 @MainActor
 @Observable
@@ -48,6 +48,17 @@ final class JackNativeLogStore {
     /// into the Huckleberry-sourced charts, insights, and next-feed estimate.
     func feedEvents(forKidID kidID: String) -> [JackFeedEvent] {
         entries.feedEvents(forKidID: kidID)
+    }
+
+    /// Completed sleep events for `kidID`, converted to `JackSleepEvent` for
+    /// merging into the Huckleberry-sourced sleep charts and insights.
+    func sleepEvents(forKidID kidID: String) -> [JackSleepEvent] {
+        entries.sleepEvents(forKidID: kidID)
+    }
+
+    /// The sleep currently running for `kidID` (started but not stopped), if any.
+    func activeSleep(forKidID kidID: String) -> NativeLogEntry? {
+        entries.activeSleep(forKidID: kidID)
     }
 
     private static func parseEntries(from records: [String: FamilyExtraRecord]) -> [NativeLogEntry] {
