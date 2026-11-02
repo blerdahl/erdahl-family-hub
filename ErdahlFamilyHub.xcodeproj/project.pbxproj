@@ -15,6 +15,7 @@
 		EFI100000000000000000004 /* CloudSharingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFI100000000000000000003 /* CloudSharingView.swift */; };
 		EFI100000000000000000006 /* FamilyCloudAppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFI100000000000000000005 /* FamilyCloudAppDelegate.swift */; };
 		EFH100000000000000000010 /* FamilyProfileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFH100000000000000000009 /* FamilyProfileTests.swift */; };
+		EFB00000000000000000008F /* JackEventMergeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB00000000000000000008E /* JackEventMergeTests.swift */; };
 		EFB000000000000000000004 /* ErdahlFamilyHubApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000003 /* ErdahlFamilyHubApp.swift */; };
 		EFB000000000000000000006 /* RootTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000005 /* RootTabView.swift */; };
 		EFB000000000000000000009 /* HubTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000008 /* HubTheme.swift */; };
@@ -40,6 +41,7 @@
 		EFB000000000000000000036 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000035 /* Assets.xcassets */; };
 		EFB000000000000000000046 /* JackModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000045 /* JackModels.swift */; };
 		EFB000000000000000000049 /* HuckleberryDecoding.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000048 /* HuckleberryDecoding.swift */; };
+		EFB00000000000000000008D /* JackEventMerge.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB00000000000000000008C /* JackEventMerge.swift */; };
 		EFB00000000000000000004B /* HuckleberryFirebaseConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB00000000000000000004A /* HuckleberryFirebaseConfig.swift */; };
 		EFB00000000000000000004D /* HuckleberryClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB00000000000000000004C /* HuckleberryClient.swift */; };
 		EFB00000000000000000004F /* HuckleberryCredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB00000000000000000004E /* HuckleberryCredentialStore.swift */; };
@@ -145,6 +147,7 @@
 		EFI100000000000000000003 /* CloudSharingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudSharingView.swift; sourceTree = "<group>"; };
 		EFI100000000000000000005 /* FamilyCloudAppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyCloudAppDelegate.swift; sourceTree = "<group>"; };
 		EFH100000000000000000009 /* FamilyProfileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyProfileTests.swift; sourceTree = "<group>"; };
+		EFB00000000000000000008E /* JackEventMergeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackEventMergeTests.swift; sourceTree = "<group>"; };
 		EFB000000000000000000003 /* ErdahlFamilyHubApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ErdahlFamilyHubApp.swift; sourceTree = "<group>"; };
 		EFB000000000000000000005 /* RootTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootTabView.swift; sourceTree = "<group>"; };
 		EFB000000000000000000008 /* HubTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HubTheme.swift; sourceTree = "<group>"; };
@@ -171,6 +174,7 @@
 		EFB000000000000000000035 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		EFB000000000000000000045 /* JackModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackModels.swift; sourceTree = "<group>"; };
 		EFB000000000000000000048 /* HuckleberryDecoding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuckleberryDecoding.swift; sourceTree = "<group>"; };
+		EFB00000000000000000008C /* JackEventMerge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackEventMerge.swift; sourceTree = "<group>"; };
 		EFB00000000000000000004A /* HuckleberryFirebaseConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuckleberryFirebaseConfig.swift; sourceTree = "<group>"; };
 		EFB00000000000000000004C /* HuckleberryClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuckleberryClient.swift; sourceTree = "<group>"; };
 		EFB00000000000000000004E /* HuckleberryCredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuckleberryCredentialStore.swift; sourceTree = "<group>"; };
@@ -410,6 +414,7 @@
 				EFB00000000000000000004E /* HuckleberryCredentialStore.swift */,
 				EFB000000000000000000050 /* HuckleberryFirebaseClient.swift */,
 				EFB000000000000000000052 /* JackStore.swift */,
+				EFB00000000000000000008C /* JackEventMerge.swift */,
 			);
 			path = Huckleberry;
 			sourceTree = "<group>";
@@ -581,6 +586,7 @@
 				EFG5000000000000000000007 /* JackTeethTests.swift */,
 				EFG7000000000000000000007 /* JackKidsSectionPlannerTests.swift */,
 				EFH100000000000000000009 /* FamilyProfileTests.swift */,
+				EFB00000000000000000008E /* JackEventMergeTests.swift */,
 			);
 			path = ErdahlFamilyHubTests;
 			sourceTree = "<group>";
@@ -723,6 +729,7 @@
 				EFB00000000000000000004F /* HuckleberryCredentialStore.swift in Sources */,
 				EFB000000000000000000051 /* HuckleberryFirebaseClient.swift in Sources */,
 				EFB000000000000000000053 /* JackStore.swift in Sources */,
+				EFB00000000000000000008D /* JackEventMerge.swift in Sources */,
 				EFB000000000000000000056 /* JackView.swift in Sources */,
 				EFB000000000000000000058 /* HuckleberrySignInForm.swift in Sources */,
 				EFC000000000000000000002 /* ScheduleMerge.swift in Sources */,
@@ -823,6 +830,7 @@
 				EFG5000000000000000000008 /* JackTeethTests.swift in Sources */,
 				EFG7000000000000000000008 /* JackKidsSectionPlannerTests.swift in Sources */,
 				EFH100000000000000000010 /* FamilyProfileTests.swift in Sources */,
+				EFB00000000000000000008F /* JackEventMergeTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

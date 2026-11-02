@@ -72,6 +72,10 @@ final class AppGraph {
             guard let kidID = profile.selectedKid?.id else { return [] }
             return nativeLog.diaperEvents(forKidID: kidID)
         }
+        let huckleberrySettings = settings
+        jack.huckleberryImportEnabledProvider = {
+            huckleberrySettings.huckleberryImportEnabled
+        }
     }
 }
 
