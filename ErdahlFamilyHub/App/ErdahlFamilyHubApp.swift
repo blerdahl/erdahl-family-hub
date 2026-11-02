@@ -19,6 +19,7 @@ final class AppGraph {
     let milestonePhotos: MilestonePhotoStore
     let jackGrowth: JackGrowthStore
     let jackSolids: JackSolidsStore
+    let jackNativeLog: JackNativeLogStore
     let jackVaccines: JackVaccineStore
     let jackHealth: JackHealthStore
     let jackTeeth: JackTeethStore
@@ -44,6 +45,7 @@ final class AppGraph {
         milestonePhotos = MilestonePhotoStore(familyCloud: familyCloud)
         jackGrowth = JackGrowthStore(familySync: familySync)
         jackSolids = JackSolidsStore(familySync: familySync)
+        jackNativeLog = JackNativeLogStore(familySync: familySync)
         jackVaccines = JackVaccineStore(familySync: familySync)
         jackHealth = JackHealthStore(familySync: familySync)
         jackTeeth = JackTeethStore(familySync: familySync)
@@ -51,11 +53,16 @@ final class AppGraph {
         jackSectionOrder = JackSectionOrderStore(familySync: familySync)
         familyProfile.prepareForLaunch(settings: settings)
         let profile = familyProfile
+        let nativeLog = jackNativeLog
         jack.childNameProvider = {
             profile.selectedKid?.name
         }
         jack.childBirthdayProvider = {
             profile.selectedKid?.birthday
+        }
+        jack.nativeFeedsProvider = {
+            guard let kidID = profile.selectedKid?.id else { return [] }
+            return nativeLog.feedEvents(forKidID: kidID)
         }
     }
 }
@@ -105,6 +112,7 @@ struct RootView: View {
         .environment(graph.milestonePhotos)
         .environment(graph.jackGrowth)
         .environment(graph.jackSolids)
+        .environment(graph.jackNativeLog)
         .environment(graph.jackVaccines)
         .environment(graph.jackHealth)
         .environment(graph.jackTeeth)

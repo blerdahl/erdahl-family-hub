@@ -55,7 +55,7 @@ enum VolumeText {
     }
 }
 
-enum JackFeedKind: String, Equatable, Sendable {
+enum JackFeedKind: String, Equatable, Codable, Sendable {
     case breast
     case bottle
     case solids

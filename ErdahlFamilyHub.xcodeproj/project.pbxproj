@@ -119,6 +119,8 @@
 		EFG7000000000000000000004 /* JackSectionOrderStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG7000000000000000000003 /* JackSectionOrderStore.swift */; };
 		EFG7000000000000000000006 /* KidsSectionTilesSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG7000000000000000000005 /* KidsSectionTilesSection.swift */; };
 		EFG7000000000000000000008 /* JackKidsSectionPlannerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG7000000000000000000007 /* JackKidsSectionPlannerTests.swift */; };
+		EFG8000000000000000000002 /* JackNativeLogModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG8000000000000000000001 /* JackNativeLogModels.swift */; };
+		EFG8000000000000000000004 /* JackNativeLogStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG8000000000000000000003 /* JackNativeLogStore.swift */; };
 		EFF600000000000000000002 /* JackMonthlyRecap.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF600000000000000000001 /* JackMonthlyRecap.swift */; };
 		EFF700000000000000000002 /* MonthlyRecapSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF700000000000000000001 /* MonthlyRecapSection.swift */; };
 		EFF900000000000000000002 /* WeeklySummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF900000000000000000001 /* WeeklySummary.swift */; };
@@ -234,6 +236,8 @@
 		EFG7000000000000000000003 /* JackSectionOrderStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackSectionOrderStore.swift; sourceTree = "<group>"; };
 		EFG7000000000000000000005 /* KidsSectionTilesSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KidsSectionTilesSection.swift; sourceTree = "<group>"; };
 		EFG7000000000000000000007 /* JackKidsSectionPlannerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackKidsSectionPlannerTests.swift; sourceTree = "<group>"; };
+		EFG8000000000000000000001 /* JackNativeLogModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackNativeLogModels.swift; sourceTree = "<group>"; };
+		EFG8000000000000000000003 /* JackNativeLogStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackNativeLogStore.swift; sourceTree = "<group>"; };
 		EFF600000000000000000001 /* JackMonthlyRecap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackMonthlyRecap.swift; sourceTree = "<group>"; };
 		EFF700000000000000000001 /* MonthlyRecapSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonthlyRecapSection.swift; sourceTree = "<group>"; };
 		EFF900000000000000000001 /* WeeklySummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklySummary.swift; sourceTree = "<group>"; };
@@ -330,6 +334,7 @@
 				EFG5000000000000000000001 /* JackTeethModels.swift */,
 				EFG6000000000000000000001 /* JackMemoryModels.swift */,
 				EFG7000000000000000000001 /* JackKidsSectionModels.swift */,
+				EFG8000000000000000000001 /* JackNativeLogModels.swift */,
 				EFH100000000000000000001 /* FamilyProfileModels.swift */,
 			);
 			path = Models;
@@ -368,6 +373,7 @@
 				EFG5000000000000000000003 /* JackTeethStore.swift */,
 				EFG6000000000000000000003 /* JackMemoryStore.swift */,
 				EFG7000000000000000000003 /* JackSectionOrderStore.swift */,
+				EFG8000000000000000000003 /* JackNativeLogStore.swift */,
 				EFH100000000000000000003 /* FamilyProfileStore.swift */,
 				EFG4000000000000000000005 /* JackMedicineNotifier.swift */,
 				EFF600000000000000000001 /* JackMonthlyRecap.swift */,
@@ -773,6 +779,8 @@
 				EFG7000000000000000000002 /* JackKidsSectionModels.swift in Sources */,
 				EFG7000000000000000000004 /* JackSectionOrderStore.swift in Sources */,
 				EFG7000000000000000000006 /* KidsSectionTilesSection.swift in Sources */,
+				EFG8000000000000000000002 /* JackNativeLogModels.swift in Sources */,
+				EFG8000000000000000000004 /* JackNativeLogStore.swift in Sources */,
 				EFF600000000000000000002 /* JackMonthlyRecap.swift in Sources */,
 				EFF700000000000000000002 /* MonthlyRecapSection.swift in Sources */,
 				EFF900000000000000000002 /* WeeklySummary.swift in Sources */,
