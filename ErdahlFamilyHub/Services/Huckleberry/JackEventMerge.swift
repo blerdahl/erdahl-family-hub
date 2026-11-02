@@ -1,6 +1,6 @@
 import Foundation
 
-/// Folds Huckleberry-imported events into FamWise's native log without
+/// Folds Huckleberry-imported events into BrightDoor's native log without
 /// duplicating an event that already exists in both places — once when the
 /// same record syncs to both (shared id), and once when the same feed,
 /// sleep, or diaper gets logged by hand in both apps within a couple of

@@ -73,7 +73,7 @@ enum ShortcutActions {
             settings.setHouseholdPerson(identity)
         }
         if onlyMine, identity == nil {
-            return "Set Who am I in FamWise to hear your overdue tasks."
+            return "Set Who am I in BrightDoor to hear your overdue tasks."
         }
         guard let list = calendar(id: settings.houseListID, name: settings.houseListName, eventStore: eventStore) else {
             throw HubError(message: "Can’t find a Reminders list named “\(settings.houseListName)”.")
@@ -140,7 +140,7 @@ enum ShortcutActions {
         }
         let updated = EKEventStore.authorizationStatus(for: .reminder)
         guard AccessMapping.reminders(updated) == .granted else {
-            throw HubError(message: "Allow full Reminders access in FamWise, then try again.")
+            throw HubError(message: "Allow full Reminders access in BrightDoor, then try again.")
         }
     }
 

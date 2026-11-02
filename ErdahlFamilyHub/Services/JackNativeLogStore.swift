@@ -2,7 +2,7 @@ import Combine
 import Foundation
 import Observation
 
-/// FamWise's own feed/sleep/diaper log, synced through `FamilySyncStore` so
+/// BrightDoor's own feed/sleep/diaper log, synced through `FamilySyncStore` so
 /// both phones see the same entries without depending on the unofficial
 /// Huckleberry API. One record per entry, keyed by the entry's id, the same
 /// pattern `JackSolidsStore` uses — so a feed Ben logs and one Jordyn logs

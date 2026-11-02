@@ -1,7 +1,7 @@
 import StoreKit
 import SwiftUI
 
-/// FamWise Premium paywall. Lists the yearly and monthly plans through
+/// BrightDoor Premium paywall. Lists the yearly and monthly plans through
 /// StoreKit's own `SubscriptionStoreView` (iOS 17); yearly is first in
 /// `Entitlements.productIDs` so it's the plan shown pre-selected. Restore
 /// and the Terms/Privacy footer links are StoreKit's built-in UI — nothing
@@ -20,7 +20,7 @@ struct PaywallView: View {
             .storeButton(.visible, for: .restorePurchases)
             .subscriptionStorePolicyDestination(url: LegalLinks.termsOfServiceURL, for: .termsOfService)
             .subscriptionStorePolicyDestination(url: LegalLinks.privacyPolicyURL, for: .privacyPolicy)
-            .navigationTitle("FamWise Premium")
+            .navigationTitle("BrightDoor Premium")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

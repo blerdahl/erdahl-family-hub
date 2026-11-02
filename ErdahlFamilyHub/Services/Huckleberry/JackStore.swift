@@ -13,15 +13,15 @@ final class JackStore {
     @ObservationIgnored var childBirthdayProvider: (() -> Date?)?
     /// Native feed log for the selected kid (see `JackNativeLogStore`), merged
     /// into Huckleberry's feeds so dashboards, insights, and the next-feed
-    /// estimate see feeds logged in FamWise alongside any Huckleberry history.
+    /// estimate see feeds logged in BrightDoor alongside any Huckleberry history.
     @ObservationIgnored var nativeFeedsProvider: (() -> [JackFeedEvent])?
     /// Native sleep log for the selected kid (see `JackNativeLogStore`), merged
     /// into Huckleberry's sleeps so the sleep chart and insights see sleeps
-    /// logged in FamWise alongside any Huckleberry history.
+    /// logged in BrightDoor alongside any Huckleberry history.
     @ObservationIgnored var nativeSleepsProvider: (() -> [JackSleepEvent])?
     /// Native diaper log for the selected kid (see `JackNativeLogStore`),
     /// merged into Huckleberry's diapers so the diaper chart and insights see
-    /// diapers logged in FamWise alongside any Huckleberry history.
+    /// diapers logged in BrightDoor alongside any Huckleberry history.
     @ObservationIgnored var nativeDiapersProvider: (() -> [JackDiaperEvent])?
     /// Settings > Integrations toggle. When `false`, Huckleberry's feeds,
     /// sleeps, and diapers are left out of the merge entirely, so dashboards,

@@ -30,7 +30,7 @@ enum JackLastFeedStore {
 enum JackLastFeedSpeech {
     static func message(record: JackLastFeedRecord?, now: Date) -> String {
         guard let record else {
-            return "No Huckleberry summary yet. Open Kids in FamWise and sign in."
+            return "No Huckleberry summary yet. Open Kids in BrightDoor and sign in."
         }
         let name = record.childName.nilIfBlank ?? "Your child"
         guard let at = record.at else {

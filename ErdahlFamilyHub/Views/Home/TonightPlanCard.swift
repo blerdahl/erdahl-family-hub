@@ -4,7 +4,7 @@ import SwiftUI
 /// greedy assignment (`TonightPlanBuilder`) that weighs last-7-days
 /// completed load against tonight's calendar busyness. The list stays fully
 /// editable — swap the person, drop an item — and nothing is written to
-/// Reminders until Confirm is tapped. FamWise Premium, gated by
+/// Reminders until Confirm is tapped. BrightDoor Premium, gated by
 /// `Entitlements.Feature.tonightPlan`.
 struct TonightPlanCard: View {
     @Environment(ReminderStore.self) private var reminders

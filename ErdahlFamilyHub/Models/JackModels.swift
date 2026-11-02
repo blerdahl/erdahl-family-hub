@@ -500,7 +500,7 @@ struct HuckleberryChildChoice: Equatable, Sendable {
 
 enum HuckleberryChildPicker {
     /// Prefer a child whose nickname or profile name contains `preferredName`
-    /// (the kid selected in FamWise), then the account's last-opened child,
+    /// (the kid selected in BrightDoor), then the account's last-opened child,
     /// then the first child.
     static func pick(
         children: [HuckleberryChildChoice],

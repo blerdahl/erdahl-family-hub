@@ -1,8 +1,8 @@
-# FamWise Differentiation Brief (v1, Oct 31 2026)
+# BrightDoor Differentiation Brief (v1, Oct 31 2026)
 Source research: competitor scan, Oct 31 2026. Anything marked (unverified) has not been confirmed.
 
 ## (a) Positioning
-**FamWise is the calm, private, ad-free iPhone/iPad app where two parents run the household *and* the baby from one place, with the load shared fairly and all data kept on their own devices.**
+**BrightDoor is the calm, private, ad-free iPhone/iPad app where two parents run the household *and* the baby from one place, with the load shared fairly and all data kept on their own devices.**
 
 Top 5 differentiators
 1. **Household and baby in one app.** Cozi, FamilyWall, and TimeTree have no baby log. Huckleberry, Glow, and Nighp have no groceries or chores. Parents today pay for and juggle two or more apps.
@@ -37,7 +37,7 @@ DON'T
 - FamilyWall: a kitchen-sink feature list (locator, budget, messaging, gallery) that adds clutter, and App Store prices higher than web prices.
 - Skylight and Hearth: needing hardware plus a subscription before the product is useful.
 - Ohai and Cozi Max: cloud email scanning, and per-seat pricing ($9.99–$29.99/mo).
-- Maple, Milo, and OurHome: shutting down without a good export path. FamWise must always ship export.
+- Maple, Milo, and OurHome: shutting down without a good export path. BrightDoor must always ship export.
 
 ## (d) Top 10 changes ranked by impact (each with a SwiftUI hint)
 1. **Free-forever core plus a clear Premium boundary.** Hint: a single `Entitlements` enum with StoreKit 2 `Product.SubscriptionInfo`. Gate only forecasts, recaps, PDF, AI plan, and themes. Add a unit test asserting that logging, lists, calendar range, and month view are never gated.
@@ -52,4 +52,4 @@ DON'T
 10. **Store mode and pantry without clutter.** Hint: aisle grouping through an on-device classifier or keyword map. Store mode as a full-screen `List` with large swipe-to-check, `.sensoryFeedback`, and screen-awake via `UIApplication.isIdleTimerDisabled`.
 
 ## Naming risk
-getfamwise.com is an existing "FamWise" family digital-safety and screen-time content site in an adjacent space. That creates trademark, SEO, and App Store confusion risk. Do a USPTO and App Store name search before launch, and consider a distinct suffix (for example "FamWise Home") or a rename. (Whether a registered trademark exists is unverified.)
+getfamwise.com is an existing "BrightDoor" family digital-safety and screen-time content site in an adjacent space. That creates trademark, SEO, and App Store confusion risk. Do a USPTO and App Store name search before launch, and consider a distinct suffix (for example "BrightDoor Home") or a rename. (Whether a registered trademark exists is unverified.)
