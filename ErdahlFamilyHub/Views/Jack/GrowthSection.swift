@@ -126,7 +126,7 @@ struct GrowthSection: View {
             "50th": Color.secondary.opacity(0.85),
             "85th": Color.secondary.opacity(0.45),
             "97th": Color.secondary.opacity(0.3),
-            childName: Color.accentColor
+            childName: HubColor.sectionKids
         ])
         .chartLegend(.hidden)
         .chartXScale(domain: 0...WHOGrowthCurve.maxAgeMonths)
@@ -166,7 +166,7 @@ struct GrowthSection: View {
     private var legend: some View {
         VStack(alignment: .leading, spacing: 4) {
             legendRow(color: Color.secondary.opacity(0.45), label: "WHO 3rd–97th percentile (boys)")
-            legendRow(color: Color.accentColor, label: childName)
+            legendRow(color: HubColor.sectionKids, label: childName)
         }
         .font(.caption2)
         .foregroundStyle(.secondary)
@@ -202,7 +202,7 @@ struct GrowthSection: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(entry.date.formatted(date: .abbreviated, time: .omitted))
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(HubColor.sectionKids)
             if let ounces = entry.weightOunces {
                 Text("Weight · \(GrowthUnits.weightText(ounces: ounces))")
                     .font(.subheadline)
@@ -304,6 +304,7 @@ struct GrowthEntryEditorSheet: View {
                         .lineLimit(2...4)
                 }
             }
+            .hubCanvas()
             .navigationTitle("Log Measurement")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

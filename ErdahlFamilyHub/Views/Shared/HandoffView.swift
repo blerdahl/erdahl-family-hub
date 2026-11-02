@@ -59,7 +59,7 @@ struct HandoffView: View {
     }
 
     private var summaryCard: some View {
-        HubSectionCard(icon: "arrow.left.arrow.right.circle.fill", title: "Summary", tint: Color.accentColor) {
+        HubSectionCard(icon: "arrow.left.arrow.right.circle.fill", title: "Summary", tint: HubColor.sectionHome) {
             VStack(alignment: .leading, spacing: 12) {
                 if isGenerating && summaryText.isEmpty {
                     ProgressView()
@@ -148,7 +148,7 @@ struct HandoffView: View {
                     ForEach(snapshot.nextDoses) { next in
                         Text("Next \(next.name) dose OK at \(next.timeLabel)\(next.isReady ? " (now)" : "")")
                             .font(.caption)
-                            .foregroundStyle(next.isReady ? Color.accentColor : .secondary)
+                            .foregroundStyle(next.isReady ? HubColor.sectionKids : .secondary)
                     }
                 }
             }
@@ -156,7 +156,7 @@ struct HandoffView: View {
     }
 
     private func todosCard(_ snapshot: HandoffSnapshot) -> some View {
-        HubSectionCard(icon: "checklist", title: "Due today", tint: Color.orange) {
+        HubSectionCard(icon: "checklist", title: "Due today", tint: HubColor.sectionTodos) {
             if snapshot.todosDueToday.isEmpty {
                 Text("Nothing due today 🎉")
                     .font(.subheadline)

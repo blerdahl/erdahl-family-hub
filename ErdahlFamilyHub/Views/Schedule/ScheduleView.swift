@@ -210,11 +210,11 @@ struct ScheduleView: View {
                     .foregroundStyle(inCurrentMonth ? dayForeground(day) : Color.secondary.opacity(0.35))
                     .overlay {
                         if isSelected(day), !isToday(day) {
-                            Circle().stroke(Color.accentColor, lineWidth: 1.5)
+                            Circle().stroke(HubColor.sectionSchedule, lineWidth: 1.5)
                         }
                     }
                 Circle()
-                    .fill(hasEvents ? Color.accentColor : Color.clear)
+                    .fill(hasEvents ? HubColor.sectionSchedule : Color.clear)
                     .frame(width: 5, height: 5)
             }
             .frame(maxWidth: .infinity)
@@ -233,7 +233,8 @@ struct ScheduleView: View {
                 HubEmptyState(
                     systemImage: "calendar",
                     message: "Nothing scheduled.",
-                    actionTitle: "Add event"
+                    actionTitle: "Add event",
+                    tint: HubColor.sectionSchedule
                 ) {
                     showingAdd = true
                 }
@@ -439,7 +440,7 @@ struct ScheduleView: View {
     }
 
     private func dayBackground(_ day: Date) -> Color {
-        if isToday(day) { return Color.accentColor }
+        if isToday(day) { return HubColor.sectionSchedule }
         return .clear
     }
 
@@ -529,6 +530,7 @@ struct EventEditorSheet: View {
                     }
                 }
             }
+            .hubCanvas()
             .navigationTitle(draft.id == nil ? "New Event" : "Edit Event")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

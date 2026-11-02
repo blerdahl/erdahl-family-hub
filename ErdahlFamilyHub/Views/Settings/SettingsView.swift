@@ -113,7 +113,7 @@ struct SettingsView: View {
                     showPaywall = true
                 } label: {
                     HStack(spacing: 12) {
-                        SymbolBadge(systemName: "sparkles", tint: Color.accentColor, size: 36)
+                        SymbolBadge(systemName: "sparkles", tint: HubColor.ochre, size: 36)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Upgrade to BrightDoor Premium")
                                 .font(.body.weight(.semibold))

@@ -45,9 +45,9 @@ struct StoreModeView: View {
 
     private var progressHeader: some View {
         HStack(alignment: .center, spacing: 12) {
-            HeroStat(value: "\(checkedCount)", label: "of \(total) checked", tint: Color.accentColor)
+            HeroStat(value: "\(checkedCount)", label: "of \(total) checked", tint: HubColor.sectionGroceries)
             Spacer()
-            ProgressRing(progress: progress, tint: Color.accentColor)
+            ProgressRing(progress: progress, tint: HubColor.sectionGroceries)
                 .frame(width: 52, height: 52)
         }
         .padding(.horizontal, 20)
@@ -62,6 +62,7 @@ struct StoreModeView: View {
                 systemImage: "checkmark.circle.fill",
                 message: total > 0 ? "Everything's checked off." : "Nothing to buy.",
                 actionTitle: nil,
+                tint: HubColor.sectionGroceries,
                 action: nil
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -113,9 +114,9 @@ struct StoreModeView: View {
         HStack(spacing: 10) {
             Image(systemName: group.aisle.symbolName)
                 .font(.subheadline.weight(.bold))
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(HubColor.sectionGroceries)
                 .frame(width: 26, height: 26)
-                .background(Color.accentColor.opacity(0.16), in: Circle())
+                .background(HubColor.sectionGroceries.opacity(0.16), in: Circle())
             Text(group.aisle.title)
             Text("\(group.items.count)")
                 .foregroundStyle(.secondary)

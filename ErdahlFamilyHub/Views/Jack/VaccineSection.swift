@@ -100,7 +100,7 @@ struct VaccineSection: View {
 
     private func tint(_ status: VaccineDoseStatus) -> Color {
         switch status {
-        case .given: Color.accentColor
+        case .given: HubColor.sectionKids
         case .overdue: Color.red
         case .dueNow: Color("HubHoney")
         case .upcoming: Color.secondary
@@ -147,6 +147,7 @@ struct VaccineDoseEditorSheet: View {
                         .lineLimit(2...4)
                 }
             }
+            .hubCanvas()
             .navigationTitle(item.vaccineName)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

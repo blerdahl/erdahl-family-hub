@@ -17,7 +17,8 @@ struct WiFiView: View {
                     HubEmptyState(
                         systemImage: "wifi",
                         message: "No networks saved.",
-                        actionTitle: "Add network"
+                        actionTitle: "Add network",
+                        tint: HubColor.sectionWiFi
                     ) {
                         showingAdd = true
                     }
@@ -76,9 +77,9 @@ struct WiFiView: View {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "wifi")
                     .font(.title2)
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(HubColor.sectionWiFi)
                     .frame(width: 44, height: 44)
-                    .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .background(HubColor.sectionWiFi.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(network.displayName)
@@ -233,6 +234,7 @@ struct WiFiEditorSheet: View {
                     TextField("Note", text: $draft.note)
                 }
             }
+            .hubCanvas()
             .navigationTitle(isNew ? "Add Wi-Fi" : "Edit Wi-Fi")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

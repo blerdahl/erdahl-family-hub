@@ -90,7 +90,8 @@ struct JackView: View {
             HubEmptyState(
                 systemImage: "figure.and.child.holdinghands",
                 message: jack.statusMessage ?? "Couldn’t load Huckleberry.",
-                actionTitle: "Try Again"
+                actionTitle: "Try Again",
+                tint: HubColor.sectionKids
             ) {
                 Task { await jack.refresh() }
             }
@@ -122,7 +123,7 @@ struct JackView: View {
                     )
                     statTile(
                         symbol: "fork.knife",
-                        tint: Color.accentColor,
+                        tint: HubColor.sectionKids,
                         value: summary.lastFeedAgo ?? "—",
                         label: summary.lastFeedText ?? "No feed"
                     )
@@ -315,9 +316,9 @@ struct JackView: View {
         let progress = feedProgress(today: summary.feedCountToday, typical: typical)
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
-                SymbolBadge(systemName: "fork.knife", tint: Color.accentColor, size: 32)
+                SymbolBadge(systemName: "fork.knife", tint: HubColor.sectionKids, size: 32)
                 Spacer()
-                ProgressRing(progress: progress, tint: Color.accentColor)
+                ProgressRing(progress: progress, tint: HubColor.sectionKids)
                     .frame(width: 36, height: 36)
             }
             Text("\(summary.feedCountToday)")
@@ -356,7 +357,7 @@ struct JackView: View {
                 x: .value("Day", day.start, unit: .day),
                 y: .value("Feeds", day.feedCount)
             )
-            .foregroundStyle(Color.accentColor)
+            .foregroundStyle(HubColor.sectionKids)
             .cornerRadius(4)
             .annotation(position: .overlay, alignment: .top) {
                 if day.feedCount > 0, Double(day.feedCount) >= Double(maxValue) * 0.2 {
@@ -431,9 +432,9 @@ struct JackView: View {
             }
         }
         .chartForegroundStyleScale([
-            "Wet": Color.accentColor,
+            "Wet": HubColor.sectionKids,
             "Dirty": Color("HubHoney"),
-            "Both": Color.orange,
+            "Both": HubColor.clay,
             "Dry": Color.secondary
         ])
         .chartLegend(position: .bottom, alignment: .leading)
@@ -463,10 +464,10 @@ private enum JackTimelineRowKind: Identifiable {
 extension JackTimelineKind {
     var tint: Color {
         switch self {
-        case .feed: Color.accentColor
+        case .feed: HubColor.sectionKids
         case .diaper: HubColor.jordyn
         case .pump: Color("HubHoney")
-        case .sleep: Color.indigo
+        case .sleep: HubColor.dustyBlue
         }
     }
 }
@@ -515,7 +516,7 @@ private struct JackTimelineRow: View {
         switch row {
         case .now:
             Circle()
-                .fill(Color.accentColor)
+                .fill(HubColor.sectionKids)
                 .frame(width: 10, height: 10)
                 .frame(width: Self.nodeSize, height: Self.nodeSize)
         case .entry(let entry):
@@ -536,7 +537,7 @@ private struct JackTimelineRow: View {
         case .now:
             Text("Now")
                 .font(.footnote.weight(.bold))
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(HubColor.sectionKids)
                 .padding(.top, 2)
         case .entry(let entry):
             Text(entry.title)

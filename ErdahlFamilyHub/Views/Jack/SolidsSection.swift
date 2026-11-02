@@ -135,7 +135,7 @@ struct SolidsSection: View {
 
     private func tint(for reaction: SolidFoodReaction) -> Color {
         switch reaction {
-        case .loved: Color.accentColor
+        case .loved: HubColor.sectionKids
         case .ok: Color.secondary
         case .disliked: Color("HubHoney")
         case .reaction: Color.red
@@ -145,7 +145,7 @@ struct SolidsSection: View {
     private func allergenRow(_ status: AllergenStatus) -> some View {
         HStack {
             Image(systemName: status.isTried ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle(status.isTried ? Color.accentColor : Color.secondary)
+                .foregroundStyle(status.isTried ? HubColor.sectionKids : Color.secondary)
             Text(status.allergen.title)
             Spacer()
             if status.isTried, let date = status.firstTriedDate {
@@ -199,6 +199,7 @@ struct SolidFoodEditorSheet: View {
                     }
                 }
             }
+            .hubCanvas()
             .navigationTitle("Log a Food")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

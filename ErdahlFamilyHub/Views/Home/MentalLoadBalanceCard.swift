@@ -15,7 +15,7 @@ struct MentalLoadBalanceCard: View {
 
     var body: some View {
         if settings.mentalLoadHomeVisible && entitlements.isUnlocked(.mentalLoadView) && adults.count > 1 {
-            HubSectionCard(icon: "chart.bar.fill", title: "Mental load", tint: .teal) {
+            HubSectionCard(icon: "chart.bar.fill", title: "Mental load", tint: HubColor.sectionFamily) {
                 MentalLoadBalanceContent(reminders: reminders, adults: adults)
             }
         }

@@ -130,7 +130,7 @@ struct HomeView: View {
     @ViewBuilder
     private var weatherCard: some View {
         if let snapshot = weather.snapshot {
-            HubSectionCard(icon: "cloud.sun.fill", title: "Weather", tint: .blue) {
+            HubSectionCard(icon: "cloud.sun.fill", title: "Weather", tint: HubColor.dustyBlue) {
                 HStack(spacing: 14) {
                     Image(systemName: snapshot.symbolName)
                         .font(.largeTitle)
@@ -166,7 +166,7 @@ struct HomeView: View {
     }
 
     private var quickAddCard: some View {
-        HubSectionCard(icon: "plus.circle.fill", title: "Quick Add", tint: .green) {
+        HubSectionCard(icon: "plus.circle.fill", title: "Quick Add", tint: HubColor.sectionHome) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Picker("Add to", selection: $quickAddKind) {
@@ -179,7 +179,7 @@ struct HomeView: View {
                     if let quickAddConfirmation {
                         Label(quickAddConfirmation, systemImage: "checkmark.circle.fill")
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(Color.green)
+                            .foregroundStyle(HubColor.sage)
                             .transition(.opacity)
                     }
                 }
@@ -322,7 +322,7 @@ struct HomeView: View {
                 StatTileModel(
                     id: "dueToday",
                     systemImage: "calendar.badge.clock",
-                    tint: Color.accentColor,
+                    tint: HubColor.sectionTodos,
                     value: "\(dueTodayCount)",
                     label: "Due today"
                 )
@@ -331,7 +331,7 @@ struct HomeView: View {
                 StatTileModel(
                     id: "groceries",
                     systemImage: "cart.fill",
-                    tint: Color.green,
+                    tint: HubColor.sectionGroceries,
                     value: "\(openGroceries.count)",
                     label: "Groceries"
                 )
@@ -364,7 +364,7 @@ struct HomeView: View {
     }
 
     private var statRow: some View {
-        HubSectionCard(icon: "chart.bar.fill", title: "At a Glance", tint: .purple) {
+        HubSectionCard(icon: "chart.bar.fill", title: "At a Glance", tint: HubColor.sectionFamily) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) {
                     ForEach(statTiles) { tile in
@@ -539,7 +539,7 @@ struct HomeView: View {
     }
 
     private var weekOutlookCard: some View {
-        HubSectionCard(icon: "calendar.badge.clock", title: "This week", tint: .teal) {
+        HubSectionCard(icon: "calendar.badge.clock", title: "This week", tint: HubColor.sectionSchedule) {
             Button {
                 navigation.tab = .schedule
             } label: {
@@ -597,7 +597,7 @@ struct HomeView: View {
                     HStack(spacing: 10) {
                         Image(systemName: "checklist")
                             .font(.caption.weight(.bold))
-                            .foregroundStyle(Color.orange)
+                            .foregroundStyle(HubColor.sectionTodos)
                             .frame(width: 20, alignment: .leading)
                         Text(item.displayTitle)
                             .font(.subheadline.weight(.semibold))
@@ -629,12 +629,12 @@ private struct WeekDayChip: View {
                 HStack(spacing: 3) {
                     if eventCount > 0 {
                         Circle()
-                            .fill(isSelected ? Color.white : Color.teal)
+                            .fill(isSelected ? Color.white : HubColor.sectionSchedule)
                             .frame(width: 5, height: 5)
                     }
                     if taskCount > 0 {
                         Circle()
-                            .fill(isSelected ? Color.white : Color.orange)
+                            .fill(isSelected ? Color.white : HubColor.sectionTodos)
                             .frame(width: 5, height: 5)
                     }
                 }

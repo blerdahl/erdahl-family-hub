@@ -165,13 +165,13 @@ private extension JackSectionKind {
 
     var tint: Color {
         switch self {
-        case .growth: Color.accentColor
-        case .sleep: .indigo
+        case .growth: HubColor.sectionKids
+        case .sleep: HubColor.dustyBlue
         case .solids: Color("HubHoney")
         case .vaccines: HubColor.jordyn
         case .medicine: HubColor.ben
-        case .teeth: .mint
-        case .memories: .pink
+        case .teeth: HubColor.ochre
+        case .memories: HubColor.plum
         }
     }
 }

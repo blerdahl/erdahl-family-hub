@@ -94,6 +94,7 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Welcome to BrightDoor")
                 .font(.largeTitle.weight(.bold))
+                .fontDesign(.serif)
             Text("Let's set up your family. This takes under a minute, and you can change anything later in Settings.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
@@ -171,6 +172,7 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Invite your partner")
                 .font(.largeTitle.weight(.bold))
+                .fontDesign(.serif)
             Text("BrightDoor works best when both of you are on it. Send them a quick nudge to install it and set up their side.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)

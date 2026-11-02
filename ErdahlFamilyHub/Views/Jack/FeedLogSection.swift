@@ -67,6 +67,7 @@ struct FeedLogEditorSheet: View {
                     solidsSection
                 }
             }
+            .hubCanvas()
             .navigationTitle("Log a Feed")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -126,8 +127,8 @@ struct FeedLogEditorSheet: View {
                     .monospacedDigit()
             }
             .frame(maxWidth: .infinity, minHeight: 72)
-            .background(isRunning ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.1))
-            .foregroundStyle(isRunning ? Color.accentColor : .primary)
+            .background(isRunning ? HubColor.sectionKids.opacity(0.18) : Color.secondary.opacity(0.1))
+            .foregroundStyle(isRunning ? HubColor.sectionKids : .primary)
             .clipShape(RoundedRectangle(cornerRadius: 14))
         }
         .buttonStyle(.plain)

@@ -105,7 +105,7 @@ struct TodosView: View {
         HStack(spacing: 10) {
             Image(systemName: "plus.circle.fill")
                 .font(.title2)
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(HubColor.sectionTodos)
                 .accessibilityHidden(true)
             TextField(addPrompt, text: $newTitle)
                 .focused($addFocused)
@@ -127,7 +127,7 @@ struct TodosView: View {
             } label: {
                 Image(systemName: menuSymbol)
                     .font(.title3.weight(.semibold))
-                    .foregroundStyle(menuActive ? Color.accentColor : Color.secondary)
+                    .foregroundStyle(menuActive ? HubColor.sectionTodos : Color.secondary)
                     .frame(width: 36, height: 36)
                     .background(Color(.tertiarySystemFill), in: Circle())
             }
@@ -156,8 +156,8 @@ struct TodosView: View {
             .font(.caption2.weight(.semibold))
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
-            .background(Color.accentColor.opacity(0.14), in: Capsule())
-            .foregroundStyle(Color.accentColor)
+            .background(HubColor.sectionTodos.opacity(0.14), in: Capsule())
+            .foregroundStyle(HubColor.sectionTodos)
     }
 
     @ViewBuilder
@@ -229,7 +229,8 @@ struct TodosView: View {
                     HubEmptyState(
                         systemImage: "checklist",
                         message: emptyMessage,
-                        actionTitle: emptyActionTitle
+                        actionTitle: emptyActionTitle,
+                        tint: HubColor.sectionTodos
                     ) {
                         addFocused = true
                     }
@@ -295,7 +296,8 @@ struct TodosView: View {
             HubEmptyState(
                 systemImage: "checklist",
                 message: "No to-do lists yet.",
-                actionTitle: "Create house list"
+                actionTitle: "Create house list",
+                tint: HubColor.sectionTodos
             ) {
                 provision(settings.houseListName) { settings.setHouseList(id: $0, name: $1) }
             }
@@ -353,7 +355,7 @@ struct TodosView: View {
             } label: {
                 Label(item.isCompleted ? "Not Done" : "Done", systemImage: "checkmark")
             }
-            .tint(Color.accentColor)
+            .tint(HubColor.sectionTodos)
         }
         .swipeActions(edge: .trailing) {
             Button(role: .destructive) {
@@ -420,7 +422,7 @@ struct TodosView: View {
 
     private func dueColor(_ item: ReminderItem) -> Color {
         if item.isOverdue { return .red }
-        if let due = item.dueDate, Calendar.current.isDateInToday(due) { return Color.accentColor }
+        if let due = item.dueDate, Calendar.current.isDateInToday(due) { return HubColor.sectionTodos }
         return .secondary
     }
 
@@ -743,6 +745,7 @@ struct TodoEditorSheet: View {
                     }
                 }
             }
+            .hubCanvas()
             .navigationTitle(draft.id == nil ? "New To-Do" : "Edit To-Do")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

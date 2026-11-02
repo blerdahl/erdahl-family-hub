@@ -6,8 +6,8 @@ struct InPantryBadge: View {
             .font(.caption2.weight(.bold))
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .background(Color.accentColor.opacity(0.16), in: Capsule())
-            .foregroundStyle(Color.accentColor)
+            .background(HubColor.sectionPantry.opacity(0.16), in: Capsule())
+            .foregroundStyle(HubColor.sectionPantry)
     }
 }
 
@@ -17,8 +17,8 @@ struct PantryLowBadge: View {
             .font(.caption2.weight(.bold))
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .background(Color.orange.opacity(0.16), in: Capsule())
-            .foregroundStyle(Color.orange)
+            .background(HubColor.ochre.opacity(0.16), in: Capsule())
+            .foregroundStyle(HubColor.ochre)
     }
 }
 
@@ -54,7 +54,7 @@ struct UseByChip: View {
     private var tint: Color {
         switch status {
         case .expired: return .red
-        case .soon: return .orange
+        case .soon: return HubColor.ochre
         case .ok: return .secondary
         }
     }
@@ -167,7 +167,8 @@ struct PantryView: View {
                     HubEmptyState(
                         systemImage: "archivebox",
                         message: search.isEmpty ? "Nothing stocked." : "No matches.",
-                        actionTitle: search.isEmpty && canEdit ? "Add an item" : nil
+                        actionTitle: search.isEmpty && canEdit ? "Add an item" : nil,
+                        tint: HubColor.sectionPantry
                     ) {
                         addFocused = true
                     }
@@ -417,9 +418,9 @@ private struct PantrySectionHeader: View {
         HStack(spacing: 8) {
             Image(systemName: aisle.symbolName)
                 .font(.caption.weight(.bold))
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(HubColor.sectionPantry)
                 .frame(width: 22, height: 22)
-                .background(Color.accentColor.opacity(0.16), in: Circle())
+                .background(HubColor.sectionPantry.opacity(0.16), in: Circle())
             Text(aisle.title)
             Text("\(count)")
                 .foregroundStyle(.secondary)
@@ -461,7 +462,7 @@ private struct PantryRow: View {
             Button(action: markLow) {
                 Label("Running low", systemImage: "cart.badge.plus")
             }
-            .tint(.orange)
+            .tint(HubColor.ochre)
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             Button(role: .destructive, action: useUp) {

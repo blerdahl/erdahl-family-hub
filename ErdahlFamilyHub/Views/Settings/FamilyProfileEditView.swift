@@ -35,6 +35,7 @@ struct FamilyProfileEditView: View {
             kidsSection
             partnerSection
         }
+        .hubCanvas()
         .navigationTitle("Family")
         .navigationBarTitleDisplayMode(.inline)
         .photosPicker(isPresented: showingPhotosPicker, selection: $photoItem, matching: .images)

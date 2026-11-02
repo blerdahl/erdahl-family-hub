@@ -106,7 +106,7 @@ struct WeekInReviewView: View {
             if let sleepText = summary.sleepTotalText {
                 trendRow(
                     symbol: "moon.zzz.fill",
-                    tint: .indigo,
+                    tint: HubColor.dustyBlue,
                     value: sleepText,
                     trendText: summary.sleepTrendText,
                     direction: summary.sleepTrendDirection
@@ -149,7 +149,7 @@ struct WeekInReviewView: View {
 
     private func nextWeekCard(_ summary: WeeklySummaryData) -> some View {
         HStack(spacing: 12) {
-            SymbolBadge(systemName: "calendar", tint: Color.accentColor, size: 32)
+            SymbolBadge(systemName: "calendar", tint: HubColor.sectionSchedule, size: 32)
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(summary.dueNextWeekCount)")
                     .font(.title3.weight(.bold))

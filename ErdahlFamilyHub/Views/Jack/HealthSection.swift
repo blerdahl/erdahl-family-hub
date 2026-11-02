@@ -121,7 +121,7 @@ struct HealthSection: View {
                     if let nextOK {
                         Text("Next dose OK at \(JackMedicineSchedule.timeLabel(nextOK))")
                             .font(.caption)
-                            .foregroundStyle(nextOK <= jack.clock() ? Color.accentColor : .secondary)
+                            .foregroundStyle(nextOK <= jack.clock() ? HubColor.sectionKids : .secondary)
                     }
                     Text("Minimum \(intervalHours.formatted(.number.precision(.fractionLength(0...1))))h between doses")
                         .font(.caption2)
@@ -271,6 +271,7 @@ struct MedicineDoseEditorSheet: View {
                     Text("Minimum \(health.minimumIntervalHours(forKey: medicineKey).formatted(.number.precision(.fractionLength(0...1))))h between doses. Adjust this from the medicine row after saving.")
                 }
             }
+            .hubCanvas()
             .navigationTitle("Log a Dose")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -337,6 +338,7 @@ struct TemperatureEditorSheet: View {
                     DatePicker("Time", selection: $date)
                 }
             }
+            .hubCanvas()
             .navigationTitle("Log a Temperature")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -384,6 +386,7 @@ struct MedicineIntervalEditorSheet: View {
                     Text("Applies to \(medicineTitle) doses on both phones.")
                 }
             }
+            .hubCanvas()
             .navigationTitle(medicineTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

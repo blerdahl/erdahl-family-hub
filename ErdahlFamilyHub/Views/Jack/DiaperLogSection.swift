@@ -45,6 +45,7 @@ struct DiaperLogEditorSheet: View {
                     DatePicker("Time", selection: $start)
                 }
             }
+            .hubCanvas()
             .navigationTitle("Log a Diaper")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
