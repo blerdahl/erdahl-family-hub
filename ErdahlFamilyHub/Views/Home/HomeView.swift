@@ -42,12 +42,8 @@ struct HomeView: View {
                         nextFeedCard(nextFeed)
                     }
 
-                    if reminders.access == .granted && reminders.hasLoaded {
-                        prioritiesCard
-                    }
-
-                    if !todayEvents.isEmpty {
-                        timelineCard
+                    if showsTodayTimeline {
+                        todayTimelineSection
                     }
 
                     if !weekEvents.isEmpty || !weekTasksDue.isEmpty {
@@ -406,70 +402,7 @@ struct HomeView: View {
         }
     }
 
-    // MARK: - Today's priorities
-
-    private var priorityTasks: [ReminderItem] {
-        Array(openTodos.filter { $0.isOverdue || isDueToday($0) }.sortedForTodos().prefix(5))
-    }
-
-    private var prioritiesCard: some View {
-        HubSectionCard(icon: "checklist", title: "Today's priorities", tint: .orange) {
-            Button {
-                navigation.tab = .todos
-            } label: {
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-            }
-            .buttonStyle(.plain)
-        } content: {
-            if priorityTasks.isEmpty {
-                Text("Nothing due today 🎉")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            } else {
-                VStack(spacing: 10) {
-                    ForEach(priorityTasks) { item in
-                        priorityRow(item)
-                    }
-                }
-            }
-        }
-    }
-
-    private func priorityRow(_ item: ReminderItem) -> some View {
-        HStack(spacing: 12) {
-            if let person = item.assignee {
-                PersonMark(person: person, size: 32)
-            } else {
-                Circle()
-                    .fill(Color.secondary.opacity(0.14))
-                    .frame(width: 32, height: 32)
-                    .overlay {
-                        Image(systemName: "person.fill")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.displayTitle)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
-                if let due = item.dueDescription {
-                    Text(due)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(item.isOverdue ? Color.red : .secondary)
-                }
-            }
-            Spacer(minLength: 8)
-            CheckCircle(
-                isOn: item.isCompleted,
-                accessibilityLabel: "Mark \(item.displayTitle) done"
-            ) {
-                toggleTask(item)
-            }
-        }
-    }
+    // MARK: - Today timeline
 
     private func toggleTask(_ item: ReminderItem) {
         Haptics.tap()
@@ -478,8 +411,6 @@ struct HomeView: View {
             catch { reminders.report(error) }
         }
     }
-
-    // MARK: - Today timeline
 
     private var todayEvents: [CalendarEventItem] {
         guard schedule.access == .granted, schedule.hasLoaded else { return [] }
@@ -494,39 +425,43 @@ struct HomeView: View {
             }
     }
 
-    private var timelineCard: some View {
-        HubSectionCard(icon: "calendar", title: "Today", tint: .indigo) {
-            Button {
-                navigation.tab = .schedule
-            } label: {
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-            }
-            .buttonStyle(.plain)
-        } content: {
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach(todayEvents.prefix(4)) { event in
-                    HStack(spacing: 10) {
-                        RoundedRectangle(cornerRadius: 2, style: .continuous)
-                            .fill(event.personMarker(adults: familyProfile.profile?.adults ?? []) ?? event.tint)
-                            .frame(width: 4, height: 22)
-                        Text(shortTime(event))
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 72, alignment: .leading)
-                        Text(event.displayTitle)
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(1)
-                    }
-                }
-                if todayEvents.count > 4 {
-                    Text("+\(todayEvents.count - 4) more")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
+    private var babyTodayEntries: [JackTimelineEntry] {
+        (jack.summary?.recent ?? []).filter { Calendar.current.isDateInToday($0.start) }
+    }
+
+    private var tasksDueToday: [ReminderItem] {
+        openTodos.filter { $0.isOverdue || isDueToday($0) }
+    }
+
+    private func completedToday(_ items: [ReminderItem]) -> [ReminderItem] {
+        items.filter { $0.isCompleted && $0.completionDate.map(Calendar.current.isDateInToday) == true }
+    }
+
+    private var showsTodayTimeline: Bool {
+        (reminders.access == .granted && reminders.hasLoaded)
+            || (schedule.access == .granted && schedule.hasLoaded)
+            || !babyTodayEntries.isEmpty
+    }
+
+    private var todayTimelineItems: [TodayTimelineItem] {
+        var items: [TodayTimelineItem] = []
+        items += babyTodayEntries.map { .babyEvent($0) }
+        items += todayEvents.map { .event($0) }
+        items += tasksDueToday.map { .task($0) }
+        items += completedToday(reminders.todos).map { .task($0) }
+        items += openGroceries.map { .grocery($0) }
+        items += completedToday(reminders.groceryItems).map { .grocery($0) }
+        return items
+    }
+
+    private var todayTimelineSection: some View {
+        TodayTimelineSection(
+            items: todayTimelineItems,
+            now: Date(),
+            onToggleReminder: toggleTask,
+            onSelectEvent: { navigation.tab = .schedule },
+            onSelectBaby: { navigation.tab = .kids }
+        )
     }
 
     private func shortTime(_ event: CalendarEventItem) -> String {
