@@ -138,6 +138,7 @@ struct RootView: View {
         .environment(graph.familyCloud)
         .environment(graph.entitlements)
         .environment(graph.askUsage)
+        .environmentObject(graph.familySync)
         .tint(.accentColor)
         .fontDesign(.rounded)
         .fullScreenCover(isPresented: Binding(

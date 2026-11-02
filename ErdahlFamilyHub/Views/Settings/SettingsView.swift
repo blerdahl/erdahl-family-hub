@@ -10,6 +10,16 @@ struct SettingsView: View {
     @Environment(JackStore.self) private var jack
     @Environment(TaskNotificationScheduler.self) private var notifications
     @Environment(EntitlementStore.self) private var entitlements
+    @Environment(FamilyCloud.self) private var familyCloud
+    @Environment(MilestonePhotoStore.self) private var milestonePhotos
+    @Environment(JackGrowthStore.self) private var jackGrowth
+    @Environment(JackVaccineStore.self) private var jackVaccines
+    @Environment(JackHealthStore.self) private var jackHealth
+    @Environment(JackTeethStore.self) private var jackTeeth
+    @Environment(JackSolidsStore.self) private var jackSolids
+    @Environment(JackNativeLogStore.self) private var jackNativeLog
+    @Environment(JackMemoryStore.self) private var jackMemories
+    @EnvironmentObject private var familySync: FamilySyncStore
     @Environment(\.dismiss) private var dismiss
 
     @State private var infoMessage: String?
@@ -20,6 +30,8 @@ struct SettingsView: View {
     @State private var showManageSubscriptions = false
     @State private var versionTapCount = 0
     @State private var showDebugEntitlements = false
+    @State private var showDeleteConfirmation = false
+    @State private var isDeletingData = false
 
     var body: some View {
         Form {
@@ -37,6 +49,8 @@ struct SettingsView: View {
             }
             wifiSection
             syncSection
+            yourDataSection
+            legalSection
             aboutSection
         }
         .navigationTitle("Settings")
@@ -48,6 +62,19 @@ struct SettingsView: View {
             }
         }
         .infoAlert($infoMessage)
+        .confirmationDialog(
+            "Delete all my data?",
+            isPresented: $showDeleteConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Delete Everything", role: .destructive) {
+                Task { await deleteAllData() }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This removes every log, measurement, milestone, memory, and photo FamWise has stored for your family from this phone and iCloud. If you’re sharing with a partner, their access to this family’s data ends too. This can’t be undone.")
+        }
+        .disabled(isDeletingData)
         .sheet(isPresented: $showFamilyView, onDismiss: { family.refresh() }) {
             FamilyView()
         }
@@ -402,6 +429,52 @@ struct SettingsView: View {
         }
     }
 
+    private var yourDataSection: some View {
+        Section {
+            if let exportJSONURL {
+                ShareLink(item: exportJSONURL) {
+                    Label("Export my data", systemImage: "square.and.arrow.up")
+                }
+            }
+            if entitlements.isUnlocked(.pediatricianPDF) {
+                if let pediatricianPDFURL {
+                    ShareLink(item: pediatricianPDFURL) {
+                        Label("Pediatrician PDF", systemImage: "doc.richtext")
+                    }
+                }
+            } else {
+                Button {
+                    showPaywall = true
+                } label: {
+                    Label("Pediatrician PDF", systemImage: "lock.fill")
+                }
+            }
+            Button(role: .destructive) {
+                showDeleteConfirmation = true
+            } label: {
+                if isDeletingData {
+                    Label("Deleting…", systemImage: "trash")
+                } else {
+                    Label("Delete all my data", systemImage: "trash")
+                }
+            }
+        } header: {
+            Text("Your data")
+        } footer: {
+            Text("Export is a JSON file with every log, measurement, milestone, memory, and photo FamWise has stored for your family — for the pediatrician PDF, growth, vaccines, and visits only.")
+        }
+    }
+
+    private var legalSection: some View {
+        Section {
+            Link("Privacy Policy", destination: LegalLinks.privacyPolicyURL)
+            Link("Terms of Service", destination: LegalLinks.termsOfServiceURL)
+            Link("Contact Support", destination: LegalLinks.supportMailtoURL)
+        } header: {
+            Text("Legal & Support")
+        }
+    }
+
     private var aboutSection: some View {
         Section {
             LabeledContent("Version", value: versionText)
@@ -630,6 +703,58 @@ struct SettingsView: View {
         }
         notificationAuthorization = await notifications.authorizationStatus()
         await notifications.reschedule(reminders: reminders, settings: settings)
+    }
+
+    /// Everything `DataExportService.buildPayload` needs, pulled from
+    /// whichever stores already hold it in memory — no extra fetch, since
+    /// `FamilySyncStore` keeps all of these current while Settings is open.
+    private var exportPayload: DataExportPayload {
+        DataExportService.buildPayload(
+            familyProfile: familyProfileStore.profile,
+            growthEntries: jackGrowth.entries,
+            vaccineRecords: jackVaccines.records,
+            milestones: MilestoneNote.entries(from: reminders.milestoneItems),
+            medicineDoses: jackHealth.doses,
+            temperatureReadings: jackHealth.temperatures,
+            toothRecords: jackTeeth.records,
+            solidFoods: jackSolids.foods,
+            nativeLogs: jackNativeLog.entries,
+            memories: jackMemories.entries
+        )
+    }
+
+    private var exportJSONURL: URL? {
+        DataExportService.writeJSONExport(exportPayload)
+    }
+
+    private var pediatricianPDFURL: URL? {
+        let payload = exportPayload
+        let visits = MilestoneNote.entries(from: reminders.milestoneItems).filter { $0.kind == .doctor }
+        return DataExportService.writePDFSummary(
+            kidName: familyProfileStore.kidName,
+            kidBirthday: familyProfileStore.kidBirthday,
+            growthEntries: payload.growthEntries,
+            vaccineDoses: payload.vaccineDoses,
+            visits: visits
+        )
+    }
+
+    /// Deletes the CloudKit side (the owner's zone and share, or just this
+    /// device's participant state), then every local cache and this
+    /// device's UserDefaults, then resets each store's in-memory state so
+    /// the rest of Settings reflects the wipe without needing a relaunch.
+    private func deleteAllData() async {
+        isDeletingData = true
+        await familyCloud.deleteFamilyData()
+        familySync.deleteAllLocalData()
+        milestonePhotos.deleteAllLocalData()
+        if let bundleID = Bundle.main.bundleIdentifier {
+            UserDefaults.standard.removePersistentDomain(forName: bundleID)
+        }
+        settings.resetAllToDefaults()
+        entitlements.debugForceFreeTier = false
+        isDeletingData = false
+        infoMessage = "All your FamWise data has been deleted from this phone and iCloud."
     }
 
     private var versionText: String {

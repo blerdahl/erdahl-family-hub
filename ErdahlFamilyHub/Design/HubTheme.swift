@@ -709,12 +709,16 @@ private struct HubPreviewModifier: ViewModifier {
             .environment(graph.jackSolids)
             .environment(graph.jackNativeLog)
             .environment(graph.jackVaccines)
+            .environment(graph.jackHealth)
             .environment(graph.jackTeeth)
+            .environment(graph.jackMemories)
             .environment(graph.jackSectionOrder)
+            .environment(graph.milestonePhotos)
             .environment(graph.familyProfile)
             .environment(graph.familyCloud)
             .environment(graph.entitlements)
             .environment(graph.askUsage)
+            .environmentObject(graph.familySync)
             .tint(.accentColor)
     }
 }

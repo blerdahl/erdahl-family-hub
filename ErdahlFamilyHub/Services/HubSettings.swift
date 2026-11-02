@@ -303,6 +303,27 @@ final class HubSettings {
         setHuckleberryImportEnabled(enabled)
     }
 
+    /// Called from Settings' "Delete all my data", after the UserDefaults
+    /// persistent domain has already been wiped, to put every published
+    /// property back to its fresh-install value so the UI doesn't keep
+    /// showing stale in-memory state until the app relaunches.
+    func resetAllToDefaults() {
+        resetListMappings()
+        setDefaultCalendar(id: nil)
+        setScheduleCalendarChoices(ScheduleCalendarChoices(enabledIDs: [], knownIDs: [], isReady: false))
+        setFamilySource(.people)
+        setFamilyGroup(id: nil)
+        familyContactIDs = []
+        careRoles = [:]
+        setHouseholdPerson(nil)
+        setAppearanceMode(.system)
+        setDueNotificationsEnabled(true)
+        setDigestNotificationsEnabled(true)
+        setDigestTime(hour: 18, minute: 0)
+        setWeeklySummaryNotificationsEnabled(true)
+        setHuckleberryImportEnabled(false)
+    }
+
     private enum Key {
         static let groceriesListID = "groceriesListID"
         static let groceriesListName = "groceriesListName"
