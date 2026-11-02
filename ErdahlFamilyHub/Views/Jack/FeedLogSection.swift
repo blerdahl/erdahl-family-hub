@@ -1,0 +1,224 @@
+import SwiftUI
+
+/// Entry point for native feed logging in the Kids tab, so a feed can be
+/// logged in FamWise instead of needing Huckleberry — see
+/// docs/differentiation.md ("Household and baby in one app", "3 taps or
+/// fewer from the Home tab"). Sleep and diaper logging land in later steps.
+struct FeedLogSection: View {
+    @State private var showingAdd = false
+
+    var body: some View {
+        Section {
+            Button {
+                showingAdd = true
+            } label: {
+                Label("Log a feed", systemImage: "plus")
+            }
+        }
+        .sheet(isPresented: $showingAdd) {
+            FeedLogEditorSheet()
+        }
+    }
+}
+
+private enum BreastSide: Equatable {
+    case left
+    case right
+}
+
+struct FeedLogEditorSheet: View {
+    @Environment(JackNativeLogStore.self) private var nativeLog
+    @Environment(JackStore.self) private var jack
+    @Environment(JackSolidsStore.self) private var solids
+    @Environment(FamilyProfileStore.self) private var familyProfile
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var feedKind: JackFeedKind = .bottle
+    @State private var start = Date()
+    @State private var bottleAmountText = ""
+    @State private var bottleUnit: VolumeUnit = .oz
+    @State private var leftSeconds: Double = 0
+    @State private var rightSeconds: Double = 0
+    @State private var runningSide: BreastSide?
+    @State private var runningSince: Date?
+    @State private var solidFoodID: String?
+    @State private var isSaving = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("Kind", selection: $feedKind) {
+                        Text("Bottle").tag(JackFeedKind.bottle)
+                        Text("Breast").tag(JackFeedKind.breast)
+                        Text("Solids").tag(JackFeedKind.solids)
+                    }
+                    .pickerStyle(.segmented)
+                    DatePicker("Time", selection: $start)
+                }
+
+                switch feedKind {
+                case .bottle:
+                    bottleSection
+                case .breast:
+                    breastSection
+                case .solids:
+                    solidsSection
+                }
+            }
+            .navigationTitle("Log a Feed")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { save() }
+                        .disabled(!canSave || isSaving)
+                }
+            }
+            .task {
+                await solids.fetchAll()
+            }
+        }
+    }
+
+    private var bottleSection: some View {
+        Section("Bottle") {
+            HStack {
+                TextField("Amount", text: $bottleAmountText)
+                    .keyboardType(.decimalPad)
+                Picker("Unit", selection: $bottleUnit) {
+                    Text(VolumeUnit.oz.label).tag(VolumeUnit.oz)
+                    Text(VolumeUnit.ml.label).tag(VolumeUnit.ml)
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 140)
+            }
+        }
+    }
+
+    private var breastSection: some View {
+        Section("Nursing") {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                HStack(spacing: 16) {
+                    breastTimerButton(.left, now: context.date)
+                    breastTimerButton(.right, now: context.date)
+                }
+            }
+            Text("Tap a side to start or stop its timer.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func breastTimerButton(_ side: BreastSide, now: Date) -> some View {
+        let isRunning = runningSide == side
+        return Button {
+            toggle(side)
+        } label: {
+            VStack(spacing: 6) {
+                Text(side == .left ? "Left" : "Right")
+                    .font(.subheadline.weight(.semibold))
+                Text(Self.timeText(displaySeconds(side, now: now)))
+                    .font(.title2.weight(.bold))
+                    .monospacedDigit()
+            }
+            .frame(maxWidth: .infinity, minHeight: 72)
+            .background(isRunning ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.1))
+            .foregroundStyle(isRunning ? Color.accentColor : .primary)
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var solidsSection: some View {
+        Section("Food") {
+            if solids.foods.isEmpty {
+                Text("No foods logged yet. Log one in Starting solids first.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else {
+                Picker("Food", selection: $solidFoodID) {
+                    Text("Choose a food").tag(String?.none)
+                    ForEach(solids.foods.reversed()) { food in
+                        Text(food.name.isEmpty ? "Food" : food.name).tag(Optional(food.id))
+                    }
+                }
+            }
+        }
+    }
+
+    private func toggle(_ side: BreastSide) {
+        let now = Date()
+        commitRunningElapsed(until: now)
+        runningSide = (runningSide == side) ? nil : side
+        runningSince = runningSide == nil ? nil : now
+    }
+
+    private func commitRunningElapsed(until now: Date) {
+        guard let runningSide, let runningSince else { return }
+        let elapsed = max(0, now.timeIntervalSince(runningSince))
+        switch runningSide {
+        case .left: leftSeconds += elapsed
+        case .right: rightSeconds += elapsed
+        }
+    }
+
+    private func displaySeconds(_ side: BreastSide, now: Date) -> Double {
+        let base = side == .left ? leftSeconds : rightSeconds
+        guard runningSide == side, let runningSince else { return base }
+        return base + max(0, now.timeIntervalSince(runningSince))
+    }
+
+    private static func timeText(_ seconds: Double) -> String {
+        let total = Int(seconds.rounded())
+        return String(format: "%d:%02d", total / 60, total % 60)
+    }
+
+    private var canSave: Bool {
+        switch feedKind {
+        case .bottle:
+            guard let amount = Double(bottleAmountText) else { return false }
+            return amount.isFinite && amount > 0
+        case .breast:
+            return leftSeconds > 0 || rightSeconds > 0 || runningSide != nil
+        case .solids:
+            return solidFoodID != nil
+        }
+    }
+
+    private func save() {
+        guard let kidID = familyProfile.selectedKid?.id else { return }
+        let now = Date()
+        commitRunningElapsed(until: now)
+        runningSide = nil
+        runningSince = nil
+
+        var fields = NativeFeedFields(feedKind: feedKind)
+        switch feedKind {
+        case .bottle:
+            fields.bottleAmount = Double(bottleAmountText)
+            fields.bottleUnit = bottleUnit
+        case .breast:
+            fields.leftSeconds = leftSeconds > 0 ? leftSeconds : nil
+            fields.rightSeconds = rightSeconds > 0 ? rightSeconds : nil
+        case .solids:
+            fields.solidFoodID = solidFoodID
+        }
+
+        let entry = NativeLogEntry.feed(kidID: kidID, start: start, fields: fields)
+        isSaving = true
+        Task {
+            await nativeLog.save(entry)
+            jack.recomputeFromCache()
+            isSaving = false
+            dismiss()
+        }
+    }
+}
+
+#Preview("Log a Feed") {
+    FeedLogEditorSheet()
+        .hubPreview()
+}
