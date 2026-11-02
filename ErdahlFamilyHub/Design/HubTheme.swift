@@ -1,24 +1,134 @@
 import SwiftUI
 import UIKit
 
+/// Hearth palette: a warm paper journal. Every color is built in code with a
+/// light and a dark variant (no asset-catalog lookups), so it follows the
+/// System / Light / Dark appearance setting automatically.
+enum HearthPalette {
+    static func rgb(_ hex: UInt32, alpha: CGFloat = 1) -> UIColor {
+        UIColor(
+            red: CGFloat((hex >> 16) & 0xFF) / 255,
+            green: CGFloat((hex >> 8) & 0xFF) / 255,
+            blue: CGFloat(hex & 0xFF) / 255,
+            alpha: alpha
+        )
+    }
+
+    static func dynamic(light: UInt32, dark: UInt32) -> UIColor {
+        UIColor { trait in
+            trait.userInterfaceStyle == .dark ? rgb(dark) : rgb(light)
+        }
+    }
+
+    /// Cream paper / espresso.
+    static let canvas = dynamic(light: 0xF7F1E8, dark: 0x1E1A17)
+    /// Slightly lighter paper for cards / warm dark brown.
+    static let card = dynamic(light: 0xFFFBF5, dark: 0x2A2420)
+    static let terracotta = dynamic(light: 0xC8553D, dark: 0xE07A62)
+    static let sage = dynamic(light: 0x7A9E7E, dark: 0x9CBFA0)
+    static let ink = dynamic(light: 0x2B2622, dark: 0xF2EBE1)
+    static let muted = dynamic(light: 0x6E6359, dark: 0xB8AC9F)
+    /// Thread color for the stitched card edge.
+    static let stitch = UIColor { trait in
+        trait.userInterfaceStyle == .dark ? rgb(0xE07A62, alpha: 0.35) : rgb(0xC8553D, alpha: 0.28)
+    }
+}
+
 enum HubColor {
-    static let canvas = Color("HubCanvas")
-    static let card = Color("HubCard")
+    static let canvas = Color(uiColor: HearthPalette.canvas)
+    static let card = Color(uiColor: HearthPalette.card)
+    static let terracotta = Color(uiColor: HearthPalette.terracotta)
+    static let sage = Color(uiColor: HearthPalette.sage)
+    static let ink = Color(uiColor: HearthPalette.ink)
+    static let muted = Color(uiColor: HearthPalette.muted)
+    static let stitch = Color(uiColor: HearthPalette.stitch)
     static let ben = Color("HubBen")
     static let jordyn = Color("HubJordyn")
 }
 
+enum HearthFont {
+    /// New York (system serif) at a Dynamic Type text style; falls back to the
+    /// plain system font if the serif design is unavailable. Never force-unwraps.
+    static func uiSerif(_ style: UIFont.TextStyle, weight: UIFont.Weight) -> UIFont {
+        let base = UIFont.preferredFont(forTextStyle: style)
+        let weighted = UIFont.systemFont(ofSize: base.pointSize, weight: weight)
+        guard let descriptor = weighted.fontDescriptor.withDesign(.serif) else { return weighted }
+        return UIFont(descriptor: descriptor, size: base.pointSize)
+    }
+}
+
 enum HubAppearance {
     static func install() {
-        let canvas = UIColor(named: "HubCanvas")
-        let card = UIColor(named: "HubCard")
-        if let canvas {
-            UITableView.appearance().backgroundColor = canvas
-            UICollectionView.appearance().backgroundColor = canvas
+        let canvas = HearthPalette.canvas
+        let card = HearthPalette.card
+        UITableView.appearance().backgroundColor = canvas
+        UICollectionView.appearance().backgroundColor = canvas
+        UITableViewCell.appearance().backgroundColor = card
+
+        // Navigation titles: New York serif in ink.
+        let ink = HearthPalette.ink
+        let titleAttributes: [NSAttributedString.Key: Any] = [
+            .font: HearthFont.uiSerif(.headline, weight: .semibold),
+            .foregroundColor: ink
+        ]
+        let largeTitleAttributes: [NSAttributedString.Key: Any] = [
+            .font: HearthFont.uiSerif(.largeTitle, weight: .bold),
+            .foregroundColor: ink
+        ]
+        let standard = UINavigationBarAppearance()
+        standard.configureWithDefaultBackground()
+        standard.backgroundColor = canvas.withAlphaComponent(0.92)
+        standard.titleTextAttributes = titleAttributes
+        standard.largeTitleTextAttributes = largeTitleAttributes
+        let edge = UINavigationBarAppearance()
+        edge.configureWithTransparentBackground()
+        edge.titleTextAttributes = titleAttributes
+        edge.largeTitleTextAttributes = largeTitleAttributes
+        let navBar = UINavigationBar.appearance()
+        navBar.standardAppearance = standard
+        navBar.compactAppearance = standard
+        navBar.scrollEdgeAppearance = edge
+
+        // Tab bar: cream paper, terracotta selection, muted unselected.
+        let tab = UITabBarAppearance()
+        tab.configureWithDefaultBackground()
+        tab.backgroundColor = canvas.withAlphaComponent(0.94)
+        for item in [tab.stackedLayoutAppearance, tab.inlineLayoutAppearance, tab.compactInlineLayoutAppearance] {
+            item.normal.iconColor = HearthPalette.muted
+            item.normal.titleTextAttributes = [.foregroundColor: HearthPalette.muted]
+            item.selected.iconColor = HearthPalette.terracotta
+            item.selected.titleTextAttributes = [.foregroundColor: HearthPalette.terracotta]
         }
-        if let card {
-            UITableViewCell.appearance().backgroundColor = card
-        }
+        let tabBar = UITabBar.appearance()
+        tabBar.standardAppearance = tab
+        tabBar.scrollEdgeAppearance = tab
+    }
+}
+
+/// Hearth card surface: paper card, 20pt continuous corners, and a dashed
+/// "stitched" border inset just inside the edge.
+struct HearthCardModifier: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+    var cornerRadius: CGFloat = 20
+    var fill: Color = HubColor.card
+
+    func body(content: Content) -> some View {
+        content
+            .background(fill, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: max(cornerRadius - 5, 4), style: .continuous)
+                    .strokeBorder(HubColor.stitch, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                    .padding(5)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.30 : 0.05), radius: 8, y: 3)
+    }
+}
+
+extension View {
+    func hearthCard(cornerRadius: CGFloat = 20, fill: Color = HubColor.card) -> some View {
+        modifier(HearthCardModifier(cornerRadius: cornerRadius, fill: fill))
     }
 }
 
@@ -107,9 +217,9 @@ struct AssigneeChip: View {
 
 struct HubBackground: View {
     static let gradientColors: [Color] = [
-        Color(red: 0.12, green: 0.36, blue: 1.0),
-        Color(red: 0.24, green: 0.72, blue: 0.78),
-        Color(red: 0.62, green: 0.58, blue: 0.93)
+        HubColor.terracotta,
+        HubColor.canvas,
+        HubColor.sage
     ]
 
     var body: some View {
@@ -120,7 +230,7 @@ struct HubBackground: View {
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
-            .opacity(0.12)
+            .opacity(0.10)
         }
         .ignoresSafeArea()
     }
@@ -424,6 +534,7 @@ struct HubSectionCard<Content: View>: View {
                     .foregroundStyle(tint)
                 Text(title)
                     .font(.headline.weight(.bold))
+                    .fontDesign(.serif)
                     .foregroundStyle(.primary)
                 Spacer(minLength: 8)
                 if let trailing {
@@ -435,15 +546,14 @@ struct HubSectionCard<Content: View>: View {
         .padding(16)
         .padding(.leading, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(HubColor.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .hearthCard()
         .overlay(alignment: .leading) {
             RoundedRectangle(cornerRadius: 3, style: .continuous)
                 .fill(tint)
                 .frame(width: 5)
-                .padding(.vertical, 12)
-                .padding(.leading, 6)
+                .padding(.vertical, 14)
+                .padding(.leading, 8)
         }
-        .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.32 : 0.06), radius: 10, y: 4)
     }
 }
 

@@ -139,7 +139,7 @@ struct RootView: View {
         .environment(graph.entitlements)
         .environment(graph.askUsage)
         .environmentObject(graph.familySync)
-        .tint(.accentColor)
+        .tint(HubColor.terracotta)
         .fontDesign(.rounded)
         .task {
             await graph.entitlements.startIfNeeded()
