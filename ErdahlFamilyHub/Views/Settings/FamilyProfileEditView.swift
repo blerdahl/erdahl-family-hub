@@ -11,6 +11,7 @@ struct FamilyProfileEditView: View {
     @Environment(FamilyProfileStore.self) private var familyProfileStore
     @Environment(MilestonePhotoStore.self) private var photos
     @Environment(FamilyCloud.self) private var familyCloud
+    @Environment(EntitlementStore.self) private var entitlements
 
     @State private var familyName: String
     @State private var adults: [FamilyAdultProfile]
@@ -19,6 +20,7 @@ struct FamilyProfileEditView: View {
     @State private var photoTargetKidID: String?
     @State private var activeShare: CKShare?
     @State private var showShareSheet = false
+    @State private var showPaywall = false
 
     init(profile: FamilyProfile) {
         _familyName = State(initialValue: profile.familyName)
@@ -38,9 +40,15 @@ struct FamilyProfileEditView: View {
                     adultRow($adult)
                 }
                 Button {
-                    adults.append(FamilyAdultProfile.create(name: "", color: nextColor()))
+                    addAdult()
                 } label: {
                     Label("Add adult", systemImage: "plus.circle.fill")
+                }
+            } footer: {
+                if adults.count >= Entitlements.freeAdultLimit && !entitlements.isUnlocked(.extraCaregivers) {
+                    Text("FamWise Premium adds caregivers beyond \(Entitlements.freeAdultLimit).")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
             }
 
@@ -69,6 +77,17 @@ struct FamilyProfileEditView: View {
                 CloudSharingView(share: activeShare, container: container)
             }
         }
+        .sheet(isPresented: $showPaywall) {
+            PaywallView()
+        }
+    }
+
+    private func addAdult() {
+        guard adults.count < Entitlements.freeAdultLimit || entitlements.isUnlocked(.extraCaregivers) else {
+            showPaywall = true
+            return
+        }
+        adults.append(FamilyAdultProfile.create(name: "", color: nextColor()))
     }
 
     private var partnerSection: some View {

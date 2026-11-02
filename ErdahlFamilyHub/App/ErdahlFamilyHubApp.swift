@@ -27,6 +27,8 @@ final class AppGraph {
     let jackSectionOrder: JackSectionOrderStore
     let familyProfile: FamilyProfileStore
     let familyCloud: FamilyCloud
+    let entitlements: EntitlementStore
+    let askUsage: AskUsageTracker
 
     init(defaults: UserDefaults = .standard) {
         let eventStore = EKEventStore()
@@ -51,6 +53,8 @@ final class AppGraph {
         jackTeeth = JackTeethStore(familySync: familySync)
         jackMemories = JackMemoryStore(familySync: familySync)
         jackSectionOrder = JackSectionOrderStore(familySync: familySync)
+        entitlements = EntitlementStore(defaults: defaults)
+        askUsage = AskUsageTracker(defaults: defaults)
         familyProfile.prepareForLaunch(settings: settings)
         let profile = familyProfile
         let nativeLog = jackNativeLog
@@ -132,6 +136,8 @@ struct RootView: View {
         .environment(graph.jackSectionOrder)
         .environment(graph.familyProfile)
         .environment(graph.familyCloud)
+        .environment(graph.entitlements)
+        .environment(graph.askUsage)
         .tint(.accentColor)
         .fontDesign(.rounded)
         .fullScreenCover(isPresented: Binding(

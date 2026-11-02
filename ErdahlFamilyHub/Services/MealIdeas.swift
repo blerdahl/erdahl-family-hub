@@ -102,14 +102,14 @@ enum MealIdeaSource: Equatable, Sendable {
 enum MealIdeaSuggestions {
     static let suggestionCount = 5
 
-    static func make(pantryItems: [ReminderItem]) async -> (ideas: [MealIdea], source: MealIdeaSource) {
+    static func make(pantryItems: [ReminderItem], limit: Int = suggestionCount) async -> (ideas: [MealIdea], source: MealIdeaSource) {
         let ranked = PantryUseByPriority.ranked(pantryItems)
         guard !ranked.isEmpty else { return ([], .builtIn) }
 
-        if let generated = await MealIdeaModel.suggest(rankedPantryItems: ranked, limit: suggestionCount) {
+        if let generated = await MealIdeaModel.suggest(rankedPantryItems: ranked, limit: limit) {
             return (generated, .onDeviceModel)
         }
-        return (MealIdeaBook.suggest(rankedPantryItems: ranked, limit: suggestionCount), .builtIn)
+        return (MealIdeaBook.suggest(rankedPantryItems: ranked, limit: limit), .builtIn)
     }
 }
 

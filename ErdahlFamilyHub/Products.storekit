@@ -1,0 +1,143 @@
+{
+  "appPolicies" : {
+    "eula" : "",
+    "policies" : [
+      {
+        "locale" : "en_US",
+        "policyText" : "",
+        "policyURL" : ""
+      }
+    ]
+  },
+  "identifier" : "00000000-0000-0000-0000-000000000001",
+  "nonRenewingSubscriptions" : [],
+  "products" : [],
+  "settings" : {
+    "_applicationInternalID" : "0",
+    "_developerTeamID" : "R6WDL985SY",
+    "_failTransactionsEnabled" : false,
+    "_lastSynchronizedDate" : 0,
+    "_locale" : "en_US",
+    "_storefront" : "USA",
+    "_storeKitErrors" : [
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Load Products"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Purchase"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Verification"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "App Store Sync"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Subscription Status"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "App Transaction"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Manage Subscriptions Sheet"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Refund Request Sheet"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Offer Code Redeem Sheet"
+      }
+    ]
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "00000000-0000-0000-0000-000000000010",
+      "localizations" : [
+        {
+          "description" : "Unlock FamWise Premium.",
+          "displayName" : "FamWise Premium",
+          "locale" : "en_US"
+        }
+      ],
+      "name" : "FamWise Premium",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "4.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "00000000-0000-0000-0000-000000000011",
+          "introductoryOffer" : {
+            "internalID" : "00000000-0000-0000-0000-000000000013",
+            "numberOfPeriods" : 1,
+            "paymentMode" : "free",
+            "subscriptionPeriod" : "P2W"
+          },
+          "localizations" : [
+            {
+              "description" : "FamWise Premium, billed monthly.",
+              "displayName" : "FamWise Premium Monthly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "com.erdahl.familyhub.premium.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "FamWise Premium Monthly",
+          "subscriptionGroupID" : "00000000-0000-0000-0000-000000000010",
+          "type" : "RecurringSubscription",
+          "winBackOffers" : []
+        },
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "39.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "00000000-0000-0000-0000-000000000012",
+          "introductoryOffer" : {
+            "internalID" : "00000000-0000-0000-0000-000000000014",
+            "numberOfPeriods" : 1,
+            "paymentMode" : "free",
+            "subscriptionPeriod" : "P2W"
+          },
+          "localizations" : [
+            {
+              "description" : "FamWise Premium, billed yearly.",
+              "displayName" : "FamWise Premium Yearly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "com.erdahl.familyhub.premium.yearly",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "FamWise Premium Yearly",
+          "subscriptionGroupID" : "00000000-0000-0000-0000-000000000010",
+          "type" : "RecurringSubscription",
+          "winBackOffers" : []
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}
