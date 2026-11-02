@@ -23,6 +23,8 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     header
 
+                    HearthNowCard()
+
                     weatherCard
 
                     if reminders.access == .granted && reminders.hasLoaded {
