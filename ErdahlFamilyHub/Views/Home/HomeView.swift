@@ -35,6 +35,8 @@ struct HomeView: View {
 
                     upNextCard
 
+                    TonightPlanCard()
+
                     if !statTiles.isEmpty {
                         statRow
                     }
