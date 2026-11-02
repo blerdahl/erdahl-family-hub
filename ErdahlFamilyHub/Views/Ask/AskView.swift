@@ -17,11 +17,14 @@ struct AskView: View {
     @Environment(JackStore.self) private var jack
     @Environment(HubSettings.self) private var settings
     @Environment(FamilyProfileStore.self) private var familyProfile
+    @Environment(EntitlementStore.self) private var entitlements
+    @Environment(AskUsageTracker.self) private var askUsage
 
     @State private var messages: [AskMessage] = []
     @State private var draft = ""
     @State private var busy = false
     @State private var host: AskToolHost?
+    @State private var showPaywall = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -41,12 +44,18 @@ struct AskView: View {
                         send(phrase)
                     }
                 }
+                if !entitlements.isUnlocked(.unlimitedAsk) {
+                    askLimitFooter
+                }
                 composer
             }
             .background(HubBackground())
             .navigationTitle("Ask")
             .navigationBarTitleDisplayMode(.large)
             .hubSettings()
+            .sheet(isPresented: $showPaywall) {
+                PaywallView()
+            }
         }
         .task {
             await reminders.prepare()
@@ -80,6 +89,15 @@ struct AskView: View {
         }
     }
 
+    private var askLimitFooter: some View {
+        Text("\(askUsage.remaining) of \(Entitlements.freeAskDailyLimit) free Asks left today")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.top, 4)
+    }
+
     private var composer: some View {
         HStack(spacing: 12) {
             TextField("Ask", text: $draft)
@@ -106,6 +124,10 @@ struct AskView: View {
     private func send(_ raw: String) {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !busy else { return }
+        guard askUsage.recordMessage(isPremium: entitlements.isUnlocked(.unlimitedAsk)) else {
+            showPaywall = true
+            return
+        }
         draft = ""
         let assistantID = UUID()
         messages.append(AskMessage(id: UUID(), role: .user, text: text))

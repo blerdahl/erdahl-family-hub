@@ -63,6 +63,7 @@ struct UseByChip: View {
 struct PantryView: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(HubSettings.self) private var settings
+    @Environment(EntitlementStore.self) private var entitlements
 
     @State private var newItem = ""
     @State private var search = ""
@@ -365,7 +366,8 @@ struct PantryView: View {
             return
         }
         mealIdeasLoading = true
-        let result = await MealIdeaSuggestions.make(pantryItems: reminders.pantryItems)
+        let limit = entitlements.isUnlocked(.unlimitedAsk) ? MealIdeaSuggestions.suggestionCount : Entitlements.freeMealIdeaLimit
+        let result = await MealIdeaSuggestions.make(pantryItems: reminders.pantryItems, limit: limit)
         guard !Task.isCancelled else { return }
         mealIdeas = result.ideas
         mealIdeaSource = result.source

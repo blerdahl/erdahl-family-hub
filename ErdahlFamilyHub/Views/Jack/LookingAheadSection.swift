@@ -5,8 +5,47 @@ import SwiftUI
 struct LookingAheadSection: View {
     @Environment(JackStore.self) private var jack
     @Environment(FamilyProfileStore.self) private var familyProfile
+    @Environment(EntitlementStore.self) private var entitlements
+
+    @State private var showPaywall = false
 
     var body: some View {
+        if entitlements.isUnlocked(.lookingAhead) {
+            unlocked
+        } else {
+            locked
+        }
+    }
+
+    private var locked: some View {
+        Section {
+            Button {
+                showPaywall = true
+            } label: {
+                HStack(spacing: 12) {
+                    SymbolBadge(systemName: "chart.line.uptrend.xyaxis", tint: Color.accentColor, size: 32)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Looking ahead")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(.primary)
+                        Text("Pace, trends, and milestones to watch for — FamWise Premium")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .buttonStyle(.plain)
+        }
+        .sheet(isPresented: $showPaywall) {
+            PaywallView()
+        }
+    }
+
+    private var unlocked: some View {
         Section {
             if let nextFeed = jack.summary?.nextFeed {
                 row(symbol: "clock.fill", tint: HubColor.jordyn, title: "Next feed", value: nextFeed.displayText)
