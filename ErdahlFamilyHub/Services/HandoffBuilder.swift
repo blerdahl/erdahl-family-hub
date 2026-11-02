@@ -1,0 +1,116 @@
+import Foundation
+
+/// Builds a `HandoffSnapshot` for the "Hand off" card: the last feed, sleep,
+/// and diaper within the window, the next-feed estimate, meds given in the
+/// window with their next-dose-OK times, and today's open to-dos.
+@MainActor
+enum HandoffBuilder {
+    static func make(
+        childName: String,
+        windowHours: Double,
+        jack: JackStore,
+        health: JackHealthStore,
+        reminders: ReminderStore,
+        now: Date = Date()
+    ) -> HandoffSnapshot {
+        let calendar = jack.calendar
+        let windowStart = now.addingTimeInterval(-windowHours * 3600)
+
+        return HandoffSnapshot(
+            childName: childName,
+            windowHours: windowHours,
+            generatedAt: now,
+            lastFeed: lastFeedEvent(jack.feedEvents, windowStart: windowStart, now: now, calendar: calendar),
+            lastSleep: lastSleepEvent(jack.sleepEvents, windowStart: windowStart, now: now, calendar: calendar),
+            lastDiaper: lastDiaperEvent(jack.diaperEvents, windowStart: windowStart, now: now, calendar: calendar),
+            nextFeed: jack.summary?.nextFeed,
+            dosesGiven: dosesGiven(health.doses, windowStart: windowStart, now: now),
+            nextDoses: nextDoses(health, windowStart: windowStart, now: now),
+            todosDueToday: todosDueToday(reminders, now: now, calendar: calendar)
+        )
+    }
+
+    private static func lastFeedEvent(_ feeds: [JackFeedEvent], windowStart: Date, now: Date, calendar: Calendar) -> HandoffEvent? {
+        guard let feed = feeds.filter({ $0.start >= windowStart && $0.start <= now }).max(by: { $0.start < $1.start }) else {
+            return nil
+        }
+        return HandoffEvent(
+            title: JackSummary.feedTitle(feed),
+            time: feed.start,
+            timeLabel: JackSummary.timeLabel(feed.start, calendar: calendar),
+            ago: JackSummary.timeSince(from: feed.start, to: now)
+        )
+    }
+
+    private static func lastSleepEvent(_ sleeps: [JackSleepEvent], windowStart: Date, now: Date, calendar: Calendar) -> HandoffEvent? {
+        guard let sleep = sleeps.filter({ $0.start >= windowStart && $0.start <= now }).max(by: { $0.start < $1.start }) else {
+            return nil
+        }
+        return HandoffEvent(
+            title: JackSummary.sleepTitle(sleep),
+            time: sleep.start,
+            timeLabel: JackSummary.timeLabel(sleep.start, calendar: calendar),
+            ago: JackSummary.timeSince(from: sleep.start, to: now)
+        )
+    }
+
+    private static func lastDiaperEvent(_ diapers: [JackDiaperEvent], windowStart: Date, now: Date, calendar: Calendar) -> HandoffEvent? {
+        guard let diaper = diapers.filter({ $0.start >= windowStart && $0.start <= now }).max(by: { $0.start < $1.start }) else {
+            return nil
+        }
+        return HandoffEvent(
+            title: diaper.kind.title,
+            time: diaper.start,
+            timeLabel: JackSummary.timeLabel(diaper.start, calendar: calendar),
+            ago: JackSummary.timeSince(from: diaper.start, to: now)
+        )
+    }
+
+    private static func dosesGiven(_ doses: [MedicineDoseRecord], windowStart: Date, now: Date) -> [HandoffDose] {
+        doses
+            .filter { $0.time >= windowStart && $0.time <= now }
+            .sorted { $0.time > $1.time }
+            .map { dose in
+                HandoffDose(
+                    id: dose.id,
+                    name: dose.medicineName,
+                    amount: dose.amount,
+                    time: dose.time,
+                    timeLabel: JackMedicineSchedule.timeLabel(dose.time)
+                )
+            }
+    }
+
+    /// Next-dose-OK time for each medicine given inside the window, in the
+    /// order it was first given.
+    private static func nextDoses(_ health: JackHealthStore, windowStart: Date, now: Date) -> [HandoffNextDose] {
+        var seen = Set<String>()
+        var keys: [String] = []
+        for dose in health.doses where dose.time >= windowStart && dose.time <= now {
+            if seen.insert(dose.medicineKey).inserted {
+                keys.append(dose.medicineKey)
+            }
+        }
+        return keys.compactMap { key -> HandoffNextDose? in
+            guard let last = health.lastDose(forKey: key), let nextOK = health.nextDoseOK(forKey: key) else { return nil }
+            return HandoffNextDose(
+                id: key,
+                name: last.medicineName,
+                time: nextOK,
+                timeLabel: JackMedicineSchedule.timeLabel(nextOK),
+                isReady: nextOK <= now
+            )
+        }
+    }
+
+    private static func todosDueToday(_ reminders: ReminderStore, now: Date, calendar: Calendar) -> [ReminderItem] {
+        reminders.todos
+            .filter { !$0.isCompleted && ($0.isOverdue || isDueToday($0, now: now, calendar: calendar)) }
+            .sortedForTodos()
+    }
+
+    private static func isDueToday(_ item: ReminderItem, now: Date, calendar: Calendar) -> Bool {
+        guard let due = item.dueDate else { return false }
+        return calendar.isDate(due, inSameDayAs: now)
+    }
+}

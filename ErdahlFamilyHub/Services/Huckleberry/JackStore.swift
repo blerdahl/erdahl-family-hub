@@ -45,6 +45,12 @@ final class JackStore {
     private(set) var birthdate: Date?
     private(set) var statusMessage: String?
     private(set) var statusIsError = false
+    /// Merged feeds/sleeps/diapers backing `summary` and `dashboard`, kept
+    /// around (rather than discarded in `apply`) so `HandoffBuilder` can look
+    /// back an arbitrary number of hours instead of just "today".
+    private(set) var feedEvents: [JackFeedEvent] = []
+    private(set) var sleepEvents: [JackSleepEvent] = []
+    private(set) var diaperEvents: [JackDiaperEvent] = []
 
     private var didAttemptRestore = false
     private var loadGeneration = 0
@@ -172,6 +178,9 @@ final class JackStore {
         sleepPattern = nil
         lastSnapshot = nil
         childID = nil
+        feedEvents = []
+        sleepEvents = []
+        diaperEvents = []
         JackLastFeedStore.clear()
     }
 
@@ -300,6 +309,9 @@ final class JackStore {
         let diapers = importEnabled
             ? JackEventMerge.merge(huckleberry: decoded.diapers, native: nativeDiapers, start: \.start, sameKind: { $0.kind == $1.kind })
             : nativeDiapers
+        feedEvents = feeds
+        sleepEvents = sleeps
+        diaperEvents = diapers
         dashboard = JackDashboardData.make(
             feeds: feeds,
             diapers: diapers,

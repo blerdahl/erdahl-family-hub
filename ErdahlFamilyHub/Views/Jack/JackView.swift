@@ -12,6 +12,8 @@ struct JackView: View {
         GridItem(.flexible(), spacing: 12)
     ]
 
+    @State private var showingHandoff = false
+
     var body: some View {
         NavigationStack {
             content
@@ -28,6 +30,17 @@ struct JackView: View {
                             }
                         }
                     }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            showingHandoff = true
+                        } label: {
+                            Image(systemName: "arrow.left.arrow.right.circle")
+                        }
+                        .accessibilityLabel("Hand off")
+                    }
+                }
+                .sheet(isPresented: $showingHandoff) {
+                    HandoffView()
                 }
                 .onChange(of: familyProfile.selectedKidID) { _, _ in
                     Task { await jack.refresh() }
