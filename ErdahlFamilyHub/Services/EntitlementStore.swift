@@ -24,7 +24,8 @@ final class EntitlementStore {
     }
 
     private let defaults: UserDefaults
-    private var updatesTask: Task<Void, Never>?
+    @ObservationIgnored nonisolated(unsafe) private var updatesTask: Task<Void, Never>?
+    @ObservationIgnored private var hasStarted = false
 
     private enum Key {
         static let debugForceFreeTier = "entitlements.debugForceFreeTier"
@@ -33,12 +34,18 @@ final class EntitlementStore {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         debugForceFreeTier = defaults.bool(forKey: Key.debugForceFreeTier)
+    }
+
+    /// Starts StoreKit work once, from the root view's `.task` after the
+    /// first frame, rather than from `init` during app launch. Every StoreKit
+    /// call below fails soft (errors land in `purchaseError`).
+    func startIfNeeded() async {
+        guard !hasStarted else { return }
+        hasStarted = true
         updatesTask = Task { [weak self] in
             await self?.observeTransactionUpdates()
         }
-        Task { [weak self] in
-            await self?.start()
-        }
+        await start()
     }
 
     deinit {

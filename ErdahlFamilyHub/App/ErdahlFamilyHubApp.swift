@@ -141,6 +141,9 @@ struct RootView: View {
         .environmentObject(graph.familySync)
         .tint(.accentColor)
         .fontDesign(.rounded)
+        .task {
+            await graph.entitlements.startIfNeeded()
+        }
         .fullScreenCover(isPresented: Binding(
             get: { graph.familyProfile.needsOnboarding },
             set: { _ in }
