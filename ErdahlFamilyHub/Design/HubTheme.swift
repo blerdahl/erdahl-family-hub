@@ -572,16 +572,8 @@ struct HubSectionCard<Content: View>: View {
             content()
         }
         .padding(16)
-        .padding(.leading, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
         .hearthCard()
-        .overlay(alignment: .leading) {
-            RoundedRectangle(cornerRadius: 3, style: .continuous)
-                .fill(tint)
-                .frame(width: 5)
-                .padding(.vertical, 14)
-                .padding(.leading, 8)
-        }
     }
 }
 

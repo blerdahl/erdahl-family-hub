@@ -97,17 +97,11 @@ extension [TodayTimelineItem] {
 /// earlier/completed items tucked into a collapsed disclosure so the card
 /// stays calm instead of listing everything at once.
 struct TodayTimelineSection: View {
-    @Environment(FamilyProfileStore.self) private var familyProfile
-
     var items: [TodayTimelineItem]
     var now: Date
     var onToggleReminder: (ReminderItem) -> Void
     var onSelectEvent: () -> Void
     var onSelectBaby: () -> Void
-
-    private var adults: [FamilyAdultProfile] {
-        familyProfile.profile?.adults ?? []
-    }
 
     private var earlierItems: [TodayTimelineItem] {
         Array(items.filter { $0.isEarlier(now: now) }.sortedChronologically().reversed())
@@ -166,9 +160,6 @@ struct TodayTimelineSection: View {
         switch item {
         case .babyEvent(let entry):
             HStack(spacing: 10) {
-                RoundedRectangle(cornerRadius: 2, style: .continuous)
-                    .fill(HubColor.jordyn)
-                    .frame(width: 4, height: 22)
                 timeText(item.timeLabel)
                 Text(entry.title)
                     .font(.subheadline.weight(.semibold))
@@ -182,9 +173,6 @@ struct TodayTimelineSection: View {
             .onTapGesture(perform: onSelectBaby)
         case .event(let event):
             HStack(spacing: 10) {
-                RoundedRectangle(cornerRadius: 2, style: .continuous)
-                    .fill(event.personMarker(adults: adults) ?? event.tint)
-                    .frame(width: 4, height: 22)
                 timeText(item.timeLabel)
                 Text(event.displayTitle)
                     .font(.subheadline.weight(.semibold))
@@ -197,17 +185,14 @@ struct TodayTimelineSection: View {
             .contentShape(Rectangle())
             .onTapGesture(perform: onSelectEvent)
         case .task(let task):
-            reminderRow(task, timeLabel: item.timeLabel, tint: HubColor.sectionTodos)
+            reminderRow(task, timeLabel: item.timeLabel)
         case .grocery(let grocery):
-            reminderRow(grocery, timeLabel: item.timeLabel, tint: HubColor.sectionGroceries)
+            reminderRow(grocery, timeLabel: item.timeLabel)
         }
     }
 
-    private func reminderRow(_ item: ReminderItem, timeLabel: String?, tint: Color) -> some View {
+    private func reminderRow(_ item: ReminderItem, timeLabel: String?) -> some View {
         HStack(spacing: 10) {
-            RoundedRectangle(cornerRadius: 2, style: .continuous)
-                .fill(item.isOverdue ? Color.red : tint)
-                .frame(width: 4, height: 22)
             timeText(timeLabel)
             Text(item.displayTitle)
                 .font(.subheadline.weight(.semibold))

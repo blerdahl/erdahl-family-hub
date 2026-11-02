@@ -2,9 +2,10 @@ import CoreLocation
 import Observation
 import WeatherKit
 
-/// Current-conditions snapshot for the Home weather card. `nil` whenever
-/// location or WeatherKit access is unavailable — the card hides itself rather
-/// than show an error, since the WeatherKit entitlement may be absent.
+/// Current-conditions snapshot for the Home weather card. `snapshot` is `nil`
+/// whenever location or WeatherKit access hasn't produced data yet — callers
+/// should consult `isLoading`/`failure` to show a loading or error state
+/// rather than hiding the card outright.
 @MainActor
 @Observable
 final class WeatherStore: NSObject {
@@ -15,12 +16,24 @@ final class WeatherStore: NSObject {
         var low: String
     }
 
+    enum Failure: Equatable {
+        case locationDenied
+        case locationUnavailable
+        case weatherService(String)
+    }
+
     private(set) var snapshot: Snapshot?
+    private(set) var isLoading = true
+    private(set) var failure: Failure?
 
     private let locationManager = CLLocationManager()
     private var hasStarted = false
     private var authorizationContinuation: CheckedContinuation<Void, Never>?
     private var locationContinuation: CheckedContinuation<CLLocation, Error>?
+
+    private enum LocationAccessError: Error {
+        case denied
+    }
 
     override init() {
         super.init()
@@ -33,7 +46,14 @@ final class WeatherStore: NSObject {
         Task { await load() }
     }
 
+    func retry() {
+        guard !isLoading else { return }
+        isLoading = true
+        Task { await load() }
+    }
+
     private func load() async {
+        defer { isLoading = false }
         do {
             let location = try await currentLocation()
             let (current, daily) = try await WeatherService.shared.weather(
@@ -43,6 +63,7 @@ final class WeatherStore: NSObject {
             )
             guard let today = daily.forecast.first else {
                 snapshot = nil
+                failure = .weatherService("No forecast available")
                 return
             }
             let temperatureFormat = Measurement<UnitTemperature>.FormatStyle(
@@ -56,9 +77,28 @@ final class WeatherStore: NSObject {
                 high: today.highTemperature.formatted(temperatureFormat),
                 low: today.lowTemperature.formatted(temperatureFormat)
             )
+            failure = nil
+        } catch let error as LocationAccessError {
+            snapshot = nil
+            failure = .locationDenied
+            log(error)
+        } catch let error as CLError where error.code == .denied {
+            snapshot = nil
+            failure = .locationDenied
+            log(error)
+        } catch let error as CLError {
+            snapshot = nil
+            failure = .locationUnavailable
+            log(error)
         } catch {
             snapshot = nil
+            failure = .weatherService(String(describing: error))
+            log(error)
         }
+    }
+
+    private func log(_ error: Error) {
+        print("WeatherStore: load failed – \(error)")
     }
 
     private func currentLocation() async throws -> CLLocation {
@@ -72,7 +112,7 @@ final class WeatherStore: NSObject {
             locationManager.authorizationStatus == .authorizedWhenInUse
                 || locationManager.authorizationStatus == .authorizedAlways
         else {
-            throw CLError(.denied)
+            throw LocationAccessError.denied
         }
         return try await withCheckedThrowingContinuation { continuation in
             locationContinuation = continuation

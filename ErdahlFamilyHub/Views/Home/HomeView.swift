@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct HomeView: View {
     @Environment(ReminderStore.self) private var reminders
@@ -23,9 +24,9 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     header
 
-                    HearthNowCard()
+                    weatherStatusCard
 
-                    weatherCard
+                    HearthNowCard()
 
                     if reminders.access == .granted && reminders.hasLoaded {
                         quickAddCard
@@ -91,14 +92,20 @@ struct HomeView: View {
     // MARK: - Header
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(greeting)
-                .font(.largeTitle.weight(.bold))
-                .fontDesign(.serif)
-                .foregroundStyle(HubColor.ink)
-            Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(greeting)
+                    .font(.largeTitle.weight(.bold))
+                    .fontDesign(.serif)
+                    .foregroundStyle(HubColor.ink)
+                Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            if let snapshot = weather.snapshot {
+                weatherSummary(snapshot)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -129,31 +136,73 @@ struct HomeView: View {
 
     // MARK: - Weather
 
+    /// Compact temp/high-low readout shown next to the greeting once a
+    /// snapshot has loaded, with the Apple Weather attribution WeatherKit's
+    /// terms require.
+    private func weatherSummary(_ snapshot: WeatherStore.Snapshot) -> some View {
+        VStack(alignment: .trailing, spacing: 2) {
+            HStack(spacing: 6) {
+                Image(systemName: snapshot.symbolName)
+                    .font(.title3)
+                    .symbolRenderingMode(.multicolor)
+                Text(snapshot.temperature)
+                    .font(.title3.weight(.bold))
+            }
+            HStack(spacing: 6) {
+                Text("H:\(snapshot.high)")
+                Text("L:\(snapshot.low)")
+            }
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(.secondary)
+            Link("Weather", destination: weatherAttributionURL)
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+        }
+    }
+
+    /// Compact Hearth-styled status card, shown above `HearthNowCard` only
+    /// while weather is loading or has no usable snapshot, so the Home
+    /// screen never just silently drops the weather feature.
     @ViewBuilder
-    private var weatherCard: some View {
-        if let snapshot = weather.snapshot {
+    private var weatherStatusCard: some View {
+        if weather.snapshot == nil {
             HubSectionCard(icon: "cloud.sun.fill", title: "Weather", tint: HubColor.dustyBlue) {
-                HStack(spacing: 14) {
-                    Image(systemName: snapshot.symbolName)
-                        .font(.largeTitle)
-                        .symbolRenderingMode(.multicolor)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(snapshot.temperature)
-                            .font(.title2.weight(.bold))
-                        HStack(spacing: 6) {
-                            Text("H:\(snapshot.high)")
-                            Text("L:\(snapshot.low)")
-                        }
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Link(" Weather", destination: weatherAttributionURL)
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
-                }
+                weatherStatusContent
             }
         }
+    }
+
+    @ViewBuilder
+    private var weatherStatusContent: some View {
+        if weather.isLoading {
+            HStack(spacing: 10) {
+                ProgressView()
+                Text("Checking weather…")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        } else if weather.failure == .locationDenied {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Turn on Location for BrightDoor to see weather")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Button("Open Settings", action: openLocationSettings)
+                    .font(.subheadline.weight(.semibold))
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Weather unavailable right now")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Button("Retry") { weather.retry() }
+                    .font(.subheadline.weight(.semibold))
+            }
+        }
+    }
+
+    private func openLocationSettings() {
+        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+        UIApplication.shared.open(url)
     }
 
     private var weatherAttributionURL: URL {
@@ -583,9 +632,6 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(dayEvents) { event in
                     HStack(spacing: 10) {
-                        RoundedRectangle(cornerRadius: 2, style: .continuous)
-                            .fill(event.personMarker(adults: familyProfile.profile?.adults ?? []) ?? event.tint)
-                            .frame(width: 4, height: 18)
                         Text(shortTime(event))
                             .font(.caption.weight(.bold))
                             .foregroundStyle(.secondary)
