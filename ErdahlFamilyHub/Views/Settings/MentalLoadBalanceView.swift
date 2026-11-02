@@ -4,7 +4,7 @@ import SwiftUI
 /// Pushed from Settings for a private look at the Mental-load balance,
 /// regardless of whether `HubSettings.mentalLoadHomeVisible` is on.
 /// `MentalLoadBalanceCard` reuses `MentalLoadBalanceContent` to show the
-/// same chart inline on Home once that toggle is on. FamWise Premium,
+/// same chart inline on Home once that toggle is on. BrightDoor Premium,
 /// gated by `Entitlements.Feature.mentalLoadView`.
 struct MentalLoadBalanceView: View {
     @Environment(ReminderStore.self) private var reminders

@@ -72,8 +72,8 @@
       "id" : "00000000-0000-0000-0000-000000000010",
       "localizations" : [
         {
-          "description" : "Unlock FamWise Premium.",
-          "displayName" : "FamWise Premium",
+          "description" : "Unlock BrightDoor Premium.",
+          "displayName" : "BrightDoor Premium",
           "locale" : "en_US"
         }
       ],
@@ -94,8 +94,8 @@
           },
           "localizations" : [
             {
-              "description" : "FamWise Premium, billed monthly.",
-              "displayName" : "FamWise Premium Monthly",
+              "description" : "BrightDoor Premium, billed monthly.",
+              "displayName" : "BrightDoor Premium Monthly",
               "locale" : "en_US"
             }
           ],
@@ -121,8 +121,8 @@
           },
           "localizations" : [
             {
-              "description" : "FamWise Premium, billed yearly.",
-              "displayName" : "FamWise Premium Yearly",
+              "description" : "BrightDoor Premium, billed yearly.",
+              "displayName" : "BrightDoor Premium Yearly",
               "locale" : "en_US"
             }
           ],

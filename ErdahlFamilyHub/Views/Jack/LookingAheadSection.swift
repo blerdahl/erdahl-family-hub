@@ -28,7 +28,7 @@ struct LookingAheadSection: View {
                         Text("Looking ahead")
                             .font(.body.weight(.semibold))
                             .foregroundStyle(.primary)
-                        Text("Pace, trends, and milestones to watch for — FamWise Premium")
+                        Text("Pace, trends, and milestones to watch for — BrightDoor Premium")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

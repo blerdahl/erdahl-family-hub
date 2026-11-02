@@ -5,7 +5,7 @@ import Foundation
 /// `ReminderStore.todos` (house + tasks), the same scope `TonightPlanBuilder`
 /// and the weekly summary use. Purely descriptive — there's no score or
 /// ranking derived here; `MentalLoadBalanceContent` shows the counts side by
-/// side with that framing. FamWise Premium, gated by
+/// side with that framing. BrightDoor Premium, gated by
 /// `Entitlements.Feature.mentalLoadView`.
 @MainActor
 enum MentalLoadBuilder {

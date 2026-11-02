@@ -1,11 +1,11 @@
-# FamWise Docs
+# BrightDoor Docs
 
-Launch documentation for FamWise, the shared household + baby organizer for iPhone and iPad.
+Launch documentation for BrightDoor, the shared household + baby organizer for iPhone and iPad.
 
 ## Legal & App Store
 
-- [Privacy Policy](privacy.md) — what FamWise does and doesn't do with your data; also published at [famwiseapp.com/privacy](https://www.famwiseapp.com/privacy).
-- [Terms of Use](terms.md) — subscription terms for FamWise Premium and the health-content disclaimer; also published at [famwiseapp.com/terms](https://www.famwiseapp.com/terms).
+- [Privacy Policy](privacy.md) — what BrightDoor does and doesn't do with your data; also published at [famwiseapp.com/privacy](https://www.famwiseapp.com/privacy).
+- [Terms of Use](terms.md) — subscription terms for BrightDoor Premium and the health-content disclaimer; also published at [famwiseapp.com/terms](https://www.famwiseapp.com/terms).
 - [App Privacy Labels](privacy-labels.md) — worksheet for the App Store Connect "Privacy Nutrition Label" questionnaire.
 - [App Store Metadata](app-store-metadata.md) — name, subtitle, promotional text, description, keywords, What's New, URLs, and App Review notes.
 
@@ -15,4 +15,4 @@ Launch documentation for FamWise, the shared household + baby organizer for iPho
 
 ## Support
 
-Questions about FamWise: **support@famwiseapp.com**
+Questions about BrightDoor: **support@famwiseapp.com**

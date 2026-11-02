@@ -73,7 +73,7 @@ struct SettingsView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This removes every log, measurement, milestone, memory, and photo FamWise has stored for your family from this phone and iCloud. If you’re sharing with a partner, their access to this family’s data ends too. This can’t be undone.")
+            Text("This removes every log, measurement, milestone, memory, and photo BrightDoor has stored for your family from this phone and iCloud. If you’re sharing with a partner, their access to this family’s data ends too. This can’t be undone.")
         }
         .disabled(isDeletingData)
         .sheet(isPresented: $showFamilyView, onDismiss: { family.refresh() }) {
@@ -104,7 +104,7 @@ struct SettingsView: View {
     private var premiumSection: some View {
         Section {
             if entitlements.isPremiumActive {
-                LabeledContent("FamWise Premium", value: "Active")
+                LabeledContent("BrightDoor Premium", value: "Active")
                 Button("Manage Subscription") {
                     showManageSubscriptions = true
                 }
@@ -115,7 +115,7 @@ struct SettingsView: View {
                     HStack(spacing: 12) {
                         SymbolBadge(systemName: "sparkles", tint: Color.accentColor, size: 36)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Upgrade to FamWise Premium")
+                            Text("Upgrade to BrightDoor Premium")
                                 .font(.body.weight(.semibold))
                                 .foregroundStyle(.primary)
                             Text("Looking ahead, recaps, the Tonight plan, and more")
@@ -419,7 +419,7 @@ struct SettingsView: View {
         } header: {
             Text("Integrations")
         } footer: {
-            Text("When on, feeds, sleep, and diapers logged in Huckleberry are merged into \(familyProfileStore.kidName)’s log here, alongside what FamWise logs natively. Off shows only what's logged in FamWise.")
+            Text("When on, feeds, sleep, and diapers logged in Huckleberry are merged into \(familyProfileStore.kidName)’s log here, alongside what BrightDoor logs natively. Off shows only what's logged in BrightDoor.")
         }
     }
 
@@ -485,7 +485,7 @@ struct SettingsView: View {
         } header: {
             Text("Your data")
         } footer: {
-            Text("Export is a JSON file with every log, measurement, milestone, memory, and photo FamWise has stored for your family — for the pediatrician PDF, growth, vaccines, and visits only.")
+            Text("Export is a JSON file with every log, measurement, milestone, memory, and photo BrightDoor has stored for your family — for the pediatrician PDF, growth, vaccines, and visits only.")
         }
     }
 
@@ -785,7 +785,7 @@ struct SettingsView: View {
         settings.resetAllToDefaults()
         entitlements.debugForceFreeTier = false
         isDeletingData = false
-        infoMessage = "All your FamWise data has been deleted from this phone and iCloud."
+        infoMessage = "All your BrightDoor data has been deleted from this phone and iCloud."
     }
 
     private var versionText: String {

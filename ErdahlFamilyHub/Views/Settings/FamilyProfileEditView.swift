@@ -73,7 +73,7 @@ struct FamilyProfileEditView: View {
             Text("Adults")
         } footer: {
             if adults.count >= Entitlements.freeAdultLimit && !entitlements.isUnlocked(.extraCaregivers) {
-                Text("FamWise Premium adds caregivers beyond \(Entitlements.freeAdultLimit).")
+                Text("BrightDoor Premium adds caregivers beyond \(Entitlements.freeAdultLimit).")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

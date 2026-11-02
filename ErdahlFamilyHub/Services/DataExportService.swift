@@ -97,7 +97,7 @@ enum DataExportService {
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         guard let data = try? encoder.encode(payload) else { return nil }
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("FamWise-Export.json")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("BrightDoor-Export.json")
         do {
             try data.write(to: url, options: .atomic)
             return url
@@ -119,7 +119,7 @@ enum DataExportService {
         let margin: CGFloat = 36
         let contentWidth = pageRect.width - margin * 2
         let renderer = UIGraphicsPDFRenderer(bounds: pageRect)
-        let fileName = "FamWise-\(kidName)-Summary.pdf".replacingOccurrences(of: " ", with: "-")
+        let fileName = "BrightDoor-\(kidName)-Summary.pdf".replacingOccurrences(of: " ", with: "-")
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
 
         let titleFont = UIFont.boldSystemFont(ofSize: 20)
@@ -162,7 +162,7 @@ enum DataExportService {
                     draw("Date of birth: \(dateFormatter.string(from: kidBirthday))", font: secondaryFont, color: .darkGray, spacing: 2)
                 }
                 draw(
-                    "Generated \(dateFormatter.string(from: Date())) by FamWise. General record only — not a substitute for clinical records.",
+                    "Generated \(dateFormatter.string(from: Date())) by BrightDoor. General record only — not a substitute for clinical records.",
                     font: secondaryFont,
                     color: .darkGray,
                     spacing: 16

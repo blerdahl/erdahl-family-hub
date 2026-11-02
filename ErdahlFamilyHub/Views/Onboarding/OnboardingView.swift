@@ -92,7 +92,7 @@ struct OnboardingView: View {
 
     private var welcomeStep: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Welcome to FamWise")
+            Text("Welcome to BrightDoor")
                 .font(.largeTitle.weight(.bold))
             Text("Let's set up your family. This takes under a minute, and you can change anything later in Settings.")
                 .font(.subheadline)
@@ -171,7 +171,7 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Invite your partner")
                 .font(.largeTitle.weight(.bold))
-            Text("FamWise works best when both of you are on it. Send them a quick nudge to install it and set up their side.")
+            Text("BrightDoor works best when both of you are on it. Send them a quick nudge to install it and set up their side.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             ShareLink(item: inviteMessage) {
@@ -185,7 +185,7 @@ struct OnboardingView: View {
     }
 
     private var inviteMessage: String {
-        "Join me on FamWise so we can keep our family's groceries, to-dos, schedule, and kids' info in sync."
+        "Join me on BrightDoor so we can keep our family's groceries, to-dos, schedule, and kids' info in sync."
     }
 
     private var footer: some View {

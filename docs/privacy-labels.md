@@ -1,16 +1,16 @@
 # App Privacy (App Store "Privacy Nutrition Label") Worksheet
 
-Answers to use when filling out **App Store Connect → App Privacy** for FamWise. These reflect what the app actually does, based on `docs/privacy.md`. FamWise has no account system and no server: everything a user creates is stored in that user's own iCloud account (Reminders, Calendar, CloudKit), which Apple's guidance treats as **not collected by the developer**, since FamWise never has access to it.
+Answers to use when filling out **App Store Connect → App Privacy** for BrightDoor. These reflect what the app actually does, based on `docs/privacy.md`. BrightDoor has no account system and no server: everything a user creates is stored in that user's own iCloud account (Reminders, Calendar, CloudKit), which Apple's guidance treats as **not collected by the developer**, since BrightDoor never has access to it.
 
 This worksheet is a best-effort mapping to Apple's categories, not legal advice — re-check it against the current App Store Connect questionnaire (Apple updates the wording periodically) before submitting.
 
 ## Data types, by Apple's category
 
-| Apple category | Collected by FamWise? | Notes |
+| Apple category | Collected by BrightDoor? | Notes |
 | --- | --- | --- |
 | Contact Info (name, email, phone, address) | No | No account. Contacts you choose to show (e.g. a doctor) are read from the device's own Contacts and never leave it. |
-| Health & Fitness | No | Feeds, sleep, diapers, growth, and milestones are stored only in the user's own CloudKit private database — FamWise has no access to it. |
-| Financial Info | No | Payment for Premium is handled entirely by Apple's StoreKit; FamWise never sees card details or billing address. |
+| Health & Fitness | No | Feeds, sleep, diapers, growth, and milestones are stored only in the user's own CloudKit private database — BrightDoor has no access to it. |
+| Financial Info | No | Payment for Premium is handled entirely by Apple's StoreKit; BrightDoor never sees card details or billing address. |
 | Location | **Yes — Precise or Coarse Location** | Sent to Apple's WeatherKit to fetch the forecast shown on the Home tab. Purpose: **App Functionality**. Not linked to the user's identity (no account). Not used for tracking. |
 | Sensitive Info | No | Not collected. |
 | Contacts | No | Read on-device only, to let the user call/text a saved contact; never transmitted. |
@@ -18,7 +18,7 @@ This worksheet is a best-effort mapping to Apple's categories, not legal advice 
 | Browsing History | No | Not collected. |
 | Search History | No | Not collected. |
 | Identifiers (user ID, device ID) | No | No account, no advertising identifier, no analytics SDKs. |
-| Purchases | No (handled by Apple) | StoreKit reports subscription status to the app for feature gating; FamWise does not operate its own purchase records server-side. |
+| Purchases | No (handled by Apple) | StoreKit reports subscription status to the app for feature gating; BrightDoor does not operate its own purchase records server-side. |
 | Usage Data | No | No analytics SDK of any kind is included. |
 | Diagnostics (crash data, performance data) | No, unless the user opts into sharing with Apple | If you don't link a crash-reporting SDK, leave this "Not Collected." If Xcode Organizer / App Store Connect crash reports are the only diagnostics (standard Apple-collected, not app-collected), that's outside this disclosure. |
 | Other Data | No | Not collected. |
@@ -26,14 +26,14 @@ This worksheet is a best-effort mapping to Apple's categories, not legal advice 
 ## Edge cases worth a second look before submitting
 
 - **Open Food Facts barcode lookups.** The app sends only the scanned barcode number to the free Open Food Facts API to resolve a product name. A barcode number isn't a personal identifier and isn't one of Apple's listed data types, so no disclosure line is required for it — but note it in review notes (see `docs/app-store-metadata.md`) for transparency.
-- **Optional Huckleberry import.** If a user opts into Settings → "Import from Huckleberry," their Huckleberry email and password go directly from their device to Huckleberry's own servers (via the official Firebase SDK) to read their existing logs — not to FamWise. Because this is off by default and only activates with the user's explicit action and their own third-party account, FamWise does not store or receive these credentials. If Apple's current questionnaire asks about data shared with linked third-party SDKs, declare **Contact Info (email)** and **Identifiers**, purpose **App Functionality**, collection optional/user-initiated, not used for tracking. If in doubt, consult Apple's current App Privacy guidance for third-party SDK disclosures before submitting.
+- **Optional Huckleberry import.** If a user opts into Settings → "Import from Huckleberry," their Huckleberry email and password go directly from their device to Huckleberry's own servers (via the official Firebase SDK) to read their existing logs — not to BrightDoor. Because this is off by default and only activates with the user's explicit action and their own third-party account, BrightDoor does not store or receive these credentials. If Apple's current questionnaire asks about data shared with linked third-party SDKs, declare **Contact Info (email)** and **Identifiers**, purpose **App Functionality**, collection optional/user-initiated, not used for tracking. If in doubt, consult Apple's current App Privacy guidance for third-party SDK disclosures before submitting.
 - **WeatherKit.** Confirm the WeatherKit entitlement is attached to the App ID in App Store Connect; the Location disclosure above assumes it's in use.
 
 ## Tracking
 
 **"Do you or your third-party partners use data collected from this app to track users?" → No.**
 
-FamWise has no advertising SDKs, no analytics SDKs, and does not share data with data brokers or ad networks. Nothing in the app meets Apple's definition of tracking.
+BrightDoor has no advertising SDKs, no analytics SDKs, and does not share data with data brokers or ad networks. Nothing in the app meets Apple's definition of tracking.
 
 ## Summary answer for App Store Connect
 

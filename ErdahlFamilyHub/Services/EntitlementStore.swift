@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import StoreKit
 
-/// StoreKit 2 subscription status for FamWise Premium. Reads entitlements
+/// StoreKit 2 subscription status for BrightDoor Premium. Reads entitlements
 /// from `Transaction.currentEntitlements` at launch and stays current via
 /// `Transaction.updates`, so there's no server and no receipt plumbing.
 ///

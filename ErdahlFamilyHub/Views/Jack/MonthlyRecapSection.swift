@@ -34,7 +34,7 @@ struct MonthlyRecapSection: View {
                             Text("\(familyProfile.kidName) at \(latestMonth) month\(latestMonth == 1 ? "" : "s")")
                                 .font(.body.weight(.semibold))
                                 .foregroundStyle(.primary)
-                            Text(entitlements.isUnlocked(.monthlyRecap) ? "Photos, milestones, and averages from the month" : "Photos, milestones, and averages — FamWise Premium")
+                            Text(entitlements.isUnlocked(.monthlyRecap) ? "Photos, milestones, and averages from the month" : "Photos, milestones, and averages — BrightDoor Premium")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }

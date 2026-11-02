@@ -1,6 +1,6 @@
-# Erdahl Family Hub
+# BrightDoor
 
-Erdahl Family Hub is a native SwiftUI app for iPhone (iOS 17 and later). It is a front end for the lists and calendars Ben Erdahl and his wife already share. Apple Reminders and Calendar stay the source of truth, so a change on one iPhone shows up on the other through iCloud.
+BrightDoor is a native SwiftUI app for iPhone (iOS 17 and later). It is a front end for the lists and calendars Ben Erdahl and his wife already share. Apple Reminders and Calendar stay the source of truth, so a change on one iPhone shows up on the other through iCloud.
 
 The Xcode project is `ErdahlFamilyHub.xcodeproj`. The app target is **Erdahl Family Hub**, bundle identifier `com.erdahl.familyhub`, deployment target iOS 17.0. The phones get the app through TestFlight. GitHub Actions supplies the Mac that builds it.
 
@@ -12,7 +12,7 @@ Use these exact values when App Store Connect asks:
 
 | Field | Value |
 | --- | --- |
-| App name | Erdahl Family Hub |
+| App name | BrightDoor |
 | Bundle ID | `com.erdahl.familyhub` |
 | SKU | `erdahl-family-hub` |
 | Apple team | `R6WDL985SY` |
@@ -27,7 +27,7 @@ Use these exact values when App Store Connect asks:
    - `ASC_TEAM_ID` — `R6WDL985SY`
    - `ASC_API_KEY_P8` — the full `.p8` text, including the `BEGIN PRIVATE KEY` and `END PRIVATE KEY` lines
    If the private key was pasted as one long line, the workflow puts the line breaks back before it writes `AuthKey_<key id>.p8` in a private folder. The log does not print the key. Keep the `.p8` out of pull requests, issues, and chat.
-4. Create the app record. The workflow registers the bundle ID, and it cannot create the App Store Connect app itself. Choose **Apps → Add Apps** (the + button) and enter: platform **iOS**, name **Erdahl Family Hub**, primary language **English (U.S.)**, bundle ID **com.erdahl.familyhub**, SKU **erdahl-family-hub**, full access. The App Store listing can stay blank. TestFlight does not need a public release.
+4. Create the app record. The workflow registers the bundle ID, and it cannot create the App Store Connect app itself. Choose **Apps → Add Apps** (the + button) and enter: platform **iOS**, name **BrightDoor**, primary language **English (U.S.)**, bundle ID **com.erdahl.familyhub**, SKU **erdahl-family-hub**, full access. The App Store listing can stay blank. TestFlight does not need a public release.
    The first workflow run registers the bundle ID if it is missing. You can also register it yourself at [Identifiers](https://developer.apple.com/account/resources/identifiers/list) with the same ID and the name **Erdahl Family Hub**, then create the app record. Create the app record before the upload step, or the upload stops and asks for it.
 
 ### Run a build from a phone
@@ -50,9 +50,9 @@ If the run fails immediately and says no Mac runner was free, open the run and t
 Internal testers skip Apple’s beta review.
 
 1. App Store Connect → **Users and Access** → **People** → **+**. Invite Jordyn’s email. Developer, Marketing, App Manager, or Admin is enough. She accepts the email.
-2. Open **Apps → Erdahl Family Hub → TestFlight → Internal Testing**.
+2. Open **Apps → BrightDoor → TestFlight → Internal Testing**.
 3. Open the internal group. Create one named **Family** if the list is empty. Add Jordyn. Turn on automatic distribution for that group when the switch is there, so each new build reaches her on its own.
-4. On her iPhone, install **TestFlight** from the App Store, open the invite, accept it, and install **Erdahl Family Hub**.
+4. On her iPhone, install **TestFlight** from the App Store, open the invite, accept it, and install **BrightDoor**.
 5. The first launch asks for Calendars, Reminders, and Contacts. Shared lists are still shared from the Reminders and Calendar apps, as described in **Before you build**. Notifications, the camera, and the photo library are asked later, when a reminder or a recipe photo needs them.
 
 ### Builds last 90 days
@@ -247,10 +247,10 @@ The day’s totals, the time-since labels, the ounce/milliliter conversion, the 
 
 Four shortcuts are registered with the system, so they show up in Shortcuts and Siri without a separate setup step. Each phrase includes the app name. After a new TestFlight install, iOS can take a few minutes to index them.
 
-- **Add to Groceries.** “Add to groceries in Erdahl Family Hub.” Siri then asks what to add. It writes that item on the Groceries list. A title that matches an open item, using the same comparison as recipe import, is skipped.
-- **What’s overdue.** “What’s overdue in Erdahl Family Hub” reads incomplete Erdahl House reminders whose due date has passed, including chores. “What’s overdue for me in Erdahl Family Hub” keeps only the person chosen under **Who am I** on this phone. The Only Mine switch in the Shortcuts app does the same thing. If Who am I is not set, that one asks you to set it.
-- **Add a task.** “Add a task in Erdahl Family Hub” asks for the title, then adds an Erdahl House reminder with no due date. “Add a task for Jordyn in Erdahl Family Hub” sets the assignee and still asks for the title. The phrase can name Ben or Jordyn, and only that person. The title is not part of the phrase. The assignee is the same `Assigned:` notes line as the To-Dos screen.
-- **When did Jack last eat.** “When did Jack last eat in Erdahl Family Hub” speaks the last feed from the Huckleberry summary this phone has loaded. Open Jack once so that summary exists. It does not log a feed, and it does not call Huckleberry at the moment you ask. Pull to refresh on Jack after a new feed in Huckleberry.
+- **Add to Groceries.** “Add to groceries in BrightDoor.” Siri then asks what to add. It writes that item on the Groceries list. A title that matches an open item, using the same comparison as recipe import, is skipped.
+- **What’s overdue.** “What’s overdue in BrightDoor” reads incomplete Erdahl House reminders whose due date has passed, including chores. “What’s overdue for me in BrightDoor” keeps only the person chosen under **Who am I** on this phone. The Only Mine switch in the Shortcuts app does the same thing. If Who am I is not set, that one asks you to set it.
+- **Add a task.** “Add a task in BrightDoor” asks for the title, then adds an Erdahl House reminder with no due date. “Add a task for Jordyn in BrightDoor” sets the assignee and still asks for the title. The phrase can name Ben or Jordyn, and only that person. The title is not part of the phrase. The assignee is the same `Assigned:` notes line as the To-Dos screen.
+- **When did Jack last eat.** “When did Jack last eat in BrightDoor” speaks the last feed from the Huckleberry summary this phone has loaded. Open Jack once so that summary exists. It does not log a feed, and it does not call Huckleberry at the moment you ask. Pull to refresh on Jack after a new feed in Huckleberry.
 
 Siri speaks the answer. The Shortcuts app also gets the same text back as the result. The shortcut uses this phone’s Reminders access and this phone’s Who am I. It does not change the other phone’s settings.
 
@@ -391,6 +391,6 @@ The house list default is the name `Erdahl House To Do’s`, including the curly
 
 **She doesn’t see a milestone.** Share the **Jack Milestones** list from the Reminders app, the same way as Groceries. Doctor visits also need the calendar to be one she can see. The day-before alert is a Calendar alarm, so her phone notifies her if that calendar alerts her.
 
-**Siri doesn’t know the shortcut.** The phrase has to include “Erdahl Family Hub”, for example “Add to groceries in Erdahl Family Hub.” Siri asks for the grocery item or the task title. You can say “Add a task for Jordyn in Erdahl Family Hub” to set the person. A new install can take a few minutes before Shortcuts lists them. Reminders access has to be allowed. “When did Jack last eat” needs Jack opened once on that phone so a Huckleberry summary has been loaded.
+**Siri doesn’t know the shortcut.** The phrase has to include “BrightDoor”, for example “Add to groceries in BrightDoor.” Siri asks for the grocery item or the task title. You can say “Add a task for Jordyn in BrightDoor” to set the person. A new install can take a few minutes before Shortcuts lists them. Reminders access has to be allowed. “When did Jack last eat” needs Jack opened once on that phone so a Huckleberry summary has been loaded.
 
 **Dark mode.** The app follows the iPhone’s appearance. Settings → Night mode forces the dim warm dark palette. Night mode stays on this iPhone.

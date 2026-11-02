@@ -1,6 +1,6 @@
 import Foundation
 
-/// Where a logged event came from. Every entry logged in FamWise is
+/// Where a logged event came from. Every entry logged in BrightDoor is
 /// `.native`; the `.huckleberry` case exists so a later step (the
 /// Huckleberry toggle) can tag copied-in Huckleberry history the same way
 /// without a schema change.

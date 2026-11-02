@@ -1,6 +1,6 @@
 import Foundation
 
-/// Everything StoreKit-identity-related for FamWise Premium, centralized so
+/// Everything StoreKit-identity-related for BrightDoor Premium, centralized so
 /// gating decisions live in one place instead of scattered string literals.
 /// Per docs/differentiation.md, the daily habit (logging, lists, groceries,
 /// week/month schedule, partner sync, charts, milestones, export, basic
@@ -28,7 +28,7 @@ enum Entitlements {
     /// profile requires `.extraCaregivers`.
     static let freeAdultLimit = 2
 
-    /// Every feature FamWise can gate behind Premium. Anything not listed
+    /// Every feature BrightDoor can gate behind Premium. Anything not listed
     /// here must stay free forever.
     enum Feature: String, CaseIterable, Sendable {
         case lookingAhead
