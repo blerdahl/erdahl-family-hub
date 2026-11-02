@@ -15,9 +15,6 @@ enum Entitlements {
     /// yearly plan is the default highlighted selection.
     static let productIDs: [String] = [yearlyProductID, monthlyProductID]
 
-    static let termsURL = URL(string: "https://blerdahl.github.io/famwise/terms")!
-    static let privacyURL = URL(string: "https://blerdahl.github.io/famwise/privacy")!
-
     /// Free-tier Ask budget. Unlimited once `.unlimitedAsk` is unlocked.
     static let freeAskDailyLimit = 10
 

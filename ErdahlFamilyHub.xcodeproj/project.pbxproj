@@ -138,6 +138,8 @@
 		EFP1000000000000000000002 /* Entitlements.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFP1000000000000000000001 /* Entitlements.swift */; };
 		EFP1000000000000000000004 /* EntitlementStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFP1000000000000000000003 /* EntitlementStore.swift */; };
 		EFP1000000000000000000006 /* AskUsageTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFP1000000000000000000005 /* AskUsageTracker.swift */; };
+		EFQ1000000000000000000002 /* DataExportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFQ1000000000000000000001 /* DataExportService.swift */; };
+		EFQ2000000000000000000002 /* LegalLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFQ2000000000000000000001 /* LegalLinks.swift */; };
 		EFP1000000000000000000008 /* PaywallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFP1000000000000000000007 /* PaywallView.swift */; };
 		EFP100000000000000000000B /* EntitlementsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFP100000000000000000000A /* EntitlementsTests.swift */; };
 /* End PBXBuildFile section */
@@ -274,6 +276,8 @@
 		EFP1000000000000000000001 /* Entitlements.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Entitlements.swift; sourceTree = "<group>"; };
 		EFP1000000000000000000003 /* EntitlementStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntitlementStore.swift; sourceTree = "<group>"; };
 		EFP1000000000000000000005 /* AskUsageTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskUsageTracker.swift; sourceTree = "<group>"; };
+		EFQ1000000000000000000001 /* DataExportService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataExportService.swift; sourceTree = "<group>"; };
+		EFQ2000000000000000000001 /* LegalLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegalLinks.swift; sourceTree = "<group>"; };
 		EFP1000000000000000000007 /* PaywallView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaywallView.swift; sourceTree = "<group>"; };
 		EFP1000000000000000000009 /* Products.storekit */ = {isa = PBXFileReference; lastKnownFileType = text; path = Products.storekit; sourceTree = "<group>"; };
 		EFP100000000000000000000A /* EntitlementsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntitlementsTests.swift; sourceTree = "<group>"; };
@@ -415,6 +419,8 @@
 				EFP1000000000000000000001 /* Entitlements.swift */,
 				EFP1000000000000000000003 /* EntitlementStore.swift */,
 				EFP1000000000000000000005 /* AskUsageTracker.swift */,
+				EFQ1000000000000000000001 /* DataExportService.swift */,
+				EFQ2000000000000000000001 /* LegalLinks.swift */,
 				EFB000000000000000000087 /* Huckleberry */,
 			);
 			path = Services;
@@ -832,6 +838,8 @@
 				EFP1000000000000000000004 /* EntitlementStore.swift in Sources */,
 				EFP1000000000000000000006 /* AskUsageTracker.swift in Sources */,
 				EFP1000000000000000000008 /* PaywallView.swift in Sources */,
+				EFQ1000000000000000000002 /* DataExportService.swift in Sources */,
+				EFQ2000000000000000000002 /* LegalLinks.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

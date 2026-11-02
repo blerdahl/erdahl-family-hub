@@ -213,6 +213,16 @@ final class FamilySyncStore: ObservableObject, HubErrorReporting {
         saveCache()
     }
 
+    /// Called from Settings' "Delete all my data": drops every cached
+    /// record and the on-disk cache, and forgets the zone change token so a
+    /// future sync starts from scratch rather than replaying old deletes.
+    /// `FamilyCloud.deleteFamilyData()` handles the CloudKit side.
+    func deleteAllLocalData() {
+        records = [:]
+        zoneChangeToken = nil
+        try? FileManager.default.removeItem(at: cacheURL)
+    }
+
     private func saveCache() {
         do {
             let data = try JSONEncoder().encode(records)

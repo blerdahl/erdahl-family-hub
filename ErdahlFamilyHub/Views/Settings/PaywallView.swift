@@ -18,8 +18,8 @@ struct PaywallView: View {
             }
             .subscriptionStoreControlStyle(.prominentPicker)
             .storeButton(.visible, for: .restorePurchases)
-            .subscriptionStorePolicyDestination(url: Entitlements.termsURL, for: .termsOfService)
-            .subscriptionStorePolicyDestination(url: Entitlements.privacyURL, for: .privacyPolicy)
+            .subscriptionStorePolicyDestination(url: LegalLinks.termsOfServiceURL, for: .termsOfService)
+            .subscriptionStorePolicyDestination(url: LegalLinks.privacyPolicyURL, for: .privacyPolicy)
             .navigationTitle("FamWise Premium")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

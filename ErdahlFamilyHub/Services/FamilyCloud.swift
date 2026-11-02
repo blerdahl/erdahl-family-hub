@@ -296,6 +296,34 @@ final class FamilyCloud: HubErrorReporting {
         }
     }
 
+    /// Called from Settings' "Delete all my data". The owner's "Family" zone
+    /// holds the zone-wide `CKShare`, so deleting the zone also revokes the
+    /// partner's access to it — there's no data left to share once this
+    /// finishes. A participant never deletes the owner's zone (that would
+    /// destroy the owner's data and the share out from under them); it only
+    /// forgets its own participant state so this device stops reading or
+    /// writing the shared zone, leaving the owner's share intact.
+    func deleteFamilyData() async {
+        guard !isParticipant else {
+            isParticipant = false
+            participantZoneID = nil
+            hasMigratedPublicRecords = false
+            share = nil
+            hasEnsuredZone = false
+            return
+        }
+        if let container, let zoneID {
+            do {
+                try await container.privateCloudDatabase.deleteRecordZone(withID: zoneID)
+            } catch {
+                report(error)
+            }
+        }
+        share = nil
+        hasEnsuredZone = false
+        hasMigratedPublicRecords = false
+    }
+
     private func ensureZoneExists(_ zoneID: CKRecordZone.ID, in database: CKDatabase) async throws {
         do {
             _ = try await database.recordZone(for: zoneID)
