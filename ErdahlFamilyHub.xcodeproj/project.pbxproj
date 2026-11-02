@@ -121,6 +121,7 @@
 		EFG7000000000000000000008 /* JackKidsSectionPlannerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG7000000000000000000007 /* JackKidsSectionPlannerTests.swift */; };
 		EFG8000000000000000000002 /* JackNativeLogModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG8000000000000000000001 /* JackNativeLogModels.swift */; };
 		EFG8000000000000000000004 /* JackNativeLogStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG8000000000000000000003 /* JackNativeLogStore.swift */; };
+		EFG9000000000000000000002 /* FeedLogSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG9000000000000000000001 /* FeedLogSection.swift */; };
 		EFF600000000000000000002 /* JackMonthlyRecap.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF600000000000000000001 /* JackMonthlyRecap.swift */; };
 		EFF700000000000000000002 /* MonthlyRecapSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF700000000000000000001 /* MonthlyRecapSection.swift */; };
 		EFF900000000000000000002 /* WeeklySummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF900000000000000000001 /* WeeklySummary.swift */; };
@@ -238,6 +239,7 @@
 		EFG7000000000000000000007 /* JackKidsSectionPlannerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackKidsSectionPlannerTests.swift; sourceTree = "<group>"; };
 		EFG8000000000000000000001 /* JackNativeLogModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackNativeLogModels.swift; sourceTree = "<group>"; };
 		EFG8000000000000000000003 /* JackNativeLogStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackNativeLogStore.swift; sourceTree = "<group>"; };
+		EFG9000000000000000000001 /* FeedLogSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedLogSection.swift; sourceTree = "<group>"; };
 		EFF600000000000000000001 /* JackMonthlyRecap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackMonthlyRecap.swift; sourceTree = "<group>"; };
 		EFF700000000000000000001 /* MonthlyRecapSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonthlyRecapSection.swift; sourceTree = "<group>"; };
 		EFF900000000000000000001 /* WeeklySummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklySummary.swift; sourceTree = "<group>"; };
@@ -526,6 +528,7 @@
 				EFG4000000000000000000007 /* HealthSection.swift */,
 				EFG5000000000000000000005 /* TeethSection.swift */,
 				EF7A81A64CBCE64F9D0560ED /* SleepSection.swift */,
+				EFG9000000000000000000001 /* FeedLogSection.swift */,
 				EFG7000000000000000000005 /* KidsSectionTilesSection.swift */,
 			);
 			path = Jack;
@@ -781,6 +784,7 @@
 				EFG7000000000000000000006 /* KidsSectionTilesSection.swift in Sources */,
 				EFG8000000000000000000002 /* JackNativeLogModels.swift in Sources */,
 				EFG8000000000000000000004 /* JackNativeLogStore.swift in Sources */,
+				EFG9000000000000000000002 /* FeedLogSection.swift in Sources */,
 				EFF600000000000000000002 /* JackMonthlyRecap.swift in Sources */,
 				EFF700000000000000000002 /* MonthlyRecapSection.swift in Sources */,
 				EFF900000000000000000002 /* WeeklySummary.swift in Sources */,
