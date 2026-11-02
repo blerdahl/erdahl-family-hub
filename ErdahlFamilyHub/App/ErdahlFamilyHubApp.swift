@@ -68,6 +68,10 @@ final class AppGraph {
             guard let kidID = profile.selectedKid?.id else { return [] }
             return nativeLog.sleepEvents(forKidID: kidID)
         }
+        jack.nativeDiapersProvider = {
+            guard let kidID = profile.selectedKid?.id else { return [] }
+            return nativeLog.diaperEvents(forKidID: kidID)
+        }
     }
 }
 

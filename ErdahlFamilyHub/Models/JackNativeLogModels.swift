@@ -38,10 +38,16 @@ struct NativeSleepFields: Codable, Equatable, Sendable {
     var end: Date?
 }
 
+/// Diaper-specific fields for a `NativeLogEntry` of kind `.diaper`. Mirrors
+/// `JackDiaperEvent`'s shape so a native diaper converts into the same
+/// diaper chart and insights as a Huckleberry one.
+struct NativeDiaperFields: Codable, Equatable, Sendable {
+    var kind: JackDiaperKind
+}
+
 /// One feed, sleep, or diaper event logged for a kid, stored and synced
 /// through `FamilySyncStore` the same way as growth entries and solid
-/// foods — one record per entry, keyed by the entry's id. Diaper logging
-/// lands in a later step; `feed` and `sleep` are populated today.
+/// foods — one record per entry, keyed by the entry's id.
 struct NativeLogEntry: Codable, Equatable, Identifiable, Sendable {
     var id: String
     var kidID: String
@@ -50,6 +56,7 @@ struct NativeLogEntry: Codable, Equatable, Identifiable, Sendable {
     var source: NativeLogSource
     var feed: NativeFeedFields?
     var sleep: NativeSleepFields? = nil
+    var diaper: NativeDiaperFields? = nil
 
     static func feed(
         id: String = UUID().uuidString,
@@ -67,6 +74,15 @@ struct NativeLogEntry: Codable, Equatable, Identifiable, Sendable {
         end: Date? = nil
     ) -> NativeLogEntry {
         NativeLogEntry(id: id, kidID: kidID, kind: .sleep, start: start, source: .native, feed: nil, sleep: NativeSleepFields(end: end))
+    }
+
+    static func diaper(
+        id: String = UUID().uuidString,
+        kidID: String,
+        start: Date = Date(),
+        kind: JackDiaperKind
+    ) -> NativeLogEntry {
+        NativeLogEntry(id: id, kidID: kidID, kind: .diaper, start: start, source: .native, feed: nil, diaper: NativeDiaperFields(kind: kind))
     }
 }
 
@@ -99,6 +115,15 @@ extension NativeLogEntry {
     }
 }
 
+extension NativeLogEntry {
+    /// Converts a `.diaper` entry into a `JackDiaperEvent`, so dashboards and
+    /// insights can merge native diapers with Huckleberry's.
+    var asJackDiaperEvent: JackDiaperEvent? {
+        guard kind == .diaper, let diaper else { return nil }
+        return JackDiaperEvent(id: id, start: start, kind: diaper.kind)
+    }
+}
+
 extension [NativeLogEntry] {
     /// Feed events for `kidID`, converted for merging with Huckleberry's.
     func feedEvents(forKidID kidID: String) -> [JackFeedEvent] {
@@ -108,6 +133,11 @@ extension [NativeLogEntry] {
     /// Completed sleep events for `kidID`, converted for merging with Huckleberry's.
     func sleepEvents(forKidID kidID: String) -> [JackSleepEvent] {
         filter { $0.kidID == kidID }.compactMap(\.asJackSleepEvent)
+    }
+
+    /// Diaper events for `kidID`, converted for merging with Huckleberry's.
+    func diaperEvents(forKidID kidID: String) -> [JackDiaperEvent] {
+        filter { $0.kidID == kidID }.compactMap(\.asJackDiaperEvent)
     }
 
     /// The most recent sleep for `kidID` that hasn't been stopped yet, if any.

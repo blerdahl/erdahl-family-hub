@@ -195,6 +195,8 @@ struct JackView: View {
                 }
             }
 
+            DiaperLogSection()
+
             SleepLogSection()
 
             SleepSection()
