@@ -147,6 +147,9 @@
 		EFHA00000000000000000004 /* HandoffBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFHA00000000000000000003 /* HandoffBuilder.swift */; };
 		EFHA00000000000000000006 /* HandoffText.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFHA00000000000000000005 /* HandoffText.swift */; };
 		EFHA00000000000000000008 /* HandoffView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFHA00000000000000000007 /* HandoffView.swift */; };
+		EFJ1000000000000000000002 /* TonightPlanModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFJ1000000000000000000001 /* TonightPlanModels.swift */; };
+		EFJ1000000000000000000004 /* TonightPlanBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFJ1000000000000000000003 /* TonightPlanBuilder.swift */; };
+		EFJ1000000000000000000006 /* TonightPlanCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFJ1000000000000000000005 /* TonightPlanCard.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -291,6 +294,9 @@
 		EFHA00000000000000000003 /* HandoffBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandoffBuilder.swift; sourceTree = "<group>"; };
 		EFHA00000000000000000005 /* HandoffText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandoffText.swift; sourceTree = "<group>"; };
 		EFHA00000000000000000007 /* HandoffView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandoffView.swift; sourceTree = "<group>"; };
+		EFJ1000000000000000000001 /* TonightPlanModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TonightPlanModels.swift; sourceTree = "<group>"; };
+		EFJ1000000000000000000003 /* TonightPlanBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TonightPlanBuilder.swift; sourceTree = "<group>"; };
+		EFJ1000000000000000000005 /* TonightPlanCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TonightPlanCard.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -373,6 +379,7 @@
 				EFG8000000000000000000001 /* JackNativeLogModels.swift */,
 				EFH100000000000000000001 /* FamilyProfileModels.swift */,
 				EFHA00000000000000000001 /* HandoffModels.swift */,
+				EFJ1000000000000000000001 /* TonightPlanModels.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -434,6 +441,7 @@
 				EFQ2000000000000000000001 /* LegalLinks.swift */,
 				EFHA00000000000000000003 /* HandoffBuilder.swift */,
 				EFHA00000000000000000005 /* HandoffText.swift */,
+				EFJ1000000000000000000003 /* TonightPlanBuilder.swift */,
 				EFB000000000000000000087 /* Huckleberry */,
 			);
 			path = Services;
@@ -515,6 +523,7 @@
 			children = (
 				EFD000000000000000000011 /* HomeView.swift */,
 				EFGC000000000000000000001 /* TodayTimeline.swift */,
+				EFJ1000000000000000000005 /* TonightPlanCard.swift */,
 			);
 			path = Home;
 			sourceTree = "<group>";
@@ -860,6 +869,9 @@
 				EFHA00000000000000000004 /* HandoffBuilder.swift in Sources */,
 				EFHA00000000000000000006 /* HandoffText.swift in Sources */,
 				EFHA00000000000000000008 /* HandoffView.swift in Sources */,
+				EFJ1000000000000000000002 /* TonightPlanModels.swift in Sources */,
+				EFJ1000000000000000000004 /* TonightPlanBuilder.swift in Sources */,
+				EFJ1000000000000000000006 /* TonightPlanCard.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
