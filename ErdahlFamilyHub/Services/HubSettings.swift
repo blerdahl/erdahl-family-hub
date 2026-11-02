@@ -62,6 +62,9 @@ final class HubSettings {
     /// already had a seeded profile — so an existing family's Huckleberry
     /// view doesn't change the first time this ships.
     private(set) var huckleberryImportEnabled: Bool
+    /// Settings > Mental load toggle for showing the balance card on Home.
+    /// Defaults to off — the view stays private to Settings until turned on.
+    private(set) var mentalLoadHomeVisible: Bool
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -127,6 +130,7 @@ final class HubSettings {
             weeklySummaryNotificationsEnabled = defaults.bool(forKey: Key.weeklySummaryNotificationsEnabled)
         }
         huckleberryImportEnabled = defaults.bool(forKey: Key.huckleberryImportEnabled)
+        mentalLoadHomeVisible = defaults.bool(forKey: Key.mentalLoadHomeVisible)
     }
 
     func setGroceriesList(id: String, name: String) {
@@ -294,6 +298,11 @@ final class HubSettings {
         defaults.set(enabled, forKey: Key.huckleberryImportEnabled)
     }
 
+    func setMentalLoadHomeVisible(_ enabled: Bool) {
+        mentalLoadHomeVisible = enabled
+        defaults.set(enabled, forKey: Key.mentalLoadHomeVisible)
+    }
+
     /// Called once, from `FamilyProfileStore.prepareForLaunch`, before this
     /// toggle has ever been set explicitly. A fresh family starts opted out;
     /// an install that already had a seeded profile starts opted in, so
@@ -322,6 +331,7 @@ final class HubSettings {
         setDigestTime(hour: 18, minute: 0)
         setWeeklySummaryNotificationsEnabled(true)
         setHuckleberryImportEnabled(false)
+        setMentalLoadHomeVisible(false)
     }
 
     private enum Key {
@@ -352,5 +362,6 @@ final class HubSettings {
         static let digestMinute = "digestMinute"
         static let weeklySummaryNotificationsEnabled = "weeklySummaryNotificationsEnabled"
         static let huckleberryImportEnabled = "huckleberryImportEnabled"
+        static let mentalLoadHomeVisible = "mentalLoadHomeVisible"
     }
 }

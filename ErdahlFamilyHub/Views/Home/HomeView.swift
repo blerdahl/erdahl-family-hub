@@ -37,6 +37,8 @@ struct HomeView: View {
 
                     TonightPlanCard()
 
+                    MentalLoadBalanceCard()
+
                     if !statTiles.isEmpty {
                         statRow
                     }
