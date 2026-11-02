@@ -2,8 +2,9 @@ import Charts
 import SwiftUI
 
 /// Nap and night sleep patterns for the Kids tab, split out of Jack's
-/// existing Huckleberry sleep log with a simple clock-time rule. General
-/// guidance only, not medical advice — see the info button.
+/// Huckleberry sleep log plus any sleeps logged natively (see
+/// `SleepLogSection`) with a simple clock-time rule. General guidance
+/// only, not medical advice — see the info button.
 struct SleepSection: View {
     @Environment(JackStore.self) private var jack
     @Environment(FamilyProfileStore.self) private var familyProfile
@@ -35,7 +36,7 @@ struct SleepSection: View {
                     Spacer()
                     InfoButton(
                         title: "Sleep",
-                        message: "General guidance, not medical advice. Naps and night sleep are split from \(familyProfile.kidName)’s Huckleberry sleep log using a simple clock-time rule (sessions starting between 6pm and 6am count as night sleep); it isn’t a clinical assessment. Talk to \(familyProfile.kidName)’s pediatrician about questions on sleep."
+                        message: "General guidance, not medical advice. Naps and night sleep are split from \(familyProfile.kidName)’s logged sleep using a simple clock-time rule (sessions starting between 6pm and 6am count as night sleep); it isn’t a clinical assessment. Talk to \(familyProfile.kidName)’s pediatrician about questions on sleep."
                     )
                 }
             }

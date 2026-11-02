@@ -28,10 +28,20 @@ struct NativeFeedFields: Codable, Equatable, Sendable {
     var solidFoodID: String?
 }
 
+/// Sleep-specific fields for a `NativeLogEntry` of kind `.sleep`. Mirrors
+/// `JackSleepEvent`'s shape so a native sleep converts into the same sleep
+/// charts and insights as a Huckleberry one.
+struct NativeSleepFields: Codable, Equatable, Sendable {
+    /// Nil while the sleep is still running (started but not yet stopped);
+    /// set once stopped or for a manual entry. Running sleeps are excluded
+    /// from the merged charts/insights until they have an end.
+    var end: Date?
+}
+
 /// One feed, sleep, or diaper event logged for a kid, stored and synced
 /// through `FamilySyncStore` the same way as growth entries and solid
-/// foods — one record per entry, keyed by the entry's id. Sleep and diaper
-/// logging land in later steps; `feed` is the only populated case today.
+/// foods — one record per entry, keyed by the entry's id. Diaper logging
+/// lands in a later step; `feed` and `sleep` are populated today.
 struct NativeLogEntry: Codable, Equatable, Identifiable, Sendable {
     var id: String
     var kidID: String
@@ -39,6 +49,7 @@ struct NativeLogEntry: Codable, Equatable, Identifiable, Sendable {
     var start: Date
     var source: NativeLogSource
     var feed: NativeFeedFields?
+    var sleep: NativeSleepFields? = nil
 
     static func feed(
         id: String = UUID().uuidString,
@@ -47,6 +58,15 @@ struct NativeLogEntry: Codable, Equatable, Identifiable, Sendable {
         fields: NativeFeedFields
     ) -> NativeLogEntry {
         NativeLogEntry(id: id, kidID: kidID, kind: .feed, start: start, source: .native, feed: fields)
+    }
+
+    static func sleep(
+        id: String = UUID().uuidString,
+        kidID: String,
+        start: Date = Date(),
+        end: Date? = nil
+    ) -> NativeLogEntry {
+        NativeLogEntry(id: id, kidID: kidID, kind: .sleep, start: start, source: .native, feed: nil, sleep: NativeSleepFields(end: end))
     }
 }
 
@@ -70,9 +90,28 @@ extension NativeLogEntry {
     }
 }
 
+extension NativeLogEntry {
+    /// Converts a `.sleep` entry into a `JackSleepEvent`, once it has an
+    /// end — a still-running sleep has nothing to merge yet.
+    var asJackSleepEvent: JackSleepEvent? {
+        guard kind == .sleep, let end = sleep?.end else { return nil }
+        return JackSleepEvent(id: id, start: start, end: end)
+    }
+}
+
 extension [NativeLogEntry] {
     /// Feed events for `kidID`, converted for merging with Huckleberry's.
     func feedEvents(forKidID kidID: String) -> [JackFeedEvent] {
         filter { $0.kidID == kidID }.compactMap(\.asJackFeedEvent)
+    }
+
+    /// Completed sleep events for `kidID`, converted for merging with Huckleberry's.
+    func sleepEvents(forKidID kidID: String) -> [JackSleepEvent] {
+        filter { $0.kidID == kidID }.compactMap(\.asJackSleepEvent)
+    }
+
+    /// The most recent sleep for `kidID` that hasn't been stopped yet, if any.
+    func activeSleep(forKidID kidID: String) -> NativeLogEntry? {
+        last { $0.kidID == kidID && $0.kind == .sleep && $0.sleep?.end == nil }
     }
 }

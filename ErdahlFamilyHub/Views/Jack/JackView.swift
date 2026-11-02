@@ -195,6 +195,8 @@ struct JackView: View {
                 }
             }
 
+            SleepLogSection()
+
             SleepSection()
 
             if !summary.recent.isEmpty {
