@@ -28,6 +28,9 @@ from pathlib import Path
 from typing import NoReturn
 
 BUNDLE_ID = "com.erdahl.familyhub"
+WIDGET_BUNDLE_ID = "com.erdahl.familyhub.widgets"
+WIDGET_BUNDLE_NAME = "BrightDoor Widgets"
+APP_GROUP_ID = "group.com.erdahl.familyhub"
 APP_STORE_NAME = "Erdahl Family Hub"
 SKU = "erdahl-family-hub"
 TEAM_ID = "R6WDL985SY"
@@ -293,10 +296,8 @@ def is_duplicate(payload: object) -> bool:
     return "duplicate" in blob or "already exists" in blob or "already been taken" in blob
 
 
-def register_bundle_id() -> None:
-    path, env = key_path_from_env()
-    token = make_jwt(path, env["key_id"], env["issuer"])
-    query = urllib.parse.urlencode({"filter[identifier]": BUNDLE_ID, "limit": "5"})
+def ensure_bundle_id(token: str, identifier: str, name: str) -> None:
+    query = urllib.parse.urlencode({"filter[identifier]": identifier, "limit": "5"})
     status, payload = request("GET", f"{API_ROOT}/v1/bundleIds?{query}", token)
     if status != 200:
         explain_auth_failure(status, payload)
@@ -306,17 +307,17 @@ def register_bundle_id() -> None:
             item
             for item in payload.get("data") or []
             if isinstance(item, dict)
-            and (item.get("attributes") or {}).get("identifier") == BUNDLE_ID
+            and (item.get("attributes") or {}).get("identifier") == identifier
         ]
     if matches:
-        print(f"Bundle ID {BUNDLE_ID} is already registered.")
+        print(f"Bundle ID {identifier} is already registered.")
     else:
         body = {
             "data": {
                 "type": "bundleIds",
                 "attributes": {
-                    "identifier": BUNDLE_ID,
-                    "name": APP_STORE_NAME,
+                    "identifier": identifier,
+                    "name": name,
                     "platform": "IOS",
                     "seedId": TEAM_ID,
                 },
@@ -324,21 +325,54 @@ def register_bundle_id() -> None:
         }
         status, payload = request("POST", f"{API_ROOT}/v1/bundleIds", token, body)
         if status == 201:
-            print(f"Registered bundle ID {BUNDLE_ID} ({APP_STORE_NAME}).")
+            print(f"Registered bundle ID {identifier} ({name}).")
             print("Waiting 20 seconds for the new bundle ID to be ready for signing.")
             time.sleep(20)
         elif status == 409 and is_duplicate(payload):
-            print(f"Bundle ID {BUNDLE_ID} is already registered.")
+            print(f"Bundle ID {identifier} is already registered.")
         elif status in (401, 403):
             explain_auth_failure(status, payload)
         else:
             taken = ""
             if isinstance(payload, dict) and "not available" in json.dumps(payload).lower():
                 taken = (
-                    f" {BUNDLE_ID} is registered to another Apple Developer team. "
+                    f" {identifier} is registered to another Apple Developer team. "
                     "The Xcode project has to move to a different bundle ID before the app record is created."
                 )
-            die(f"Could not register bundle ID {BUNDLE_ID}. {error_summary(status, payload)}.{taken}")
+            die(f"Could not register bundle ID {identifier}. {error_summary(status, payload)}.{taken}")
+def enable_app_groups(token: str, identifier: str) -> None:
+    """Turn on the App Groups capability. Assigning the group itself is portal-only."""
+    resource = bundle_resource_id(token, identifier)
+    body = {
+        "data": {
+            "type": "bundleIdCapabilities",
+            "attributes": {"capabilityType": "APP_GROUPS"},
+            "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": resource}}},
+        }
+    }
+    status, payload = request("POST", f"{API_ROOT}/v1/bundleIdCapabilities", token, body)
+    if status in (200, 201):
+        print(f"Enabled App Groups on {identifier}.")
+    elif status == 409:
+        print(f"App Groups is already enabled on {identifier}.")
+    elif status in (401, 403):
+        explain_auth_failure(status, payload)
+    else:
+        print(f"Could not enable App Groups on {identifier}: {error_summary(status, payload)}.")
+    print(
+        f"The App Store Connect API cannot assign {APP_GROUP_ID} to {identifier}. If signing fails, "
+        "open developer.apple.com > Certificates, Identifiers & Profiles > Identifiers > "
+        f"{identifier} > App Groups > Configure, tick {APP_GROUP_ID}, Continue, Save."
+    )
+
+
+def register_bundle_id() -> None:
+    path, env = key_path_from_env()
+    token = make_jwt(path, env["key_id"], env["issuer"])
+    ensure_bundle_id(token, BUNDLE_ID, APP_STORE_NAME)
+    ensure_bundle_id(token, WIDGET_BUNDLE_ID, WIDGET_BUNDLE_NAME)
+    for identifier in (BUNDLE_ID, WIDGET_BUNDLE_ID):
+        enable_app_groups(token, identifier)
     print(
         "App Store Connect app record to create under Apps → Add Apps: "
         f"name {APP_STORE_NAME}, bundle ID {BUNDLE_ID}, SKU {SKU}, platform iOS."
@@ -399,6 +433,8 @@ def revoke_distribution_certs() -> None:
 
 PROFILE_NAME = "Erdahl Family Hub App Store"
 PROFILE_TYPE = "IOS_APP_STORE"
+WIDGET_PROFILE_NAME = "Erdahl Family Hub Widgets App Store"
+PROFILES = {BUNDLE_ID: PROFILE_NAME, WIDGET_BUNDLE_ID: WIDGET_PROFILE_NAME}
 WWDR_URLS = (
     "https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer",
     "https://www.apple.com/certificateauthority/AppleWWDRCAG4.cer",
@@ -439,7 +475,7 @@ def generate_distribution_csr(directory: Path) -> tuple[Path, Path]:
     return key_path, csr_path
 
 
-def write_export_options(path: Path, profile_name: str) -> None:
+def write_export_options(path: Path, profiles: dict[str, str]) -> None:
     with path.open("wb") as handle:
         plistlib.dump(
             {
@@ -451,7 +487,7 @@ def write_export_options(path: Path, profile_name: str) -> None:
                 "stripSwiftSymbols": True,
                 "uploadSymbols": True,
                 "manageAppVersionAndBuildNumber": False,
-                "provisioningProfiles": {BUNDLE_ID: profile_name},
+                "provisioningProfiles": dict(profiles),
             },
             handle,
             fmt=plistlib.FMT_XML,
@@ -459,8 +495,8 @@ def write_export_options(path: Path, profile_name: str) -> None:
     os.chmod(path, 0o600)
 
 
-def bundle_resource_id(token: str) -> str:
-    query = urllib.parse.urlencode({"filter[identifier]": BUNDLE_ID, "limit": "5"})
+def bundle_resource_id(token: str, identifier: str = BUNDLE_ID) -> str:
+    query = urllib.parse.urlencode({"filter[identifier]": identifier, "limit": "5"})
     status, payload = request("GET", f"{API_ROOT}/v1/bundleIds?{query}", token)
     if status != 200:
         explain_auth_failure(status, payload)
@@ -468,9 +504,9 @@ def bundle_resource_id(token: str) -> str:
         for item in payload.get("data") or []:
             if not isinstance(item, dict):
                 continue
-            if (item.get("attributes") or {}).get("identifier") == BUNDLE_ID and isinstance(item.get("id"), str):
+            if (item.get("attributes") or {}).get("identifier") == identifier and isinstance(item.get("id"), str):
                 return item["id"]
-    die(f"Bundle ID {BUNDLE_ID} is not registered yet.")
+    die(f"Bundle ID {identifier} is not registered yet.")
 
 
 def delete_app_store_profiles(token: str, bundle_id_resource: str) -> None:
@@ -534,7 +570,9 @@ def create_distribution_certificate(token: str, csr_pem: str) -> tuple[str, byte
     return cert_id, der
 
 
-def create_app_store_profile(token: str, bundle_id_resource: str, cert_id: str) -> tuple[str, bytes]:
+def create_app_store_profile(
+    token: str, bundle_id_resource: str, cert_id: str, profile_name: str = PROFILE_NAME
+) -> tuple[str, bytes]:
     status, payload = request(
         "POST",
         f"{API_ROOT}/v1/profiles",
@@ -543,7 +581,7 @@ def create_app_store_profile(token: str, bundle_id_resource: str, cert_id: str) 
             "data": {
                 "type": "profiles",
                 "attributes": {
-                    "name": PROFILE_NAME,
+                    "name": profile_name,
                     "profileType": PROFILE_TYPE,
                 },
                 "relationships": {
@@ -568,7 +606,7 @@ def create_app_store_profile(token: str, bundle_id_resource: str, cert_id: str) 
         raw = base64.b64decode(content)
     except ValueError:
         die("App Store Connect returned a profile that could not be decoded.")
-    log(f"Created App Store profile {PROFILE_NAME} ({uuid}). This profile has no device list.")
+    log(f"Created App Store profile {profile_name} ({uuid}). This profile has no device list.")
     return uuid, raw
 
 
@@ -673,7 +711,9 @@ def install_profile(profile: bytes, uuid: str) -> None:
         os.chmod(target, 0o644)
 
 
-def assert_profile_has_no_devices(profile_path: Path) -> None:
+def assert_profile_has_no_devices(
+    profile_path: Path, bundle_id: str = BUNDLE_ID, profile_name: str = PROFILE_NAME
+) -> None:
     decoded = subprocess.run(
         ["security", "cms", "-D", "-i", str(profile_path)],
         capture_output=True,
@@ -688,9 +728,16 @@ def assert_profile_has_no_devices(profile_path: Path) -> None:
         die("The installed profile does not match the id App Store Connect returned.")
     entitlements = payload.get("Entitlements") or {}
     application_id = str(entitlements.get("application-identifier") or "")
-    if not application_id.endswith(BUNDLE_ID):
-        die(f"The profile is for {application_id or 'an unknown app'}, not {BUNDLE_ID}.")
-    if payload.get("Name") != PROFILE_NAME:
+    if not application_id.endswith(f".{bundle_id}"):
+        die(f"The profile is for {application_id or 'an unknown app'}, not {bundle_id}.")
+    groups = entitlements.get("com.apple.security.application-groups") or []
+    if APP_GROUP_ID not in groups:
+        die(
+            f"The {bundle_id} profile does not include {APP_GROUP_ID}, so signing would fail. "
+            "Open developer.apple.com > Certificates, Identifiers & Profiles > Identifiers > "
+            f"{bundle_id} > App Groups > Configure, tick {APP_GROUP_ID}, Continue, Save, then rerun."
+        )
+    if payload.get("Name") != profile_name:
         die("The profile name does not match the name the build will request.")
 
 
@@ -698,23 +745,35 @@ def pin_manual_signing(
     project_path: Path,
     *,
     identity: str,
-    profile_name: str,
+    profiles: dict[str, str],
     keychain: Path,
 ) -> None:
-    """Point only the app target at the App Store profile.
+    """Point the app and widget targets at their own App Store profiles.
 
     Build settings passed on the xcodebuild command line apply to every target,
     including Swift packages. Those packages must keep their own signing.
+    Each matching build configuration gets the profile for the
+    PRODUCT_BUNDLE_IDENTIFIER in the same configuration block.
     """
-    if any(char in f"{identity}{profile_name}{keychain}" for char in '"\n'):
+    if any(char in f"{identity}{''.join(profiles.values())}{keychain}" for char in '"\n'):
         die("The signing identity or profile name cannot be written into the project.")
     text = project_path.read_text()
     if "ProvisioningStyle = Automatic;" not in text:
         die("Could not find automatic provisioning on the app target.")
-    text = text.replace("ProvisioningStyle = Automatic;", "ProvisioningStyle = Manual;", 1)
+    text = text.replace("ProvisioningStyle = Automatic;", "ProvisioningStyle = Manual;")
+
+    seen: list[str] = []
 
     def replacer(match: re.Match[str]) -> str:
         indent = match.group(1)
+        block_end = text.find("};", match.end())
+        block = text[match.end(): block_end if block_end != -1 else len(text)]
+        found = re.search(r"PRODUCT_BUNDLE_IDENTIFIER = ([A-Za-z0-9.\-]+);", block)
+        bundle = found.group(1) if found else ""
+        profile_name = profiles.get(bundle)
+        if profile_name is None:
+            die(f"No App Store profile is set up for bundle ID {bundle or 'unknown'}.")
+        seen.append(bundle)
         return (
             f"{indent}CODE_SIGN_STYLE = Manual;\n"
             f'{indent}CODE_SIGN_IDENTITY = "{identity}";\n'
@@ -723,14 +782,15 @@ def pin_manual_signing(
             f"{indent}DEVELOPMENT_TEAM = {TEAM_ID};"
         )
 
-    updated, count = re.subn(
+    updated = re.sub(
         rf"^(\t+)CODE_SIGN_STYLE = Automatic;\n\1DEVELOPMENT_TEAM = {TEAM_ID};",
         replacer,
         text,
         flags=re.M,
     )
-    if count < 2:
-        die("Could not switch the app target to manual signing for this build.")
+    for bundle in profiles:
+        if seen.count(bundle) < 2:
+            die(f"Could not switch {bundle} to manual signing for this build.")
     project_path.write_text(updated)
 
 
@@ -740,8 +800,9 @@ def prepare_app_store_signing() -> None:
     if not work.is_dir():
         die("ASC_KEY_DIR is not a directory.")
     token = make_jwt(path, env["key_id"], env["issuer"])
-    bundle_id_resource = bundle_resource_id(token)
-    delete_app_store_profiles(token, bundle_id_resource)
+    resources = {bundle: bundle_resource_id(token, bundle) for bundle in PROFILES}
+    for resource in resources.values():
+        delete_app_store_profiles(token, resource)
 
     key_path, csr_path = generate_distribution_csr(work)
     csr_pem = csr_path.read_text()
@@ -779,21 +840,27 @@ def prepare_app_store_signing() -> None:
 
     log("Waiting 10 seconds for the new certificate to be ready for a profile.")
     time.sleep(10)
-    uuid, profile = create_app_store_profile(token, bundle_id_resource, cert_id)
-    install_profile(profile, uuid)
-    profile_path = Path.home() / "Library/MobileDevice/Provisioning Profiles" / f"{uuid}.mobileprovision"
-    assert_profile_has_no_devices(profile_path)
+    uuid = ""
+    for bundle, profile_name in PROFILES.items():
+        bundle_uuid, profile = create_app_store_profile(token, resources[bundle], cert_id, profile_name)
+        install_profile(profile, bundle_uuid)
+        profile_path = (
+            Path.home() / "Library/MobileDevice/Provisioning Profiles" / f"{bundle_uuid}.mobileprovision"
+        )
+        assert_profile_has_no_devices(profile_path, bundle, profile_name)
+        if bundle == BUNDLE_ID:
+            uuid = bundle_uuid
 
     keychain = work / "signing.keychain-db"
     identity = install_keychain(p12_path, password, keychain)
     log(f"Signing identity: {identity}")
 
     export_path = work / "ExportOptions.plist"
-    write_export_options(export_path, PROFILE_NAME)
+    write_export_options(export_path, PROFILES)
     pin_manual_signing(
         repo_root() / "ErdahlFamilyHub.xcodeproj" / "project.pbxproj",
         identity=identity,
-        profile_name=PROFILE_NAME,
+        profiles=PROFILES,
         keychain=keychain,
     )
 
@@ -958,7 +1025,7 @@ def self_test() -> None:
         if stat.S_IMODE(key_path.stat().st_mode) != 0o600:
             die("The distribution key was not kept private.")
         export_path = tmp_path / "ExportOptions.plist"
-        write_export_options(export_path, PROFILE_NAME)
+        write_export_options(export_path, PROFILES)
         with export_path.open("rb") as handle:
             generated = plistlib.load(handle)
         if generated.get("signingStyle") != "manual" or "ProvisionedDevices" in generated:
@@ -969,16 +1036,20 @@ def self_test() -> None:
         pin_manual_signing(
             sample,
             identity="Apple Distribution: Example (R6WDL985SY)",
-            profile_name=PROFILE_NAME,
+            profiles=PROFILES,
             keychain=tmp_path / "signing.keychain-db",
         )
         pinned = sample.read_text()
-        if "ProvisioningStyle = Automatic" in pinned or pinned.count("CODE_SIGN_STYLE = Manual") != 2:
+        if "ProvisioningStyle = Automatic" in pinned or pinned.count("CODE_SIGN_STYLE = Manual") != 4:
             die("Manual signing was not applied to the app target.")
         if "CODE_SIGN_STYLE = Automatic" not in pinned:
             die("Manual signing should leave the test target on automatic signing.")
         if "Erdahl Family Hub App Store" not in pinned:
             die("The app target was not pointed at the App Store profile.")
+        if pinned.count(f'PROVISIONING_PROFILE_SPECIFIER = "{WIDGET_PROFILE_NAME}";') != 2:
+            die("The widget target was not pointed at its App Store profile.")
+        if pinned.count(f'PROVISIONING_PROFILE_SPECIFIER = "{PROFILE_NAME}";') != 2:
+            die("The app target should keep its own App Store profile.")
         if (root / "ErdahlFamilyHub.xcodeproj" / "project.pbxproj").read_text() != original:
             die("The signing step must not change the committed Xcode project.")
     print("asc_api self-test passed.")

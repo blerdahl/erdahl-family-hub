@@ -47,7 +47,7 @@ final class AppGraph {
         milestonePhotos = MilestonePhotoStore(familyCloud: familyCloud)
         jackGrowth = JackGrowthStore(familySync: familySync)
         jackSolids = JackSolidsStore(familySync: familySync)
-        jackNativeLog = JackNativeLogStore(familySync: familySync)
+        jackNativeLog = JackNativeLogStore(familySync: familySync, familyProfile: familyProfile)
         jackVaccines = JackVaccineStore(familySync: familySync)
         jackHealth = JackHealthStore(familySync: familySync)
         jackTeeth = JackTeethStore(familySync: familySync)
@@ -56,6 +56,8 @@ final class AppGraph {
         entitlements = EntitlementStore(defaults: defaults)
         askUsage = AskUsageTracker(defaults: defaults)
         familyProfile.prepareForLaunch(settings: settings)
+        let sleepInProgress = jackNativeLog.entries.contains { $0.kind == .sleep && $0.sleep?.end == nil }
+        LiveActivityManager.shared.endStaleActivitiesIfNoSleepInProgress(sleepInProgress: sleepInProgress)
         let profile = familyProfile
         let nativeLog = jackNativeLog
         jack.childNameProvider = {
