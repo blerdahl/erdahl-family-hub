@@ -3,7 +3,8 @@ import SwiftUI
 /// Entry point for native feed logging in the Kids tab, so a feed can be
 /// logged in FamWise instead of needing Huckleberry — see
 /// docs/differentiation.md ("Household and baby in one app", "3 taps or
-/// fewer from the Home tab"). Sleep and diaper logging land in later steps.
+/// fewer from the Home tab"). See `SleepLogSection` for sleep; diaper
+/// logging lands in a later step.
 struct FeedLogSection: View {
     @State private var showingAdd = false
 
