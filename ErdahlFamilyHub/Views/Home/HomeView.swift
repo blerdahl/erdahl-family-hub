@@ -92,6 +92,8 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(greeting)
                 .font(.largeTitle.weight(.bold))
+                .fontDesign(.serif)
+                .foregroundStyle(HubColor.ink)
             Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.secondary)
@@ -394,7 +396,7 @@ struct HomeView: View {
             }
             .padding(14)
             .frame(width: 108, alignment: .leading)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .hearthCard()
             .overlay {
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
                     .fill(
@@ -679,6 +681,7 @@ private struct UpNextHeroCard: View {
                 }
                 Text(title)
                     .font(.title2.weight(.bold))
+                    .fontDesign(.serif)
                     .lineLimit(2)
                 Text(subtitle)
                     .font(.subheadline.weight(.semibold))
@@ -734,9 +737,11 @@ private struct UpNextHeroCard: View {
     private var gradientColors: [Color] {
         switch item {
         case .event:
-            return [Color.accentColor, HubColor.jordyn]
+            return [Color(red: 0.78, green: 0.33, blue: 0.24), Color(red: 0.62, green: 0.27, blue: 0.20)]
         case .task(let task):
-            return task.isOverdue ? [Color.red, Color.orange] : [Color.accentColor, Color.orange]
+            return task.isOverdue
+                ? [Color(red: 0.70, green: 0.20, blue: 0.16), Color(red: 0.78, green: 0.33, blue: 0.24)]
+                : [Color(red: 0.42, green: 0.57, blue: 0.44), Color(red: 0.32, green: 0.46, blue: 0.36)]
         }
     }
 }
