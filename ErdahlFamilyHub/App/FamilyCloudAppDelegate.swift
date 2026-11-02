@@ -7,10 +7,16 @@ import UIKit
 /// `ErdahlFamilyHubApp.init()` once the app's `AppGraph` exists, since this
 /// adaptor is constructed by SwiftUI before that.
 final class FamilyCloudAppDelegate: NSObject, UIApplicationDelegate {
-    var familyCloud: FamilyCloud?
+    /// Set from `ErdahlFamilyHubApp.init()`. Static so the App's init never
+    /// has to read the `@UIApplicationDelegateAdaptor` wrapper, which traps
+    /// at launch when touched before SwiftUI installs the delegate.
+    @MainActor static var sharedFamilyCloud: FamilyCloud?
+    @MainActor var familyCloud: FamilyCloud? { Self.sharedFamilyCloud }
 
     func application(_ application: UIApplication, userDidAcceptCloudKitShareWith cloudKitShareMetadata: CKShare.Metadata) {
-        guard let familyCloud else { return }
-        Task { await familyCloud.acceptShare(metadata: cloudKitShareMetadata) }
+        Task { @MainActor in
+            guard let familyCloud = Self.sharedFamilyCloud else { return }
+            await familyCloud.acceptShare(metadata: cloudKitShareMetadata)
+        }
     }
 }

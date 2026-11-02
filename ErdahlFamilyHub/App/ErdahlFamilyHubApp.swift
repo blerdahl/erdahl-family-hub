@@ -69,7 +69,7 @@ struct ErdahlFamilyHubApp: App {
         HubAppearance.install()
         let graph = AppGraph()
         _graph = State(initialValue: graph)
-        appDelegate.familyCloud = graph.familyCloud
+        FamilyCloudAppDelegate.sharedFamilyCloud = graph.familyCloud
         graph.notifications.start(
             reminders: graph.reminders,
             settings: graph.settings,
