@@ -195,7 +195,7 @@ struct MonthlyRecapView: View {
         }
         .buttonStyle(.plain)
         .font(.title3.weight(.semibold))
-        .foregroundStyle(Color.accentColor)
+        .foregroundStyle(HubColor.sectionKids)
     }
 
     private func photoGrid(_ recap: JackMonthlyRecap) -> some View {
@@ -240,7 +240,7 @@ struct MonthlyRecapView: View {
                         HStack {
                             Text(memory.title)
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(Color.accentColor)
+                                .foregroundStyle(HubColor.sectionKids)
                             Spacer()
                             Text(memory.dateLabel)
                                 .font(.caption)
@@ -274,7 +274,7 @@ struct MonthlyRecapView: View {
                         HStack {
                             Text(milestone.title)
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(Color.accentColor)
+                                .foregroundStyle(HubColor.sectionKids)
                             Spacer()
                             Text(milestone.dateLabel)
                                 .font(.caption)
@@ -314,13 +314,13 @@ struct MonthlyRecapView: View {
             } else {
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                     if let feeds = recap.averages.feedsPerDayText {
-                        averageTile(symbol: "fork.knife", tint: Color.accentColor, value: feeds, label: "feeds")
+                        averageTile(symbol: "fork.knife", tint: HubColor.sectionKids, value: feeds, label: "feeds")
                     }
                     if let milk = recap.averages.milkPerDayText {
                         averageTile(symbol: "waterbottle.fill", tint: Color("HubHoney"), value: milk, label: "milk")
                     }
                     if let sleep = recap.averages.sleepPerDayText {
-                        averageTile(symbol: "moon.zzz.fill", tint: .indigo, value: sleep, label: "sleep")
+                        averageTile(symbol: "moon.zzz.fill", tint: HubColor.dustyBlue, value: sleep, label: "sleep")
                     }
                     if let diapers = recap.averages.diapersPerDayText {
                         averageTile(symbol: "drop.fill", tint: HubColor.jordyn, value: diapers, label: "diapers")

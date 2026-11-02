@@ -118,7 +118,7 @@ struct TodayTimelineSection: View {
     }
 
     var body: some View {
-        HubSectionCard(icon: "list.bullet.clipboard.fill", title: "Today", tint: .indigo) {
+        HubSectionCard(icon: "list.bullet.clipboard.fill", title: "Today", tint: HubColor.sectionHome) {
             VStack(alignment: .leading, spacing: 10) {
                 if !earlierItems.isEmpty {
                     DisclosureGroup("Earlier today (\(earlierItems.count))") {
@@ -197,9 +197,9 @@ struct TodayTimelineSection: View {
             .contentShape(Rectangle())
             .onTapGesture(perform: onSelectEvent)
         case .task(let task):
-            reminderRow(task, timeLabel: item.timeLabel, tint: .orange)
+            reminderRow(task, timeLabel: item.timeLabel, tint: HubColor.sectionTodos)
         case .grocery(let grocery):
-            reminderRow(grocery, timeLabel: item.timeLabel, tint: .green)
+            reminderRow(grocery, timeLabel: item.timeLabel, tint: HubColor.sectionGroceries)
         }
     }
 

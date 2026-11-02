@@ -167,7 +167,8 @@ private struct GroceryListView: View {
         HubEmptyState(
             systemImage: "cart",
             message: "No Groceries list yet.",
-            actionTitle: "Create list"
+            actionTitle: "Create list",
+            tint: HubColor.sectionGroceries
         ) {
             provision(settings.groceriesListName) { id, name in
                 settings.setGroceriesList(id: id, name: name)
@@ -196,9 +197,9 @@ private struct GroceryListView: View {
 
     private var progressHeader: some View {
         HStack(alignment: .center, spacing: 12) {
-            HeroStat(value: "\(incomplete.count)", label: "left", tint: Color.accentColor)
+            HeroStat(value: "\(incomplete.count)", label: "left", tint: HubColor.sectionGroceries)
             Spacer()
-            ProgressRing(progress: groceryProgress, tint: Color.accentColor)
+            ProgressRing(progress: groceryProgress, tint: HubColor.sectionGroceries)
                 .frame(width: 52, height: 52)
         }
         .padding(.horizontal, 20)
@@ -220,7 +221,8 @@ private struct GroceryListView: View {
                     HubEmptyState(
                         systemImage: "cart",
                         message: search.isEmpty ? "Nothing to buy." : "No matches.",
-                        actionTitle: search.isEmpty && canEdit ? "Add an item" : nil
+                        actionTitle: search.isEmpty && canEdit ? "Add an item" : nil,
+                        tint: HubColor.sectionGroceries
                     ) {
                         addFocused = true
                     }
@@ -359,7 +361,7 @@ private struct GroceryListView: View {
             } label: {
                 Label(item.isCompleted ? "Not Done" : "Done", systemImage: "checkmark")
             }
-            .tint(Color.accentColor)
+            .tint(HubColor.sectionGroceries)
         }
         .swipeActions(edge: .trailing) {
             Button(role: .destructive) {
@@ -470,11 +472,11 @@ private struct GroceryListView: View {
         case .dairy:
             return HubColor.ben
         case .bakery:
-            return Color.orange
+            return HubColor.ochre
         case .pantry:
-            return Color.brown
+            return HubColor.clay
         case .frozen:
-            return Color.teal
+            return HubColor.dustyBlue
         case .beverages:
             return HubColor.jordyn
         case .household:

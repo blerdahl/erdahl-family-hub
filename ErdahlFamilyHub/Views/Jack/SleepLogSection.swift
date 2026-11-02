@@ -100,6 +100,7 @@ struct SleepLogEditorSheet: View {
                 DatePicker("Start", selection: $start)
                 DatePicker("End", selection: $end)
             }
+            .hubCanvas()
             .navigationTitle("Log Sleep")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -171,6 +171,7 @@ struct MemoryEditorSheet: View {
                     }
                 }
             }
+            .hubCanvas()
             .navigationTitle(entry == nil ? "Log a First" : "Edit")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

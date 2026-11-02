@@ -25,7 +25,7 @@ struct TonightPlanCard: View {
 
     var body: some View {
         if !candidatePlan.isEmpty {
-            HubSectionCard(icon: "moon.stars.fill", title: "Tonight", tint: .indigo) {
+            HubSectionCard(icon: "moon.stars.fill", title: "Tonight", tint: HubColor.sectionTodos) {
                 VStack(alignment: .leading, spacing: 12) {
                     if let plan {
                         planList(plan)
@@ -103,7 +103,7 @@ struct TonightPlanCard: View {
                 .buttonStyle(.bordered)
             if isConfirmed {
                 Label("Assigned", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(Color.green)
+                    .foregroundStyle(HubColor.sage)
             } else {
                 Button("Confirm", action: confirm)
                     .buttonStyle(.borderedProminent)

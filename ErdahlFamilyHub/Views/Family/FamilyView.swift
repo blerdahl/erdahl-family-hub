@@ -137,7 +137,8 @@ struct FamilyView: View {
                             HubEmptyState(
                                 systemImage: "person.2",
                                 message: "Choose who shows up here.",
-                                actionTitle: "Choose"
+                                actionTitle: "Choose",
+                                tint: HubColor.sectionFamily
                             ) {
                                 showSettings = true
                             }
@@ -198,10 +199,10 @@ struct FamilyView: View {
                     Spacer(minLength: 4)
                 }
             }
-            actionButton(systemName: "phone.fill", color: .green, label: "Call \(contact.displayName)") {
+            actionButton(systemName: "phone.fill", color: HubColor.sage, label: "Call \(contact.displayName)") {
                 start(.call, contact: contact)
             }
-            actionButton(systemName: "message.fill", color: .blue, label: "Text \(contact.displayName)") {
+            actionButton(systemName: "message.fill", color: HubColor.dustyBlue, label: "Text \(contact.displayName)") {
                 start(.text, contact: contact)
             }
         }
@@ -351,7 +352,7 @@ struct ContactDetailView: View {
                                 Image(systemName: "phone.fill")
                             }
                             .buttonStyle(.borderless)
-                            .foregroundStyle(.green)
+                            .foregroundStyle(HubColor.sage)
                             .accessibilityLabel("Call \(phone.number)")
                             Button {
                                 dial(.text, number: phone.number)
@@ -359,7 +360,7 @@ struct ContactDetailView: View {
                                 Image(systemName: "message.fill")
                             }
                             .buttonStyle(.borderless)
-                            .foregroundStyle(.blue)
+                            .foregroundStyle(HubColor.dustyBlue)
                             .accessibilityLabel("Text \(phone.number)")
                         }
                     }
@@ -497,7 +498,7 @@ struct ContactDirectoryList: View {
                             if isSelected(contact) {
                                 Image(systemName: "checkmark")
                                     .font(.body.weight(.semibold))
-                                    .foregroundStyle(Color.accentColor)
+                                    .foregroundStyle(HubColor.sectionFamily)
                             }
                         }
                     }

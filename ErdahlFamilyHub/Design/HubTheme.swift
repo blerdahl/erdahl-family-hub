@@ -28,6 +28,15 @@ enum HearthPalette {
     static let sage = dynamic(light: 0x7A9E7E, dark: 0x9CBFA0)
     static let ink = dynamic(light: 0x2B2622, dark: 0xF2EBE1)
     static let muted = dynamic(light: 0x6E6359, dark: 0xB8AC9F)
+    /// Hearth accent set: warm, muted tones for tinting feature areas (see
+    /// `HubColor`'s `section*` tokens) so each part of the app reads as part
+    /// of the same cream/terracotta/sage world instead of mixing in system
+    /// blue/green/purple/etc.
+    static let ochre = dynamic(light: 0xC9A04A, dark: 0xDDB869)
+    static let dustyBlue = dynamic(light: 0x6F8FA6, dark: 0x93B0C4)
+    static let plum = dynamic(light: 0x8C6A7E, dark: 0xB391A5)
+    static let clay = dynamic(light: 0xB9786A, dark: 0xD39A8C)
+    static let moss = dynamic(light: 0x8A8F5A, dark: 0xADB27C)
     /// Thread color for the stitched card edge.
     static let stitch = UIColor { trait in
         trait.userInterfaceStyle == .dark ? rgb(0xE07A62, alpha: 0.35) : rgb(0xC8553D, alpha: 0.28)
@@ -42,8 +51,27 @@ enum HubColor {
     static let ink = Color(uiColor: HearthPalette.ink)
     static let muted = Color(uiColor: HearthPalette.muted)
     static let stitch = Color(uiColor: HearthPalette.stitch)
+    static let ochre = Color(uiColor: HearthPalette.ochre)
+    static let dustyBlue = Color(uiColor: HearthPalette.dustyBlue)
+    static let plum = Color(uiColor: HearthPalette.plum)
+    static let clay = Color(uiColor: HearthPalette.clay)
+    static let moss = Color(uiColor: HearthPalette.moss)
     static let ben = Color("HubBen")
     static let jordyn = Color("HubJordyn")
+
+    /// One Hearth tint per feature area, so a card or icon reads as
+    /// belonging to that part of the app wherever it shows up (Home stat
+    /// tiles, section headers, charts, swipe actions, filter chips, …).
+    static let sectionHome = terracotta
+    static let sectionSchedule = dustyBlue
+    static let sectionTodos = ochre
+    static let sectionGroceries = sage
+    static let sectionPantry = moss
+    static let sectionKids = clay
+    static let sectionFamily = plum
+    static let sectionAsk = terracotta
+    static let sectionSettings = muted
+    static let sectionWiFi = dustyBlue
 }
 
 enum HearthFont {
@@ -715,11 +743,12 @@ struct HubEmptyState: View {
     var systemImage: String
     var message: String
     var actionTitle: String?
+    var tint: Color = HubColor.terracotta
     var action: (() -> Void)?
 
     var body: some View {
         VStack(spacing: 14) {
-            SymbolBadge(systemName: systemImage, tint: Color.accentColor, size: 56)
+            SymbolBadge(systemName: systemImage, tint: tint, size: 56)
             Text(message)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
@@ -746,13 +775,13 @@ struct AskFloatingButton: View {
                 .frame(width: 58, height: 58)
                 .background(
                     LinearGradient(
-                        colors: [Color.accentColor, HubColor.jordyn],
+                        colors: [HubColor.sectionAsk, HubColor.jordyn],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     ),
                     in: Circle()
                 )
-                .shadow(color: Color.accentColor.opacity(0.4), radius: 12, y: 6)
+                .shadow(color: HubColor.sectionAsk.opacity(0.4), radius: 12, y: 6)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Ask")

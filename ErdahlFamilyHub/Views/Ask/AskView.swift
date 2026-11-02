@@ -180,7 +180,7 @@ struct AskView: View {
 private struct AskEmptyMark: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SymbolBadge(systemName: "bubble.left.and.bubble.right.fill", tint: Color.accentColor, size: 44)
+            SymbolBadge(systemName: "bubble.left.and.bubble.right.fill", tint: HubColor.sectionAsk, size: 44)
             Text("Ask")
                 .font(.title2.weight(.bold))
         }
@@ -256,7 +256,7 @@ private struct AskBubble: View {
     private var background: Color {
         switch message.role {
         case .user:
-            return person?.color(in: adults) ?? Color.accentColor
+            return person?.color(in: adults) ?? HubColor.sectionAsk
         case .assistant:
             return HubColor.card
         }

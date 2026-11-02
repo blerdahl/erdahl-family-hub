@@ -59,6 +59,7 @@ struct ChoreEditorSheet: View {
                     }
                 }
             }
+            .hubCanvas()
             .navigationTitle(draft.reminderID == nil ? "New Chore" : "Edit Chore")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

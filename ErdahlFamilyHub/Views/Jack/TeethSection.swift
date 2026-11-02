@@ -68,7 +68,7 @@ struct TeethSection: View {
                 } else {
                     Image(systemName: "checkmark")
                         .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(HubColor.sectionKids)
                 }
             }
         }
@@ -91,11 +91,11 @@ private struct ToothShapeView: View {
     var isErupted: Bool
 
     private var fill: Color {
-        isErupted ? Color.accentColor.opacity(0.85) : Color.secondary.opacity(0.15)
+        isErupted ? HubColor.sectionKids.opacity(0.85) : Color.secondary.opacity(0.15)
     }
 
     private var stroke: Color {
-        isErupted ? Color.accentColor : Color.secondary.opacity(0.4)
+        isErupted ? HubColor.sectionKids : Color.secondary.opacity(0.4)
     }
 
     private var size: CGSize {
@@ -147,6 +147,7 @@ struct ToothEruptionEditorSheet: View {
                     DatePicker("Came in", selection: $eruptedDate, displayedComponents: .date)
                 }
             }
+            .hubCanvas()
             .navigationTitle(tooth.type.label)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

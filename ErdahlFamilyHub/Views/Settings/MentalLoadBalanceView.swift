@@ -82,8 +82,8 @@ struct MentalLoadBalanceContent: View {
             .cornerRadius(4)
         }
         .chartForegroundStyleScale([
-            "Noticed & planned": Color.accentColor,
-            "Finished": Color.green
+            "Noticed & planned": HubColor.sectionFamily,
+            "Finished": HubColor.sage
         ])
         .chartLegend(position: .bottom, alignment: .center)
         .accessibilityLabel(accessibilityLabel(snapshot))

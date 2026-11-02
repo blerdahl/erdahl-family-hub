@@ -48,6 +48,7 @@ struct RecipeImportSheet: View {
                     sourceForm
                 }
             }
+            .hubCanvas()
             .navigationTitle(draft == nil ? "Add from recipe" : "Review ingredients")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -167,7 +168,7 @@ struct RecipeImportSheet: View {
                         } label: {
                             Image(systemName: ingredient.include ? "checkmark.circle.fill" : "circle")
                                 .font(.title3)
-                                .foregroundStyle(ingredient.include ? Color.accentColor : Color.secondary)
+                                .foregroundStyle(ingredient.include ? HubColor.sectionGroceries : Color.secondary)
                         }
                         .buttonStyle(.borderless)
                         .accessibilityLabel(ingredient.include ? "Don’t add \(ingredient.text)" : "Add \(ingredient.text)")

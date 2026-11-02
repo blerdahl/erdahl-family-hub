@@ -25,6 +25,7 @@ struct PantryIntakeSheet: View {
     var body: some View {
         NavigationStack {
             intakeList
+                .hubCanvas()
                 .navigationTitle("Add to pantry")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -311,7 +312,7 @@ private struct IntakeCheckRow: View {
             } label: {
                 Image(systemName: item.include ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(item.include ? Color.accentColor : Color.secondary)
+                    .foregroundStyle(item.include ? HubColor.sectionPantry : Color.secondary)
             }
             .buttonStyle(.borderless)
             .accessibilityLabel(item.include ? "Don’t save \(item.name)" : "Save \(item.name)")

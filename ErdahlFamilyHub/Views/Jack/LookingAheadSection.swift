@@ -23,7 +23,7 @@ struct LookingAheadSection: View {
                 showPaywall = true
             } label: {
                 HStack(spacing: 12) {
-                    SymbolBadge(systemName: "chart.line.uptrend.xyaxis", tint: Color.accentColor, size: 32)
+                    SymbolBadge(systemName: "chart.line.uptrend.xyaxis", tint: HubColor.sectionKids, size: 32)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Looking ahead")
                             .font(.body.weight(.semibold))
@@ -54,7 +54,7 @@ struct LookingAheadSection: View {
             if let projection = jack.insights?.milkProjection {
                 row(
                     symbol: "chart.line.uptrend.xyaxis",
-                    tint: Color.accentColor,
+                    tint: HubColor.sectionKids,
                     title: "Today’s pace",
                     value: "~\(projection.projectedText) by midnight · \(projection.averageText) usual"
                 )
@@ -127,7 +127,7 @@ struct LookingAheadSection: View {
 
     private func tint(for direction: JackTrendDirection) -> Color {
         switch direction {
-        case .up: Color.accentColor
+        case .up: HubColor.sectionKids
         case .down: HubColor.ben
         case .flat: .secondary
         }

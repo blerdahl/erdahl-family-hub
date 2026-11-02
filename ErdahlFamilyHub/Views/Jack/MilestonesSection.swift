@@ -85,7 +85,7 @@ struct MilestonesSection: View {
                         isFirst: index == 0,
                         isLast: index == entries.count - 1 && upcomingItems.isEmpty,
                         systemName: entry.kind.symbolName,
-                        tint: Color.accentColor,
+                        tint: HubColor.sectionKids,
                         dimmed: false
                     ) {
                         achievedContent(entry)
@@ -121,7 +121,7 @@ struct MilestonesSection: View {
                 HStack {
                     Text(entry.kind.title)
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(HubColor.sectionKids)
                     Spacer()
                     Text(ageAtMilestoneLabel(for: entry))
                         .font(.caption)
@@ -188,12 +188,12 @@ struct MilestonesSection: View {
                 x: .value("Date", point.date),
                 y: .value("Pounds", point.pounds)
             )
-            .foregroundStyle(Color.accentColor)
+            .foregroundStyle(HubColor.sectionKids)
             PointMark(
                 x: .value("Date", point.date),
                 y: .value("Pounds", point.pounds)
             )
-            .foregroundStyle(Color.accentColor)
+            .foregroundStyle(HubColor.sectionKids)
         }
         .chartYScale(domain: (low - padding)...(high + padding))
         .chartXAxis {
