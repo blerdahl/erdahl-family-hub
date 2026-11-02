@@ -12,6 +12,7 @@ struct HearthNowCard: View {
     @Environment(HubNavigation.self) private var navigation
 
     @State private var showingFeedSheet = false
+    @State private var showingFeedAmountSheet = false
     @State private var showingDiaperSheet = false
     @State private var showingSleepSheet = false
     @State private var pendingConfirmation: PendingConfirmation?
@@ -43,6 +44,14 @@ struct HearthNowCard: View {
             }
         }
         .sheet(isPresented: $showingFeedSheet) { FeedLogEditorSheet() }
+        .sheet(isPresented: $showingFeedAmountSheet) {
+            QuickFeedAmountSheet(
+                kid: kid,
+                lastFeed: feedEvents(for: kid).max(by: { $0.start < $1.start })
+            ) { fields in
+                quickLogFeedAmount(kid, fields: fields)
+            }
+        }
         .sheet(isPresented: $showingDiaperSheet) { DiaperLogEditorSheet() }
         .sheet(isPresented: $showingSleepSheet) { SleepLogEditorSheet() }
         .animation(.default, value: pendingConfirmation != nil)
@@ -143,7 +152,7 @@ struct HearthNowCard: View {
 
     private func feedButton(_ kid: FamilyKidProfile) -> some View {
         Button {
-            quickLogFeed(kid)
+            showingFeedAmountSheet = true
         } label: {
             Label("Feed", systemImage: "fork.knife")
         }
@@ -213,9 +222,9 @@ struct HearthNowCard: View {
         .transition(.opacity)
     }
 
-    private func quickLogFeed(_ kid: FamilyKidProfile) {
+    private func quickLogFeedAmount(_ kid: FamilyKidProfile, fields: NativeFeedFields) {
         selectChild(id: kid.id)
-        let entry = NativeLogEntry.feed(kidID: kid.id, fields: NativeFeedFields(feedKind: .bottle))
+        let entry = NativeLogEntry.feed(kidID: kid.id, fields: fields)
         Haptics.tap()
         Task {
             await nativeLog.save(entry)
@@ -404,6 +413,212 @@ private enum HearthAgeStamp {
         let years = months / 12
         return years == 1 ? "1 year" : "\(years) years"
     }
+}
+
+private enum QuickBreastSide: Equatable {
+    case left
+    case right
+}
+
+/// Compact amount-entry sheet for the "<Name> now" card's Feed button, so a
+/// bottle amount or nursing side/duration can be recorded without leaving
+/// Home. Saves through the same `NativeFeedFields`/`NativeLogEntry.feed`
+/// shape `FeedLogEditorSheet` (the Kids tab's full feed sheet) uses, so the
+/// entry shows up in the same history and charts either way.
+private struct QuickFeedAmountSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var kid: FamilyKidProfile
+    var lastFeed: JackFeedEvent?
+    var onLog: (NativeFeedFields) -> Void
+
+    @State private var feedKind: JackFeedKind
+    @State private var bottleUnit: VolumeUnit
+    @State private var bottleAmountText: String
+    @State private var breastSide: QuickBreastSide
+    @State private var breastMinutes: Double
+
+    init(kid: FamilyKidProfile, lastFeed: JackFeedEvent?, onLog: @escaping (NativeFeedFields) -> Void) {
+        self.kid = kid
+        self.lastFeed = lastFeed
+        self.onLog = onLog
+
+        let unit = lastFeed?.bottleUnit ?? .oz
+        _bottleUnit = State(initialValue: unit)
+        if let amount = lastFeed?.bottleAmount, amount > 0 {
+            _bottleAmountText = State(initialValue: Self.formatAmount(amount))
+        } else {
+            _bottleAmountText = State(initialValue: Self.defaultChip(for: unit))
+        }
+        // Solids have no amount/duration to prefill in this quick sheet, so
+        // they fall back to Bottle; the full Kids feed sheet still handles solids.
+        _feedKind = State(initialValue: lastFeed?.kind == .breast ? .breast : .bottle)
+
+        let lastLeft = lastFeed?.leftSeconds ?? 0
+        let lastRight = lastFeed?.rightSeconds ?? 0
+        _breastSide = State(initialValue: lastRight > lastLeft ? .right : .left)
+        let lastSeconds = max(lastLeft, lastRight)
+        _breastMinutes = State(initialValue: lastSeconds > 0 ? (lastSeconds / 60).rounded() : 10)
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 20) {
+                Picker("Type", selection: $feedKind) {
+                    Text("Bottle").tag(JackFeedKind.bottle)
+                    Text("Breast").tag(JackFeedKind.breast)
+                }
+                .pickerStyle(.segmented)
+
+                switch feedKind {
+                case .bottle:
+                    bottleSection
+                case .breast:
+                    breastSection
+                case .solids:
+                    EmptyView()
+                }
+
+                Spacer(minLength: 0)
+
+                Button {
+                    onLog(fields)
+                    dismiss()
+                } label: {
+                    Text("Log")
+                        .font(.headline.weight(.bold))
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(HubColor.sectionKids)
+                .disabled(!canSave)
+            }
+            .padding(20)
+            .navigationTitle("Log a Feed for \(kid.name.nilIfBlank ?? "Child")")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.height(340), .medium])
+        .presentationDragIndicator(.visible)
+    }
+
+    private var bottleSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Picker("Unit", selection: $bottleUnit) {
+                Text(VolumeUnit.oz.label).tag(VolumeUnit.oz)
+                Text(VolumeUnit.ml.label).tag(VolumeUnit.ml)
+            }
+            .pickerStyle(.segmented)
+            .onChange(of: bottleUnit) { _, newUnit in
+                bottleAmountText = Self.defaultChip(for: newUnit)
+            }
+
+            HStack(spacing: 8) {
+                ForEach(Self.chips(for: bottleUnit), id: \.self) { chip in
+                    chipButton(chip)
+                }
+            }
+
+            HStack(spacing: 12) {
+                TextField("Amount", text: $bottleAmountText)
+                    .keyboardType(.decimalPad)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 90)
+                Text(bottleUnit.label)
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+                Stepper("", onIncrement: { adjustAmount(by: stepSize) }, onDecrement: { adjustAmount(by: -stepSize) })
+                    .labelsHidden()
+            }
+        }
+    }
+
+    private var breastSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Picker("Side", selection: $breastSide) {
+                Text("Left").tag(QuickBreastSide.left)
+                Text("Right").tag(QuickBreastSide.right)
+            }
+            .pickerStyle(.segmented)
+            Stepper("\(Int(breastMinutes)) min", value: $breastMinutes, in: 0...60, step: 1)
+        }
+    }
+
+    private func chipButton(_ amount: Double) -> some View {
+        let isSelected = Double(bottleAmountText) == amount
+        return Button {
+            bottleAmountText = Self.formatAmount(amount)
+        } label: {
+            Text(Self.formatAmount(amount))
+                .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity, minHeight: 36)
+        }
+        .buttonStyle(.bordered)
+        .tint(isSelected ? HubColor.sectionKids : .secondary)
+    }
+
+    private var stepSize: Double { bottleUnit == .oz ? 0.5 : 10 }
+
+    private func adjustAmount(by delta: Double) {
+        let current = Double(bottleAmountText) ?? 0
+        bottleAmountText = Self.formatAmount(max(0, current + delta))
+    }
+
+    private var canSave: Bool {
+        switch feedKind {
+        case .bottle:
+            guard let amount = Double(bottleAmountText) else { return false }
+            return amount.isFinite && amount > 0
+        case .breast:
+            return breastMinutes > 0
+        case .solids:
+            return false
+        }
+    }
+
+    private var fields: NativeFeedFields {
+        var fields = NativeFeedFields(feedKind: feedKind)
+        switch feedKind {
+        case .bottle:
+            fields.bottleAmount = Double(bottleAmountText)
+            fields.bottleUnit = bottleUnit
+        case .breast:
+            let seconds = breastMinutes * 60
+            switch breastSide {
+            case .left: fields.leftSeconds = seconds
+            case .right: fields.rightSeconds = seconds
+            }
+        case .solids:
+            break
+        }
+        return fields
+    }
+
+    private static let ozChips: [Double] = [1, 2, 3, 4, 5]
+    private static let mlChips: [Double] = [30, 60, 90, 120, 150]
+
+    private static func chips(for unit: VolumeUnit) -> [Double] {
+        unit == .oz ? ozChips : mlChips
+    }
+
+    private static func defaultChip(for unit: VolumeUnit) -> String {
+        formatAmount(unit == .oz ? 4 : 120)
+    }
+
+    private static func formatAmount(_ value: Double) -> String {
+        value.rounded() == value ? String(Int(value)) : String(format: "%.1f", value)
+    }
+}
+
+#Preview("Quick Feed Amount") {
+    QuickFeedAmountSheet(
+        kid: FamilyKidProfile.create(name: "Kid", birthday: .now),
+        lastFeed: nil
+    ) { _ in }
 }
 
 #Preview("Hearth Now") {
