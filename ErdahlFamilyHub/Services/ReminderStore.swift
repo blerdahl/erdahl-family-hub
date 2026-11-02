@@ -706,9 +706,10 @@ final class ReminderStore: HubErrorReporting {
         await familySync.fetchAll()
         if token != generation { return }
 
-        let assignmentReminders = (houseCalendar.flatMap { fetched[$0.calendarIdentifier] } ?? [])
-            + (tasksCalendar.flatMap { fetched[$0.calendarIdentifier] } ?? [])
-            + (groceriesCalendar.flatMap { fetched[$0.calendarIdentifier] } ?? [])
+        let houseAssignmentReminders: [EKReminder] = houseCalendar.flatMap { fetched[$0.calendarIdentifier] } ?? []
+        let tasksAssignmentReminders: [EKReminder] = tasksCalendar.flatMap { fetched[$0.calendarIdentifier] } ?? []
+        let groceriesAssignmentReminders: [EKReminder] = groceriesCalendar.flatMap { fetched[$0.calendarIdentifier] } ?? []
+        let assignmentReminders = houseAssignmentReminders + tasksAssignmentReminders + groceriesAssignmentReminders
         await migrateLegacyAssigneeStorage(reminders: assignmentReminders)
 
         if let houseCalendar {
@@ -1153,10 +1154,10 @@ final class ReminderStore: HubErrorReporting {
     }
 
     private func applyStockChange(from before: [PantryStock], to after: [PantryStock], calendar: EKCalendar) throws -> PantryChangeResult {
-        let beforeByID = Dictionary(uniqueKeysWithValues: before.compactMap { stock -> (String, PantryStock)? in
+        let beforeByID = Dictionary(before.compactMap { stock -> (String, PantryStock)? in
             guard !stock.id.isEmpty else { return nil }
             return (stock.id, stock)
-        })
+        }, uniquingKeysWith: { first, _ in first })
         let afterIDs = Set(after.compactMap { stock -> String? in
             guard !stock.id.isEmpty else { return nil }
             return stock.id

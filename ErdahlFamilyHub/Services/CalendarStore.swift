@@ -194,7 +194,7 @@ final class CalendarStore: HubErrorReporting {
             guard let calendarID = event.calendar?.calendarIdentifier, selectedIDs.contains(calendarID) else { return nil }
             return makeRecord(event)
         }
-        let colors = Dictionary(uniqueKeysWithValues: calendars.map { ($0.id, $0) })
+        let colors = Dictionary(calendars.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return ScheduleEventMerger.merge(records).map { item(from: $0, colors: colors) }
     }
 

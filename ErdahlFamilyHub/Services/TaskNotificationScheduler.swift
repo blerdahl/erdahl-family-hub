@@ -194,7 +194,7 @@ final class TaskNotificationScheduler {
         for request in ours {
             pendingByID[request.identifier] = request
         }
-        let desiredByID = Dictionary(uniqueKeysWithValues: desired.map { ($0.id, $0) })
+        let desiredByID = Dictionary(desired.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var remove: [String] = []
         for request in ours where desiredByID[request.identifier] == nil {
             remove.append(request.identifier)
