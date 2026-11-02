@@ -147,19 +147,12 @@ final class FamilyCloud: HubErrorReporting {
         // traps for a zone-wide share; the share's own `recordID.zoneID` is
         // the shared zone in both cases, so it's the only safe way to read it.
         let zoneID = metadata.share.recordID.zoneID
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            operation.acceptSharesResultBlock = { [weak self] result in
-                Task { @MainActor in
-                    if case .failure(let error) = result {
-                        self?.report(error)
-                    } else {
-                        self?.isParticipant = true
-                        self?.participantZoneID = zoneID
-                    }
-                    continuation.resume()
-                }
-            }
-            container.add(operation)
+        let result = await Self.runAcceptShares(operation, in: container)
+        if case .failure(let error) = result {
+            report(error)
+        } else {
+            isParticipant = true
+            participantZoneID = zoneID
         }
     }
 
@@ -199,28 +192,58 @@ final class FamilyCloud: HubErrorReporting {
         )
         operation.fetchAllChanges = true
 
-        var changed: [CKRecord] = []
-        var deletedIDs: [CKRecord.ID] = []
-        var newToken: CKServerChangeToken?
+        let outcome = await Self.runZoneChanges(operation, in: database)
+        if let error = outcome.error { report(error) }
+        return (outcome.changed, outcome.deletedIDs, outcome.token)
+    }
 
-        operation.recordWasChangedBlock = { _, result in
-            if case .success(let record) = result { changed.append(record) }
+    private nonisolated static func runAcceptShares(
+        _ operation: CKAcceptSharesOperation,
+        in container: CKContainer
+    ) async -> Result<Void, Error> {
+        await withCheckedContinuation { continuation in
+            operation.acceptSharesResultBlock = { @Sendable result in
+                continuation.resume(returning: result)
+            }
+            container.add(operation)
         }
-        operation.recordWithIDWasDeletedBlock = { recordID, _ in
-            deletedIDs.append(recordID)
+    }
+
+    /// Runs the operation from a nonisolated context so CloudKit's
+    /// background-queue callbacks are never inferred as MainActor-isolated
+    /// (which traps at runtime when they fire off the main thread).
+    private nonisolated static func runZoneChanges(
+        _ operation: CKFetchRecordZoneChangesOperation,
+        in database: CKDatabase
+    ) async -> (changed: [CKRecord], deletedIDs: [CKRecord.ID], token: CKServerChangeToken?, error: Error?) {
+        final class Box: @unchecked Sendable {
+            let lock = NSLock()
+            var changed: [CKRecord] = []
+            var deletedIDs: [CKRecord.ID] = []
+            var token: CKServerChangeToken?
         }
-        operation.recordZoneFetchResultBlock = { _, result in
-            if case .success(let success) = result {
-                newToken = success.serverChangeToken
+        let box = Box()
+        operation.recordWasChangedBlock = { @Sendable _, result in
+            if case .success(let record) = result {
+                box.lock.lock(); box.changed.append(record); box.lock.unlock()
             }
         }
-
-        return await withCheckedContinuation { [weak self] continuation in
-            operation.fetchRecordZoneChangesResultBlock = { result in
-                if case .failure(let error) = result {
-                    Task { @MainActor in self?.report(error) }
-                }
-                continuation.resume(returning: (changed, deletedIDs, newToken))
+        operation.recordWithIDWasDeletedBlock = { @Sendable recordID, _ in
+            box.lock.lock(); box.deletedIDs.append(recordID); box.lock.unlock()
+        }
+        operation.recordZoneFetchResultBlock = { @Sendable _, result in
+            if case .success(let success) = result {
+                box.lock.lock(); box.token = success.serverChangeToken; box.lock.unlock()
+            }
+        }
+        return await withCheckedContinuation { continuation in
+            operation.fetchRecordZoneChangesResultBlock = { @Sendable result in
+                var error: Error?
+                if case .failure(let failure) = result { error = failure }
+                box.lock.lock()
+                let value = (box.changed, box.deletedIDs, box.token, error)
+                box.lock.unlock()
+                continuation.resume(returning: value)
             }
             database.add(operation)
         }
