@@ -118,6 +118,17 @@ struct RootView: View {
         NightModeHost {
             RootTabView()
         }
+        .onOpenURL { url in
+            // SwiftUI also delivers the launch URL here on a cold start.
+            guard let requested = BrightDoorDeepLink.parseKids(url) else { return }
+            let kids = graph.familyProfile.profile?.kids ?? []
+            if let childID = requested, kids.contains(where: { $0.id == childID }) {
+                graph.familyProfile.selectKid(childID)
+            } else if let first = kids.first {
+                graph.familyProfile.selectKid(first.id)
+            }
+            graph.navigation.tab = .kids
+        }
         .environment(graph.settings)
         .environment(graph.reminders)
         .environment(graph.schedule)

@@ -37,6 +37,17 @@
 	<true/>
 	<key>CKSharingSupported</key>
 	<true/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.erdahl.familyhub</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>brightdoor</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>

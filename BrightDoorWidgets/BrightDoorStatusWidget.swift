@@ -62,6 +62,7 @@ struct BrightDoorStatusView: View {
 
     var body: some View {
         content
+            .widgetURL(BrightDoorDeepLink.kidsURL(childID: entry.snapshot.childID))
             .containerBackground(for: .widget) {
                 BrightDoorHearthPalette.cream
             }

@@ -50,7 +50,7 @@ final class JackNativeLogStore {
             if entry.sleep?.end != nil {
                 LiveActivityManager.shared.endSleepActivities()
             } else {
-                LiveActivityManager.shared.startSleep(childName: displayName(forKidID: entry.kidID), startedAt: entry.start)
+                LiveActivityManager.shared.startSleep(childName: displayName(forKidID: entry.kidID), childID: entry.kidID, startedAt: entry.start)
             }
         }
     }
@@ -125,6 +125,7 @@ final class JackNativeLogStore {
         let activeSleep = kidEntries.activeSleep(forKidID: kid.id)
         let snapshot = BrightDoorWidgetSnapshot(
             childName: familyProfile.kidName,
+            childID: kid.id,
             lastFeedAt: lastFeed?.start,
             lastFeedAmountText: lastFeed.flatMap(Self.feedAmountText),
             lastDiaperAt: lastDiaper?.start,
