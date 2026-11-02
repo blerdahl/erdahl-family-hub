@@ -11,6 +11,10 @@ final class JackStore {
     @ObservationIgnored var childNameProvider: (() -> String?)?
     /// Selected kid's birthday from `FamilyProfile`, preferred over the Huckleberry date.
     @ObservationIgnored var childBirthdayProvider: (() -> Date?)?
+    /// Native feed log for the selected kid (see `JackNativeLogStore`), merged
+    /// into Huckleberry's feeds so dashboards, insights, and the next-feed
+    /// estimate see feeds logged in FamWise alongside any Huckleberry history.
+    @ObservationIgnored var nativeFeedsProvider: (() -> [JackFeedEvent])?
     private let credentials: HuckleberryCredentialStoring
 
     var calendar: Calendar
@@ -269,8 +273,9 @@ final class JackStore {
         )
         childID = snapshot.childID
         birthdate = birthday
+        let feeds = decoded.feeds + (nativeFeedsProvider?() ?? [])
         dashboard = JackDashboardData.make(
-            feeds: decoded.feeds,
+            feeds: feeds,
             diapers: decoded.diapers,
             sleeps: decoded.sleeps,
             preferredUnits: snapshot.preferredUnits,
@@ -286,7 +291,7 @@ final class JackStore {
             childName: name,
             birthdate: birthday,
             preferredUnits: snapshot.preferredUnits,
-            feeds: decoded.feeds,
+            feeds: feeds,
             diapers: decoded.diapers,
             pumps: decoded.pumps,
             sleeps: decoded.sleeps,
@@ -295,7 +300,7 @@ final class JackStore {
             calendar: calendar,
             locale: calendar.locale ?? .current
         )
-        if let last = decoded.feeds.max(by: { $0.start < $1.start }) {
+        if let last = feeds.max(by: { $0.start < $1.start }) {
             JackLastFeedStore.save(
                 JackLastFeedRecord(
                     childName: name,
