@@ -126,6 +126,7 @@
 		EFG9000000000000000000002 /* FeedLogSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG9000000000000000000001 /* FeedLogSection.swift */; };
 		EFGA000000000000000000002 /* SleepLogSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFGA000000000000000000001 /* SleepLogSection.swift */; };
 		EFGB000000000000000000002 /* DiaperLogSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFGB000000000000000000001 /* DiaperLogSection.swift */; };
+		EFGC000000000000000000002 /* TodayTimeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFGC000000000000000000001 /* TodayTimeline.swift */; };
 		EFF600000000000000000002 /* JackMonthlyRecap.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF600000000000000000001 /* JackMonthlyRecap.swift */; };
 		EFF700000000000000000002 /* MonthlyRecapSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF700000000000000000001 /* MonthlyRecapSection.swift */; };
 		EFF900000000000000000002 /* WeeklySummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF900000000000000000001 /* WeeklySummary.swift */; };
@@ -255,6 +256,7 @@
 		EFG9000000000000000000001 /* FeedLogSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedLogSection.swift; sourceTree = "<group>"; };
 		EFGA000000000000000000001 /* SleepLogSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepLogSection.swift; sourceTree = "<group>"; };
 		EFGB000000000000000000001 /* DiaperLogSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaperLogSection.swift; sourceTree = "<group>"; };
+		EFGC000000000000000000001 /* TodayTimeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayTimeline.swift; sourceTree = "<group>"; };
 		EFF600000000000000000001 /* JackMonthlyRecap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackMonthlyRecap.swift; sourceTree = "<group>"; };
 		EFF700000000000000000001 /* MonthlyRecapSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonthlyRecapSection.swift; sourceTree = "<group>"; };
 		EFF900000000000000000001 /* WeeklySummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklySummary.swift; sourceTree = "<group>"; };
@@ -501,6 +503,7 @@
 			isa = PBXGroup;
 			children = (
 				EFD000000000000000000011 /* HomeView.swift */,
+				EFGC000000000000000000001 /* TodayTimeline.swift */,
 			);
 			path = Home;
 			sourceTree = "<group>";
@@ -768,6 +771,7 @@
 				EFA10000000000000000001B /* JackInsights.swift in Sources */,
 				EFA10000000000000000001D /* LookingAheadSection.swift in Sources */,
 				EFD000000000000000000012 /* HomeView.swift in Sources */,
+				EFGC000000000000000000002 /* TodayTimeline.swift in Sources */,
 				EFD000000000000000000014 /* RecipeImportSheet.swift in Sources */,
 				EFD000000000000000000016 /* CameraPicker.swift in Sources */,
 				EFE000000000000000000002 /* AisleTag.swift in Sources */,
