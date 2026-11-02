@@ -72,7 +72,7 @@ struct JackFeedEvent: Equatable, Identifiable, Sendable {
     var rightSeconds: Double?
 }
 
-enum JackDiaperKind: String, Equatable, Sendable {
+enum JackDiaperKind: String, Equatable, Codable, Sendable {
     case pee
     case poo
     case both

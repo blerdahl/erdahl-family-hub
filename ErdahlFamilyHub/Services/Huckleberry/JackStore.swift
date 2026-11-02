@@ -19,6 +19,10 @@ final class JackStore {
     /// into Huckleberry's sleeps so the sleep chart and insights see sleeps
     /// logged in FamWise alongside any Huckleberry history.
     @ObservationIgnored var nativeSleepsProvider: (() -> [JackSleepEvent])?
+    /// Native diaper log for the selected kid (see `JackNativeLogStore`),
+    /// merged into Huckleberry's diapers so the diaper chart and insights see
+    /// diapers logged in FamWise alongside any Huckleberry history.
+    @ObservationIgnored var nativeDiapersProvider: (() -> [JackDiaperEvent])?
     private let credentials: HuckleberryCredentialStoring
 
     var calendar: Calendar
@@ -279,9 +283,10 @@ final class JackStore {
         birthdate = birthday
         let feeds = decoded.feeds + (nativeFeedsProvider?() ?? [])
         let sleeps = decoded.sleeps + (nativeSleepsProvider?() ?? [])
+        let diapers = decoded.diapers + (nativeDiapersProvider?() ?? [])
         dashboard = JackDashboardData.make(
             feeds: feeds,
-            diapers: decoded.diapers,
+            diapers: diapers,
             sleeps: sleeps,
             preferredUnits: snapshot.preferredUnits,
             now: now,
@@ -297,7 +302,7 @@ final class JackStore {
             birthdate: birthday,
             preferredUnits: snapshot.preferredUnits,
             feeds: feeds,
-            diapers: decoded.diapers,
+            diapers: diapers,
             pumps: decoded.pumps,
             sleeps: sleeps,
             skippedRecords: decoded.skippedRecords,
