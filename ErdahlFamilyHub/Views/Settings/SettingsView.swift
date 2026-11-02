@@ -43,6 +43,7 @@ struct SettingsView: View {
             calendarSection
             ourFamilySection
             familySection
+            mentalLoadSection
             integrationsSection
             if settings.huckleberryImportEnabled {
                 HuckleberryAccountSection()
@@ -389,6 +390,29 @@ struct SettingsView: View {
         }
     }
 
+    private var mentalLoadSection: some View {
+        Section {
+            if entitlements.isUnlocked(.mentalLoadView) {
+                NavigationLink {
+                    MentalLoadBalanceView()
+                } label: {
+                    Label("Mental-load balance", systemImage: "chart.bar.fill")
+                }
+                Toggle("Show on Home", isOn: mentalLoadHomeVisibleBinding)
+            } else {
+                Button {
+                    showPaywall = true
+                } label: {
+                    Label("Mental-load balance", systemImage: "lock.fill")
+                }
+            }
+        } header: {
+            Text("Mental load")
+        } footer: {
+            Text("Who's noticed, planned, and finished tasks over the last week or month. Private to this phone unless you turn on Home.")
+        }
+    }
+
     private var integrationsSection: some View {
         Section {
             Toggle("Import from Huckleberry", isOn: huckleberryImportBinding)
@@ -677,6 +701,13 @@ struct SettingsView: View {
                     await notifications.rescheduleWeeklySummary(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
                 }
             }
+        )
+    }
+
+    private var mentalLoadHomeVisibleBinding: Binding<Bool> {
+        Binding(
+            get: { settings.mentalLoadHomeVisible },
+            set: { settings.setMentalLoadHomeVisible($0) }
         )
     }
 
