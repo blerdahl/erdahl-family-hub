@@ -1154,10 +1154,10 @@ final class ReminderStore: HubErrorReporting {
     }
 
     private func applyStockChange(from before: [PantryStock], to after: [PantryStock], calendar: EKCalendar) throws -> PantryChangeResult {
-        let beforeByID = Dictionary(uniqueKeysWithValues: before.compactMap { stock -> (String, PantryStock)? in
+        let beforeByID = Dictionary(before.compactMap { stock -> (String, PantryStock)? in
             guard !stock.id.isEmpty else { return nil }
             return (stock.id, stock)
-        })
+        }, uniquingKeysWith: { first, _ in first })
         let afterIDs = Set(after.compactMap { stock -> String? in
             guard !stock.id.isEmpty else { return nil }
             return stock.id
