@@ -30,39 +30,9 @@ struct FamilyProfileEditView: View {
 
     var body: some View {
         Form {
-            Section("Family name") {
-                TextField("Family name", text: $familyName)
-                    .textInputAutocapitalization(.words)
-            }
-
-            Section("Adults") {
-                ForEach($adults) { $adult in
-                    adultRow($adult)
-                }
-                Button {
-                    addAdult()
-                } label: {
-                    Label("Add adult", systemImage: "plus.circle.fill")
-                }
-            } footer: {
-                if adults.count >= Entitlements.freeAdultLimit && !entitlements.isUnlocked(.extraCaregivers) {
-                    Text("FamWise Premium adds caregivers beyond \(Entitlements.freeAdultLimit).")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            Section("Kids") {
-                ForEach($kids) { $kid in
-                    kidRow($kid)
-                }
-                Button {
-                    kids.append(FamilyKidProfile.create(name: "", birthday: Date()))
-                } label: {
-                    Label("Add child", systemImage: "plus.circle.fill")
-                }
-            }
-
+            familyNameSection
+            adultsSection
+            kidsSection
             partnerSection
         }
         .navigationTitle("Family")
@@ -79,6 +49,47 @@ struct FamilyProfileEditView: View {
         }
         .sheet(isPresented: $showPaywall) {
             PaywallView()
+        }
+    }
+
+    private var familyNameSection: some View {
+        Section("Family name") {
+            TextField("Family name", text: $familyName)
+                .textInputAutocapitalization(.words)
+        }
+    }
+
+    private var adultsSection: some View {
+        Section {
+            ForEach($adults) { $adult in
+                adultRow($adult)
+            }
+            Button {
+                addAdult()
+            } label: {
+                Label("Add adult", systemImage: "plus.circle.fill")
+            }
+        } header: {
+            Text("Adults")
+        } footer: {
+            if adults.count >= Entitlements.freeAdultLimit && !entitlements.isUnlocked(.extraCaregivers) {
+                Text("FamWise Premium adds caregivers beyond \(Entitlements.freeAdultLimit).")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var kidsSection: some View {
+        Section("Kids") {
+            ForEach($kids) { $kid in
+                kidRow($kid)
+            }
+            Button {
+                kids.append(FamilyKidProfile.create(name: "", birthday: Date()))
+            } label: {
+                Label("Add child", systemImage: "plus.circle.fill")
+            }
         }
     }
 
