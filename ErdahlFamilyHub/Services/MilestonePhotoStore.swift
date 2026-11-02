@@ -218,6 +218,20 @@ final class MilestonePhotoStore: HubErrorReporting {
         return resized.jpegData(compressionQuality: jpegQuality)
     }
 
+    /// Called from Settings' "Delete all my data": removes every cached
+    /// JPEG and the metadata file, and forgets the zone change token.
+    /// `FamilyCloud.deleteFamilyData()` handles the CloudKit side.
+    func deleteAllLocalData() {
+        for id in photoIDs {
+            try? FileManager.default.removeItem(at: Self.fileURL(for: id, in: photosDirectory))
+        }
+        meta = [:]
+        photoIDs = []
+        cache.removeAllObjects()
+        zoneChangeToken = nil
+        try? FileManager.default.removeItem(at: metaURL)
+    }
+
     private func saveMeta() {
         do {
             let data = try JSONEncoder().encode(meta)
