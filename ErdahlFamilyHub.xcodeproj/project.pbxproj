@@ -155,6 +155,13 @@
 		EFK1000000000000000000006 /* MentalLoadBalanceCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFK1000000000000000000005 /* MentalLoadBalanceCard.swift */; };
 		EFK1000000000000000000008 /* MentalLoadBalanceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFK1000000000000000000007 /* MentalLoadBalanceView.swift */; };
 		EFL1000000000000000000006 /* HearthNowCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFL1000000000000000000005 /* HearthNowCard.swift */; };
+		EF290544CD5493FA48DF8A52 /* BrightDoorWidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF4481EBB9CDB790A8316B5A /* BrightDoorWidgetShared.swift */; };
+		EF265A5C86805A3118DAA9D5 /* LiveActivityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE7E728484C6646AD0B6700 /* LiveActivityManager.swift */; };
+		EF5D517B6DE0C2227CFC79AE /* BrightDoorWidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF4481EBB9CDB790A8316B5A /* BrightDoorWidgetShared.swift */; };
+		EF8B40C1164ABD298F7B20A7 /* BrightDoorWidgetsBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF282D63C6E7B6D5691B4FFA /* BrightDoorWidgetsBundle.swift */; };
+		EFBE70DDFDA7F9F0093E7CD6 /* BrightDoorStatusWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF9B85E50D76E85BDFFFEB3C /* BrightDoorStatusWidget.swift */; };
+		EFBF24AB99A96826AAAE8237 /* BrightDoorLiveActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF1DC3D552B572C1480B1801 /* BrightDoorLiveActivityWidget.swift */; };
+		EF43FF34872AC9BC6FEAE3E2 /* BrightDoorWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = EF441542A5012461DCA6C89D /* BrightDoorWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -307,6 +314,13 @@
 		EFK1000000000000000000005 /* MentalLoadBalanceCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MentalLoadBalanceCard.swift; sourceTree = "<group>"; };
 		EFL1000000000000000000005 /* HearthNowCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HearthNowCard.swift; sourceTree = "<group>"; };
 		EFK1000000000000000000007 /* MentalLoadBalanceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MentalLoadBalanceView.swift; sourceTree = "<group>"; };
+		EF4481EBB9CDB790A8316B5A /* BrightDoorWidgetShared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorWidgetShared.swift; sourceTree = "<group>"; };
+		EFE7E728484C6646AD0B6700 /* LiveActivityManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveActivityManager.swift; sourceTree = "<group>"; };
+		EF282D63C6E7B6D5691B4FFA /* BrightDoorWidgetsBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorWidgetsBundle.swift; sourceTree = "<group>"; };
+		EF9B85E50D76E85BDFFFEB3C /* BrightDoorStatusWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorStatusWidget.swift; sourceTree = "<group>"; };
+		EF1DC3D552B572C1480B1801 /* BrightDoorLiveActivityWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorLiveActivityWidget.swift; sourceTree = "<group>"; };
+		EF5FF42475CA4E1B2BD12A76 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		EF441542A5012461DCA6C89D /* BrightDoorWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = BrightDoorWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -321,6 +335,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		EFB000000000000000000079 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EFDF0957F197EE585D909A65 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -430,6 +451,7 @@
 				EFG7000000000000000000003 /* JackSectionOrderStore.swift */,
 				EFG8000000000000000000003 /* JackNativeLogStore.swift */,
 				EFH100000000000000000003 /* FamilyProfileStore.swift */,
+				EFE7E728484C6646AD0B6700 /* LiveActivityManager.swift */,
 				EFG4000000000000000000005 /* JackMedicineNotifier.swift */,
 				EFF600000000000000000001 /* JackMonthlyRecap.swift */,
 				EFD000000000000000000007 /* RecipeJSONLD.swift */,
@@ -619,6 +641,8 @@
 			children = (
 				EFB000000000000000000001 /* ErdahlFamilyHub */,
 				EFB000000000000000000089 /* ErdahlFamilyHubTests */,
+				EF19F0D5DA932DA1DE5C3A63 /* Shared */,
+				EFE1CBFAEF1F5EE9835DD33F /* BrightDoorWidgets */,
 				EFB00000000000000000003E /* Products */,
 			);
 			sourceTree = "<group>";
@@ -628,8 +652,28 @@
 			children = (
 				EFB000000000000000000037 /* ErdahlFamilyHub.app */,
 				EFB000000000000000000071 /* ErdahlFamilyHubTests.xctest */,
+				EF441542A5012461DCA6C89D /* BrightDoorWidgets.appex */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		EF19F0D5DA932DA1DE5C3A63 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				EF4481EBB9CDB790A8316B5A /* BrightDoorWidgetShared.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		EFE1CBFAEF1F5EE9835DD33F /* BrightDoorWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				EF282D63C6E7B6D5691B4FFA /* BrightDoorWidgetsBundle.swift */,
+				EF9B85E50D76E85BDFFFEB3C /* BrightDoorStatusWidget.swift */,
+				EF1DC3D552B572C1480B1801 /* BrightDoorLiveActivityWidget.swift */,
+				EF5FF42475CA4E1B2BD12A76 /* Info.plist */,
+			);
+			path = BrightDoorWidgets;
 			sourceTree = "<group>";
 		};
 		EFB000000000000000000089 /* ErdahlFamilyHubTests */ = {
@@ -663,10 +707,12 @@
 				EFB000000000000000000038 /* Sources */,
 				EFB000000000000000000039 /* Frameworks */,
 				EFB00000000000000000003A /* Resources */,
+				EFBCF10E29DA4F70BBD52066 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				EFA4288DC83C869C1BE7F5C9 /* PBXTargetDependency */,
 			);
 			name = ErdahlFamilyHub;
 			packageProductDependencies = (
@@ -677,6 +723,23 @@
 			productName = ErdahlFamilyHub;
 			productReference = EFB000000000000000000037 /* ErdahlFamilyHub.app */;
 			productType = "com.apple.product-type.application";
+		};
+		EF12F52640B349E1D8158494 /* BrightDoorWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EF02FC9DF5CF59BB65EF0E30 /* Build configuration list for PBXNativeTarget "BrightDoorWidgets" */;
+			buildPhases = (
+				EFCC099A746EEDA8DC8FA795 /* Sources */,
+				EFDF0957F197EE585D909A65 /* Frameworks */,
+				EFC86B3584AE22C619172A9E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = BrightDoorWidgets;
+			productName = BrightDoorWidgets;
+			productReference = EF441542A5012461DCA6C89D /* BrightDoorWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 		EFB000000000000000000070 /* ErdahlFamilyHubTests */ = {
 			isa = PBXNativeTarget;
@@ -714,6 +777,10 @@
 						CreatedOnToolsVersion = 15.4;
 						TestTargetID = EFB00000000000000000003B;
 					};
+					EF12F52640B349E1D8158494 = {
+						CreatedOnToolsVersion = 15.4;
+						ProvisioningStyle = Automatic;
+					};
 				};
 			};
 			buildConfigurationList = EFB000000000000000000043 /* Build configuration list for PBXProject "ErdahlFamilyHub" */;
@@ -735,6 +802,7 @@
 			targets = (
 				EFB00000000000000000003B /* ErdahlFamilyHub */,
 				EFB000000000000000000070 /* ErdahlFamilyHubTests */,
+				EF12F52640B349E1D8158494 /* BrightDoorWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -750,6 +818,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		EFB00000000000000000007A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EFC86B3584AE22C619172A9E /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -892,6 +967,19 @@
 				EFK1000000000000000000006 /* MentalLoadBalanceCard.swift in Sources */,
 				EFK1000000000000000000008 /* MentalLoadBalanceView.swift in Sources */,
 				EFL1000000000000000000006 /* HearthNowCard.swift in Sources */,
+				EF290544CD5493FA48DF8A52 /* BrightDoorWidgetShared.swift in Sources */,
+				EF265A5C86805A3118DAA9D5 /* LiveActivityManager.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EFCC099A746EEDA8DC8FA795 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EF5D517B6DE0C2227CFC79AE /* BrightDoorWidgetShared.swift in Sources */,
+				EF8B40C1164ABD298F7B20A7 /* BrightDoorWidgetsBundle.swift in Sources */,
+				EFBE70DDFDA7F9F0093E7CD6 /* BrightDoorStatusWidget.swift in Sources */,
+				EFBF24AB99A96826AAAE8237 /* BrightDoorLiveActivityWidget.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -926,13 +1014,39 @@
 			remoteGlobalIDString = EFB00000000000000000003B;
 			remoteInfo = ErdahlFamilyHub;
 		};
+		EFC2A42AF822E0B163E518C9 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EFB00000000000000000003C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = EF12F52640B349E1D8158494;
+			remoteInfo = BrightDoorWidgets;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		EFBCF10E29DA4F70BBD52066 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				EF43FF34872AC9BC6FEAE3E2 /* BrightDoorWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
 		EFB00000000000000000007E /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = EFB00000000000000000003B /* ErdahlFamilyHub */;
 			targetProxy = EFB00000000000000000007F /* PBXContainerItemProxy */;
+		};
+		EFA4288DC83C869C1BE7F5C9 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = EF12F52640B349E1D8158494 /* BrightDoorWidgets */;
+			targetProxy = EFC2A42AF822E0B163E518C9 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -1166,6 +1280,60 @@
 			};
 			name = Release;
 		};
+		EF2E221829FB876E020A4FC5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = R6WDL985SY;
+				CURRENT_PROJECT_VERSION = 1;
+				CODE_SIGN_ENTITLEMENTS = BrightDoorWidgets/BrightDoorWidgets.entitlements;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = BrightDoorWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "1.0.0";
+				PRODUCT_BUNDLE_IDENTIFIER = com.erdahl.familyhub.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		EFE302123B7000BFE42530F7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = R6WDL985SY;
+				CURRENT_PROJECT_VERSION = 1;
+				CODE_SIGN_ENTITLEMENTS = BrightDoorWidgets/BrightDoorWidgets.entitlements;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = BrightDoorWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "1.0.0";
+				PRODUCT_BUNDLE_IDENTIFIER = com.erdahl.familyhub.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1192,6 +1360,15 @@
 			buildConfigurations = (
 				EFB00000000000000000007B /* Debug */,
 				EFB00000000000000000007C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		EF02FC9DF5CF59BB65EF0E30 /* Build configuration list for PBXNativeTarget "BrightDoorWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EF2E221829FB876E020A4FC5 /* Debug */,
+				EFE302123B7000BFE42530F7 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

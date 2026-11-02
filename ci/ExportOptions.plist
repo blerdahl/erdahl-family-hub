@@ -12,6 +12,8 @@
 	<dict>
 		<key>com.erdahl.familyhub</key>
 		<string>Erdahl Family Hub App Store</string>
+		<key>com.erdahl.familyhub.widgets</key>
+		<string>Erdahl Family Hub Widgets App Store</string>
 	</dict>
 	<key>signingCertificate</key>
 	<string>Apple Distribution</string>
