@@ -154,6 +154,7 @@
 		EFK1000000000000000000004 /* MentalLoadBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFK1000000000000000000003 /* MentalLoadBuilder.swift */; };
 		EFK1000000000000000000006 /* MentalLoadBalanceCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFK1000000000000000000005 /* MentalLoadBalanceCard.swift */; };
 		EFK1000000000000000000008 /* MentalLoadBalanceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFK1000000000000000000007 /* MentalLoadBalanceView.swift */; };
+		EFL1000000000000000000006 /* HearthNowCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFL1000000000000000000005 /* HearthNowCard.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -304,6 +305,7 @@
 		EFK1000000000000000000001 /* MentalLoadModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MentalLoadModels.swift; sourceTree = "<group>"; };
 		EFK1000000000000000000003 /* MentalLoadBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MentalLoadBuilder.swift; sourceTree = "<group>"; };
 		EFK1000000000000000000005 /* MentalLoadBalanceCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MentalLoadBalanceCard.swift; sourceTree = "<group>"; };
+		EFL1000000000000000000005 /* HearthNowCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HearthNowCard.swift; sourceTree = "<group>"; };
 		EFK1000000000000000000007 /* MentalLoadBalanceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MentalLoadBalanceView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -535,6 +537,7 @@
 				EFGC000000000000000000001 /* TodayTimeline.swift */,
 				EFJ1000000000000000000005 /* TonightPlanCard.swift */,
 				EFK1000000000000000000005 /* MentalLoadBalanceCard.swift */,
+				EFL1000000000000000000005 /* HearthNowCard.swift */,
 			);
 			path = Home;
 			sourceTree = "<group>";
@@ -888,6 +891,7 @@
 				EFK1000000000000000000004 /* MentalLoadBuilder.swift in Sources */,
 				EFK1000000000000000000006 /* MentalLoadBalanceCard.swift in Sources */,
 				EFK1000000000000000000008 /* MentalLoadBalanceView.swift in Sources */,
+				EFL1000000000000000000006 /* HearthNowCard.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
