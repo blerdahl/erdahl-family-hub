@@ -9,15 +9,21 @@ struct SettingsView: View {
     @Environment(FamilyProfileStore.self) private var familyProfileStore
     @Environment(JackStore.self) private var jack
     @Environment(TaskNotificationScheduler.self) private var notifications
+    @Environment(EntitlementStore.self) private var entitlements
     @Environment(\.dismiss) private var dismiss
 
     @State private var infoMessage: String?
     @State private var notificationAuthorization: UNAuthorizationStatus = .notDetermined
     @State private var showFamilyView = false
     @State private var showWiFiView = false
+    @State private var showPaywall = false
+    @State private var showManageSubscriptions = false
+    @State private var versionTapCount = 0
+    @State private var showDebugEntitlements = false
 
     var body: some View {
         Form {
+            premiumSection
             appearanceSection
             remindersSection
             phoneSection
@@ -48,6 +54,10 @@ struct SettingsView: View {
         .sheet(isPresented: $showWiFiView) {
             WiFiView()
         }
+        .sheet(isPresented: $showPaywall) {
+            PaywallView()
+        }
+        .manageSubscriptionsSheet(isPresented: $showManageSubscriptions)
         .task {
             if reminders.access == .granted {
                 await reminders.refresh()
@@ -60,6 +70,43 @@ struct SettingsView: View {
             }
             await familyProfileStore.fetch()
             notificationAuthorization = await notifications.authorizationStatus()
+        }
+    }
+
+    private var premiumSection: some View {
+        Section {
+            if entitlements.isPremiumActive {
+                LabeledContent("FamWise Premium", value: "Active")
+                Button("Manage Subscription") {
+                    showManageSubscriptions = true
+                }
+            } else {
+                Button {
+                    showPaywall = true
+                } label: {
+                    HStack(spacing: 12) {
+                        SymbolBadge(systemName: "sparkles", tint: Color.accentColor, size: 36)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Upgrade to FamWise Premium")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(.primary)
+                            Text("Looking ahead, recaps, the Tonight plan, and more")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .buttonStyle(.plain)
+                Button("Restore Purchases") {
+                    Task { await entitlements.restorePurchases() }
+                }
+            }
+        } header: {
+            Text("Premium")
         }
     }
 
@@ -358,12 +405,30 @@ struct SettingsView: View {
     private var aboutSection: some View {
         Section {
             LabeledContent("Version", value: versionText)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    versionTapCount += 1
+                    if versionTapCount >= 7 {
+                        showDebugEntitlements = true
+                        versionTapCount = 0
+                    }
+                }
+            if showDebugEntitlements {
+                Toggle("Preview free tier", isOn: debugForceFreeTierBinding)
+            }
             Text("Groceries, pantry, to-dos, the calendar, family, Wi-Fi, kids, and Ask.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         } header: {
             Text("About")
         }
+    }
+
+    private var debugForceFreeTierBinding: Binding<Bool> {
+        Binding(
+            get: { entitlements.debugForceFreeTier },
+            set: { entitlements.debugForceFreeTier = $0 }
+        )
     }
 
     private func listPicker(

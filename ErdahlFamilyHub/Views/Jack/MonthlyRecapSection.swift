@@ -7,8 +7,10 @@ import UIKit
 struct MonthlyRecapSection: View {
     @Environment(JackStore.self) private var jack
     @Environment(FamilyProfileStore.self) private var familyProfile
+    @Environment(EntitlementStore.self) private var entitlements
 
     @State private var showingRecap = false
+    @State private var showPaywall = false
 
     private var birthdate: Date { familyProfile.kidBirthday ?? jack.birthdate ?? JackInsightsData.fallbackBirthdate }
 
@@ -20,7 +22,11 @@ struct MonthlyRecapSection: View {
         if latestMonth >= 1 {
             Section {
                 Button {
-                    showingRecap = true
+                    if entitlements.isUnlocked(.monthlyRecap) {
+                        showingRecap = true
+                    } else {
+                        showPaywall = true
+                    }
                 } label: {
                     HStack(spacing: 12) {
                         SymbolBadge(systemName: "gift.fill", tint: Color("HubHoney"), size: 40)
@@ -28,7 +34,7 @@ struct MonthlyRecapSection: View {
                             Text("\(familyProfile.kidName) at \(latestMonth) month\(latestMonth == 1 ? "" : "s")")
                                 .font(.body.weight(.semibold))
                                 .foregroundStyle(.primary)
-                            Text("Photos, milestones, and averages from the month")
+                            Text(entitlements.isUnlocked(.monthlyRecap) ? "Photos, milestones, and averages from the month" : "Photos, milestones, and averages — FamWise Premium")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -51,6 +57,9 @@ struct MonthlyRecapSection: View {
             }
             .sheet(isPresented: $showingRecap) {
                 MonthlyRecapView(initialMonth: latestMonth, latestMonth: latestMonth)
+            }
+            .sheet(isPresented: $showPaywall) {
+                PaywallView()
             }
         }
     }

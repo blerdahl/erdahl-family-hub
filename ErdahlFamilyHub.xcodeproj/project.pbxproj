@@ -135,6 +135,11 @@
 		EFB000000000000000000084 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = EFB000000000000000000081 /* FirebaseCore */; };
 		EFB000000000000000000085 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = EFB000000000000000000082 /* FirebaseAuth */; };
 		EFB000000000000000000086 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = EFB000000000000000000083 /* FirebaseFirestore */; };
+		EFP1000000000000000000002 /* Entitlements.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFP1000000000000000000001 /* Entitlements.swift */; };
+		EFP1000000000000000000004 /* EntitlementStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFP1000000000000000000003 /* EntitlementStore.swift */; };
+		EFP1000000000000000000006 /* AskUsageTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFP1000000000000000000005 /* AskUsageTracker.swift */; };
+		EFP1000000000000000000008 /* PaywallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFP1000000000000000000007 /* PaywallView.swift */; };
+		EFP100000000000000000000B /* EntitlementsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFP100000000000000000000A /* EntitlementsTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -266,6 +271,12 @@
 		EFF100000000000000000017 /* AskView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskView.swift; sourceTree = "<group>"; };
 		EFF100000000000000000019 /* PantryFeatureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantryFeatureTests.swift; sourceTree = "<group>"; };
 		EFF10000000000000000001C /* StoreModeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreModeView.swift; sourceTree = "<group>"; };
+		EFP1000000000000000000001 /* Entitlements.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Entitlements.swift; sourceTree = "<group>"; };
+		EFP1000000000000000000003 /* EntitlementStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntitlementStore.swift; sourceTree = "<group>"; };
+		EFP1000000000000000000005 /* AskUsageTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskUsageTracker.swift; sourceTree = "<group>"; };
+		EFP1000000000000000000007 /* PaywallView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaywallView.swift; sourceTree = "<group>"; };
+		EFP1000000000000000000009 /* Products.storekit */ = {isa = PBXFileReference; lastKnownFileType = text; path = Products.storekit; sourceTree = "<group>"; };
+		EFP100000000000000000000A /* EntitlementsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntitlementsTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -301,6 +312,7 @@
 				EFB000000000000000000035 /* Assets.xcassets */,
 				EFB000000000000000000032 /* Info.plist */,
 				EFB000000000000000000033 /* PrivacyInfo.xcprivacy */,
+				EFP1000000000000000000009 /* Products.storekit */,
 			);
 			path = ErdahlFamilyHub;
 			sourceTree = "<group>";
@@ -400,6 +412,9 @@
 				EFF200000000000000000001 /* WeatherStore.swift */,
 				EFF900000000000000000001 /* WeeklySummary.swift */,
 				EFI100000000000000000001 /* FamilyCloud.swift */,
+				EFP1000000000000000000001 /* Entitlements.swift */,
+				EFP1000000000000000000003 /* EntitlementStore.swift */,
+				EFP1000000000000000000005 /* AskUsageTracker.swift */,
 				EFB000000000000000000087 /* Huckleberry */,
 			);
 			path = Services;
@@ -499,6 +514,7 @@
 				EFB000000000000000000027 /* SettingsView.swift */,
 				EFH100000000000000000007 /* FamilyProfileEditView.swift */,
 				EFI100000000000000000003 /* CloudSharingView.swift */,
+				EFP1000000000000000000007 /* PaywallView.swift */,
 			);
 			path = Settings;
 			sourceTree = "<group>";
@@ -587,6 +603,7 @@
 				EFG7000000000000000000007 /* JackKidsSectionPlannerTests.swift */,
 				EFH100000000000000000009 /* FamilyProfileTests.swift */,
 				EFB00000000000000000008E /* JackEventMergeTests.swift */,
+				EFP100000000000000000000A /* EntitlementsTests.swift */,
 			);
 			path = ErdahlFamilyHubTests;
 			sourceTree = "<group>";
@@ -811,6 +828,10 @@
 				EFI100000000000000000002 /* FamilyCloud.swift in Sources */,
 				EFI100000000000000000004 /* CloudSharingView.swift in Sources */,
 				EFI100000000000000000006 /* FamilyCloudAppDelegate.swift in Sources */,
+				EFP1000000000000000000002 /* Entitlements.swift in Sources */,
+				EFP1000000000000000000004 /* EntitlementStore.swift in Sources */,
+				EFP1000000000000000000006 /* AskUsageTracker.swift in Sources */,
+				EFP1000000000000000000008 /* PaywallView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -831,6 +852,7 @@
 				EFG7000000000000000000008 /* JackKidsSectionPlannerTests.swift in Sources */,
 				EFH100000000000000000010 /* FamilyProfileTests.swift in Sources */,
 				EFB00000000000000000008F /* JackEventMergeTests.swift in Sources */,
+				EFP100000000000000000000B /* EntitlementsTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
