@@ -1,44 +1,11 @@
 import SwiftUI
 import UIKit
 
-/// Hearth theme semantic colors. `canvas`/`card` are the warm cream (light)
-/// and espresso (dark) surfaces; `terracotta`/`sage` are the two accent
-/// colors; `ink`/`muted` are the primary and secondary text colors. Each has
-/// a light and dark variant defined in Assets.xcassets.
 enum HubColor {
     static let canvas = Color("HubCanvas")
     static let card = Color("HubCard")
     static let ben = Color("HubBen")
     static let jordyn = Color("HubJordyn")
-    static let terracotta = Color("HubTerracotta")
-    static let sage = Color("HubSage")
-    static let ink = Color("HubInk")
-    static let muted = Color("HubMuted")
-}
-
-/// Hearth typography: New York serif for headlines/display text, SF Rounded
-/// for body text. Both use `Font.system(_:design:)` so Dynamic Type scaling
-/// is preserved.
-enum HearthFont {
-    static func headline(_ style: Font.TextStyle = .headline) -> Font {
-        .system(style, design: .serif)
-    }
-
-    static func body(_ style: Font.TextStyle = .body) -> Font {
-        .system(style, design: .rounded)
-    }
-}
-
-extension View {
-    /// Applies the Hearth headline typeface (New York serif) to this view's text.
-    func hearthHeadlineFont() -> some View {
-        fontDesign(.serif)
-    }
-
-    /// Applies the Hearth body typeface (SF Rounded) to this view's text.
-    func hearthBodyFont() -> some View {
-        fontDesign(.rounded)
-    }
 }
 
 enum HubAppearance {
@@ -138,24 +105,22 @@ struct AssigneeChip: View {
     }
 }
 
-/// The Hearth app-wide background: a warm cream (or espresso, in dark mode)
-/// canvas with a subtle terracotta/sage wash, like a sheet of paper rather
-/// than a flat fill.
 struct HubBackground: View {
-    @Environment(\.colorScheme) private var colorScheme
-
-    private var gradientColors: [Color] {
-        [HubColor.terracotta.opacity(colorScheme == .dark ? 0.10 : 0.07), .clear, HubColor.sage.opacity(colorScheme == .dark ? 0.08 : 0.05)]
-    }
+    static let gradientColors: [Color] = [
+        Color(red: 0.12, green: 0.36, blue: 1.0),
+        Color(red: 0.24, green: 0.72, blue: 0.78),
+        Color(red: 0.62, green: 0.58, blue: 0.93)
+    ]
 
     var body: some View {
         ZStack {
             HubColor.canvas
             LinearGradient(
-                colors: gradientColors,
+                colors: Self.gradientColors,
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
+            .opacity(0.12)
         }
         .ignoresSafeArea()
     }
@@ -417,84 +382,6 @@ struct HubCardModifier: ViewModifier {
 extension View {
     func hubCard(radius: CGFloat = 22) -> some View {
         modifier(HubCardModifier(radius: radius))
-    }
-}
-
-/// The Hearth card treatment: a warm card fill, a soft shadow, and a dashed
-/// "stitched" inset border for the heirloom-journal feel.
-struct HearthCardModifier: ViewModifier {
-    @Environment(\.colorScheme) private var colorScheme
-    var radius: CGFloat = 20
-
-    func body(content: Content) -> some View {
-        content
-            .background(HubColor.card, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: radius - 3, style: .continuous)
-                    .strokeBorder(
-                        HubColor.ink.opacity(colorScheme == .dark ? 0.22 : 0.14),
-                        style: StrokeStyle(lineWidth: 1, dash: [4, 3])
-                    )
-                    .padding(4)
-            }
-            .shadow(
-                color: Color.black.opacity(colorScheme == .dark ? 0.35 : 0.08),
-                radius: 14,
-                y: 6
-            )
-    }
-}
-
-extension View {
-    func hearthCard(radius: CGFloat = 20) -> some View {
-        modifier(HearthCardModifier(radius: radius))
-    }
-}
-
-/// A Hearth-styled card container: content laid out in a `VStack`, then
-/// given the `hearthCard` treatment.
-struct HearthCard<Content: View>: View {
-    var radius: CGFloat = 20
-    var spacing: CGFloat = 12
-    @ViewBuilder var content: () -> Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: spacing) {
-            content()
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .hearthCard(radius: radius)
-    }
-}
-
-/// A section header in the Hearth voice: a serif title, an optional terracotta
-/// icon, and an optional muted subtitle.
-struct HearthSectionHeader: View {
-    var title: String
-    var subtitle: String?
-    var icon: String?
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            if let icon {
-                Image(systemName: icon)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(HubColor.terracotta)
-                    .accessibilityHidden(true)
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(HearthFont.headline(.title3).weight(.semibold))
-                    .foregroundStyle(HubColor.ink)
-                if let subtitle {
-                    Text(subtitle)
-                        .font(HearthFont.body(.caption))
-                        .foregroundStyle(HubColor.muted)
-                }
-            }
-            Spacer(minLength: 0)
-        }
     }
 }
 
