@@ -6,6 +6,7 @@ struct BrightDoorLiveActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: BrightDoorTimerAttributes.self) { context in
             lockScreenView(context: context)
+                .widgetURL(BrightDoorDeepLink.kidsURL(childID: context.attributes.childID))
                 .activityBackgroundTint(BrightDoorHearthPalette.cream)
                 .activitySystemActionForegroundColor(BrightDoorHearthPalette.terracotta)
         } dynamicIsland: { context in
@@ -35,6 +36,7 @@ struct BrightDoorLiveActivityWidget: Widget {
                 Image(systemName: symbolName(for: context.attributes.kind))
                     .foregroundStyle(BrightDoorHearthPalette.terracotta)
             }
+            .widgetURL(BrightDoorDeepLink.kidsURL(childID: context.attributes.childID))
         }
     }
 

@@ -7,6 +7,7 @@ import Foundation
 /// `JackNativeLogStore` directly.
 struct BrightDoorWidgetSnapshot: Codable, Equatable {
     var childName: String
+    var childID: String?
     var lastFeedAt: Date?
     var lastFeedAmountText: String?
     var lastDiaperAt: Date?
@@ -47,8 +48,34 @@ struct BrightDoorTimerAttributes: ActivityAttributes {
 
     var kind: Kind
     var childName: String
+    var childID: String?
 
     struct ContentState: Codable, Hashable {
         var startedAt: Date
+    }
+}
+
+/// Deep link the widgets and Live Activity open: brightdoor://kids?child=<id>.
+enum BrightDoorDeepLink {
+    static let scheme = "brightdoor"
+
+    static func kidsURL(childID: String?) -> URL? {
+        var components = URLComponents()
+        components.scheme = scheme
+        components.host = "kids"
+        if let childID, !childID.isEmpty {
+            components.queryItems = [URLQueryItem(name: "child", value: childID)]
+        }
+        return components.url
+    }
+
+    /// Returns nil when the URL is not a BrightDoor Kids link. The inner
+    /// optional is the requested child id, if any.
+    static func parseKids(_ url: URL) -> String?? {
+        guard url.scheme?.lowercased() == scheme,
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              components.host?.lowercased() == "kids" else { return nil }
+        let child = components.queryItems?.first(where: { $0.name == "child" })?.value
+        return .some(child)
     }
 }

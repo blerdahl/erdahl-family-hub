@@ -11,9 +11,9 @@ final class LiveActivityManager {
 
     private init() {}
 
-    func startSleep(childName: String, startedAt: Date) {
+    func startSleep(childName: String, childID: String?, startedAt: Date) {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        let attributes = BrightDoorTimerAttributes(kind: .sleep, childName: childName)
+        let attributes = BrightDoorTimerAttributes(kind: .sleep, childName: childName, childID: childID)
         let state = BrightDoorTimerAttributes.ContentState(startedAt: startedAt)
         do {
             _ = try Activity<BrightDoorTimerAttributes>.request(
