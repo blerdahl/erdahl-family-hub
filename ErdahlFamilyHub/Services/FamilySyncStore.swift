@@ -248,6 +248,7 @@ enum FamilySyncKey {
     static func tooth(_ toothID: String) -> String { "tooth:\(toothID)" }
     static func memory(_ memoryID: String) -> String { "memory:\(memoryID)" }
     static func sectionPin(_ kind: String) -> String { "sectionpin:\(kind)" }
+    static func nativeLog(_ entryID: String) -> String { "nativelog:\(entryID)" }
 }
 
 extension [String: FamilyExtraRecord] {
