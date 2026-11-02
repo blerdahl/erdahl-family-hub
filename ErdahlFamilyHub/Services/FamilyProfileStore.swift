@@ -85,6 +85,18 @@ final class FamilyProfileStore {
             }
         }
         migrateHouseholdPerson(settings)
+        settings.seedHuckleberryImportIfNeeded(enabled: isSeededProfile)
+    }
+
+    /// True when the current profile is the one auto-seeded for an install
+    /// that already had family data before `FamilyProfile` existed, rather
+    /// than one entered by hand in onboarding.
+    private var isSeededProfile: Bool {
+        guard let profile else { return false }
+        return profile.kids.contains { $0.id == FamilyProfile.seededJackKidID }
+            || profile.adults.contains {
+                $0.id == FamilyProfile.seededBenAdultID || $0.id == FamilyProfile.seededJordynAdultID
+            }
     }
 
     /// Rewrites a stored "Ben" / "Jordyn" (or a current display name) to that

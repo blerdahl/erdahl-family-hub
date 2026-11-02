@@ -25,7 +25,10 @@ struct SettingsView: View {
             calendarSection
             ourFamilySection
             familySection
-            HuckleberryAccountSection()
+            integrationsSection
+            if settings.huckleberryImportEnabled {
+                HuckleberryAccountSection()
+            }
             wifiSection
             syncSection
             aboutSection
@@ -312,6 +315,16 @@ struct SettingsView: View {
         }
     }
 
+    private var integrationsSection: some View {
+        Section {
+            Toggle("Import from Huckleberry", isOn: huckleberryImportBinding)
+        } header: {
+            Text("Integrations")
+        } footer: {
+            Text("When on, feeds, sleep, and diapers logged in Huckleberry are merged into \(familyProfileStore.kidName)’s log here, alongside what FamWise logs natively. Off shows only what's logged in FamWise.")
+        }
+    }
+
     private var wifiSection: some View {
         Section {
             Button {
@@ -525,6 +538,16 @@ struct SettingsView: View {
                     notificationAuthorization = await notifications.authorizationStatus()
                     await notifications.rescheduleWeeklySummary(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
                 }
+            }
+        )
+    }
+
+    private var huckleberryImportBinding: Binding<Bool> {
+        Binding(
+            get: { settings.huckleberryImportEnabled },
+            set: { newValue in
+                settings.setHuckleberryImportEnabled(newValue)
+                Task { await jack.refreshIfSignedIn() }
             }
         )
     }

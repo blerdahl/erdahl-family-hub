@@ -56,6 +56,12 @@ final class HubSettings {
     private(set) var digestHour: Int
     private(set) var digestMinute: Int
     private(set) var weeklySummaryNotificationsEnabled: Bool
+    /// Settings > Integrations toggle for importing Huckleberry history into
+    /// Jack's native log. Defaults to off and is seeded once, in
+    /// `FamilyProfileStore.prepareForLaunch`, to on for an install that
+    /// already had a seeded profile — so an existing family's Huckleberry
+    /// view doesn't change the first time this ships.
+    private(set) var huckleberryImportEnabled: Bool
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -120,6 +126,7 @@ final class HubSettings {
         } else {
             weeklySummaryNotificationsEnabled = defaults.bool(forKey: Key.weeklySummaryNotificationsEnabled)
         }
+        huckleberryImportEnabled = defaults.bool(forKey: Key.huckleberryImportEnabled)
     }
 
     func setGroceriesList(id: String, name: String) {
@@ -282,6 +289,20 @@ final class HubSettings {
         defaults.set(enabled, forKey: Key.weeklySummaryNotificationsEnabled)
     }
 
+    func setHuckleberryImportEnabled(_ enabled: Bool) {
+        huckleberryImportEnabled = enabled
+        defaults.set(enabled, forKey: Key.huckleberryImportEnabled)
+    }
+
+    /// Called once, from `FamilyProfileStore.prepareForLaunch`, before this
+    /// toggle has ever been set explicitly. A fresh family starts opted out;
+    /// an install that already had a seeded profile starts opted in, so
+    /// nothing changes for it the first time this toggle ships.
+    func seedHuckleberryImportIfNeeded(enabled: Bool) {
+        guard defaults.object(forKey: Key.huckleberryImportEnabled) == nil else { return }
+        setHuckleberryImportEnabled(enabled)
+    }
+
     private enum Key {
         static let groceriesListID = "groceriesListID"
         static let groceriesListName = "groceriesListName"
@@ -309,5 +330,6 @@ final class HubSettings {
         static let digestHour = "digestHour"
         static let digestMinute = "digestMinute"
         static let weeklySummaryNotificationsEnabled = "weeklySummaryNotificationsEnabled"
+        static let huckleberryImportEnabled = "huckleberryImportEnabled"
     }
 }

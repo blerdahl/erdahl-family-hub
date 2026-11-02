@@ -23,6 +23,12 @@ final class JackStore {
     /// merged into Huckleberry's diapers so the diaper chart and insights see
     /// diapers logged in FamWise alongside any Huckleberry history.
     @ObservationIgnored var nativeDiapersProvider: (() -> [JackDiaperEvent])?
+    /// Settings > Integrations toggle. When `false`, Huckleberry's feeds,
+    /// sleeps, and diapers are left out of the merge entirely, so dashboards,
+    /// insights, and the next-feed estimate only see what's logged natively.
+    /// Missing provider defaults to importing, matching the toggle's own
+    /// fallback before `HubSettings` has an opinion.
+    @ObservationIgnored var huckleberryImportEnabledProvider: (() -> Bool)?
     private let credentials: HuckleberryCredentialStoring
 
     var calendar: Calendar
@@ -281,9 +287,19 @@ final class JackStore {
         )
         childID = snapshot.childID
         birthdate = birthday
-        let feeds = decoded.feeds + (nativeFeedsProvider?() ?? [])
-        let sleeps = decoded.sleeps + (nativeSleepsProvider?() ?? [])
-        let diapers = decoded.diapers + (nativeDiapersProvider?() ?? [])
+        let importEnabled = huckleberryImportEnabledProvider?() ?? true
+        let nativeFeeds = nativeFeedsProvider?() ?? []
+        let nativeSleeps = nativeSleepsProvider?() ?? []
+        let nativeDiapers = nativeDiapersProvider?() ?? []
+        let feeds = importEnabled
+            ? JackEventMerge.merge(huckleberry: decoded.feeds, native: nativeFeeds, start: \.start, sameKind: { $0.kind == $1.kind })
+            : nativeFeeds
+        let sleeps = importEnabled
+            ? JackEventMerge.merge(huckleberry: decoded.sleeps, native: nativeSleeps, start: \.start, sameKind: { _, _ in true })
+            : nativeSleeps
+        let diapers = importEnabled
+            ? JackEventMerge.merge(huckleberry: decoded.diapers, native: nativeDiapers, start: \.start, sameKind: { $0.kind == $1.kind })
+            : nativeDiapers
         dashboard = JackDashboardData.make(
             feeds: feeds,
             diapers: diapers,
