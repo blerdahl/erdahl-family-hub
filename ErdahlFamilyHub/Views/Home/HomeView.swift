@@ -15,6 +15,7 @@ struct HomeView: View {
     @State private var quickAddConfirmation: String?
     @FocusState private var quickAddFocused: Bool
     @State private var selectedWeekDay = Calendar.current.startOfDay(for: Date())
+    @State private var showingHandoff = false
 
     var body: some View {
         NavigationStack {
@@ -54,6 +55,19 @@ struct HomeView: View {
                 .hubReadableWidth()
             }
             .background(HubBackground())
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showingHandoff = true
+                    } label: {
+                        Image(systemName: "arrow.left.arrow.right.circle")
+                    }
+                    .accessibilityLabel("Hand off")
+                }
+            }
+            .sheet(isPresented: $showingHandoff) {
+                HandoffView()
+            }
             .hubSettings()
             .refreshable {
                 await reminders.refresh()
