@@ -151,6 +151,8 @@ struct JackView: View {
                     .textCase(nil)
             }
 
+            FeedLogSection()
+
             LookingAheadSection()
 
             MilestonesSection()

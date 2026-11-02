@@ -707,6 +707,7 @@ private struct HubPreviewModifier: ViewModifier {
             .environment(graph.weather)
             .environment(graph.jackGrowth)
             .environment(graph.jackSolids)
+            .environment(graph.jackNativeLog)
             .environment(graph.jackVaccines)
             .environment(graph.jackTeeth)
             .environment(graph.jackSectionOrder)
