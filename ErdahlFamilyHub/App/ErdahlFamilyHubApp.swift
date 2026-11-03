@@ -141,6 +141,14 @@ struct RootView: View {
                 graph.navigation.openDiaperPicker = true
             }
         }
+        // Must sit ABOVE the .environment modifiers so OnboardingView
+        // inherits every store; otherwise a fresh install crashes on launch.
+        .fullScreenCover(isPresented: Binding(
+            get: { graph.familyProfile.needsOnboarding },
+            set: { _ in }
+        )) {
+            OnboardingView()
+        }
         .environment(graph.settings)
         .environment(graph.reminders)
         .environment(graph.schedule)
@@ -168,12 +176,6 @@ struct RootView: View {
         .fontDesign(.rounded)
         .task {
             await graph.entitlements.startIfNeeded()
-        }
-        .fullScreenCover(isPresented: Binding(
-            get: { graph.familyProfile.needsOnboarding },
-            set: { _ in }
-        )) {
-            OnboardingView()
         }
     }
 
