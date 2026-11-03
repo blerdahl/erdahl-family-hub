@@ -64,22 +64,30 @@ final class AppGraph {
         LiveActivityManager.shared.endStaleActivities(activeKidIDs: activeKidIDs)
         let profile = familyProfile
         let nativeLog = jackNativeLog
+        // Huckleberry only ever tracks one baby, so `jack`'s providers are
+        // pinned to `huckleberryKidID` (fixed at the family's first kid, see
+        // `FamilyProfile.huckleberryKidID`) rather than whichever kid the
+        // Kids tab currently has selected. Otherwise switching the Kids tab
+        // to a second kid would merge that kid's native log with the first
+        // kid's Huckleberry history. Views decide per kid whether to read
+        // `jack.*` (the Huckleberry kid) or `jackNativeLog.*(forKidID:)`
+        // (every other kid) — see `FamilyProfileStore.isHuckleberryKid`.
         jack.childNameProvider = {
-            profile.selectedKid?.name
+            profile.huckleberryKid?.name
         }
         jack.childBirthdayProvider = {
-            profile.selectedKid?.birthday
+            profile.huckleberryKid?.birthday
         }
         jack.nativeFeedsProvider = {
-            guard let kidID = profile.selectedKid?.id else { return [] }
+            guard let kidID = profile.huckleberryKidID else { return [] }
             return nativeLog.feedEvents(forKidID: kidID)
         }
         jack.nativeSleepsProvider = {
-            guard let kidID = profile.selectedKid?.id else { return [] }
+            guard let kidID = profile.huckleberryKidID else { return [] }
             return nativeLog.sleepEvents(forKidID: kidID)
         }
         jack.nativeDiapersProvider = {
-            guard let kidID = profile.selectedKid?.id else { return [] }
+            guard let kidID = profile.huckleberryKidID else { return [] }
             return nativeLog.diaperEvents(forKidID: kidID)
         }
         let huckleberrySettings = settings

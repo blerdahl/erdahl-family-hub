@@ -88,9 +88,6 @@ struct JackView: View {
                 await jack.refresh()
                 await reminders.refresh()
             }
-            .onChange(of: familyProfile.selectedKidID) { _, _ in
-                Task { await jack.refresh() }
-            }
             .onChange(of: navigation.openDiaperPicker) { _, open in
                 guard open else { return }
                 consumePendingDiaperPicker()
@@ -252,7 +249,7 @@ struct JackView: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
                 }
-                if let nextFeed = jack.summary?.nextFeed {
+                if usesHuckleberryData, let nextFeed = jack.summary?.nextFeed {
                     Text("Next ~\(nextFeed.timeText)")
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
@@ -473,22 +470,29 @@ struct JackView: View {
 
     // MARK: - Event sources
 
-    /// The selected kid's events, merged with Huckleberry when signed in
-    /// (see `JackStore.apply`); native-only when signed out, so the Kids
-    /// tab works fully without a Huckleberry account.
+    /// The selected kid's events. Huckleberry only tracks one baby
+    /// (`familyProfile.huckleberryKidID`), so only that kid's events are
+    /// merged with Huckleberry when signed in (see `JackStore.apply`); every
+    /// other kid, and the Huckleberry kid when signed out, reads purely
+    /// from the native log so the Kids tab works fully without a
+    /// Huckleberry account and never mixes kids' data.
+    private var usesHuckleberryData: Bool {
+        jack.isSignedIn && familyProfile.isHuckleberryKid(kidID)
+    }
+
     private var allFeeds: [JackFeedEvent] {
         guard let kidID else { return [] }
-        return jack.isSignedIn ? jack.feedEvents : nativeLog.feedEvents(forKidID: kidID)
+        return usesHuckleberryData ? jack.feedEvents : nativeLog.feedEvents(forKidID: kidID)
     }
 
     private var allDiapers: [JackDiaperEvent] {
         guard let kidID else { return [] }
-        return jack.isSignedIn ? jack.diaperEvents : nativeLog.diaperEvents(forKidID: kidID)
+        return usesHuckleberryData ? jack.diaperEvents : nativeLog.diaperEvents(forKidID: kidID)
     }
 
     private var allSleeps: [JackSleepEvent] {
         guard let kidID else { return [] }
-        return jack.isSignedIn ? jack.sleepEvents : nativeLog.sleepEvents(forKidID: kidID)
+        return usesHuckleberryData ? jack.sleepEvents : nativeLog.sleepEvents(forKidID: kidID)
     }
 
     private var activeSleep: NativeLogEntry? {
@@ -539,7 +543,7 @@ struct JackView: View {
         } header: {
             Text("Today")
         } footer: {
-            if let summary = jack.summary, summary.skippedRecords > 0 {
+            if usesHuckleberryData, let summary = jack.summary, summary.skippedRecords > 0 {
                 Text("Some Huckleberry entries were skipped.")
             }
         }

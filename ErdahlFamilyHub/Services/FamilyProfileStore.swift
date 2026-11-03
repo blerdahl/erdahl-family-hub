@@ -56,6 +56,28 @@ final class FamilyProfileStore {
         selectedKid?.birthday
     }
 
+    /// The one kid the Huckleberry account belongs to — fixed regardless of
+    /// which kid the Kids tab has selected. Falls back to the first kid (the
+    /// legacy data owner) when a synced profile predates this field.
+    var huckleberryKidID: String? {
+        profile?.huckleberryKidID ?? profile?.kids.first?.id
+    }
+
+    var huckleberryKid: FamilyKidProfile? {
+        guard let huckleberryKidID else { return nil }
+        return profile?.kids.first { $0.id == huckleberryKidID }
+    }
+
+    func isHuckleberryKid(_ kidID: String?) -> Bool {
+        guard let kidID else { return false }
+        return kidID == huckleberryKidID
+    }
+
+    var huckleberryKidName: String {
+        let raw = huckleberryKid?.name.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return raw.isEmpty ? "Child" : raw
+    }
+
     func selectKid(_ id: String) {
         selectedKidID = id
         defaults.set(id, forKey: Self.selectedKidKey)
@@ -110,6 +132,13 @@ final class FamilyProfileStore {
     }
 
     func save(_ profile: FamilyProfile) async {
+        var profile = profile
+        // Locks the Huckleberry account to the first kid the moment a family
+        // has one, so adding a second kid later never shifts whose data is
+        // whose. A no-op once this has already been set.
+        if profile.huckleberryKidID == nil, let firstKid = profile.kids.first {
+            profile.huckleberryKidID = firstKid.id
+        }
         guard let payload = Self.encode(profile) else { return }
         self.profile = profile
         await familySync.save(key: Self.key, payload: payload)
