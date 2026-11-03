@@ -11,6 +11,7 @@
 		EFH100000000000000000004 /* FamilyProfileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFH100000000000000000003 /* FamilyProfileStore.swift */; };
 		EFH100000000000000000006 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFH100000000000000000005 /* OnboardingView.swift */; };
 		EFH100000000000000000008 /* FamilyProfileEditView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFH100000000000000000007 /* FamilyProfileEditView.swift */; };
+		EF8E59CF3450A447AC8863E7 /* InvitePartnerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB746AF7F01084379B58D37 /* InvitePartnerView.swift */; };
 		EFI100000000000000000002 /* FamilyCloud.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFI100000000000000000001 /* FamilyCloud.swift */; };
 		EFI100000000000000000004 /* CloudSharingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFI100000000000000000003 /* CloudSharingView.swift */; };
 		EFI100000000000000000006 /* FamilyCloudAppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFI100000000000000000005 /* FamilyCloudAppDelegate.swift */; };
@@ -177,6 +178,7 @@
 		EFH100000000000000000003 /* FamilyProfileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyProfileStore.swift; sourceTree = "<group>"; };
 		EFH100000000000000000005 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		EFH100000000000000000007 /* FamilyProfileEditView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyProfileEditView.swift; sourceTree = "<group>"; };
+		EFB746AF7F01084379B58D37 /* InvitePartnerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InvitePartnerView.swift; sourceTree = "<group>"; };
 		EFI100000000000000000001 /* FamilyCloud.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyCloud.swift; sourceTree = "<group>"; };
 		EFI100000000000000000003 /* CloudSharingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudSharingView.swift; sourceTree = "<group>"; };
 		EFI100000000000000000005 /* FamilyCloudAppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyCloudAppDelegate.swift; sourceTree = "<group>"; };
@@ -591,6 +593,7 @@
 				EFC000000000000000000003 /* CalendarSelectionView.swift */,
 				EFB000000000000000000027 /* SettingsView.swift */,
 				EFH100000000000000000007 /* FamilyProfileEditView.swift */,
+				EFB746AF7F01084379B58D37 /* InvitePartnerView.swift */,
 				EFI100000000000000000003 /* CloudSharingView.swift */,
 				EFP1000000000000000000007 /* PaywallView.swift */,
 				EFK1000000000000000000007 /* MentalLoadBalanceView.swift */,
@@ -964,6 +967,7 @@
 				EFH100000000000000000004 /* FamilyProfileStore.swift in Sources */,
 				EFH100000000000000000006 /* OnboardingView.swift in Sources */,
 				EFH100000000000000000008 /* FamilyProfileEditView.swift in Sources */,
+				EF8E59CF3450A447AC8863E7 /* InvitePartnerView.swift in Sources */,
 				EFI100000000000000000002 /* FamilyCloud.swift in Sources */,
 				EFI100000000000000000004 /* CloudSharingView.swift in Sources */,
 				EFI100000000000000000006 /* FamilyCloudAppDelegate.swift in Sources */,

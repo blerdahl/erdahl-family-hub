@@ -19,6 +19,11 @@ struct FamilyProfileEditView: View {
     @State private var photoTargetKidID: String?
     @State private var shareSetupError: String?
     @State private var showPaywall = false
+    /// Flips to true the instant "Invite Partner" is tapped, before `Task`
+    /// even starts running, so the spinner always shows immediately rather
+    /// than waiting on `familyCloud.isSettingUp` to catch up.
+    @State private var isInviting = false
+    @State private var fallbackShareURL: URL?
 
     init(profile: FamilyProfile) {
         _familyName = State(initialValue: profile.familyName)
@@ -111,9 +116,10 @@ struct FamilyProfileEditView: View {
         Section {
             if EFHCloudKit.isAvailable {
                 Button {
+                    isInviting = true
                     Task { await invitePartner() }
                 } label: {
-                    if familyCloud.isSettingUp {
+                    if isInviting || familyCloud.isSettingUp {
                         HStack(spacing: 8) {
                             ProgressView()
                             Text("Setting Up…")
@@ -122,7 +128,13 @@ struct FamilyProfileEditView: View {
                         Label("Invite Partner", systemImage: "person.badge.plus")
                     }
                 }
-                .disabled(familyCloud.isSettingUp)
+                .disabled(isInviting || familyCloud.isSettingUp)
+
+                if let fallbackShareURL {
+                    ShareLink(item: fallbackShareURL) {
+                        Label("Share Invite Link", systemImage: "square.and.arrow.up")
+                    }
+                }
             } else {
                 Text("Turn on iCloud for this phone to invite a partner.")
                     .font(.footnote)
@@ -136,6 +148,7 @@ struct FamilyProfileEditView: View {
     }
 
     private func invitePartner() async {
+        defer { isInviting = false }
         switch await familyCloud.createOrFetchShare() {
         case .success(let share):
             guard let container = familyCloud.sharingContainer else {
@@ -144,6 +157,10 @@ struct FamilyProfileEditView: View {
             }
             CloudSharingPresenter.present(share: share, container: container) { error in
                 shareSetupError = FamilyCloud.ShareError.message(for: error)
+                // The share itself was already created/fetched successfully;
+                // only presenting the system sheet failed, so a direct link
+                // to the same share still lets a partner join.
+                fallbackShareURL = share.url
             }
         case .failure(let error):
             shareSetupError = error.alertMessage
