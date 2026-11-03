@@ -93,7 +93,7 @@ struct FamilyProfileEditView: View {
     }
 
     private var kidsSection: some View {
-        Section("Kids") {
+        Section {
             ForEach($kids) { $kid in
                 kidRow($kid)
             }
@@ -101,6 +101,12 @@ struct FamilyProfileEditView: View {
                 kids.append(FamilyKidProfile.create(name: "", birthday: Date()))
             } label: {
                 Label("Add child", systemImage: "plus.circle.fill")
+            }
+        } header: {
+            Text("Kids")
+        } footer: {
+            if kids.count > 1 {
+                Text("Tap the circle next to a child's name to choose who Home and the Kids tab show.")
             }
         }
     }
@@ -188,8 +194,19 @@ struct FamilyProfileEditView: View {
     private func kidRow(_ kid: Binding<FamilyKidProfile>) -> some View {
         let kidID = kid.wrappedValue.id
         let photoKey = FamilyKidPhotoKey.make(for: kidID)
+        let isSelected = familyProfileStore.selectedKid?.id == kidID
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
+                if kids.count > 1 {
+                    Button {
+                        familyProfileStore.selectKid(kidID)
+                    } label: {
+                        Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
+                            .foregroundStyle(isSelected ? HubColor.terracotta : .secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(isSelected ? "Shown everywhere" : "Show this child everywhere")
+                }
                 TextField("Name", text: kid.name)
                     .textInputAutocapitalization(.words)
                 Button {
