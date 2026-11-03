@@ -26,19 +26,6 @@ enum AskCommand: Equatable {
 
 /// Deterministic phrases for when the on-device model is off or this OS can’t run it.
 enum AskCommandParser {
-    static func suggestions(kidName: String) -> [String] {
-        let trimmed = kidName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let child = trimmed.isEmpty ? "the baby" : trimmed
-        return [
-            "What's overdue",
-            "What's overdue for me",
-            "Do we have eggs",
-            "Today's schedule",
-            "When did \(child) last eat",
-            "Add milk and bread to groceries"
-        ]
-    }
-
     static func parse(_ raw: String, family: AskFamilyContext = .empty) -> AskCommand {
         let text = normalize(raw)
         guard !text.isEmpty else { return .unrecognized }

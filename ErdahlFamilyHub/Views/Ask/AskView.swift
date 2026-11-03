@@ -9,6 +9,12 @@ struct AskMessage: Identifiable, Equatable {
     var id: UUID
     var role: Role
     var text: String
+    /// What the question that produced this reply was about, used to pick
+    /// the next round of follow-up chips. Set once the reply finishes.
+    var topic: AskCardTopic? = nil
+    /// The rich visual answer to show under this reply's text, if the
+    /// topic had data to show. Nil for plain-text answers.
+    var card: AskAnswerCard? = nil
 }
 
 struct AskView: View {
@@ -20,6 +26,7 @@ struct AskView: View {
     @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(EntitlementStore.self) private var entitlements
     @Environment(AskUsageTracker.self) private var askUsage
+    @Environment(\.dismiss) private var dismiss
 
     @State private var messages: [AskMessage] = []
     @State private var draft = ""
@@ -40,8 +47,8 @@ struct AskView: View {
                         .padding(.horizontal, 16)
                         .padding(.top, 8)
                 }
-                if messages.isEmpty || !AskAvailability.modelIsReady {
-                    AskChips(kidName: familyProfile.kidName) { phrase in
+                if !busy {
+                    AskChips(phrases: currentSuggestions) { phrase in
                         send(phrase)
                     }
                 }
@@ -75,8 +82,14 @@ struct AskView: View {
                         AskEmptyMark()
                     }
                     ForEach(messages) { message in
-                        AskBubble(message: message, person: settings.householdPerson, adults: familyProfile.profile?.adults ?? [], busy: busy)
-                            .id(message.id)
+                        VStack(alignment: .leading, spacing: 10) {
+                            AskBubble(message: message, person: settings.householdPerson, adults: familyProfile.profile?.adults ?? [], busy: busy)
+                            if message.role == .assistant, let card = message.card {
+                                AskAnswerCardView(card: card)
+                                AskQuickActionsView(card: card) { dismiss() }
+                            }
+                        }
+                        .id(message.id)
                     }
                 }
                 .padding(16)
@@ -158,11 +171,34 @@ struct AskView: View {
             await AskModelChat.shared.respond(to: text, family: askFamily) { partial in
                 replace(assistantID, with: partial)
             }
+            attachCardIfNeeded(to: assistantID, question: text)
             return
         }
         let command = AskCommandParser.parse(text, family: askFamily)
         let answer = await host?.reply(to: command) ?? "Household data isn’t loaded."
         replace(assistantID, with: answer)
+        attachCardIfNeeded(to: assistantID, question: text)
+    }
+
+    /// Attaches a rich card to this reply when the question was about feeds,
+    /// sleep, diapers, groceries, to-dos, or schedule and there's data to
+    /// show — same topic detection either answering path lands on, so a
+    /// full-chat and a fallback-parser answer about the same thing look the
+    /// same here.
+    private func attachCardIfNeeded(to id: UUID, question: String) {
+        guard let topic = AskCardTopic.detect(in: question) else { return }
+        guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
+        messages[index].topic = topic
+        messages[index].card = host?.answerCard(for: topic)
+    }
+
+    /// Follow-ups keyed off whatever the latest finished answer was about;
+    /// the empty-state starters once there's no answer yet to follow up on.
+    private var currentSuggestions: [String] {
+        guard let last = messages.last(where: { $0.role == .assistant && !$0.text.isEmpty }) else {
+            return AskSuggestions.starters(kidName: familyProfile.kidName)
+        }
+        return AskSuggestions.followUps(after: last.topic, kidName: familyProfile.kidName)
     }
 
     private var askFamily: AskFamilyContext {
@@ -184,6 +220,7 @@ private struct AskEmptyMark: View {
             SymbolBadge(systemName: "bubble.left.and.bubble.right.fill", tint: HubColor.sectionAsk, size: 44)
             Text("Ask")
                 .font(.title2.weight(.bold))
+                .fontDesign(.serif)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.bottom, 8)
@@ -191,21 +228,25 @@ private struct AskEmptyMark: View {
 }
 
 private struct AskChips: View {
-    var kidName: String
+    var phrases: [String]
     var send: (String) -> Void
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(AskCommandParser.suggestions(kidName: kidName), id: \.self) { phrase in
+                ForEach(phrases, id: \.self) { phrase in
                     Button {
                         send(phrase)
                     } label: {
                         Text(phrase)
                             .font(.caption.weight(.semibold))
+                            .foregroundStyle(HubColor.terracotta)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 8)
-                            .background(Color(.tertiarySystemFill), in: Capsule())
+                            .background(HubColor.terracotta.opacity(0.12), in: Capsule())
+                            .overlay {
+                                Capsule().strokeBorder(HubColor.terracotta.opacity(0.35), lineWidth: 1)
+                            }
                     }
                     .buttonStyle(.plain)
                 }
