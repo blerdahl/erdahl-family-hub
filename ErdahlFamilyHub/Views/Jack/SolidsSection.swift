@@ -22,6 +22,13 @@ struct SolidsSection: View {
         solids.isUnlockedManually || SolidsReadiness.isTypicallyReady(ageInMonths: ageInMonths)
     }
 
+    /// Only the selected kid's foods, so switching the Kids tab's child
+    /// picker switches this log too.
+    private var kidFoods: [SolidFoodEntry] {
+        guard let kidID = familyProfile.selectedKid?.id else { return [] }
+        return solids.foods(forKidID: kidID)
+    }
+
     var body: some View {
         Section {
             if isUnlocked {
@@ -73,12 +80,12 @@ struct SolidsSection: View {
             Label("Log a food", systemImage: "plus")
         }
 
-        if solids.foods.isEmpty {
+        if kidFoods.isEmpty {
             Text("No foods logged yet.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         } else {
-            ForEach(solids.foods.reversed()) { entry in
+            ForEach(kidFoods.reversed()) { entry in
                 foodRow(entry)
                     .swipeActions {
                         Button(role: .destructive) {
@@ -91,7 +98,7 @@ struct SolidsSection: View {
         }
 
         DisclosureGroup("Common allergens") {
-            ForEach(AllergenTracker.statuses(foods: solids.foods)) { status in
+            ForEach(AllergenTracker.statuses(foods: kidFoods)) { status in
                 allergenRow(status)
             }
             Text("Introduce one new allergen at a time, and wait a couple of days before the next, so a reaction is easy to trace.")
@@ -215,7 +222,11 @@ struct SolidFoodEditorSheet: View {
     }
 
     private func save() {
-        var entry = SolidFoodEntry.create(name: name.trimmingCharacters(in: .whitespacesAndNewlines), date: date)
+        var entry = SolidFoodEntry.create(
+            kidID: familyProfile.selectedKid?.id,
+            name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+            date: date
+        )
         entry.reaction = reaction
         entry.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
         isSaving = true

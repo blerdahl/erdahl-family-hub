@@ -49,19 +49,19 @@ final class AppGraph {
         // onboarding/splash instead of blocking the first Home paint.
         weather.start()
         milestonePhotos = MilestonePhotoStore(familyCloud: familyCloud)
-        jackGrowth = JackGrowthStore(familySync: familySync)
-        jackSolids = JackSolidsStore(familySync: familySync)
+        jackGrowth = JackGrowthStore(familySync: familySync, familyProfile: familyProfile)
+        jackSolids = JackSolidsStore(familySync: familySync, familyProfile: familyProfile)
         jackNativeLog = JackNativeLogStore(familySync: familySync, familyProfile: familyProfile)
-        jackVaccines = JackVaccineStore(familySync: familySync)
-        jackHealth = JackHealthStore(familySync: familySync)
-        jackTeeth = JackTeethStore(familySync: familySync)
-        jackMemories = JackMemoryStore(familySync: familySync)
+        jackVaccines = JackVaccineStore(familySync: familySync, familyProfile: familyProfile)
+        jackHealth = JackHealthStore(familySync: familySync, familyProfile: familyProfile)
+        jackTeeth = JackTeethStore(familySync: familySync, familyProfile: familyProfile)
+        jackMemories = JackMemoryStore(familySync: familySync, familyProfile: familyProfile)
         jackSectionOrder = JackSectionOrderStore(familySync: familySync)
         entitlements = EntitlementStore(defaults: defaults)
         askUsage = AskUsageTracker(defaults: defaults)
         familyProfile.prepareForLaunch(settings: settings)
-        let sleepInProgress = jackNativeLog.entries.contains { $0.kind == .sleep && $0.sleep?.end == nil }
-        LiveActivityManager.shared.endStaleActivitiesIfNoSleepInProgress(sleepInProgress: sleepInProgress)
+        let activeKidIDs = Set(jackNativeLog.entries.filter { $0.kind == .sleep && $0.sleep?.end == nil }.map(\.kidID))
+        LiveActivityManager.shared.endStaleActivities(activeKidIDs: activeKidIDs)
         let profile = familyProfile
         let nativeLog = jackNativeLog
         jack.childNameProvider = {

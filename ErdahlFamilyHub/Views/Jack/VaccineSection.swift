@@ -16,8 +16,15 @@ struct VaccineSection: View {
         WHOGrowthCurve.ageInMonths(birthdate: birthdate, date: jack.clock())
     }
 
+    /// Only the selected kid's dose records, so switching the Kids tab's
+    /// child picker switches this checklist too.
+    private var kidRecords: [String: VaccineDoseRecord] {
+        guard let kidID = familyProfile.selectedKid?.id else { return [:] }
+        return vaccines.records(forKidID: kidID)
+    }
+
     private var rows: [VaccineChecklistRow] {
-        JackVaccineSchedule.rows(records: vaccines.records, ageInMonths: ageInMonths)
+        JackVaccineSchedule.rows(records: kidRecords, ageInMonths: ageInMonths)
     }
 
     private var overdueCount: Int {
@@ -55,7 +62,7 @@ struct VaccineSection: View {
             }
         }
         .sheet(item: $editingItem) { item in
-            VaccineDoseEditorSheet(item: item, existing: vaccines.records[item.id])
+            VaccineDoseEditorSheet(item: item, existing: kidRecords[item.id])
         }
         .task {
             await vaccines.fetchAll()
@@ -123,6 +130,7 @@ struct VaccineSection: View {
 
 struct VaccineDoseEditorSheet: View {
     @Environment(JackVaccineStore.self) private var vaccines
+    @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(\.dismiss) private var dismiss
 
     let item: VaccineScheduleItem
@@ -174,23 +182,26 @@ struct VaccineDoseEditorSheet: View {
     }
 
     private func save() {
+        guard let kidID = familyProfile.selectedKid?.id else { return }
         let record = VaccineDoseRecord(
             itemID: item.id,
+            kidID: kidID,
             givenDate: givenDate,
             note: note.trimmingCharacters(in: .whitespacesAndNewlines)
         )
         isSaving = true
         Task {
-            await vaccines.save(record)
+            await vaccines.save(record, kidID: kidID)
             isSaving = false
             dismiss()
         }
     }
 
     private func clear() {
+        guard let kidID = familyProfile.selectedKid?.id else { return }
         isSaving = true
         Task {
-            await vaccines.delete(itemID: item.id)
+            await vaccines.delete(itemID: item.id, kidID: kidID)
             isSaving = false
             dismiss()
         }

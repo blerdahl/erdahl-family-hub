@@ -58,6 +58,7 @@ struct RootTabView: View {
             // value a fresh launch already has.
             await jackNativeLog.drainPendingWidgetLogs()
             await jack.restoreIfNeeded()
+            jackNativeLog.refreshWidgetSnapshots()
             notifications.scheduleAppRefresh()
             await notifications.reschedule(reminders: reminders, settings: settings)
             await notifications.rescheduleWeeklySummary(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
@@ -71,6 +72,7 @@ struct RootTabView: View {
             guard phase == .active else { return }
             Task {
                 await jackNativeLog.drainPendingWidgetLogs()
+                jackNativeLog.refreshWidgetSnapshots()
                 await reminders.refresh()
                 schedule.reloadAnchor()
                 family.refresh()

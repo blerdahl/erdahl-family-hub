@@ -24,15 +24,22 @@ struct MemoriesSection: View {
 
     private var birthdate: Date { familyProfile.kidBirthday ?? jack.birthdate ?? JackInsightsData.fallbackBirthdate }
 
+    /// Only the selected kid's memories, so switching the Kids tab's child
+    /// picker switches this journal too.
+    private var kidEntries: [MemoryEntry] {
+        guard let kidID = familyProfile.selectedKid?.id else { return [] }
+        return memories.entries(forKidID: kidID)
+    }
+
     var body: some View {
         Section {
-            if memories.entries.isEmpty {
+            if kidEntries.isEmpty {
                 Text("Nothing logged yet.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             } else {
                 LazyVGrid(columns: columns, spacing: 8) {
-                    ForEach(memories.entries) { entry in
+                    ForEach(kidEntries) { entry in
                         memoryTile(entry)
                     }
                 }
@@ -121,6 +128,7 @@ struct MemoriesSection: View {
 struct MemoryEditorSheet: View {
     @Environment(JackMemoryStore.self) private var memories
     @Environment(MilestonePhotoStore.self) private var photos
+    @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(\.dismiss) private var dismiss
 
     /// Non-nil when editing an existing memory rather than logging a new one.
@@ -222,12 +230,14 @@ struct MemoryEditorSheet: View {
 
     private func save() {
         let saved = entry ?? MemoryEntry.create(
+            kidID: familyProfile.selectedKid?.id,
             title: title.trimmingCharacters(in: .whitespacesAndNewlines),
             date: date,
             note: note.trimmingCharacters(in: .whitespacesAndNewlines)
         )
         let updated = MemoryEntry(
             id: saved.id,
+            kidID: saved.kidID ?? familyProfile.selectedKid?.id,
             title: title.trimmingCharacters(in: .whitespacesAndNewlines),
             date: date,
             note: note.trimmingCharacters(in: .whitespacesAndNewlines)

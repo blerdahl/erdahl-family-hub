@@ -5,6 +5,10 @@ import Foundation
 /// either phone can add a measurement and both end up with the same list.
 struct GrowthEntry: Codable, Equatable, Identifiable, Sendable {
     var id: String
+    /// Which kid this entry belongs to. Optional only so an entry logged
+    /// before multi-kid support existed still decodes; `JackGrowthStore`
+    /// migrates those to the family's first kid on load.
+    var kidID: String?
     var date: Date
     var weightOunces: Double?
     var lengthInches: Double?
@@ -13,9 +17,10 @@ struct GrowthEntry: Codable, Equatable, Identifiable, Sendable {
     var linkedMilestoneID: String?
     var note: String
 
-    static func create(date: Date = Date()) -> GrowthEntry {
+    static func create(kidID: String?, date: Date = Date()) -> GrowthEntry {
         GrowthEntry(
             id: UUID().uuidString,
+            kidID: kidID,
             date: date,
             weightOunces: nil,
             lengthInches: nil,

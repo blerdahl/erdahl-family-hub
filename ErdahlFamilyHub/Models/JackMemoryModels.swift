@@ -6,12 +6,16 @@ import Foundation
 /// the same pattern `JackTeethStore` uses.
 struct MemoryEntry: Codable, Equatable, Identifiable, Sendable {
     var id: String
+    /// Which kid this memory belongs to. Optional only so a memory logged
+    /// before multi-kid support existed still decodes; `JackMemoryStore`
+    /// migrates those to the family's first kid on load.
+    var kidID: String?
     var title: String
     var date: Date
     var note: String
 
-    static func create(title: String, date: Date, note: String) -> MemoryEntry {
-        MemoryEntry(id: UUID().uuidString, title: title, date: date, note: note)
+    static func create(kidID: String?, title: String, date: Date, note: String) -> MemoryEntry {
+        MemoryEntry(id: UUID().uuidString, kidID: kidID, title: title, date: date, note: note)
     }
 
     var dateLabel: String {

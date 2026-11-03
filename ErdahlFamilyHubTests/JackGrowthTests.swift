@@ -62,7 +62,7 @@ final class JackGrowthTests: XCTestCase {
 
     func testChartPointConvertsUnitsAndComputesAge() {
         let entryDate = Calendar(identifier: .gregorian).date(byAdding: .month, value: 2, to: birthdate)!
-        var entry = GrowthEntry.create(date: entryDate)
+        var entry = GrowthEntry.create(kidID: nil, date: entryDate)
         entry.weightOunces = 192 // 12 lb
         let point = entry.chartPoint(metric: .weight, birthdate: birthdate)
         XCTAssertNotNil(point)
@@ -71,13 +71,13 @@ final class JackGrowthTests: XCTestCase {
     }
 
     func testChartPointIsNilWhenMetricHasNoValue() {
-        let entry = GrowthEntry.create(date: birthdate)
+        let entry = GrowthEntry.create(kidID: nil, date: birthdate)
         XCTAssertNil(entry.chartPoint(metric: .length, birthdate: birthdate))
     }
 
     func testChartPointIsNilBeyondTwoYears() {
         let entryDate = Calendar(identifier: .gregorian).date(byAdding: .month, value: 25, to: birthdate)!
-        var entry = GrowthEntry.create(date: entryDate)
+        var entry = GrowthEntry.create(kidID: nil, date: entryDate)
         entry.lengthInches = 33
         XCTAssertNil(entry.chartPoint(metric: .length, birthdate: birthdate))
     }

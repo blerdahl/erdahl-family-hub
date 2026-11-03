@@ -23,19 +23,24 @@ final class JackHealthStore {
     private static let deletedPayload = "deleted"
 
     private let familySync: FamilySyncStore
+    private let familyProfile: FamilyProfileStore
     private var cancellable: AnyCancellable?
+    private var didMigrateLegacyRecords = false
 
     private(set) var doses: [MedicineDoseRecord] = []
     private(set) var temperatures: [TemperatureReading] = []
     private(set) var intervalOverrides: [String: Double] = [:]
 
-    init(familySync: FamilySyncStore) {
+    init(familySync: FamilySyncStore, familyProfile: FamilyProfileStore) {
         self.familySync = familySync
+        self.familyProfile = familyProfile
         apply(familySync.records)
+        migrateLegacyRecordsIfNeeded()
         cancellable = familySync.$records
             .receive(on: DispatchQueue.main)
             .sink { [weak self] records in
                 self?.apply(records)
+                self?.migrateLegacyRecordsIfNeeded()
             }
     }
 
@@ -70,12 +75,29 @@ final class JackHealthStore {
         await familySync.save(key: FamilySyncKey.medicineInterval(key), payload: String(hours))
     }
 
-    func lastDose(forKey key: String) -> MedicineDoseRecord? {
-        doses.filter { $0.medicineKey == key }.max { $0.time < $1.time }
+    /// This kid's doses, same order as `doses`. A dose logged before
+    /// multi-kid support (`kidID == nil`) counts toward the family's first
+    /// kid as a defensive fallback while `migrateLegacyRecordsIfNeeded`
+    /// catches up and rewrites it for real.
+    func doses(forKidID kidID: String) -> [MedicineDoseRecord] {
+        let firstKidID = familyProfile.profile?.kids.first?.id
+        return doses.filter { $0.kidID == kidID || ($0.kidID == nil && kidID == firstKidID) }
     }
 
-    func nextDoseOK(forKey key: String) -> Date? {
-        guard let last = lastDose(forKey: key) else { return nil }
+    /// This kid's temperature readings, same fallback as `doses(forKidID:)`.
+    func temperatures(forKidID kidID: String) -> [TemperatureReading] {
+        let firstKidID = familyProfile.profile?.kids.first?.id
+        return temperatures.filter { $0.kidID == kidID || ($0.kidID == nil && kidID == firstKidID) }
+    }
+
+    /// The most recent `key` dose for `kidID` — scoped per kid so two kids
+    /// on the same medicine don't share a dosing clock.
+    func lastDose(forKey key: String, kidID: String) -> MedicineDoseRecord? {
+        doses(forKidID: kidID).filter { $0.medicineKey == key }.max { $0.time < $1.time }
+    }
+
+    func nextDoseOK(forKey key: String, kidID: String) -> Date? {
+        guard let last = lastDose(forKey: key, kidID: kidID) else { return nil }
         return JackMedicineSchedule.nextDoseOK(lastDoseTime: last.time, intervalHours: minimumIntervalHours(forKey: key))
     }
 
@@ -83,6 +105,29 @@ final class JackHealthStore {
         doses = Self.parseDoses(from: records)
         temperatures = Self.parseTemperatures(from: records)
         intervalOverrides = Self.parseIntervals(from: records)
+    }
+
+    /// One-time fixup for doses/temperatures saved before their `kidID`
+    /// field existed.
+    private func migrateLegacyRecordsIfNeeded() {
+        guard !didMigrateLegacyRecords else { return }
+        guard let firstKidID = familyProfile.profile?.kids.first?.id else { return }
+        let legacyDoses = doses.filter { $0.kidID == nil }
+        let legacyTemperatures = temperatures.filter { $0.kidID == nil }
+        didMigrateLegacyRecords = true
+        guard !legacyDoses.isEmpty || !legacyTemperatures.isEmpty else { return }
+        Task {
+            for dose in legacyDoses {
+                var fixed = dose
+                fixed.kidID = firstKidID
+                await saveDose(fixed)
+            }
+            for reading in legacyTemperatures {
+                var fixed = reading
+                fixed.kidID = firstKidID
+                await saveTemperature(fixed)
+            }
+        }
     }
 
     private static func parseDoses(from records: [String: FamilyExtraRecord]) -> [MedicineDoseRecord] {

@@ -160,16 +160,21 @@ struct FeedLogEditorSheet: View {
         .buttonStyle(.plain)
     }
 
+    private var kidFoods: [SolidFoodEntry] {
+        guard let kidID = familyProfile.selectedKid?.id else { return [] }
+        return solids.foods(forKidID: kidID)
+    }
+
     private var solidsSection: some View {
         Section("Food") {
-            if solids.foods.isEmpty {
+            if kidFoods.isEmpty {
                 Text("No foods logged yet. Log one in Starting solids first.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             } else {
                 Picker("Food", selection: $solidFoodID) {
                     Text("Choose a food").tag(String?.none)
-                    ForEach(solids.foods.reversed()) { food in
+                    ForEach(kidFoods.reversed()) { food in
                         Text(food.name.isEmpty ? "Food" : food.name).tag(Optional(food.id))
                     }
                 }

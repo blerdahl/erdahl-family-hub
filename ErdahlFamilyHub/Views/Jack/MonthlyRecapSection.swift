@@ -108,7 +108,7 @@ struct MonthlyRecapView: View {
             monthNumber: monthNumber,
             interval: interval,
             milestoneEntries: MilestoneNote.entries(from: reminders.milestoneItems),
-            memoryEntries: memories.entries,
+            memoryEntries: familyProfile.selectedKid.map { memories.entries(forKidID: $0.id) } ?? [],
             hasPhoto: photos.hasPhoto,
             log: log,
             calendar: jack.calendar,

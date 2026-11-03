@@ -11,7 +11,7 @@ struct BrightDoorQuickLogWidget: Widget {
     let kind = "BrightDoorQuickLogWidget"
 
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: kind, provider: BrightDoorSnapshotProvider()) { entry in
+        AppIntentConfiguration(kind: kind, intent: SelectChildIntent.self, provider: BrightDoorSnapshotProvider()) { entry in
             BrightDoorQuickLogView(entry: entry)
         }
         .configurationDisplayName("Quick Log")
@@ -23,6 +23,13 @@ struct BrightDoorQuickLogWidget: Widget {
 struct BrightDoorQuickLogView: View {
     @Environment(\.widgetFamily) private var family
     let entry: BrightDoorSnapshotEntry
+
+    /// The kid this entry's snapshot was resolved for — already picked by
+    /// `SelectChildIntent`'s configuration (or the app's default), so each
+    /// log intent just repeats it rather than re-resolving.
+    private var child: ChildEntity? {
+        entry.snapshot.childID.map { ChildEntity(id: $0, name: entry.snapshot.childName) }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -61,20 +68,20 @@ struct BrightDoorQuickLogView: View {
         if family == .systemSmall {
             VStack(spacing: 6) {
                 HStack(spacing: 6) {
-                    quickButton(intent: LogFeedIntent(), systemImage: "fork.knife", label: "Feed")
-                    quickButton(intent: StartStopSleepIntent(), systemImage: sleepImage, label: sleepLabel)
+                    quickButton(intent: LogFeedIntent(child: child), systemImage: "fork.knife", label: "Feed")
+                    quickButton(intent: StartStopSleepIntent(child: child), systemImage: sleepImage, label: sleepLabel)
                 }
                 HStack(spacing: 6) {
-                    quickButton(intent: LogDiaperIntent(kind: .wet), systemImage: "drop.fill", label: "Wet")
-                    quickButton(intent: LogDiaperIntent(kind: .dirty), systemImage: "drop.fill", label: "Dirty")
+                    quickButton(intent: LogDiaperIntent(kind: .wet, child: child), systemImage: "drop.fill", label: "Wet")
+                    quickButton(intent: LogDiaperIntent(kind: .dirty, child: child), systemImage: "drop.fill", label: "Dirty")
                 }
             }
         } else {
             HStack(spacing: 6) {
-                quickButton(intent: LogFeedIntent(), systemImage: "fork.knife", label: "Feed")
-                quickButton(intent: StartStopSleepIntent(), systemImage: sleepImage, label: sleepLabel)
-                quickButton(intent: LogDiaperIntent(kind: .wet), systemImage: "drop.fill", label: "Wet")
-                quickButton(intent: LogDiaperIntent(kind: .dirty), systemImage: "drop.fill", label: "Dirty")
+                quickButton(intent: LogFeedIntent(child: child), systemImage: "fork.knife", label: "Feed")
+                quickButton(intent: StartStopSleepIntent(child: child), systemImage: sleepImage, label: sleepLabel)
+                quickButton(intent: LogDiaperIntent(kind: .wet, child: child), systemImage: "drop.fill", label: "Wet")
+                quickButton(intent: LogDiaperIntent(kind: .dirty, child: child), systemImage: "drop.fill", label: "Dirty")
             }
         }
     }

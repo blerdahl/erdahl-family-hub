@@ -18,20 +18,25 @@ final class JackSolidsStore {
     private static let deletedPayload = "deleted"
 
     private let familySync: FamilySyncStore
+    private let familyProfile: FamilyProfileStore
     private var cancellable: AnyCancellable?
+    private var didMigrateLegacyFoods = false
 
     private(set) var foods: [SolidFoodEntry] = []
     private(set) var isUnlockedManually = false
 
-    init(familySync: FamilySyncStore) {
+    init(familySync: FamilySyncStore, familyProfile: FamilyProfileStore) {
         self.familySync = familySync
+        self.familyProfile = familyProfile
         foods = Self.parseFoods(from: familySync.records)
         isUnlockedManually = Self.parseUnlocked(from: familySync.records)
+        migrateLegacyFoodsIfNeeded()
         cancellable = familySync.$records
             .receive(on: DispatchQueue.main)
             .sink { [weak self] records in
                 self?.foods = Self.parseFoods(from: records)
                 self?.isUnlockedManually = Self.parseUnlocked(from: records)
+                self?.migrateLegacyFoodsIfNeeded()
             }
     }
 
@@ -50,6 +55,31 @@ final class JackSolidsStore {
 
     func unlock() async {
         await familySync.save(key: FamilySyncKey.solidsUnlocked, payload: "true")
+    }
+
+    /// This kid's foods, same order as `foods`. A food logged before
+    /// multi-kid support (`kidID == nil`) counts toward the family's first
+    /// kid as a defensive fallback while `migrateLegacyFoodsIfNeeded`
+    /// catches up and rewrites it for real.
+    func foods(forKidID kidID: String) -> [SolidFoodEntry] {
+        let firstKidID = familyProfile.profile?.kids.first?.id
+        return foods.filter { $0.kidID == kidID || ($0.kidID == nil && kidID == firstKidID) }
+    }
+
+    /// One-time fixup for foods saved before `SolidFoodEntry.kidID` existed.
+    private func migrateLegacyFoodsIfNeeded() {
+        guard !didMigrateLegacyFoods else { return }
+        guard let firstKidID = familyProfile.profile?.kids.first?.id else { return }
+        let legacy = foods.filter { $0.kidID == nil }
+        didMigrateLegacyFoods = true
+        guard !legacy.isEmpty else { return }
+        Task {
+            for entry in legacy {
+                var fixed = entry
+                fixed.kidID = firstKidID
+                await save(fixed)
+            }
+        }
     }
 
     private static func parseFoods(from records: [String: FamilyExtraRecord]) -> [SolidFoodEntry] {

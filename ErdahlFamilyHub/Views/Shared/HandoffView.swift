@@ -181,6 +181,7 @@ struct HandoffView: View {
     private func refresh() async {
         let next = HandoffBuilder.make(
             childName: familyProfile.kidName,
+            kidID: familyProfile.selectedKid?.id,
             windowHours: windowHours,
             jack: jack,
             health: health,

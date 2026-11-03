@@ -16,6 +16,10 @@ struct VaccineScheduleItem: Identifiable, Equatable, Sendable {
 /// `FamilySyncStore` so either phone can check one off and both see it.
 struct VaccineDoseRecord: Codable, Equatable, Sendable {
     var itemID: String
+    /// Optional only so a dose recorded before multi-kid support existed
+    /// still decodes; `JackVaccineStore` migrates those to the family's
+    /// first kid (and re-keys their `FamilySyncStore` record) on load.
+    var kidID: String?
     var givenDate: Date
     var note: String
 }

@@ -16,17 +16,22 @@ final class JackMemoryStore {
     private static let deletedPayload = "deleted"
 
     private let familySync: FamilySyncStore
+    private let familyProfile: FamilyProfileStore
     private var cancellable: AnyCancellable?
+    private var didMigrateLegacyEntries = false
 
     private(set) var entries: [MemoryEntry] = []
 
-    init(familySync: FamilySyncStore) {
+    init(familySync: FamilySyncStore, familyProfile: FamilyProfileStore) {
         self.familySync = familySync
+        self.familyProfile = familyProfile
         entries = Self.parseEntries(from: familySync.records)
+        migrateLegacyEntriesIfNeeded()
         cancellable = familySync.$records
             .receive(on: DispatchQueue.main)
             .sink { [weak self] records in
                 self?.entries = Self.parseEntries(from: records)
+                self?.migrateLegacyEntriesIfNeeded()
             }
     }
 
@@ -41,6 +46,31 @@ final class JackMemoryStore {
 
     func delete(id: String) async {
         await familySync.save(key: FamilySyncKey.memory(id), payload: Self.deletedPayload)
+    }
+
+    /// This kid's memories, newest first (same order as `entries`). A
+    /// memory logged before multi-kid support (`kidID == nil`) counts
+    /// toward the family's first kid as a defensive fallback while
+    /// `migrateLegacyEntriesIfNeeded` catches up and rewrites it for real.
+    func entries(forKidID kidID: String) -> [MemoryEntry] {
+        let firstKidID = familyProfile.profile?.kids.first?.id
+        return entries.filter { $0.kidID == kidID || ($0.kidID == nil && kidID == firstKidID) }
+    }
+
+    /// One-time fixup for memories saved before `MemoryEntry.kidID` existed.
+    private func migrateLegacyEntriesIfNeeded() {
+        guard !didMigrateLegacyEntries else { return }
+        guard let firstKidID = familyProfile.profile?.kids.first?.id else { return }
+        let legacy = entries.filter { $0.kidID == nil }
+        didMigrateLegacyEntries = true
+        guard !legacy.isEmpty else { return }
+        Task {
+            for entry in legacy {
+                var fixed = entry
+                fixed.kidID = firstKidID
+                await save(fixed)
+            }
+        }
     }
 
     private static func parseEntries(from records: [String: FamilyExtraRecord]) -> [MemoryEntry] {

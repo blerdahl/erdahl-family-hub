@@ -20,12 +20,16 @@ enum TemperatureUnit: String, Codable, CaseIterable, Identifiable, Equatable, Se
 /// record per reading, the same pattern `JackSolidsStore` uses for foods.
 struct TemperatureReading: Codable, Equatable, Identifiable, Sendable {
     var id: String
+    /// Optional only so a reading logged before multi-kid support existed
+    /// still decodes; `JackHealthStore` migrates those to the family's
+    /// first kid on load.
+    var kidID: String?
     var value: Double
     var unit: TemperatureUnit
     var date: Date
 
-    static func create(value: Double, unit: TemperatureUnit, date: Date) -> TemperatureReading {
-        TemperatureReading(id: UUID().uuidString, value: value, unit: unit, date: date)
+    static func create(kidID: String?, value: Double, unit: TemperatureUnit, date: Date) -> TemperatureReading {
+        TemperatureReading(id: UUID().uuidString, kidID: kidID, value: value, unit: unit, date: date)
     }
 }
 
@@ -42,6 +46,10 @@ enum TemperatureText {
 /// record per dose, keyed by the dose's own id.
 struct MedicineDoseRecord: Codable, Equatable, Identifiable, Sendable {
     var id: String
+    /// Optional only so a dose logged before multi-kid support existed
+    /// still decodes; `JackHealthStore` migrates those to the family's
+    /// first kid on load.
+    var kidID: String?
     /// Lowercased key used to group doses and look up the minimum interval,
     /// e.g. "acetaminophen", "ibuprofen", or a custom medicine's name.
     var medicineKey: String
@@ -51,6 +59,7 @@ struct MedicineDoseRecord: Codable, Equatable, Identifiable, Sendable {
     var notifyEnabled: Bool
 
     static func create(
+        kidID: String?,
         medicineKey: String,
         medicineName: String,
         amount: String,
@@ -59,6 +68,7 @@ struct MedicineDoseRecord: Codable, Equatable, Identifiable, Sendable {
     ) -> MedicineDoseRecord {
         MedicineDoseRecord(
             id: UUID().uuidString,
+            kidID: kidID,
             medicineKey: medicineKey,
             medicineName: medicineName,
             amount: amount,

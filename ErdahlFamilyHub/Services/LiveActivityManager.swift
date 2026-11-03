@@ -16,8 +16,10 @@ final class LiveActivityManager {
         // A widget's `StartStopSleepIntent` starts the activity itself (so it
         // appears the instant the button is tapped, before the app has even
         // run) and `JackNativeLogStore` starts one too once it saves the
-        // matching entry — guard against ending up with two for one sleep.
-        guard !Activity<BrightDoorTimerAttributes>.activities.contains(where: { $0.attributes.kind == .sleep }) else { return }
+        // matching entry — guard against ending up with two for the same
+        // child's sleep. Scoped to `childID` (rather than "any sleep
+        // activity") so two kids can each have their own running at once.
+        guard !Activity<BrightDoorTimerAttributes>.activities.contains(where: { $0.attributes.kind == .sleep && $0.attributes.childID == childID }) else { return }
         let attributes = BrightDoorTimerAttributes(kind: .sleep, childName: childName, childID: childID)
         let state = BrightDoorTimerAttributes.ContentState(startedAt: startedAt)
         do {
@@ -30,12 +32,13 @@ final class LiveActivityManager {
         }
     }
 
-    /// Ends every running sleep activity. There should only ever be one, but
-    /// ending "all" keeps this correct even if a previous launch left more
-    /// than one running.
-    func endSleepActivities() {
+    /// Ends the running sleep activity for `childID`, or every running sleep
+    /// activity when `childID` is nil (used for best-effort cleanup where the
+    /// caller doesn't know which kid's sleep just ended).
+    func endSleepActivities(childID: String? = nil) {
         Task {
             for activity in Activity<BrightDoorTimerAttributes>.activities where activity.attributes.kind == .sleep {
+                if let childID, activity.attributes.childID != childID { continue }
                 await activity.end(nil, dismissalPolicy: .immediate)
             }
         }
@@ -43,9 +46,16 @@ final class LiveActivityManager {
 
     /// Called once at launch: a sleep Live Activity can outlive the sleep it
     /// tracked if the app was killed before the matching "end" ran, so this
-    /// clears it out when nothing is actually asleep anymore.
-    func endStaleActivitiesIfNoSleepInProgress(sleepInProgress: Bool) {
-        guard !sleepInProgress else { return }
-        endSleepActivities()
+    /// clears out any activity whose kid isn't actually asleep anymore —
+    /// each kid's activity is judged independently rather than all-or-nothing.
+    func endStaleActivities(activeKidIDs: Set<String>) {
+        Task {
+            for activity in Activity<BrightDoorTimerAttributes>.activities where activity.attributes.kind == .sleep {
+                guard let childID = activity.attributes.childID, activeKidIDs.contains(childID) else {
+                    await activity.end(nil, dismissalPolicy: .immediate)
+                    continue
+                }
+            }
+        }
     }
 }
