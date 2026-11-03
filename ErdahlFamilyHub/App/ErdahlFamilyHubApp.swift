@@ -98,9 +98,10 @@ final class AppGraph {
         // kid's widgets the same merged feed/diaper data `HearthNowCard`
         // shows for them, and re-pulls it every time `jack` recomputes —
         // see `JackStore.onDataChanged` and `JackNativeLogStore.huckleberryFeedDiaperProvider`.
-        nativeLog.huckleberryFeedDiaperProvider = { kidID in
-            guard jack.isSignedIn, profile.isHuckleberryKid(kidID) else { return nil }
-            return (jack.feedEvents, jack.diaperEvents)
+        let huckleberryJack = jack
+        nativeLog.huckleberryFeedDiaperProvider = { [weak huckleberryJack] kidID in
+            guard let huckleberryJack, huckleberryJack.isSignedIn, profile.isHuckleberryKid(kidID) else { return nil }
+            return (huckleberryJack.feedEvents, huckleberryJack.diaperEvents)
         }
         jack.onDataChanged = {
             nativeLog.scheduleWidgetSnapshotRefresh()
