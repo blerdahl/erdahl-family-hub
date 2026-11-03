@@ -93,8 +93,18 @@ struct JackView: View {
             }
             .onChange(of: navigation.openDiaperPicker) { _, open in
                 guard open else { return }
-                showingDiaperChoice = true
-                navigation.openDiaperPicker = false
+                consumePendingDiaperPicker()
+            }
+            .onAppear {
+                // The `brightdoor://diaper` deep link can flip
+                // `navigation.openDiaperPicker` to true before this view (or
+                // even the Kids tab) exists — on a cold launch, or a warm
+                // resume on a different tab — so `onChange` above never sees
+                // a transition to catch. Checking again here, every time the
+                // Kids tab is selected (SwiftUI re-fires `onAppear` on each
+                // tab switch), picks up a pending request that was set
+                // before anything was listening.
+                consumePendingDiaperPicker()
             }
         }
         .task {
@@ -106,6 +116,12 @@ struct JackView: View {
                 jack.recomputeFromCache()
             }
         }
+    }
+
+    private func consumePendingDiaperPicker() {
+        guard navigation.openDiaperPicker else { return }
+        showingDiaperChoice = true
+        navigation.openDiaperPicker = false
     }
 
     // MARK: - Status
