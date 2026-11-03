@@ -1,0 +1,133 @@
+import SwiftUI
+import UserNotifications
+
+/// Settings > Notifications: due reminders, the daily digest, and the
+/// weekly summary, plus the system notification status.
+struct SettingsNotificationsView: View {
+    @Environment(HubSettings.self) private var settings
+    @Environment(ReminderStore.self) private var reminders
+    @Environment(CalendarStore.self) private var schedule
+    @Environment(JackStore.self) private var jack
+    @Environment(TaskNotificationScheduler.self) private var notifications
+
+    @State private var notificationAuthorization: UNAuthorizationStatus = .notDetermined
+
+    var body: some View {
+        Form {
+            notificationsSection
+        }
+        .navigationTitle("Notifications")
+        .navigationBarTitleDisplayMode(.inline)
+        .hubCanvas()
+        .task {
+            notificationAuthorization = await notifications.authorizationStatus()
+        }
+    }
+
+    private var notificationsSection: some View {
+        Section {
+            Toggle("Due reminders", isOn: dueNotificationsBinding)
+            Toggle("Daily digest", isOn: digestNotificationsBinding)
+            if settings.digestNotificationsEnabled {
+                DatePicker("Digest time", selection: digestTimeBinding, displayedComponents: .hourAndMinute)
+            }
+            Toggle("Weekly summary", isOn: weeklySummaryNotificationsBinding)
+            notificationStatus
+        } header: {
+            HStack {
+                Text("Notifications")
+                Spacer()
+                InfoButton(
+                    title: "Notifications",
+                    message: "A due time notifies at that time. A date without a time notifies at 9:00 AM. Items that already have an alarm are left alone. The digest lists your overdue and due-today items. Unassigned items with a due date can notify this phone too. The weekly summary notifies every Sunday at 6 PM with the week’s to-dos, your child’s feeding and sleep, and what’s due next week."
+                )
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var notificationStatus: some View {
+        switch notificationAuthorization {
+        case .denied:
+            Text("Notifications are off.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            Button("Open Settings", action: openSystemSettings)
+        case .notDetermined:
+            Text("Allow notifications for reminders.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        case .authorized, .provisional, .ephemeral:
+            EmptyView()
+        @unknown default:
+            EmptyView()
+        }
+    }
+
+    private var dueNotificationsBinding: Binding<Bool> {
+        Binding(
+            get: { settings.dueNotificationsEnabled },
+            set: { newValue in
+                settings.setDueNotificationsEnabled(newValue)
+                Task { await refreshNotificationPreference(requestPermission: newValue) }
+            }
+        )
+    }
+
+    private var digestNotificationsBinding: Binding<Bool> {
+        Binding(
+            get: { settings.digestNotificationsEnabled },
+            set: { newValue in
+                settings.setDigestNotificationsEnabled(newValue)
+                Task { await refreshNotificationPreference(requestPermission: newValue) }
+            }
+        )
+    }
+
+    private var digestTimeBinding: Binding<Date> {
+        Binding(
+            get: {
+                var parts = DateComponents()
+                parts.hour = settings.digestHour
+                parts.minute = settings.digestMinute
+                return Calendar.current.date(from: parts) ?? Date()
+            },
+            set: { newValue in
+                let parts = Calendar.current.dateComponents([.hour, .minute], from: newValue)
+                settings.setDigestTime(hour: parts.hour ?? 18, minute: parts.minute ?? 0)
+                Task { await notifications.reschedule(reminders: reminders, settings: settings) }
+            }
+        )
+    }
+
+    private var weeklySummaryNotificationsBinding: Binding<Bool> {
+        Binding(
+            get: { settings.weeklySummaryNotificationsEnabled },
+            set: { newValue in
+                settings.setWeeklySummaryNotificationsEnabled(newValue)
+                Task {
+                    if newValue {
+                        _ = await notifications.requestAuthorization()
+                    }
+                    notificationAuthorization = await notifications.authorizationStatus()
+                    await notifications.rescheduleWeeklySummary(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
+                }
+            }
+        )
+    }
+
+    private func refreshNotificationPreference(requestPermission: Bool) async {
+        if requestPermission {
+            _ = await notifications.requestAuthorization()
+        }
+        notificationAuthorization = await notifications.authorizationStatus()
+        await notifications.reschedule(reminders: reminders, settings: settings)
+    }
+}
+
+#Preview("Settings Notifications") {
+    NavigationStack {
+        SettingsNotificationsView()
+    }
+    .hubPreview()
+}
