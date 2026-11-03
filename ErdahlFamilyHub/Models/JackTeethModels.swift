@@ -64,6 +64,10 @@ struct Tooth: Identifiable, Equatable, Sendable {
 /// so either phone can tap a tooth and both see it.
 struct ToothEruptionRecord: Codable, Equatable, Sendable {
     var toothID: String
+    /// Optional only so a record saved before multi-kid support existed
+    /// still decodes; `JackTeethStore` migrates those to the family's
+    /// first kid (and re-keys their `FamilySyncStore` record) on load.
+    var kidID: String?
     var eruptedDate: Date
 }
 

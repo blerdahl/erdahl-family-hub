@@ -19,10 +19,22 @@ struct LogFeedIntent: AppIntent {
     static var description = IntentDescription("Logs a feed using the same amount and type as last time.")
     static var openAppWhenRun = false
 
+    /// Which kid to log for. A widget configured with `SelectChildIntent`
+    /// passes its chosen `ChildEntity` in; left nil, this falls back to
+    /// `BrightDoorWidgetStore.defaultChildID()` — the app's currently
+    /// selected kid.
+    @Parameter(title: "Child")
+    var child: ChildEntity?
+
     init() {}
 
+    init(child: ChildEntity?) {
+        self.child = child
+    }
+
     func perform() async throws -> some IntentResult {
-        guard let snapshot = BrightDoorWidgetStore.read(), let childID = snapshot.childID else {
+        guard let childID = child?.id ?? BrightDoorWidgetStore.defaultChildID(),
+              let snapshot = BrightDoorWidgetStore.read(childID: childID) else {
             return .result()
         }
         let now = Date()
@@ -68,7 +80,7 @@ struct LogFeedIntent: AppIntent {
         updated.lastFeedRightSeconds = fields.rightSeconds
         updated.updatedAt = now
         updated.confirmationText = confirmation
-        BrightDoorWidgetStore.write(updated)
+        BrightDoorWidgetStore.write(updated, forChildID: childID)
         WidgetCenter.shared.reloadAllTimelines()
         return .result()
     }
@@ -122,12 +134,17 @@ struct LogDiaperIntent: AppIntent {
     @Parameter(title: "Kind")
     var kind: BrightDoorDiaperKind
 
+    /// Which kid to log for — same fallback as `LogFeedIntent.child`.
+    @Parameter(title: "Child")
+    var child: ChildEntity?
+
     init() {
         kind = .wet
     }
 
-    init(kind: BrightDoorDiaperKind) {
+    init(kind: BrightDoorDiaperKind, child: ChildEntity? = nil) {
         self.kind = kind
+        self.child = child
     }
 
     static var parameterSummary: some ParameterSummary {
@@ -135,7 +152,8 @@ struct LogDiaperIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult {
-        guard let snapshot = BrightDoorWidgetStore.read(), let childID = snapshot.childID else {
+        guard let childID = child?.id ?? BrightDoorWidgetStore.defaultChildID(),
+              let snapshot = BrightDoorWidgetStore.read(childID: childID) else {
             return .result()
         }
         let now = Date()
@@ -148,7 +166,7 @@ struct LogDiaperIntent: AppIntent {
         updated.lastDiaperKind = kind.displayLabel
         updated.updatedAt = now
         updated.confirmationText = "Logged \(kind.displayLabel) diaper \(BrightDoorTimeText.short(now))"
-        BrightDoorWidgetStore.write(updated)
+        BrightDoorWidgetStore.write(updated, forChildID: childID)
         WidgetCenter.shared.reloadAllTimelines()
         return .result()
     }

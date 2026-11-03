@@ -17,6 +17,13 @@ struct GrowthSection: View {
 
     private var childName: String { familyProfile.kidName }
 
+    /// Only the selected kid's measurements, so switching the Kids tab's
+    /// child picker switches this chart and list too.
+    private var kidEntries: [GrowthEntry] {
+        guard let kidID = familyProfile.selectedKid?.id else { return [] }
+        return growth.entries(forKidID: kidID)
+    }
+
     var body: some View {
         Section {
             Picker("Measurement", selection: $metric) {
@@ -49,12 +56,12 @@ struct GrowthSection: View {
                 Label("Log a measurement", systemImage: "plus")
             }
 
-            if growth.entries.isEmpty {
+            if kidEntries.isEmpty {
                 Text("No measurements logged yet.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             } else {
-                ForEach(growth.entries.reversed()) { entry in
+                ForEach(kidEntries.reversed()) { entry in
                     entryRow(entry)
                         .swipeActions {
                             Button(role: .destructive) {
@@ -93,7 +100,7 @@ struct GrowthSection: View {
     @ViewBuilder
     private func chart(for metric: WHOGrowthMetric) -> some View {
         let table = metric.table
-        let points = growth.entries.compactMap { $0.chartPoint(metric: metric, birthdate: birthdate) }
+        let points = kidEntries.compactMap { $0.chartPoint(metric: metric, birthdate: birthdate) }
         Chart {
             ForEach(WHOBoysGrowthTable.percentiles.indices, id: \.self) { index in
                 ForEach(0...24, id: \.self) { month in
@@ -180,7 +187,7 @@ struct GrowthSection: View {
     }
 
     private func percentileText(for metric: WHOGrowthMetric) -> String? {
-        guard let latest = growth.entries.last(where: { metric.tableValue(for: $0) != nil }),
+        guard let latest = kidEntries.last(where: { metric.tableValue(for: $0) != nil }),
               let value = metric.tableValue(for: latest) else {
             return nil
         }
@@ -242,6 +249,7 @@ struct GrowthEntryEditorSheet: View {
     @Environment(JackGrowthStore.self) private var growth
     @Environment(JackStore.self) private var jack
     @Environment(ReminderStore.self) private var reminders
+    @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(\.dismiss) private var dismiss
 
     @State private var date = Date()
@@ -336,7 +344,7 @@ struct GrowthEntryEditorSheet: View {
     }
 
     private func save() {
-        var entry = GrowthEntry.create(date: date)
+        var entry = GrowthEntry.create(kidID: familyProfile.selectedKid?.id, date: date)
         entry.weightOunces = weightOunces
         entry.lengthInches = Double(lengthInches)
         entry.headCircumferenceInches = Double(headInches)

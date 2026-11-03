@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -9,21 +10,21 @@ struct BrightDoorSnapshotEntry: TimelineEntry {
     let snapshot: BrightDoorWidgetSnapshot
 }
 
-struct BrightDoorSnapshotProvider: TimelineProvider {
+struct BrightDoorSnapshotProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> BrightDoorSnapshotEntry {
         BrightDoorSnapshotEntry(date: .now, snapshot: BrightDoorStatusProvider.placeholderSnapshot)
     }
 
-    func getSnapshot(in context: Context, completion: @escaping (BrightDoorSnapshotEntry) -> Void) {
-        let snapshot = BrightDoorWidgetStore.read() ?? BrightDoorStatusProvider.placeholderSnapshot
-        completion(BrightDoorSnapshotEntry(date: .now, snapshot: snapshot))
+    func snapshot(for configuration: SelectChildIntent, in context: Context) async -> BrightDoorSnapshotEntry {
+        let snapshot = BrightDoorWidgetStore.read(childID: configuration.child?.id) ?? BrightDoorStatusProvider.placeholderSnapshot
+        return BrightDoorSnapshotEntry(date: .now, snapshot: snapshot)
     }
 
-    func getTimeline(in context: Context, completion: @escaping (Timeline<BrightDoorSnapshotEntry>) -> Void) {
-        let snapshot = BrightDoorWidgetStore.read() ?? BrightDoorStatusProvider.placeholderSnapshot
+    func timeline(for configuration: SelectChildIntent, in context: Context) async -> Timeline<BrightDoorSnapshotEntry> {
+        let snapshot = BrightDoorWidgetStore.read(childID: configuration.child?.id) ?? BrightDoorStatusProvider.placeholderSnapshot
         let entry = BrightDoorSnapshotEntry(date: .now, snapshot: snapshot)
         let nextRefresh = Date().addingTimeInterval(15 * 60)
-        completion(Timeline(entries: [entry], policy: .after(nextRefresh)))
+        return Timeline(entries: [entry], policy: .after(nextRefresh))
     }
 }
 
@@ -35,7 +36,7 @@ struct BrightDoorSleepWidget: Widget {
     let kind = "BrightDoorSleepWidget"
 
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: kind, provider: BrightDoorSnapshotProvider()) { entry in
+        AppIntentConfiguration(kind: kind, intent: SelectChildIntent.self, provider: BrightDoorSnapshotProvider()) { entry in
             BrightDoorSleepCircularView(entry: entry)
         }
         .configurationDisplayName("Sleep")
@@ -47,8 +48,15 @@ struct BrightDoorSleepWidget: Widget {
 struct BrightDoorSleepCircularView: View {
     let entry: BrightDoorSnapshotEntry
 
+    /// The kid this entry's snapshot was resolved for — already picked by
+    /// `SelectChildIntent`'s configuration (or the app's default), so the
+    /// log intent just repeats it rather than re-resolving.
+    private var child: ChildEntity? {
+        entry.snapshot.childID.map { ChildEntity(id: $0, name: entry.snapshot.childName) }
+    }
+
     var body: some View {
-        Button(intent: StartStopSleepIntent()) {
+        Button(intent: StartStopSleepIntent(child: child)) {
             VStack(spacing: 2) {
                 Image(systemName: entry.snapshot.sleepStartedAt == nil ? "sun.max.fill" : "moon.zzz.fill")
                     .font(.caption)
@@ -76,7 +84,7 @@ struct BrightDoorFeedWidget: Widget {
     let kind = "BrightDoorFeedWidget"
 
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: kind, provider: BrightDoorSnapshotProvider()) { entry in
+        AppIntentConfiguration(kind: kind, intent: SelectChildIntent.self, provider: BrightDoorSnapshotProvider()) { entry in
             BrightDoorFeedCircularView(entry: entry)
         }
         .configurationDisplayName("Feed")
@@ -88,8 +96,12 @@ struct BrightDoorFeedWidget: Widget {
 struct BrightDoorFeedCircularView: View {
     let entry: BrightDoorSnapshotEntry
 
+    private var child: ChildEntity? {
+        entry.snapshot.childID.map { ChildEntity(id: $0, name: entry.snapshot.childName) }
+    }
+
     var body: some View {
-        Button(intent: LogFeedIntent()) {
+        Button(intent: LogFeedIntent(child: child)) {
             VStack(spacing: 2) {
                 Image(systemName: "fork.knife")
                     .font(.caption)
@@ -118,7 +130,7 @@ struct BrightDoorDiaperWidget: Widget {
     let kind = "BrightDoorDiaperWidget"
 
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: kind, provider: BrightDoorSnapshotProvider()) { entry in
+        AppIntentConfiguration(kind: kind, intent: SelectChildIntent.self, provider: BrightDoorSnapshotProvider()) { entry in
             BrightDoorDiaperCircularView(entry: entry)
         }
         .configurationDisplayName("Diaper")

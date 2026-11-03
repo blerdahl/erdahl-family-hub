@@ -22,10 +22,22 @@ struct HealthSection: View {
         WHOGrowthCurve.ageInMonths(birthdate: birthdate, date: jack.clock())
     }
 
+    /// Only the selected kid's doses/readings, so switching the Kids tab's
+    /// child picker switches this log too.
+    private var kidDoses: [MedicineDoseRecord] {
+        guard let kidID = familyProfile.selectedKid?.id else { return [] }
+        return health.doses(forKidID: kidID)
+    }
+
+    private var kidTemperatures: [TemperatureReading] {
+        guard let kidID = familyProfile.selectedKid?.id else { return [] }
+        return health.temperatures(forKidID: kidID)
+    }
+
     private var activeMedicineKeys: [String] {
         var seen = Set<String>()
         var keys: [String] = []
-        for dose in health.doses where seen.insert(dose.medicineKey).inserted {
+        for dose in kidDoses where seen.insert(dose.medicineKey).inserted {
             keys.append(dose.medicineKey)
         }
         return keys
@@ -53,9 +65,9 @@ struct HealthSection: View {
                 nextDoseRow(for: key)
             }
 
-            if !health.doses.isEmpty {
+            if !kidDoses.isEmpty {
                 DisclosureGroup("Dose history") {
-                    ForEach(health.doses) { dose in
+                    ForEach(kidDoses) { dose in
                         doseRow(dose)
                             .swipeActions {
                                 Button(role: .destructive) {
@@ -68,9 +80,9 @@ struct HealthSection: View {
                 }
             }
 
-            if !health.temperatures.isEmpty {
+            if !kidTemperatures.isEmpty {
                 DisclosureGroup("Temperature history") {
-                    ForEach(health.temperatures) { reading in
+                    ForEach(kidTemperatures) { reading in
                         temperatureRow(reading)
                             .swipeActions {
                                 Button(role: .destructive) {
@@ -109,7 +121,7 @@ struct HealthSection: View {
     private func nextDoseRow(for key: String) -> some View {
         let title = medicineTitle(for: key)
         let intervalHours = health.minimumIntervalHours(forKey: key)
-        let nextOK = health.nextDoseOK(forKey: key)
+        let nextOK = familyProfile.selectedKid.flatMap { health.nextDoseOK(forKey: key, kidID: $0.id) }
         return Button {
             editingInterval = MedicineIntervalEdit(key: key, title: title)
         } label: {
@@ -171,7 +183,7 @@ struct HealthSection: View {
 
     private func medicineTitle(for key: String) -> String {
         if let item = JackMedicineCatalog.item(forKey: key) { return item.title }
-        return health.doses.first { $0.medicineKey == key }?.medicineName ?? key.capitalized
+        return kidDoses.first { $0.medicineKey == key }?.medicineName ?? key.capitalized
     }
 }
 
@@ -290,6 +302,7 @@ struct MedicineDoseEditorSheet: View {
         let key = medicineKey
         let name = medicineName
         let dose = MedicineDoseRecord.create(
+            kidID: familyProfile.selectedKid?.id,
             medicineKey: key,
             medicineName: name,
             amount: amount.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -312,6 +325,7 @@ struct MedicineDoseEditorSheet: View {
 
 struct TemperatureEditorSheet: View {
     @Environment(JackHealthStore.self) private var health
+    @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(\.dismiss) private var dismiss
 
     @State private var valueText = ""
@@ -355,7 +369,7 @@ struct TemperatureEditorSheet: View {
 
     private func save() {
         guard let value = parsedValue else { return }
-        let reading = TemperatureReading.create(value: value, unit: unit, date: date)
+        let reading = TemperatureReading.create(kidID: familyProfile.selectedKid?.id, value: value, unit: unit, date: date)
         isSaving = true
         Task {
             await health.saveTemperature(reading)

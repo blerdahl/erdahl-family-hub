@@ -27,7 +27,7 @@ struct BrightDoorLiveActivityWidget: Widget {
                             .font(.caption.weight(.semibold))
                             .fontDesign(.serif)
                         if context.attributes.kind == .sleep {
-                            stopButton
+                            stopButton(for: context.attributes)
                         }
                     }
                 }
@@ -58,18 +58,18 @@ struct BrightDoorLiveActivityWidget: Widget {
                 .font(.title3.monospacedDigit())
                 .foregroundStyle(BrightDoorHearthPalette.sage)
             if context.attributes.kind == .sleep {
-                stopButton
+                stopButton(for: context.attributes)
             }
         }
         .padding()
     }
 
     /// Ends the sleep this Live Activity is tracking. Reuses
-    /// `StartStopSleepIntent`'s toggle rather than a dedicated "stop" intent
-    /// — it ends whatever sleep `BrightDoorWidgetSnapshot` currently says is
-    /// running, which is this one, since only one sleep runs at a time.
-    private var stopButton: some View {
-        Button(intent: StartStopSleepIntent()) {
+    /// `StartStopSleepIntent`'s toggle, passing this activity's own child so
+    /// it ends the right one when more than one kid's sleep is running.
+    private func stopButton(for attributes: BrightDoorTimerAttributes) -> some View {
+        let child = attributes.childID.map { ChildEntity(id: $0, name: attributes.childName) }
+        return Button(intent: StartStopSleepIntent(child: child)) {
             Text("Stop")
                 .font(.caption.weight(.semibold))
         }

@@ -11,6 +11,7 @@ struct FamilyProfileEditView: View {
     @Environment(MilestonePhotoStore.self) private var photos
     @Environment(FamilyCloud.self) private var familyCloud
     @Environment(EntitlementStore.self) private var entitlements
+    @Environment(JackNativeLogStore.self) private var jackNativeLog
 
     @State private var familyName: String
     @State private var adults: [FamilyAdultProfile]
@@ -251,6 +252,7 @@ struct FamilyProfileEditView: View {
             await familyProfileStore.save(
                 FamilyProfile(familyName: familyName, adults: adults, kids: kids)
             )
+            jackNativeLog.refreshWidgetSnapshots()
         }
     }
 }

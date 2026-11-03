@@ -24,20 +24,33 @@ import WidgetKit
 /// `JackNativeLogStore.drainPendingWidgetLogs()`.
 struct StartStopSleepIntent: AppIntent {
     static var title: LocalizedStringResource = "Start or Stop Sleep"
-    static var description = IntentDescription("Starts or ends sleep for BrightDoor's selected child.")
+    static var description = IntentDescription("Starts or ends sleep for the chosen child.")
     static var openAppWhenRun = false
+
+    /// Which kid to toggle sleep for. A widget configured with
+    /// `SelectChildIntent` passes its chosen `ChildEntity` in; Siri/
+    /// Shortcuts (or an unconfigured widget) leaves this nil, which falls
+    /// back to `BrightDoorWidgetStore.defaultChildID()` — the app's
+    /// currently-selected kid.
+    @Parameter(title: "Child")
+    var child: ChildEntity?
 
     init() {}
 
+    init(child: ChildEntity?) {
+        self.child = child
+    }
+
     func perform() async throws -> some IntentResult {
-        guard let snapshot = BrightDoorWidgetStore.read(), let childID = snapshot.childID else {
+        guard let childID = child?.id ?? BrightDoorWidgetStore.defaultChildID(),
+              let snapshot = BrightDoorWidgetStore.read(childID: childID) else {
             return .result()
         }
         let now = Date()
         var updated = snapshot
 
         if let activeSleepEntryID = snapshot.activeSleepEntryID {
-            await LiveActivityManager.shared.endSleepActivities()
+            await LiveActivityManager.shared.endSleepActivities(childID: childID)
             BrightDoorPendingLogStore.append(
                 PendingWidgetLogEntry(id: activeSleepEntryID, kidID: childID, action: .sleepEnd, at: now)
             )
@@ -55,7 +68,7 @@ struct StartStopSleepIntent: AppIntent {
             updated.confirmationText = "\(snapshot.childName) is asleep"
         }
         updated.updatedAt = now
-        BrightDoorWidgetStore.write(updated)
+        BrightDoorWidgetStore.write(updated, forChildID: childID)
         WidgetCenter.shared.reloadAllTimelines()
         return .result()
     }

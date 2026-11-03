@@ -19,17 +19,22 @@ final class JackGrowthStore {
     private static let deletedPayload = "deleted"
 
     private let familySync: FamilySyncStore
+    private let familyProfile: FamilyProfileStore
     private var cancellable: AnyCancellable?
+    private var didMigrateLegacyEntries = false
 
     private(set) var entries: [GrowthEntry] = []
 
-    init(familySync: FamilySyncStore) {
+    init(familySync: FamilySyncStore, familyProfile: FamilyProfileStore) {
         self.familySync = familySync
+        self.familyProfile = familyProfile
         entries = Self.parseEntries(from: familySync.records)
+        migrateLegacyEntriesIfNeeded()
         cancellable = familySync.$records
             .receive(on: DispatchQueue.main)
             .sink { [weak self] records in
                 self?.entries = Self.parseEntries(from: records)
+                self?.migrateLegacyEntriesIfNeeded()
             }
     }
 
@@ -44,6 +49,33 @@ final class JackGrowthStore {
 
     func delete(id: String) async {
         await familySync.save(key: FamilySyncKey.growth(id), payload: Self.deletedPayload)
+    }
+
+    /// This kid's entries, newest last (same order as `entries`). An entry
+    /// logged before multi-kid support (`kidID == nil`) counts toward the
+    /// family's first kid as a defensive fallback while
+    /// `migrateLegacyEntriesIfNeeded` catches up and rewrites it for real.
+    func entries(forKidID kidID: String) -> [GrowthEntry] {
+        let firstKidID = familyProfile.profile?.kids.first?.id
+        return entries.filter { $0.kidID == kidID || ($0.kidID == nil && kidID == firstKidID) }
+    }
+
+    /// One-time fixup for entries saved before `GrowthEntry.kidID` existed:
+    /// attaches them to the family's first kid so they don't read as
+    /// belonging to nobody once a second kid is added.
+    private func migrateLegacyEntriesIfNeeded() {
+        guard !didMigrateLegacyEntries else { return }
+        guard let firstKidID = familyProfile.profile?.kids.first?.id else { return }
+        let legacy = entries.filter { $0.kidID == nil }
+        didMigrateLegacyEntries = true
+        guard !legacy.isEmpty else { return }
+        Task {
+            for entry in legacy {
+                var fixed = entry
+                fixed.kidID = firstKidID
+                await save(fixed)
+            }
+        }
     }
 
     private static func parseEntries(from records: [String: FamilyExtraRecord]) -> [GrowthEntry] {

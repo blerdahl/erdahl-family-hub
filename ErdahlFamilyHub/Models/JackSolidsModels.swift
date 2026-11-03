@@ -32,13 +32,17 @@ enum SolidFoodReaction: String, Codable, CaseIterable, Identifiable, Equatable, 
 /// and both end up with the same list.
 struct SolidFoodEntry: Codable, Equatable, Identifiable, Sendable {
     var id: String
+    /// Which kid tried this food. Optional only so a food logged before
+    /// multi-kid support existed still decodes; `JackSolidsStore` migrates
+    /// those to the family's first kid on load.
+    var kidID: String?
     var name: String
     var firstTriedDate: Date
     var reaction: SolidFoodReaction
     var note: String
 
-    static func create(name: String = "", date: Date = Date()) -> SolidFoodEntry {
-        SolidFoodEntry(id: UUID().uuidString, name: name, firstTriedDate: date, reaction: .ok, note: "")
+    static func create(kidID: String?, name: String = "", date: Date = Date()) -> SolidFoodEntry {
+        SolidFoodEntry(id: UUID().uuidString, kidID: kidID, name: name, firstTriedDate: date, reaction: .ok, note: "")
     }
 }
 

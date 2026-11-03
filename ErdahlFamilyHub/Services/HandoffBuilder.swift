@@ -7,6 +7,7 @@ import Foundation
 enum HandoffBuilder {
     static func make(
         childName: String,
+        kidID: String?,
         windowHours: Double,
         jack: JackStore,
         health: JackHealthStore,
@@ -15,6 +16,7 @@ enum HandoffBuilder {
     ) -> HandoffSnapshot {
         let calendar = jack.calendar
         let windowStart = now.addingTimeInterval(-windowHours * 3600)
+        let doses = kidID.map(health.doses(forKidID:)) ?? []
 
         return HandoffSnapshot(
             childName: childName,
@@ -24,8 +26,8 @@ enum HandoffBuilder {
             lastSleep: lastSleepEvent(jack.sleepEvents, windowStart: windowStart, now: now, calendar: calendar),
             lastDiaper: lastDiaperEvent(jack.diaperEvents, windowStart: windowStart, now: now, calendar: calendar),
             nextFeed: jack.summary?.nextFeed,
-            dosesGiven: dosesGiven(health.doses, windowStart: windowStart, now: now),
-            nextDoses: nextDoses(health, windowStart: windowStart, now: now),
+            dosesGiven: dosesGiven(doses, windowStart: windowStart, now: now),
+            nextDoses: nextDoses(doses, health: health, kidID: kidID, windowStart: windowStart, now: now),
             todosDueToday: todosDueToday(reminders, now: now, calendar: calendar)
         )
     }
@@ -83,16 +85,17 @@ enum HandoffBuilder {
 
     /// Next-dose-OK time for each medicine given inside the window, in the
     /// order it was first given.
-    private static func nextDoses(_ health: JackHealthStore, windowStart: Date, now: Date) -> [HandoffNextDose] {
+    private static func nextDoses(_ doses: [MedicineDoseRecord], health: JackHealthStore, kidID: String?, windowStart: Date, now: Date) -> [HandoffNextDose] {
+        guard let kidID else { return [] }
         var seen = Set<String>()
         var keys: [String] = []
-        for dose in health.doses where dose.time >= windowStart && dose.time <= now {
+        for dose in doses where dose.time >= windowStart && dose.time <= now {
             if seen.insert(dose.medicineKey).inserted {
                 keys.append(dose.medicineKey)
             }
         }
         return keys.compactMap { key -> HandoffNextDose? in
-            guard let last = health.lastDose(forKey: key), let nextOK = health.nextDoseOK(forKey: key) else { return nil }
+            guard let last = health.lastDose(forKey: key, kidID: kidID), let nextOK = health.nextDoseOK(forKey: key, kidID: kidID) else { return nil }
             return HandoffNextDose(
                 id: key,
                 name: last.medicineName,

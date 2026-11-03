@@ -257,11 +257,16 @@ enum FamilySyncKey {
     static func growth(_ entryID: String) -> String { "growth:\(entryID)" }
     static func solidFood(_ entryID: String) -> String { "solidfood:\(entryID)" }
     static let solidsUnlocked = "solidsUnlocked"
-    static func vaccine(_ itemID: String) -> String { "vaccine:\(itemID)" }
+    /// `kidID` disambiguates a dose record keyed by a vaccine schedule item
+    /// id that's shared, unchanged, across every kid in the family — so two
+    /// kids' doses of the same vaccine item don't collide into one record.
+    static func vaccine(_ itemID: String, kidID: String) -> String { "vaccine:\(kidID):\(itemID)" }
     static func medicineDose(_ doseID: String) -> String { "medicinedose:\(doseID)" }
     static func temperature(_ readingID: String) -> String { "temperature:\(readingID)" }
     static func medicineInterval(_ medicineKey: String) -> String { "medicineinterval:\(medicineKey)" }
-    static func tooth(_ toothID: String) -> String { "tooth:\(toothID)" }
+    /// Same `kidID` disambiguation as `vaccine(_:kidID:)`, since a tooth id
+    /// is also a fixed catalog id shared by every kid.
+    static func tooth(_ toothID: String, kidID: String) -> String { "tooth:\(kidID):\(toothID)" }
     static func memory(_ memoryID: String) -> String { "memory:\(memoryID)" }
     static func sectionPin(_ kind: String) -> String { "sectionpin:\(kind)" }
     static func nativeLog(_ entryID: String) -> String { "nativelog:\(entryID)" }

@@ -9,8 +9,15 @@ struct TeethSection: View {
 
     @State private var editingTooth: Tooth?
 
+    /// Only the selected kid's erupted teeth, so switching the Kids tab's
+    /// child picker switches this chart too.
+    private var kidRecords: [String: ToothEruptionRecord] {
+        guard let kidID = familyProfile.selectedKid?.id else { return [:] }
+        return teeth.records(forKidID: kidID)
+    }
+
     private var eruptedCount: Int {
-        JackToothChart.all.filter { teeth.records[$0.id] != nil }.count
+        JackToothChart.all.filter { kidRecords[$0.id] != nil }.count
     }
 
     var body: some View {
@@ -39,7 +46,7 @@ struct TeethSection: View {
             }
         }
         .sheet(item: $editingTooth) { tooth in
-            ToothEruptionEditorSheet(tooth: tooth, existing: teeth.records[tooth.id])
+            ToothEruptionEditorSheet(tooth: tooth, existing: kidRecords[tooth.id])
         }
         .task {
             await teeth.fetchAll()
@@ -55,7 +62,7 @@ struct TeethSection: View {
     }
 
     private func toothColumn(_ tooth: Tooth) -> some View {
-        let record = teeth.records[tooth.id]
+        let record = kidRecords[tooth.id]
         return Button {
             editingTooth = tooth
         } label: {
@@ -127,6 +134,7 @@ private struct ToothShapeView: View {
 
 struct ToothEruptionEditorSheet: View {
     @Environment(JackTeethStore.self) private var teeth
+    @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(\.dismiss) private var dismiss
 
     let tooth: Tooth
@@ -173,19 +181,21 @@ struct ToothEruptionEditorSheet: View {
     }
 
     private func save() {
-        let record = ToothEruptionRecord(toothID: tooth.id, eruptedDate: eruptedDate)
+        guard let kidID = familyProfile.selectedKid?.id else { return }
+        let record = ToothEruptionRecord(toothID: tooth.id, kidID: kidID, eruptedDate: eruptedDate)
         isSaving = true
         Task {
-            await teeth.save(record)
+            await teeth.save(record, kidID: kidID)
             isSaving = false
             dismiss()
         }
     }
 
     private func clear() {
+        guard let kidID = familyProfile.selectedKid?.id else { return }
         isSaving = true
         Task {
-            await teeth.clear(toothID: tooth.id)
+            await teeth.clear(toothID: tooth.id, kidID: kidID)
             isSaving = false
             dismiss()
         }

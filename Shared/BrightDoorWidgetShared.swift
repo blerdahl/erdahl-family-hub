@@ -28,29 +28,85 @@ struct BrightDoorWidgetSnapshot: Codable, Equatable {
     var updatedAt: Date
     /// Set by a widget intent right after it logs something, so the widget
     /// can show "Logged 4 oz bottle 6:12 PM" before the app has even seen the
-    /// write. `JackNativeLogStore.refreshWidgetSnapshot()` never sets this,
+    /// write. `JackNativeLogStore.refreshWidgetSnapshots()` never sets this,
     /// so the confirmation clears itself the next time the app rebuilds the
     /// snapshot from the real, synced data.
     var confirmationText: String?
 }
 
-/// Reads and writes the snapshot through the `group.com.erdahl.familyhub`
-/// app group container, the only way the app and widget extension (separate
-/// processes) can share this data.
+/// A family kid, just enough to populate a widget's child-configuration
+/// picker and label a snapshot — see `ChildEntity` (`BrightDoorChildEntity.swift`).
+struct BrightDoorChildSummary: Codable, Equatable, Identifiable {
+    var id: String
+    var name: String
+}
+
+/// Reads and writes per-child snapshots, the family's kid roster, and which
+/// kid is "selected" in the app right now, all through the
+/// `group.com.erdahl.familyhub` app group container — the only way the app
+/// and widget extension (separate processes) can share this data.
+///
+/// Snapshots are keyed by kid id so each kid's widgets (configured via
+/// `ChildEntity`/`SelectChildIntent`) show and log that kid's own data
+/// independently of whichever kid is selected in the app. A widget left
+/// unconfigured, or an intent run from Siri with no child specified, falls
+/// back to `defaultChildID()` — the app keeps this in sync with
+/// `FamilyProfileStore.selectedKidID` — and finally to whichever kid's
+/// snapshot happens to exist, so a single-kid family never has to configure
+/// anything.
 enum BrightDoorWidgetStore {
     static let appGroupID = "group.com.erdahl.familyhub"
-    private static let snapshotKey = "brightDoorWidgetSnapshot"
+    private static let snapshotsKey = "brightDoorWidgetSnapshots"
+    private static let childrenKey = "brightDoorFamilyChildren"
+    private static let defaultChildIDKey = "brightDoorDefaultChildID"
 
-    static func write(_ snapshot: BrightDoorWidgetSnapshot) {
+    static func write(_ snapshot: BrightDoorWidgetSnapshot, forChildID childID: String) {
         guard let defaults = UserDefaults(suiteName: appGroupID) else { return }
-        guard let data = try? JSONEncoder().encode(snapshot) else { return }
-        defaults.set(data, forKey: snapshotKey)
+        var all = readAll(from: defaults)
+        all[childID] = snapshot
+        guard let data = try? JSONEncoder().encode(all) else { return }
+        defaults.set(data, forKey: snapshotsKey)
     }
 
-    static func read() -> BrightDoorWidgetSnapshot? {
+    /// `childID` nil means "whichever widget/intent didn't get configured
+    /// with a specific child" — falls back to the app's selected kid, then
+    /// to any snapshot at all.
+    static func read(childID: String?) -> BrightDoorWidgetSnapshot? {
         guard let defaults = UserDefaults(suiteName: appGroupID) else { return nil }
-        guard let data = defaults.data(forKey: snapshotKey) else { return nil }
-        return try? JSONDecoder().decode(BrightDoorWidgetSnapshot.self, from: data)
+        let all = readAll(from: defaults)
+        if let childID, let match = all[childID] { return match }
+        if let defaultChildID = defaultChildID(), let match = all[defaultChildID] { return match }
+        return all.values.first
+    }
+
+    static func writeChildren(_ children: [BrightDoorChildSummary]) {
+        guard let defaults = UserDefaults(suiteName: appGroupID) else { return }
+        guard let data = try? JSONEncoder().encode(children) else { return }
+        defaults.set(data, forKey: childrenKey)
+    }
+
+    static func readChildren() -> [BrightDoorChildSummary] {
+        guard let defaults = UserDefaults(suiteName: appGroupID) else { return [] }
+        guard let data = defaults.data(forKey: childrenKey) else { return [] }
+        return (try? JSONDecoder().decode([BrightDoorChildSummary].self, from: data)) ?? []
+    }
+
+    static func setDefaultChildID(_ childID: String?) {
+        guard let defaults = UserDefaults(suiteName: appGroupID) else { return }
+        if let childID {
+            defaults.set(childID, forKey: defaultChildIDKey)
+        } else {
+            defaults.removeObject(forKey: defaultChildIDKey)
+        }
+    }
+
+    static func defaultChildID() -> String? {
+        UserDefaults(suiteName: appGroupID)?.string(forKey: defaultChildIDKey)
+    }
+
+    private static func readAll(from defaults: UserDefaults) -> [String: BrightDoorWidgetSnapshot] {
+        guard let data = defaults.data(forKey: snapshotsKey) else { return [:] }
+        return (try? JSONDecoder().decode([String: BrightDoorWidgetSnapshot].self, from: data)) ?? [:]
     }
 }
 

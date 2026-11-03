@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -15,7 +16,7 @@ struct BrightDoorStatusEntry: TimelineEntry {
     let snapshot: BrightDoorWidgetSnapshot
 }
 
-struct BrightDoorStatusProvider: TimelineProvider {
+struct BrightDoorStatusProvider: AppIntentTimelineProvider {
     static let placeholderSnapshot = BrightDoorWidgetSnapshot(
         childName: "Child",
         lastFeedAt: nil,
@@ -30,16 +31,16 @@ struct BrightDoorStatusProvider: TimelineProvider {
         BrightDoorStatusEntry(date: .now, snapshot: Self.placeholderSnapshot)
     }
 
-    func getSnapshot(in context: Context, completion: @escaping (BrightDoorStatusEntry) -> Void) {
-        let snapshot = BrightDoorWidgetStore.read() ?? Self.placeholderSnapshot
-        completion(BrightDoorStatusEntry(date: .now, snapshot: snapshot))
+    func snapshot(for configuration: SelectChildIntent, in context: Context) async -> BrightDoorStatusEntry {
+        let snapshot = BrightDoorWidgetStore.read(childID: configuration.child?.id) ?? Self.placeholderSnapshot
+        return BrightDoorStatusEntry(date: .now, snapshot: snapshot)
     }
 
-    func getTimeline(in context: Context, completion: @escaping (Timeline<BrightDoorStatusEntry>) -> Void) {
-        let snapshot = BrightDoorWidgetStore.read() ?? Self.placeholderSnapshot
+    func timeline(for configuration: SelectChildIntent, in context: Context) async -> Timeline<BrightDoorStatusEntry> {
+        let snapshot = BrightDoorWidgetStore.read(childID: configuration.child?.id) ?? Self.placeholderSnapshot
         let entry = BrightDoorStatusEntry(date: .now, snapshot: snapshot)
         let nextRefresh = Date().addingTimeInterval(15 * 60)
-        completion(Timeline(entries: [entry], policy: .after(nextRefresh)))
+        return Timeline(entries: [entry], policy: .after(nextRefresh))
     }
 }
 
@@ -47,7 +48,7 @@ struct BrightDoorStatusWidget: Widget {
     let kind = "BrightDoorStatusWidget"
 
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: kind, provider: BrightDoorStatusProvider()) { entry in
+        AppIntentConfiguration(kind: kind, intent: SelectChildIntent.self, provider: BrightDoorStatusProvider()) { entry in
             BrightDoorStatusView(entry: entry)
         }
         .configurationDisplayName("BrightDoor")

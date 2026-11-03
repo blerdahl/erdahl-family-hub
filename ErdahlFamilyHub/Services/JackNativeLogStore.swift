@@ -92,10 +92,10 @@ final class JackNativeLogStore {
     func save(_ entry: NativeLogEntry) async {
         guard let payload = Self.encode(entry) else { return }
         await familySync.save(key: FamilySyncKey.nativeLog(entry.id), payload: payload)
-        refreshWidgetSnapshot()
+        refreshWidgetSnapshots()
         if entry.kind == .sleep {
             if entry.sleep?.end != nil {
-                LiveActivityManager.shared.endSleepActivities()
+                LiveActivityManager.shared.endSleepActivities(childID: entry.kidID)
             } else {
                 LiveActivityManager.shared.startSleep(childName: displayName(forKidID: entry.kidID), childID: entry.kidID, startedAt: entry.start)
             }
@@ -105,9 +105,9 @@ final class JackNativeLogStore {
     func delete(id: String) async {
         let deletedEntry = entries.first { $0.id == id }
         await familySync.save(key: FamilySyncKey.nativeLog(id), payload: Self.deletedPayload)
-        refreshWidgetSnapshot()
+        refreshWidgetSnapshots()
         if let deletedEntry, deletedEntry.kind == .sleep, deletedEntry.sleep?.end == nil {
-            LiveActivityManager.shared.endSleepActivities()
+            LiveActivityManager.shared.endSleepActivities(childID: deletedEntry.kidID)
         }
     }
 
@@ -159,34 +159,46 @@ final class JackNativeLogStore {
 
     // MARK: - BrightDoorWidgets
 
-    /// Rebuilds the widget snapshot from `familySync.records` directly
-    /// rather than `entries`, since the Combine sink that refreshes
-    /// `entries` dispatches onto the main queue and hasn't necessarily run
-    /// yet immediately after `await familySync.save(...)` returns.
-    private func refreshWidgetSnapshot() {
-        guard let kid = familyProfile.selectedKid else { return }
+    /// Rebuilds every kid's widget snapshot (not just the selected one) from
+    /// `familySync.records` directly rather than `entries`, since the
+    /// Combine sink that refreshes `entries` dispatches onto the main queue
+    /// and hasn't necessarily run yet immediately after
+    /// `await familySync.save(...)` returns. Each kid's widgets (configured
+    /// via `ChildEntity`/`SelectChildIntent`) read their own snapshot, so
+    /// every kid needs an up-to-date one regardless of which kid is
+    /// currently selected in the app. Also refreshes the kid roster
+    /// (`ChildEntity`'s picker) and the default child id widgets fall back
+    /// to when left unconfigured — so this is also the right place to call
+    /// after a kid is added, renamed, or removed, not just after a log write.
+    func refreshWidgetSnapshots() {
+        let kids = familyProfile.profile?.kids ?? []
+        BrightDoorWidgetStore.writeChildren(kids.map { BrightDoorChildSummary(id: $0.id, name: $0.name) })
+        BrightDoorWidgetStore.setDefaultChildID(familyProfile.selectedKidID ?? kids.first?.id)
+        guard !kids.isEmpty else { return }
         let currentEntries = Self.parseEntries(from: familySync.records)
-        let kidEntries = currentEntries.filter { $0.kidID == kid.id }
-        let lastFeed = kidEntries.filter { $0.kind == .feed }.max { $0.start < $1.start }
-        let lastDiaper = kidEntries.filter { $0.kind == .diaper }.max { $0.start < $1.start }
-        let activeSleep = kidEntries.activeSleep(forKidID: kid.id)
-        let snapshot = BrightDoorWidgetSnapshot(
-            childName: familyProfile.kidName,
-            childID: kid.id,
-            lastFeedAt: lastFeed?.start,
-            lastFeedAmountText: lastFeed.flatMap(Self.feedAmountText),
-            lastFeedKindRaw: lastFeed?.feed?.feedKind.rawValue,
-            lastFeedBottleAmount: lastFeed?.feed?.bottleAmount,
-            lastFeedBottleUnitRaw: lastFeed?.feed?.bottleUnit?.rawValue,
-            lastFeedLeftSeconds: lastFeed?.feed?.leftSeconds,
-            lastFeedRightSeconds: lastFeed?.feed?.rightSeconds,
-            lastDiaperAt: lastDiaper?.start,
-            lastDiaperKind: lastDiaper?.diaper?.kind.title,
-            sleepStartedAt: activeSleep?.start,
-            activeSleepEntryID: activeSleep?.id,
-            updatedAt: Date()
-        )
-        BrightDoorWidgetStore.write(snapshot)
+        for kid in kids {
+            let kidEntries = currentEntries.filter { $0.kidID == kid.id }
+            let lastFeed = kidEntries.filter { $0.kind == .feed }.max { $0.start < $1.start }
+            let lastDiaper = kidEntries.filter { $0.kind == .diaper }.max { $0.start < $1.start }
+            let activeSleep = kidEntries.activeSleep(forKidID: kid.id)
+            let snapshot = BrightDoorWidgetSnapshot(
+                childName: displayName(forKidID: kid.id),
+                childID: kid.id,
+                lastFeedAt: lastFeed?.start,
+                lastFeedAmountText: lastFeed.flatMap(Self.feedAmountText),
+                lastFeedKindRaw: lastFeed?.feed?.feedKind.rawValue,
+                lastFeedBottleAmount: lastFeed?.feed?.bottleAmount,
+                lastFeedBottleUnitRaw: lastFeed?.feed?.bottleUnit?.rawValue,
+                lastFeedLeftSeconds: lastFeed?.feed?.leftSeconds,
+                lastFeedRightSeconds: lastFeed?.feed?.rightSeconds,
+                lastDiaperAt: lastDiaper?.start,
+                lastDiaperKind: lastDiaper?.diaper?.kind.title,
+                sleepStartedAt: activeSleep?.start,
+                activeSleepEntryID: activeSleep?.id,
+                updatedAt: Date()
+            )
+            BrightDoorWidgetStore.write(snapshot, forChildID: kid.id)
+        }
         WidgetCenter.shared.reloadAllTimelines()
     }
 
