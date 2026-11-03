@@ -35,7 +35,7 @@ final class AppGraph {
         settings = HubSettings(defaults: defaults)
         familyCloud = FamilyCloud(defaults: defaults)
         familySync = FamilySyncStore(familyCloud: familyCloud)
-        familyProfile = FamilyProfileStore(familySync: familySync)
+        familyProfile = FamilyProfileStore(familySync: familySync, familyCloud: familyCloud)
         reminders = ReminderStore(eventStore: eventStore, settings: settings, familySync: familySync, familyProfile: familyProfile)
         schedule = CalendarStore(eventStore: eventStore, settings: settings)
         family = FamilyStore(settings: settings)
@@ -107,6 +107,8 @@ struct ErdahlFamilyHubApp: App {
         let graph = AppGraph()
         _graph = State(initialValue: graph)
         FamilyCloudAppDelegate.sharedFamilyCloud = graph.familyCloud
+        FamilyCloudAppDelegate.sharedFamilyProfile = graph.familyProfile
+        FamilyCloudAppDelegate.sharedSettings = graph.settings
         graph.notifications.start(
             reminders: graph.reminders,
             settings: graph.settings,
@@ -144,10 +146,17 @@ struct RootView: View {
         // Must sit ABOVE the .environment modifiers so OnboardingView
         // inherits every store; otherwise a fresh install crashes on launch.
         .fullScreenCover(isPresented: Binding(
-            get: { graph.familyProfile.needsOnboarding },
+            get: { graph.familyProfile.needsOnboarding || graph.familyProfile.isJoiningFamily },
             set: { _ in }
         )) {
-            OnboardingView()
+            // An invitee never sets up their own family: while a partner's
+            // shared profile is still being fetched, this replaces
+            // onboarding rather than showing it (even briefly) underneath.
+            if graph.familyProfile.isJoiningFamily {
+                LoadingState(title: "Joining your family…")
+            } else {
+                OnboardingView()
+            }
         }
         .environment(graph.settings)
         .environment(graph.reminders)

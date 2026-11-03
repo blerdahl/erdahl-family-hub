@@ -16,6 +16,7 @@ final class FamilyProfileStore {
     private static let selectedKidKey = "selectedKidID"
 
     private let familySync: FamilySyncStore
+    private let familyCloud: FamilyCloud
     private let defaults: UserDefaults
     private var cancellable: AnyCancellable?
 
@@ -24,8 +25,27 @@ final class FamilyProfileStore {
     /// Which kid the Kids tab, Home, and related copy are showing. Per device.
     private(set) var selectedKidID: String?
 
-    init(familySync: FamilySyncStore, defaults: UserDefaults = .standard) {
+    /// Whether this device is currently pulling a partner's shared
+    /// `FamilyProfile` instead of running (or showing) its own onboarding —
+    /// see `joinSharedFamily`.
+    private enum JoinState {
+        case idle
+        case joining
+    }
+    private var joinState: JoinState = .idle
+
+    /// True while this device is adopting a partner's shared family and
+    /// doesn't have a profile of its own to show meanwhile. `RootView` shows
+    /// a brief "Joining your family…" screen instead of onboarding for
+    /// exactly this window; once a profile exists (adopted, or the join
+    /// failed and fell back to onboarding) this goes false on its own.
+    var isJoiningFamily: Bool {
+        joinState == .joining && profile == nil
+    }
+
+    init(familySync: FamilySyncStore, familyCloud: FamilyCloud, defaults: UserDefaults = .standard) {
         self.familySync = familySync
+        self.familyCloud = familyCloud
         self.defaults = defaults
         profile = Self.decode(familySync.records[Self.key]?.payload)
         selectedKidID = defaults.string(forKey: Self.selectedKidKey)
@@ -92,22 +112,128 @@ final class FamilyProfileStore {
     /// seeding, or the other phone.
     func prepareForLaunch(settings: HubSettings) {
         if profile == nil {
-            let alreadyHasData = Self.installAlreadyHasData(
-                hasHouseholdPerson: settings.householdPerson != nil,
-                hasCareRoles: !settings.careRoles.isEmpty,
-                hasFamilyContacts: !settings.familyContactIDs.isEmpty,
-                hasSyncedRecords: !familySync.records.isEmpty
-            )
-            if alreadyHasData {
-                let seeded = FamilyProfile.seededForExistingInstall
-                profile = seeded
-                Task { await save(seeded) }
+            if familyCloud.isParticipant {
+                // This device already accepted a partner's invite in an
+                // earlier session but never finished syncing their
+                // `FamilyProfile` (killed mid-join, or the first fetch
+                // failed) — join again rather than treating this launch
+                // like a fresh install.
+                Task { await joinSharedFamily(localProfile: nil, settings: settings) }
             } else {
-                needsOnboarding = true
+                let alreadyHasData = Self.installAlreadyHasData(
+                    hasHouseholdPerson: settings.householdPerson != nil,
+                    hasCareRoles: !settings.careRoles.isEmpty,
+                    hasFamilyContacts: !settings.familyContactIDs.isEmpty,
+                    hasSyncedRecords: !familySync.records.isEmpty
+                )
+                if alreadyHasData {
+                    let seeded = FamilyProfile.seededForExistingInstall
+                    profile = seeded
+                    Task { await save(seeded) }
+                } else {
+                    needsOnboarding = true
+                }
             }
         }
         migrateHouseholdPerson(settings)
         settings.seedHuckleberryImportIfNeeded(enabled: isSeededProfile)
+    }
+
+    /// Called once this device has accepted a partner's share invite
+    /// (`FamilyCloudAppDelegate` → `FamilyCloud.acceptShare`), so the
+    /// owner's shared family wins immediately: onboarding, if it's showing,
+    /// is replaced by `isJoiningFamily`'s "Joining your family…" state
+    /// rather than ever letting this device finish its own setup. If this
+    /// device had already finished onboarding on its own before the invite
+    /// arrived, that profile is captured here (before it's cleared) so
+    /// `adopt` can match "who am I" by name — see `joinSharedFamily`.
+    func handleShareAccepted(settings: HubSettings) async {
+        let localProfile = profile
+        needsOnboarding = false
+        await joinSharedFamily(localProfile: localProfile, settings: settings)
+    }
+
+    /// Pulls the shared owner's `FamilyProfile` instead of this device
+    /// running its own onboarding — called right after accepting an invite
+    /// (`handleShareAccepted`) or, at launch, when a prior session already
+    /// accepted one but never finished syncing it (`prepareForLaunch`).
+    /// Falls back to onboarding if the fetch fails or times out and this
+    /// device still has no profile of its own.
+    private func joinSharedFamily(localProfile: FamilyProfile?, settings: HubSettings) async {
+        joinState = .joining
+        defer { joinState = .idle }
+        guard let shared = await fetchSharedProfileWithTimeout() else {
+            if profile == nil {
+                needsOnboarding = true
+            }
+            return
+        }
+        adopt(sharedProfile: shared, foldingLocal: localProfile, settings: settings)
+    }
+
+    private enum JoinFetchResult {
+        case profile(FamilyProfile?)
+        case timedOut
+    }
+
+    /// Pulls every record in the shared zone (growth, vaccines, teeth,
+    /// memories, and the rest `FamilySyncStore` carries — not just the
+    /// `FamilyProfile` key) so they're already warm by the time Home and the
+    /// Kids tab render, then hands back the owner's `FamilyProfile` from
+    /// among them. Races against a timeout so a slow or unreachable network
+    /// never leaves `joinSharedFamily` hanging indefinitely; `Task.sleep`
+    /// and CloudKit's native async calls both honor cancellation, so
+    /// whichever side loses the race is cut short rather than left running
+    /// to completion.
+    private func fetchSharedProfileWithTimeout(seconds: Double = 12) async -> FamilyProfile? {
+        await withTaskGroup(of: JoinFetchResult.self) { group in
+            group.addTask { @MainActor in
+                await self.familySync.fetchAll()
+                return .profile(Self.decode(self.familySync.records[Self.key]?.payload))
+            }
+            group.addTask {
+                try? await Task.sleep(for: .seconds(seconds))
+                return .timedOut
+            }
+            let first = await group.next()
+            group.cancelAll()
+            guard let first, case .profile(let profile) = first else { return nil }
+            return profile
+        }
+    }
+
+    /// The owner's shared family always wins: adopts their kids, adults,
+    /// and `huckleberryKidID` outright, dropping this device's own
+    /// onboarding-only profile (if it had one) rather than merging the two
+    /// and risking duplicate kids or adults. Never written back to the
+    /// shared zone — `profile` is set directly rather than through `save`,
+    /// so joining never pushes this device's (now-discarded) local profile
+    /// over the owner's.
+    ///
+    /// `localProfile`'s first adult — "you" in onboarding — is matched by
+    /// name (case-insensitive, trimmed) against the shared adults to set
+    /// this phone's `householdPerson` automatically. No match (or no local
+    /// profile to match from) leaves `householdPerson` as is, so the
+    /// existing "Who uses this phone?" prompt on Home/Settings asks instead.
+    private func adopt(sharedProfile: FamilyProfile, foldingLocal localProfile: FamilyProfile?, settings: HubSettings) {
+        profile = sharedProfile
+        let localYouName = localProfile?.adults.first?.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let localYouName, !localYouName.isEmpty, let match = sharedProfile.adults.named(localYouName) else {
+            return
+        }
+        settings.setHouseholdPerson(HouseholdPerson(adultID: match.id))
+    }
+
+    /// Called from Settings' "Leave family" once `FamilyCloud.leaveFamily()`
+    /// has handled the CloudKit side: drops this device's cached profile and
+    /// selected kid and goes back to onboarding, the same state a fresh
+    /// install starts in.
+    func resetAfterLeavingFamily() {
+        profile = nil
+        selectedKidID = nil
+        defaults.removeObject(forKey: Self.selectedKidKey)
+        joinState = .idle
+        needsOnboarding = true
     }
 
     /// True when the current profile is the one auto-seeded for an install
@@ -144,9 +270,14 @@ final class FamilyProfileStore {
         await familySync.save(key: Self.key, payload: payload)
     }
 
+    /// Saves first, flips `needsOnboarding` after: `RootView`'s
+    /// `fullScreenCover` dismisses the instant `needsOnboarding` goes
+    /// false, revealing `RootTabView`/`HomeView` for the very first time, so
+    /// flipping it before `save` finishes could let that first render see a
+    /// profile that isn't there yet.
     func finishOnboarding(with profile: FamilyProfile) async {
-        needsOnboarding = false
         await save(profile)
+        needsOnboarding = false
     }
 
     /// True when an install shows signs of family data from before
