@@ -1,4 +1,3 @@
-import CloudKit
 import PhotosUI
 import SwiftUI
 import UIKit
@@ -18,8 +17,7 @@ struct FamilyProfileEditView: View {
     @State private var kids: [FamilyKidProfile]
     @State private var photoItem: PhotosPickerItem?
     @State private var photoTargetKidID: String?
-    @State private var activeShare: CKShare?
-    @State private var showShareSheet = false
+    @State private var shareSetupError: String?
     @State private var showPaywall = false
 
     init(profile: FamilyProfile) {
@@ -43,14 +41,21 @@ struct FamilyProfileEditView: View {
         .onChange(of: adults) { _, _ in save() }
         .onChange(of: kids) { _, _ in save() }
         .onChange(of: photoItem) { _, item in loadPickedPhoto(item) }
-        .sheet(isPresented: $showShareSheet) {
-            if let activeShare, let container = familyCloud.sharingContainer {
-                CloudSharingView(share: activeShare, container: container)
-            }
-        }
         .sheet(isPresented: $showPaywall) {
             PaywallView()
         }
+        .alert("Couldn’t invite a partner", isPresented: shareErrorPresented) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(shareSetupError ?? "")
+        }
+    }
+
+    private var shareErrorPresented: Binding<Bool> {
+        Binding(
+            get: { shareSetupError != nil },
+            set: { if !$0 { shareSetupError = nil } }
+        )
     }
 
     private var familyNameSection: some View {
@@ -108,7 +113,14 @@ struct FamilyProfileEditView: View {
                 Button {
                     Task { await invitePartner() }
                 } label: {
-                    Label("Invite Partner", systemImage: "person.badge.plus")
+                    if familyCloud.isSettingUp {
+                        HStack(spacing: 8) {
+                            ProgressView()
+                            Text("Setting Up…")
+                        }
+                    } else {
+                        Label("Invite Partner", systemImage: "person.badge.plus")
+                    }
                 }
                 .disabled(familyCloud.isSettingUp)
             } else {
@@ -124,9 +136,18 @@ struct FamilyProfileEditView: View {
     }
 
     private func invitePartner() async {
-        guard let share = await familyCloud.createOrFetchShare() else { return }
-        activeShare = share
-        showShareSheet = true
+        switch await familyCloud.createOrFetchShare() {
+        case .success(let share):
+            guard let container = familyCloud.sharingContainer else {
+                shareSetupError = FamilyCloud.ShareError.entitlementDisabled.alertMessage
+                return
+            }
+            CloudSharingPresenter.present(share: share, container: container) { error in
+                shareSetupError = FamilyCloud.ShareError.message(for: error)
+            }
+        case .failure(let error):
+            shareSetupError = error.alertMessage
+        }
     }
 
     private func adultRow(_ adult: Binding<FamilyAdultProfile>) -> some View {

@@ -53,8 +53,8 @@ final class FamilyCloud: HubErrorReporting {
         return CKContainer(identifier: EFHCloudKit.containerIdentifier)
     }
 
-    /// Exposed for `CloudSharingView`, which needs the same container the
-    /// share was created or accepted through.
+    /// Exposed for `CloudSharingPresenter`, which needs the same container
+    /// the share was created or accepted through.
     var sharingContainer: CKContainer? { container }
 
     /// True once this device has accepted an invite into a partner's zone,
@@ -107,11 +107,26 @@ final class FamilyCloud: HubErrorReporting {
 
     /// Creates the private "Family" zone if it doesn't exist yet, then
     /// fetches its existing zone-wide `CKShare` or creates and saves a new
-    /// one. Returns `nil` when CloudKit isn't available, this device is a
-    /// participant (only the owner can invite), or the operation fails;
-    /// every failure is reported through `errorMessage` rather than thrown.
-    func createOrFetchShare() async -> CKShare? {
-        guard let container, !isParticipant else { return nil }
+    /// one. Fails with `.alreadyParticipant` when this device joined
+    /// someone else's family (only the owner can invite), `.entitlementDisabled`
+    /// or `.account` when CloudKit itself isn't usable, or `.cloudKit`/`.other`
+    /// when the network call fails — every failure is also reported through
+    /// `errorMessage` for consistency with the rest of this type, but the
+    /// `Result` is what callers should show to the user, since `errorMessage`
+    /// alone can't distinguish these cases.
+    func createOrFetchShare() async -> Result<CKShare, ShareError> {
+        guard !isParticipant else { return .failure(.alreadyParticipant) }
+        guard EFHCloudKit.isEntitlementEnabled else {
+            return .failure(.entitlementDisabled)
+        }
+        guard let container else {
+            // `container` is nil because `EFHCloudKit.isAvailable` saw no
+            // ubiquity identity token; ask CloudKit directly for *why* so
+            // the alert can say something more useful than "unavailable".
+            let diagnosticContainer = CKContainer(identifier: EFHCloudKit.containerIdentifier)
+            let status = (try? await diagnosticContainer.accountStatus()) ?? .couldNotDetermine
+            return .failure(.account(status))
+        }
         isSettingUp = true
         defer { isSettingUp = false }
 
@@ -121,17 +136,96 @@ final class FamilyCloud: HubErrorReporting {
             try await ensureZoneExists(ownZoneID, in: database)
             if let existing = try await fetchExistingShare(for: ownZoneID, in: database) {
                 share = existing
-                return existing
+                return .success(existing)
             }
             let newShare = CKShare(recordZoneID: ownZoneID)
             newShare[CKShare.SystemFieldKey.title] = "Family" as CKRecordValue
+            newShare.publicPermission = .none
             let saved = try await database.save(newShare)
             let savedShare = (saved as? CKShare) ?? newShare
             share = savedShare
-            return savedShare
+            return .success(savedShare)
+        } catch let error as CKError {
+            report(error)
+            return .failure(.cloudKit(error))
         } catch {
             report(error)
-            return nil
+            return .failure(.other(error))
+        }
+    }
+
+    /// Why `createOrFetchShare()` couldn't hand back a share, specific
+    /// enough that `FamilyProfileEditView` can show a real explanation
+    /// instead of silently doing nothing.
+    enum ShareError: Error {
+        /// This device already accepted an invite into someone else's
+        /// family; only the owner's device holds the zone to share.
+        case alreadyParticipant
+        /// `EFHCloudKitEnabled` is off in this build's Info.plist.
+        case entitlementDisabled
+        /// No usable iCloud account on this device, with the specific
+        /// reason from `CKContainer.accountStatus()`.
+        case account(CKAccountStatus)
+        /// The share/zone CloudKit call itself failed.
+        case cloudKit(CKError)
+        case other(Error)
+
+        /// User-facing explanation, specific enough to act on: tells a
+        /// signed-out user to sign in, and — for the handful of CKError
+        /// codes a Production environment missing its schema would throw —
+        /// points at the real cause instead of a generic CloudKit error.
+        var alertMessage: String {
+            switch self {
+            case .alreadyParticipant:
+                return "This phone already joined a family as a partner. Only the phone that first set up the family can invite someone else."
+            case .entitlementDisabled:
+                return "This build doesn't have iCloud sharing turned on."
+            case .account(let status):
+                return Self.message(for: status)
+            case .cloudKit(let error):
+                return Self.message(for: error)
+            case .other(let error):
+                return error.localizedDescription
+            }
+        }
+
+        private static func message(for status: CKAccountStatus) -> String {
+            switch status {
+            case .available:
+                return "iCloud is available, but setting up sharing failed. Try again."
+            case .noAccount:
+                return "This phone isn't signed into iCloud. Turn on iCloud in Settings to invite a partner."
+            case .restricted:
+                return "iCloud is restricted on this phone (parental controls or a device policy), so it can't invite a partner."
+            case .temporarilyUnavailable:
+                return "iCloud is temporarily unavailable. Try again in a moment."
+            case .couldNotDetermine:
+                return "iCloud's status can't be determined right now. Check Settings > iCloud and try again."
+            @unknown default:
+                return "iCloud is unavailable on this phone right now."
+            }
+        }
+
+        /// Used both for `.cloudKit` here and for errors `UICloudSharingController`
+        /// itself reports after this returns a share (see `CloudSharingPresenter`),
+        /// so every CloudKit failure in the invite flow reads the same way.
+        static func message(for error: Error) -> String {
+            guard let ckError = error as? CKError else { return error.localizedDescription }
+            let base = "\(ckError.localizedDescription) (CKError.\(ckError.code), \(ckError.code.rawValue))"
+            switch ckError.code {
+            case .unknownItem, .invalidArguments, .serverRejectedRequest, .incompatibleVersion, .constraintViolation:
+                return base + "\n\nThis can happen when the CloudKit schema (the \"Family\" zone's record types) hasn't been deployed from Development to the Production environment yet — TestFlight always runs against Production. Check CloudKit Console."
+            case .notAuthenticated:
+                return "This phone isn't signed into iCloud. Turn on iCloud in Settings to invite a partner."
+            case .networkUnavailable, .networkFailure:
+                return "No network connection. Try again once you're back online."
+            case .quotaExceeded:
+                return "This iCloud account is out of storage space."
+            case .permissionFailure:
+                return base + "\n\nCheck this app's iCloud permissions in Settings."
+            default:
+                return base
+            }
         }
     }
 
