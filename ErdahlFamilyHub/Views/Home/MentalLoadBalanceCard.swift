@@ -11,12 +11,33 @@ struct MentalLoadBalanceCard: View {
     @Environment(EntitlementStore.self) private var entitlements
     @Environment(HubSettings.self) private var settings
 
+    @State private var showingDetail = false
+
     private var adults: [FamilyAdultProfile] { familyProfile.profile?.adults ?? [] }
 
     var body: some View {
         if settings.mentalLoadHomeVisible && entitlements.isUnlocked(.mentalLoadView) && adults.count > 1 {
             HubSectionCard(icon: "chart.bar.fill", title: "Mental load", tint: HubColor.sectionFamily) {
-                MentalLoadBalanceContent(reminders: reminders, adults: adults)
+                Button {
+                    showingDetail = true
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+                .buttonStyle(.plain)
+            } content: {
+                Button {
+                    showingDetail = true
+                } label: {
+                    MentalLoadBalanceContent(reminders: reminders, adults: adults)
+                }
+                .buttonStyle(.plain)
+            }
+            .sheet(isPresented: $showingDetail) {
+                NavigationStack {
+                    MentalLoadBalanceView()
+                }
             }
         }
     }

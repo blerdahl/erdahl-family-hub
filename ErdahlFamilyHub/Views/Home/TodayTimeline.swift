@@ -102,6 +102,8 @@ struct TodayTimelineSection: View {
     var onToggleReminder: (ReminderItem) -> Void
     var onSelectEvent: () -> Void
     var onSelectBaby: () -> Void
+    var onSelectTask: () -> Void
+    var onSelectGrocery: () -> Void
 
     private var earlierItems: [TodayTimelineItem] {
         Array(items.filter { $0.isEarlier(now: now) }.sortedChronologically().reversed())
@@ -185,21 +187,25 @@ struct TodayTimelineSection: View {
             .contentShape(Rectangle())
             .onTapGesture(perform: onSelectEvent)
         case .task(let task):
-            reminderRow(task, timeLabel: item.timeLabel)
+            reminderRow(task, timeLabel: item.timeLabel, onSelect: onSelectTask)
         case .grocery(let grocery):
-            reminderRow(grocery, timeLabel: item.timeLabel)
+            reminderRow(grocery, timeLabel: item.timeLabel, onSelect: onSelectGrocery)
         }
     }
 
-    private func reminderRow(_ item: ReminderItem, timeLabel: String?) -> some View {
+    private func reminderRow(_ item: ReminderItem, timeLabel: String?, onSelect: @escaping () -> Void) -> some View {
         HStack(spacing: 10) {
-            timeText(timeLabel)
-            Text(item.displayTitle)
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(1)
-                .strikethrough(item.isCompleted)
-                .foregroundStyle(item.isCompleted ? .secondary : .primary)
-            Spacer(minLength: 8)
+            HStack(spacing: 10) {
+                timeText(timeLabel)
+                Text(item.displayTitle)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .strikethrough(item.isCompleted)
+                    .foregroundStyle(item.isCompleted ? .secondary : .primary)
+                Spacer(minLength: 8)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onSelect)
             CheckCircle(
                 isOn: item.isCompleted,
                 accessibilityLabel: "Mark \(item.displayTitle) done"
