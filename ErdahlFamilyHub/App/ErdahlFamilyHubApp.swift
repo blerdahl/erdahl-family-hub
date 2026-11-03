@@ -124,14 +124,14 @@ struct RootView: View {
         }
         .onOpenURL { url in
             // SwiftUI also delivers the launch URL here on a cold start.
-            guard let requested = BrightDoorDeepLink.parseKids(url) else { return }
-            let kids = graph.familyProfile.profile?.kids ?? []
-            if let childID = requested, kids.contains(where: { $0.id == childID }) {
-                graph.familyProfile.selectKid(childID)
-            } else if let first = kids.first {
-                graph.familyProfile.selectKid(first.id)
+            if let requested = BrightDoorDeepLink.parseKids(url) {
+                selectKid(requested, in: graph)
+                graph.navigation.tab = .kids
+            } else if let requested = BrightDoorDeepLink.parseDiaperPicker(url) {
+                selectKid(requested, in: graph)
+                graph.navigation.tab = .kids
+                graph.navigation.openDiaperPicker = true
             }
-            graph.navigation.tab = .kids
         }
         .environment(graph.settings)
         .environment(graph.reminders)
@@ -166,6 +166,17 @@ struct RootView: View {
             set: { _ in }
         )) {
             OnboardingView()
+        }
+    }
+
+    /// Selects `requested` if it's one of the family's kids, otherwise falls
+    /// back to the first kid — shared by both `BrightDoorDeepLink` cases.
+    private func selectKid(_ requested: String?, in graph: AppGraph) {
+        let kids = graph.familyProfile.profile?.kids ?? []
+        if let requested, kids.contains(where: { $0.id == requested }) {
+            graph.familyProfile.selectKid(requested)
+        } else if let first = kids.first {
+            graph.familyProfile.selectKid(first.id)
         }
     }
 }

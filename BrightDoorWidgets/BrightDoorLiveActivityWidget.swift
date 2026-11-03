@@ -1,4 +1,5 @@
 import ActivityKit
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -21,9 +22,14 @@ struct BrightDoorLiveActivityWidget: Widget {
                         .foregroundStyle(BrightDoorHearthPalette.sage)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    Text(statusText(for: context.attributes))
-                        .font(.caption.weight(.semibold))
-                        .fontDesign(.serif)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(statusText(for: context.attributes))
+                            .font(.caption.weight(.semibold))
+                            .fontDesign(.serif)
+                        if context.attributes.kind == .sleep {
+                            stopButton
+                        }
+                    }
                 }
             } compactLeading: {
                 Image(systemName: symbolName(for: context.attributes.kind))
@@ -51,8 +57,24 @@ struct BrightDoorLiveActivityWidget: Widget {
             Text(context.state.startedAt, style: .timer)
                 .font(.title3.monospacedDigit())
                 .foregroundStyle(BrightDoorHearthPalette.sage)
+            if context.attributes.kind == .sleep {
+                stopButton
+            }
         }
         .padding()
+    }
+
+    /// Ends the sleep this Live Activity is tracking. Reuses
+    /// `StartStopSleepIntent`'s toggle rather than a dedicated "stop" intent
+    /// — it ends whatever sleep `BrightDoorWidgetSnapshot` currently says is
+    /// running, which is this one, since only one sleep runs at a time.
+    private var stopButton: some View {
+        Button(intent: StartStopSleepIntent()) {
+            Text("Stop")
+                .font(.caption.weight(.semibold))
+        }
+        .buttonStyle(.bordered)
+        .tint(BrightDoorHearthPalette.terracotta)
     }
 
     private func statusText(for attributes: BrightDoorTimerAttributes) -> String {

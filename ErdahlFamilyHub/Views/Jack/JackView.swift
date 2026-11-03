@@ -13,6 +13,7 @@ struct JackView: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(CalendarStore.self) private var schedule
     @Environment(FamilyProfileStore.self) private var familyProfile
+    @Environment(HubNavigation.self) private var navigation
 
     @State private var showingHandoff = false
     @State private var showingHuckleberry = false
@@ -89,6 +90,11 @@ struct JackView: View {
             }
             .onChange(of: familyProfile.selectedKidID) { _, _ in
                 Task { await jack.refresh() }
+            }
+            .onChange(of: navigation.openDiaperPicker) { _, open in
+                guard open else { return }
+                showingDiaperChoice = true
+                navigation.openDiaperPicker = false
             }
         }
         .task {

@@ -42,6 +42,53 @@ final class JackNativeLogStore {
         await familySync.fetchAll()
     }
 
+    /// Turns every log a widget `AppIntent` queued (through the app group
+    /// container, while this app wasn't running to save it directly) into a
+    /// real `NativeLogEntry`, synced the same way an in-app log is. Safe to
+    /// call on every foreground: the queue is empty, and this is a no-op,
+    /// unless a widget actually logged something since the last drain.
+    ///
+    /// A sleep start and its matching end can both be queued before the app
+    /// ever runs in between (sleep can be short); `startsByID` catches that
+    /// so the pair becomes one entry instead of an orphaned "end" with
+    /// nothing to attach to. If only the end is queued, the matching start
+    /// was already drained in an earlier foreground, so it's looked up in
+    /// `entries` instead.
+    func drainPendingWidgetLogs() async {
+        let pending = BrightDoorPendingLogStore.drainAll()
+        guard !pending.isEmpty else { return }
+        let startsByID = Dictionary(
+            uniqueKeysWithValues: pending.filter { $0.action == .sleepStart }.map { ($0.id, $0) }
+        )
+        for entry in pending.sorted(by: { $0.at < $1.at }) {
+            switch entry.action {
+            case .sleepStart:
+                await save(.sleep(id: entry.id, kidID: entry.kidID, start: entry.at, end: nil))
+            case .sleepEnd:
+                if let start = startsByID[entry.id] {
+                    await save(.sleep(id: entry.id, kidID: entry.kidID, start: start.at, end: entry.at))
+                } else if var existing = entries.first(where: { $0.id == entry.id && $0.kind == .sleep }) {
+                    existing.sleep?.end = entry.at
+                    await save(existing)
+                }
+            case .feed:
+                guard let feed = entry.feed else { continue }
+                let fields = NativeFeedFields(
+                    feedKind: JackFeedKind(rawValue: feed.feedKindRaw) ?? .bottle,
+                    bottleAmount: feed.bottleAmount,
+                    bottleUnit: feed.bottleUnitRaw.flatMap(VolumeUnit.init(rawValue:)),
+                    leftSeconds: feed.leftSeconds,
+                    rightSeconds: feed.rightSeconds,
+                    solidFoodID: nil
+                )
+                await save(.feed(id: entry.id, kidID: entry.kidID, start: entry.at, fields: fields))
+            case .diaper:
+                let kind = entry.diaperKindRaw.flatMap(JackDiaperKind.init(rawValue:)) ?? .pee
+                await save(.diaper(id: entry.id, kidID: entry.kidID, start: entry.at, kind: kind))
+            }
+        }
+    }
+
     func save(_ entry: NativeLogEntry) async {
         guard let payload = Self.encode(entry) else { return }
         await familySync.save(key: FamilySyncKey.nativeLog(entry.id), payload: payload)
@@ -128,29 +175,32 @@ final class JackNativeLogStore {
             childID: kid.id,
             lastFeedAt: lastFeed?.start,
             lastFeedAmountText: lastFeed.flatMap(Self.feedAmountText),
+            lastFeedKindRaw: lastFeed?.feed?.feedKind.rawValue,
+            lastFeedBottleAmount: lastFeed?.feed?.bottleAmount,
+            lastFeedBottleUnitRaw: lastFeed?.feed?.bottleUnit?.rawValue,
+            lastFeedLeftSeconds: lastFeed?.feed?.leftSeconds,
+            lastFeedRightSeconds: lastFeed?.feed?.rightSeconds,
             lastDiaperAt: lastDiaper?.start,
             lastDiaperKind: lastDiaper?.diaper?.kind.title,
             sleepStartedAt: activeSleep?.start,
+            activeSleepEntryID: activeSleep?.id,
             updatedAt: Date()
         )
         BrightDoorWidgetStore.write(snapshot)
         WidgetCenter.shared.reloadAllTimelines()
     }
 
+    /// Delegates to `BrightDoorFeedText`, shared with `LogFeedIntent`, so
+    /// the app and a widget's one-tap feed describe an amount identically.
     private static func feedAmountText(_ entry: NativeLogEntry) -> String? {
         guard let feed = entry.feed else { return nil }
-        switch feed.feedKind {
-        case .bottle:
-            guard let amount = feed.bottleAmount, let unit = feed.bottleUnit else { return nil }
-            let formatted = amount.rounded() == amount ? String(Int(amount)) : String(format: "%.1f", amount)
-            return "\(formatted) \(unit.label)"
-        case .breast:
-            let seconds = max(feed.leftSeconds ?? 0, feed.rightSeconds ?? 0)
-            guard seconds > 0 else { return nil }
-            return "\(Int((seconds / 60).rounded())) min"
-        case .solids:
-            return "Solids"
-        }
+        return BrightDoorFeedText.amount(
+            feedKindRaw: feed.feedKind.rawValue,
+            bottleAmount: feed.bottleAmount,
+            bottleUnitRaw: feed.bottleUnit?.rawValue,
+            leftSeconds: feed.leftSeconds,
+            rightSeconds: feed.rightSeconds
+        )
     }
 
     private func displayName(forKidID kidID: String) -> String {
