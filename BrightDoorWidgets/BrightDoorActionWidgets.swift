@@ -22,9 +22,9 @@ struct BrightDoorSnapshotProvider: AppIntentTimelineProvider {
 
     func timeline(for configuration: SelectChildIntent, in context: Context) async -> Timeline<BrightDoorSnapshotEntry> {
         let snapshot = BrightDoorWidgetStore.read(childID: configuration.child?.id) ?? BrightDoorStatusProvider.placeholderSnapshot
-        let entry = BrightDoorSnapshotEntry(date: .now, snapshot: snapshot)
-        let nextRefresh = Date().addingTimeInterval(15 * 60)
-        return Timeline(entries: [entry], policy: .after(nextRefresh))
+        // See `BrightDoorStatusProvider.timeline` — same multi-entry cadence.
+        let entries = BrightDoorTimelineSchedule.entryDates().map { BrightDoorSnapshotEntry(date: $0, snapshot: snapshot) }
+        return Timeline(entries: entries, policy: .after(entries.last?.date ?? Date().addingTimeInterval(15 * 60)))
     }
 }
 
@@ -33,7 +33,7 @@ struct BrightDoorSnapshotProvider: AppIntentTimelineProvider {
 /// `BrightDoorDiaperWidget`) so Ben and Jordyn can each pin just the one
 /// they want.
 struct BrightDoorSleepWidget: Widget {
-    let kind = "BrightDoorSleepWidget"
+    let kind = BrightDoorWidgetKind.sleep.rawValue
 
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: kind, intent: SelectChildIntent.self, provider: BrightDoorSnapshotProvider()) { entry in
@@ -81,7 +81,7 @@ struct BrightDoorSleepCircularView: View {
 /// Lock Screen Feed widget: one tap logs a feed using the last amount and
 /// type logged (see `LogFeedIntent`).
 struct BrightDoorFeedWidget: Widget {
-    let kind = "BrightDoorFeedWidget"
+    let kind = BrightDoorWidgetKind.feed.rawValue
 
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: kind, intent: SelectChildIntent.self, provider: BrightDoorSnapshotProvider()) { entry in
@@ -127,7 +127,7 @@ struct BrightDoorFeedCircularView: View {
 /// choice, so this one just opens the Kids tab's quick diaper picker via
 /// `brightdoor://diaper` instead of running an intent directly.
 struct BrightDoorDiaperWidget: Widget {
-    let kind = "BrightDoorDiaperWidget"
+    let kind = BrightDoorWidgetKind.diaper.rawValue
 
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: kind, intent: SelectChildIntent.self, provider: BrightDoorSnapshotProvider()) { entry in

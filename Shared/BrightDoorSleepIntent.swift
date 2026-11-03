@@ -69,7 +69,7 @@ struct StartStopSleepIntent: AppIntent {
         }
         updated.updatedAt = now
         BrightDoorWidgetStore.write(updated, forChildID: childID)
-        WidgetCenter.shared.reloadAllTimelines()
+        BrightDoorWidgetReload.reload([.status, .sleep, .quickLog])
         return .result()
     }
 }

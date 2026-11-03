@@ -8,7 +8,7 @@ import WidgetKit
 /// bottle 6:12 PM"); otherwise shows the same status lines
 /// `BrightDoorStatusWidget` does.
 struct BrightDoorQuickLogWidget: Widget {
-    let kind = "BrightDoorQuickLogWidget"
+    let kind = BrightDoorWidgetKind.quickLog.rawValue
 
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: kind, intent: SelectChildIntent.self, provider: BrightDoorSnapshotProvider()) { entry in

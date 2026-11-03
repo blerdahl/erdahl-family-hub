@@ -94,6 +94,17 @@ final class AppGraph {
         jack.huckleberryImportEnabledProvider = {
             huckleberrySettings.huckleberryImportEnabled
         }
+        // Lets `jackNativeLog.refreshWidgetSnapshots()` show the Huckleberry
+        // kid's widgets the same merged feed/diaper data `HearthNowCard`
+        // shows for them, and re-pulls it every time `jack` recomputes —
+        // see `JackStore.onDataChanged` and `JackNativeLogStore.huckleberryFeedDiaperProvider`.
+        nativeLog.huckleberryFeedDiaperProvider = { kidID in
+            guard jack.isSignedIn, profile.isHuckleberryKid(kidID) else { return nil }
+            return (jack.feedEvents, jack.diaperEvents)
+        }
+        jack.onDataChanged = {
+            nativeLog.scheduleWidgetSnapshotRefresh()
+        }
     }
 }
 
@@ -113,7 +124,8 @@ struct ErdahlFamilyHubApp: App {
             reminders: graph.reminders,
             settings: graph.settings,
             navigation: graph.navigation,
-            familyProfile: graph.familyProfile
+            familyProfile: graph.familyProfile,
+            jackNativeLog: graph.jackNativeLog
         )
         ErdahlShortcuts.updateAppShortcutParameters()
     }

@@ -29,6 +29,12 @@ final class JackStore {
     /// Missing provider defaults to importing, matching the toggle's own
     /// fallback before `HubSettings` has an opinion.
     @ObservationIgnored var huckleberryImportEnabledProvider: (() -> Bool)?
+    /// Called every time `apply()` runs (a Huckleberry refresh, the live
+    /// Firebase listener, or just `recomputeFromCache()`) and once more from
+    /// `signOut()`, so `JackNativeLogStore` can re-pull this store's merged
+    /// `feedEvents`/`diaperEvents` into the Huckleberry kid's widget
+    /// snapshot — see `AppGraph`'s wiring of `huckleberryFeedDiaperProvider`.
+    @ObservationIgnored var onDataChanged: (() -> Void)?
     private let credentials: HuckleberryCredentialStoring
 
     var calendar: Calendar
@@ -182,6 +188,9 @@ final class JackStore {
         sleepEvents = []
         diaperEvents = []
         JackLastFeedStore.clear()
+        // The Huckleberry kid's widget snapshot can no longer pull merged
+        // data from this store — let it fall back to native-only.
+        onDataChanged?()
     }
 
     func refresh() async {
@@ -351,6 +360,7 @@ final class JackStore {
                 JackLastFeedRecord(childName: name, kind: nil, at: nil)
             )
         }
+        onDataChanged?()
     }
 
     private func describe(_ error: Error) -> String {

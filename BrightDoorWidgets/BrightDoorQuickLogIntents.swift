@@ -81,7 +81,7 @@ struct LogFeedIntent: AppIntent {
         updated.updatedAt = now
         updated.confirmationText = confirmation
         BrightDoorWidgetStore.write(updated, forChildID: childID)
-        WidgetCenter.shared.reloadAllTimelines()
+        BrightDoorWidgetReload.reload([.status, .feed, .quickLog])
         return .result()
     }
 }
@@ -167,7 +167,7 @@ struct LogDiaperIntent: AppIntent {
         updated.updatedAt = now
         updated.confirmationText = "Logged \(kind.displayLabel) diaper \(BrightDoorTimeText.short(now))"
         BrightDoorWidgetStore.write(updated, forChildID: childID)
-        WidgetCenter.shared.reloadAllTimelines()
+        BrightDoorWidgetReload.reload([.status, .diaper, .quickLog])
         return .result()
     }
 }

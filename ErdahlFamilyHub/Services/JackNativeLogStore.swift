@@ -1,7 +1,6 @@
 import Combine
 import Foundation
 import Observation
-import WidgetKit
 
 /// BrightDoor's own feed/sleep/diaper log, synced through `FamilySyncStore` so
 /// both phones see the same entries without depending on the unofficial
@@ -24,8 +23,18 @@ final class JackNativeLogStore {
     private let familySync: FamilySyncStore
     private let familyProfile: FamilyProfileStore
     private var cancellable: AnyCancellable?
+    private var widgetRefreshTask: Task<Void, Never>?
 
     private(set) var entries: [NativeLogEntry] = []
+
+    /// Supplies the Huckleberry kid's feed/diaper events already merged with
+    /// this store's native entries by `JackStore.apply()` — the same data
+    /// `HearthNowCard` shows for that kid — so `refreshWidgetSnapshots()`
+    /// doesn't fall back to native-only data for a kid who's actually
+    /// tracked through Huckleberry. Returns nil for every other kid, and
+    /// while signed out. Wired by `AppGraph`, since `JackStore` and this
+    /// store would otherwise need to import each other.
+    @ObservationIgnored var huckleberryFeedDiaperProvider: ((String) -> (feeds: [JackFeedEvent], diapers: [JackDiaperEvent])?)?
 
     init(familySync: FamilySyncStore, familyProfile: FamilyProfileStore) {
         self.familySync = familySync
@@ -35,6 +44,12 @@ final class JackNativeLogStore {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] records in
                 self?.entries = Self.parseEntries(from: records)
+                // Catches a partner's CloudKit sync landing (or any other
+                // record change not already followed by a direct
+                // `refreshWidgetSnapshots()` call below) — debounced since
+                // one `fetchAll()` can apply many changed records in a
+                // tight loop, each publishing its own `records` update.
+                self?.scheduleWidgetSnapshotRefresh()
             }
     }
 
@@ -60,16 +75,26 @@ final class JackNativeLogStore {
         let startsByID = Dictionary(
             uniqueKeysWithValues: pending.filter { $0.action == .sleepStart }.map { ($0.id, $0) }
         )
+        // Persists every queued entry first and reloads widget timelines
+        // once at the end, rather than once per entry — a drain can carry
+        // several queued logs (sleep can be short enough that both its
+        // start and end queue before the app ever runs in between) and
+        // each one doesn't need its own full `WidgetCenter` reload.
         for entry in pending.sorted(by: { $0.at < $1.at }) {
             switch entry.action {
             case .sleepStart:
-                await save(.sleep(id: entry.id, kidID: entry.kidID, start: entry.at, end: nil))
+                let logEntry = NativeLogEntry.sleep(id: entry.id, kidID: entry.kidID, start: entry.at, end: nil)
+                await persist(logEntry)
+                applyLiveActivity(for: logEntry)
             case .sleepEnd:
                 if let start = startsByID[entry.id] {
-                    await save(.sleep(id: entry.id, kidID: entry.kidID, start: start.at, end: entry.at))
+                    let logEntry = NativeLogEntry.sleep(id: entry.id, kidID: entry.kidID, start: start.at, end: entry.at)
+                    await persist(logEntry)
+                    applyLiveActivity(for: logEntry)
                 } else if var existing = entries.first(where: { $0.id == entry.id && $0.kind == .sleep }) {
                     existing.sleep?.end = entry.at
-                    await save(existing)
+                    await persist(existing)
+                    applyLiveActivity(for: existing)
                 }
             case .feed:
                 guard let feed = entry.feed else { continue }
@@ -81,25 +106,19 @@ final class JackNativeLogStore {
                     rightSeconds: feed.rightSeconds,
                     solidFoodID: nil
                 )
-                await save(.feed(id: entry.id, kidID: entry.kidID, start: entry.at, fields: fields))
+                await persist(.feed(id: entry.id, kidID: entry.kidID, start: entry.at, fields: fields))
             case .diaper:
                 let kind = entry.diaperKindRaw.flatMap(JackDiaperKind.init(rawValue:)) ?? .pee
-                await save(.diaper(id: entry.id, kidID: entry.kidID, start: entry.at, kind: kind))
+                await persist(.diaper(id: entry.id, kidID: entry.kidID, start: entry.at, kind: kind))
             }
         }
+        refreshWidgetSnapshots()
     }
 
     func save(_ entry: NativeLogEntry) async {
-        guard let payload = Self.encode(entry) else { return }
-        await familySync.save(key: FamilySyncKey.nativeLog(entry.id), payload: payload)
+        await persist(entry)
         refreshWidgetSnapshots()
-        if entry.kind == .sleep {
-            if entry.sleep?.end != nil {
-                LiveActivityManager.shared.endSleepActivities(childID: entry.kidID)
-            } else {
-                LiveActivityManager.shared.startSleep(childName: displayName(forKidID: entry.kidID), childID: entry.kidID, startedAt: entry.start)
-            }
-        }
+        applyLiveActivity(for: entry)
     }
 
     func delete(id: String) async {
@@ -108,6 +127,38 @@ final class JackNativeLogStore {
         refreshWidgetSnapshots()
         if let deletedEntry, deletedEntry.kind == .sleep, deletedEntry.sleep?.end == nil {
             LiveActivityManager.shared.endSleepActivities(childID: deletedEntry.kidID)
+        }
+    }
+
+    /// The CloudKit write only, with none of `save(_:)`'s widget/Live
+    /// Activity side effects — split out so `drainPendingWidgetLogs()` can
+    /// persist several queued entries and apply those side effects once at
+    /// the end instead of per entry.
+    private func persist(_ entry: NativeLogEntry) async {
+        guard let payload = Self.encode(entry) else { return }
+        await familySync.save(key: FamilySyncKey.nativeLog(entry.id), payload: payload)
+    }
+
+    private func applyLiveActivity(for entry: NativeLogEntry) {
+        guard entry.kind == .sleep else { return }
+        if entry.sleep?.end != nil {
+            LiveActivityManager.shared.endSleepActivities(childID: entry.kidID)
+        } else {
+            LiveActivityManager.shared.startSleep(childName: displayName(forKidID: entry.kidID), childID: entry.kidID, startedAt: entry.start)
+        }
+    }
+
+    /// Debounced entry point for refresh triggers that can fire in a burst
+    /// — several `FamilySyncStore.records` changes from one `fetchAll()`, or
+    /// a `JackStore` recompute landing right after this store's own write
+    /// already refreshed. Collapses a burst into one `refreshWidgetSnapshots()`
+    /// call ~0.3s later instead of reloading every widget timeline per change.
+    func scheduleWidgetSnapshotRefresh() {
+        widgetRefreshTask?.cancel()
+        widgetRefreshTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            self?.refreshWidgetSnapshots()
         }
     }
 
@@ -170,7 +221,14 @@ final class JackNativeLogStore {
     /// (`ChildEntity`'s picker) and the default child id widgets fall back
     /// to when left unconfigured — so this is also the right place to call
     /// after a kid is added, renamed, or removed, not just after a log write.
+    ///
+    /// For the Huckleberry kid, `huckleberryFeedDiaperProvider` — when it
+    /// resolves (signed in, and this is actually that kid) — already carries
+    /// native entries merged in by `JackStore.apply()`, the same data
+    /// `HearthNowCard` shows; every other kid only ever has what's logged
+    /// here, exactly like that card's own `usesHuckleberryData` split.
     func refreshWidgetSnapshots() {
+        widgetRefreshTask?.cancel()
         let kids = familyProfile.profile?.kids ?? []
         BrightDoorWidgetStore.writeChildren(kids.map { BrightDoorChildSummary(id: $0.id, name: $0.name) })
         BrightDoorWidgetStore.setDefaultChildID(familyProfile.selectedKidID ?? kids.first?.id)
@@ -178,36 +236,47 @@ final class JackNativeLogStore {
         let currentEntries = Self.parseEntries(from: familySync.records)
         for kid in kids {
             let kidEntries = currentEntries.filter { $0.kidID == kid.id }
-            let lastFeed = kidEntries.filter { $0.kind == .feed }.max { $0.start < $1.start }
-            let lastDiaper = kidEntries.filter { $0.kind == .diaper }.max { $0.start < $1.start }
             let activeSleep = kidEntries.activeSleep(forKidID: kid.id)
+
+            let lastFeed: JackFeedEvent?
+            let lastDiaper: JackDiaperEvent?
+            if let merged = huckleberryFeedDiaperProvider?(kid.id) {
+                lastFeed = merged.feeds.max { $0.start < $1.start }
+                lastDiaper = merged.diapers.max { $0.start < $1.start }
+            } else {
+                lastFeed = kidEntries.feedEvents(forKidID: kid.id).max { $0.start < $1.start }
+                lastDiaper = kidEntries.diaperEvents(forKidID: kid.id).max { $0.start < $1.start }
+            }
+
             let snapshot = BrightDoorWidgetSnapshot(
                 childName: displayName(forKidID: kid.id),
                 childID: kid.id,
                 lastFeedAt: lastFeed?.start,
                 lastFeedAmountText: lastFeed.flatMap(Self.feedAmountText),
-                lastFeedKindRaw: lastFeed?.feed?.feedKind.rawValue,
-                lastFeedBottleAmount: lastFeed?.feed?.bottleAmount,
-                lastFeedBottleUnitRaw: lastFeed?.feed?.bottleUnit?.rawValue,
-                lastFeedLeftSeconds: lastFeed?.feed?.leftSeconds,
-                lastFeedRightSeconds: lastFeed?.feed?.rightSeconds,
+                lastFeedKindRaw: lastFeed?.kind.rawValue,
+                lastFeedBottleAmount: lastFeed?.bottleAmount,
+                lastFeedBottleUnitRaw: lastFeed?.bottleUnit?.rawValue,
+                lastFeedLeftSeconds: lastFeed?.leftSeconds,
+                lastFeedRightSeconds: lastFeed?.rightSeconds,
                 lastDiaperAt: lastDiaper?.start,
-                lastDiaperKind: lastDiaper?.diaper?.kind.title,
+                lastDiaperKind: lastDiaper?.kind.title,
                 sleepStartedAt: activeSleep?.start,
                 activeSleepEntryID: activeSleep?.id,
                 updatedAt: Date()
             )
             BrightDoorWidgetStore.write(snapshot, forChildID: kid.id)
         }
-        WidgetCenter.shared.reloadAllTimelines()
+        // Every field for every kid may have changed, so every widget kind
+        // genuinely needs reloading — unlike a single widget intent, which
+        // only touches one kid's one kind (see `BrightDoorWidgetReload`).
+        BrightDoorWidgetReload.reloadAll()
     }
 
     /// Delegates to `BrightDoorFeedText`, shared with `LogFeedIntent`, so
     /// the app and a widget's one-tap feed describe an amount identically.
-    private static func feedAmountText(_ entry: NativeLogEntry) -> String? {
-        guard let feed = entry.feed else { return nil }
-        return BrightDoorFeedText.amount(
-            feedKindRaw: feed.feedKind.rawValue,
+    private static func feedAmountText(_ feed: JackFeedEvent) -> String? {
+        BrightDoorFeedText.amount(
+            feedKindRaw: feed.kind.rawValue,
             bottleAmount: feed.bottleAmount,
             bottleUnitRaw: feed.bottleUnit?.rawValue,
             leftSeconds: feed.leftSeconds,

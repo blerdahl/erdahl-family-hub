@@ -13,15 +13,17 @@ final class TaskNotificationScheduler {
     @ObservationIgnored private var reminders: ReminderStore?
     @ObservationIgnored private var settings: HubSettings?
     @ObservationIgnored private var familyProfile: FamilyProfileStore?
+    @ObservationIgnored private var jackNativeLog: JackNativeLogStore?
     @ObservationIgnored private weak var navigation: HubNavigation?
     private var didRegister = false
     @ObservationIgnored private let bridge = NotificationCenterBridge()
 
-    func start(reminders: ReminderStore, settings: HubSettings, navigation: HubNavigation, familyProfile: FamilyProfileStore) {
+    func start(reminders: ReminderStore, settings: HubSettings, navigation: HubNavigation, familyProfile: FamilyProfileStore, jackNativeLog: JackNativeLogStore) {
         self.reminders = reminders
         self.settings = settings
         self.navigation = navigation
         self.familyProfile = familyProfile
+        self.jackNativeLog = jackNativeLog
         bridge.owner = self
         UNUserNotificationCenter.current().delegate = bridge
         TaskRefreshBox.scheduler = self
@@ -146,6 +148,17 @@ final class TaskNotificationScheduler {
             guard let reminders, let settings else { return }
             await reminders.refresh()
             await self.reschedule(reminders: reminders, settings: settings)
+            // `reminders.refresh()` already calls `FamilySyncStore.fetchAll()`,
+            // which picks up whatever the other parent synced since this
+            // device last woke — there's no silent push to tell us sooner
+            // (that needs the `aps-environment` entitlement), so a
+            // `BGAppRefreshTask` wake is the next-best catch-up point. Drain
+            // first so a widget tap queued while this device was in the
+            // background turns into a real entry before the snapshot rebuilds.
+            if let jackNativeLog {
+                await jackNativeLog.drainPendingWidgetLogs()
+                jackNativeLog.refreshWidgetSnapshots()
+            }
         }
         task.expirationHandler = {
             work.cancel()

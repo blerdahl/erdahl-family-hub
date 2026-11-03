@@ -38,14 +38,18 @@ struct BrightDoorStatusProvider: AppIntentTimelineProvider {
 
     func timeline(for configuration: SelectChildIntent, in context: Context) async -> Timeline<BrightDoorStatusEntry> {
         let snapshot = BrightDoorWidgetStore.read(childID: configuration.child?.id) ?? Self.placeholderSnapshot
-        let entry = BrightDoorStatusEntry(date: .now, snapshot: snapshot)
-        let nextRefresh = Date().addingTimeInterval(15 * 60)
-        return Timeline(entries: [entry], policy: .after(nextRefresh))
+        // Multiple entries, 15 minutes apart, rather than one far-future
+        // entry: the "time since" text ticks on its own either way, but
+        // this makes WidgetKit re-poll the app-group snapshot every 15
+        // minutes on its own in case an explicit reload was missed — see
+        // `BrightDoorTimelineSchedule`.
+        let entries = BrightDoorTimelineSchedule.entryDates().map { BrightDoorStatusEntry(date: $0, snapshot: snapshot) }
+        return Timeline(entries: entries, policy: .after(entries.last?.date ?? Date().addingTimeInterval(15 * 60)))
     }
 }
 
 struct BrightDoorStatusWidget: Widget {
-    let kind = "BrightDoorStatusWidget"
+    let kind = BrightDoorWidgetKind.status.rawValue
 
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: kind, intent: SelectChildIntent.self, provider: BrightDoorStatusProvider()) { entry in
