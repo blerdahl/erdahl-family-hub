@@ -39,10 +39,12 @@ struct HomeView: View {
                     // readout plus the separate next-feed estimate.
                     VStack(alignment: .leading, spacing: 12) {
                         HearthNowCard()
-                        if let nextFeed = jack.summary?.nextFeed {
-                            nextFeedCard(text: nextFeed.displayText)
-                        } else if jack.summary == nil, let text = cache?.babyNextFeedText {
-                            nextFeedCard(text: text)
+                        if showsHuckleberryNextFeed {
+                            if let nextFeed = jack.summary?.nextFeed {
+                                nextFeedCard(text: nextFeed.displayText)
+                            } else if jack.summary == nil, let text = cache?.babyNextFeedText {
+                                nextFeedCard(text: text)
+                            }
                         }
                     }
 
@@ -150,7 +152,7 @@ struct HomeView: View {
             overdueCount: reminders.overdueCount,
             dueTodayCount: dueTodayCount,
             groceryCount: openGroceries.count,
-            babyNextFeedText: jack.summary?.nextFeed?.displayText
+            babyNextFeedText: showsHuckleberryNextFeed ? jack.summary?.nextFeed?.displayText : nil
         )
         cache = snapshot
         HomeSnapshotCache.save(snapshot)
@@ -595,7 +597,16 @@ struct HomeView: View {
     }
 
     private var babyTodayEntries: [JackTimelineEntry] {
-        (jack.summary?.recent ?? []).filter { Calendar.current.isDateInToday($0.start) }
+        guard showsHuckleberryNextFeed else { return [] }
+        return (jack.summary?.recent ?? []).filter { Calendar.current.isDateInToday($0.start) }
+    }
+
+    /// Huckleberry only tracks one baby (`familyProfile.huckleberryKidID`),
+    /// so `jack.summary`'s next-feed estimate and recent timeline only apply
+    /// while that kid is the one selected on the Kids tab — otherwise
+    /// they'd show Jack's prediction under a different kid's name.
+    private var showsHuckleberryNextFeed: Bool {
+        familyProfile.isHuckleberryKid(familyProfile.selectedKidID)
     }
 
     private var tasksDueToday: [ReminderItem] {

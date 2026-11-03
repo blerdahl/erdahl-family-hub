@@ -710,12 +710,12 @@ struct JackView: View {
                 navRow(title: "Solids", systemName: "fork.knife", tint: Color("HubHoney")) {
                     JackSectionScreen(title: "Solids") { SolidsSection() }
                 }
-                if jack.sleepPattern != nil {
+                if hasSleepPatternData {
                     navRow(title: "Sleep patterns", systemName: "moon.zzz.fill", tint: HubColor.dustyBlue) {
                         JackSectionScreen(title: "Sleep patterns") { SleepSection() }
                     }
                 }
-                if jack.dashboard != nil {
+                if effectiveDashboard != nil {
                     navRow(title: "Weekly trends", systemName: "chart.bar.fill", tint: HubColor.sectionKids) {
                         weeklyTrendsScreen
                     }
@@ -724,9 +724,31 @@ struct JackView: View {
         }
     }
 
+    /// Huckleberry only tracks one baby (`familyProfile.huckleberryKidID`),
+    /// so `jack.dashboard`/`jack.sleepPattern` only apply to that kid; every
+    /// other kid gets the same dashboard computed from their own native log
+    /// (`allFeeds`/`allDiapers`/`allSleeps` already pick the right source).
+    private var effectiveDashboard: JackDashboardData? {
+        if usesHuckleberryData { return jack.dashboard }
+        guard !allFeeds.isEmpty || !allDiapers.isEmpty || !allSleeps.isEmpty else { return nil }
+        return JackDashboardData.make(
+            feeds: allFeeds,
+            diapers: allDiapers,
+            sleeps: allSleeps,
+            preferredUnits: nil,
+            now: jack.clock(),
+            calendar: jack.calendar,
+            locale: jack.calendar.locale ?? .current
+        )
+    }
+
+    private var hasSleepPatternData: Bool {
+        usesHuckleberryData ? jack.sleepPattern != nil : !allSleeps.isEmpty
+    }
+
     private var weeklyTrendsScreen: some View {
         List {
-            if let dashboard = jack.dashboard {
+            if let dashboard = effectiveDashboard {
                 Section("Feeds") {
                     feedChart(dashboard)
                         .frame(height: 160)

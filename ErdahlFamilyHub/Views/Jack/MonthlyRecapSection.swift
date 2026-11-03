@@ -70,6 +70,7 @@ struct MonthlyRecapSection: View {
 /// recap into an image via `ImageRenderer`.
 struct MonthlyRecapView: View {
     @Environment(JackStore.self) private var jack
+    @Environment(JackNativeLogStore.self) private var nativeLog
     @Environment(ReminderStore.self) private var reminders
     @Environment(MilestonePhotoStore.self) private var photos
     @Environment(JackMemoryStore.self) private var memories
@@ -102,13 +103,23 @@ struct MonthlyRecapView: View {
         JackMonthlyRecapCalendar.interval(forMonth: monthNumber, birthdate: birthdate, calendar: jack.calendar)
     }
 
+    /// Huckleberry only tracks one baby (`familyProfile.huckleberryKidID`),
+    /// so its feed/sleep/diaper averages only apply to that kid's recap —
+    /// every other kid's averages come from the native log instead.
+    private var usesHuckleberryData: Bool {
+        familyProfile.isHuckleberryKid(familyProfile.selectedKid?.id)
+    }
+
     private var recap: JackMonthlyRecap? {
         guard let interval else { return nil }
+        let kidID = familyProfile.selectedKid?.id
         return JackMonthlyRecap.make(
             monthNumber: monthNumber,
             interval: interval,
-            milestoneEntries: MilestoneNote.entries(from: reminders.milestoneItems),
-            memoryEntries: familyProfile.selectedKid.map { memories.entries(forKidID: $0.id) } ?? [],
+            milestoneEntries: kidID.map {
+                MilestoneNote.entries(from: reminders.milestoneItems, forKidID: $0, firstKidID: familyProfile.profile?.kids.first?.id)
+            } ?? [],
+            memoryEntries: kidID.map { memories.entries(forKidID: $0) } ?? [],
             hasPhoto: photos.hasPhoto,
             log: log,
             calendar: jack.calendar,
@@ -300,7 +311,7 @@ struct MonthlyRecapView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Feeding and sleep averages")
                 .font(.headline)
-            if !jack.isSignedIn {
+            if usesHuckleberryData, !jack.isSignedIn {
                 Text("Sign in to Huckleberry to see averages for this month.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -348,10 +359,20 @@ struct MonthlyRecapView: View {
     private func loadMonth() async {
         log = nil
         shareImage = nil
-        if jack.isSignedIn, let interval {
-            isLoadingLog = true
-            log = try? await jack.loadMonthlyLog(window: interval)
-            isLoadingLog = false
+        if let interval {
+            if usesHuckleberryData, jack.isSignedIn {
+                isLoadingLog = true
+                log = try? await jack.loadMonthlyLog(window: interval)
+                isLoadingLog = false
+            } else if !usesHuckleberryData, let kidID = familyProfile.selectedKid?.id {
+                log = HuckleberryDecodedLog(
+                    feeds: nativeLog.feedEvents(forKidID: kidID).filter { interval.contains($0.start) },
+                    diapers: nativeLog.diaperEvents(forKidID: kidID).filter { interval.contains($0.start) },
+                    pumps: [],
+                    sleeps: nativeLog.sleepEvents(forKidID: kidID).filter { interval.contains($0.start) },
+                    skippedRecords: 0
+                )
+            }
         }
         renderShareImage()
     }

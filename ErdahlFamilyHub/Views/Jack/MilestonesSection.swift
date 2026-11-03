@@ -208,8 +208,12 @@ struct MilestonesSection: View {
         .accessibilityLabel("\(familyProfile.kidName)’s weight in pounds")
     }
 
+    /// Only the selected kid's milestones. A milestone saved before
+    /// multiple kids existed has no `Kid-ID` and is treated as the family's
+    /// first kid's (see `MilestoneNote.entries(from:forKidID:firstKidID:)`).
     private var entries: [MilestoneEntry] {
-        MilestoneNote.entries(from: reminders.milestoneItems)
+        guard let kidID = familyProfile.selectedKid?.id else { return [] }
+        return MilestoneNote.entries(from: reminders.milestoneItems, forKidID: kidID, firstKidID: familyProfile.profile?.kids.first?.id)
     }
 
     private var weightPoints: [WeightPoint] {
@@ -352,7 +356,7 @@ struct MilestoneEditorSheet: View {
                 }
             }
             do {
-                try await reminders.addMilestone(composer, eventID: eventID)
+                try await reminders.addMilestone(composer, eventID: eventID, kidID: familyProfile.selectedKid?.id)
                 if let calendarWarning {
                     reminders.errorMessage = "Saved the milestone. The calendar event was not added. \(calendarWarning)"
                 }
