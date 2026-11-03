@@ -42,6 +42,7 @@ struct SettingsView: View {
             notificationsSection
             calendarSection
             ourFamilySection
+            invitePartnerSection
             familySection
             mentalLoadSection
             integrationsSection
@@ -339,6 +340,18 @@ struct SettingsView: View {
             Text("Our Family")
         } footer: {
             Text("Family name, adults, and kids, shared with this family.")
+        }
+    }
+
+    private var invitePartnerSection: some View {
+        Section {
+            NavigationLink {
+                InvitePartnerView()
+            } label: {
+                Label("Invite Partner", systemImage: "person.badge.plus")
+            }
+        } footer: {
+            Text("A direct way to invite a partner if the one on the Family screen doesn't respond.")
         }
     }
 
