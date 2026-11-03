@@ -6,5 +6,9 @@ struct BrightDoorWidgetsBundle: WidgetBundle {
     var body: some Widget {
         BrightDoorStatusWidget()
         BrightDoorLiveActivityWidget()
+        BrightDoorSleepWidget()
+        BrightDoorFeedWidget()
+        BrightDoorDiaperWidget()
+        BrightDoorQuickLogWidget()
     }
 }

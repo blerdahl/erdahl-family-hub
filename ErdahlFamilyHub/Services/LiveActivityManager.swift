@@ -13,6 +13,11 @@ final class LiveActivityManager {
 
     func startSleep(childName: String, childID: String?, startedAt: Date) {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        // A widget's `StartStopSleepIntent` starts the activity itself (so it
+        // appears the instant the button is tapped, before the app has even
+        // run) and `JackNativeLogStore` starts one too once it saves the
+        // matching entry — guard against ending up with two for one sleep.
+        guard !Activity<BrightDoorTimerAttributes>.activities.contains(where: { $0.attributes.kind == .sleep }) else { return }
         let attributes = BrightDoorTimerAttributes(kind: .sleep, childName: childName, childID: childID)
         let state = BrightDoorTimerAttributes.ContentState(startedAt: startedAt)
         do {
