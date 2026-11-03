@@ -129,8 +129,9 @@ enum ShortcutActions {
     }
 
     private static func currentAdults() -> [FamilyAdultProfile] {
-        let sync = FamilySyncStore(familyCloud: FamilyCloud())
-        return FamilyProfileStore(familySync: sync).profile?.adults ?? []
+        let cloud = FamilyCloud()
+        let sync = FamilySyncStore(familyCloud: cloud)
+        return FamilyProfileStore(familySync: sync, familyCloud: cloud).profile?.adults ?? []
     }
 
     private static func prepareReminders(_ eventStore: EKEventStore) async throws {

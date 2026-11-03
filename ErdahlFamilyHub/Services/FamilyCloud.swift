@@ -445,7 +445,11 @@ final class FamilyCloud: HubErrorReporting {
                 participantZoneID = nil
             } else {
                 let ownZoneID = CKRecordZone.ID(zoneName: Self.zoneName, ownerName: CKCurrentUserDefaultName)
-                if let existingShare = share ?? (try await fetchExistingShare(for: ownZoneID, in: container.privateCloudDatabase)) {
+                var existingShare = share
+                if existingShare == nil {
+                    existingShare = try await fetchExistingShare(for: ownZoneID, in: container.privateCloudDatabase)
+                }
+                if let existingShare {
                     try await container.privateCloudDatabase.deleteRecord(withID: existingShare.recordID)
                 }
             }
