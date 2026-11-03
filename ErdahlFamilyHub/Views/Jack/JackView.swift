@@ -1,50 +1,95 @@
 import Charts
 import SwiftUI
 
+/// The Kids tab: a child picker + name/age header, three tappable "Right
+/// now" cards for logging a feed/sleep/diaper without leaving this screen,
+/// a merged "Today" timeline with daily totals, and two collapsed groups
+/// ("Growth & health", "Memories") that push to the existing full section
+/// screens. Huckleberry sign-in moved to the toolbar's "…" menu — the tab
+/// works entirely on BrightDoor's own native log when signed out.
 struct JackView: View {
     @Environment(JackStore.self) private var jack
+    @Environment(JackNativeLogStore.self) private var nativeLog
     @Environment(ReminderStore.self) private var reminders
     @Environment(CalendarStore.self) private var schedule
     @Environment(FamilyProfileStore.self) private var familyProfile
 
-    private let columns = [
-        GridItem(.flexible(), spacing: 12),
-        GridItem(.flexible(), spacing: 12)
-    ]
-
     @State private var showingHandoff = false
+    @State private var showingHuckleberry = false
+    @State private var showingFeedAmountSheet = false
+    @State private var showingFeedEditor = false
+    @State private var showingDiaperEditor = false
+    @State private var showingSleepEditor = false
+    @State private var showingDiaperChoice = false
+    @State private var pendingUndo: QuickLogUndo?
+    @State private var editingEntry: TodayEditTarget?
 
     var body: some View {
         NavigationStack {
-            content
-                .navigationTitle(familyProfile.kidName)
-                .navigationBarTitleDisplayMode(.large)
-                .hubSettings()
-                .toolbar {
-                    if (familyProfile.profile?.kids.count ?? 0) > 1 {
-                        ToolbarItem(placement: .topBarLeading) {
-                            Picker("Child", selection: kidSelection) {
-                                ForEach(familyProfile.profile?.kids ?? []) { kid in
-                                    Text(kid.name.nilIfBlank ?? "Child").tag(kid.id)
-                                }
-                            }
-                        }
-                    }
-                    ToolbarItem(placement: .topBarTrailing) {
+            List {
+                statusSection
+                headerSection
+                rightNowSection
+                todaySection
+                growthHealthSection
+                memoriesSection
+            }
+            .listStyle(.insetGrouped)
+            .navigationTitle(familyProfile.kidName)
+            .navigationBarTitleDisplayMode(.large)
+            .hubCanvas()
+            .hubReadableWidth()
+            .hubSettings()
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
                         Button {
-                            showingHandoff = true
+                            showingHuckleberry = true
                         } label: {
-                            Image(systemName: "arrow.left.arrow.right.circle")
+                            Label("Import from Huckleberry", systemImage: "arrow.down.circle")
                         }
-                        .accessibilityLabel("Hand off")
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
                     }
+                    .accessibilityLabel("More")
                 }
-                .sheet(isPresented: $showingHandoff) {
-                    HandoffView()
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showingHandoff = true
+                    } label: {
+                        Image(systemName: "arrow.left.arrow.right.circle")
+                    }
+                    .accessibilityLabel("Hand off")
                 }
-                .onChange(of: familyProfile.selectedKidID) { _, _ in
-                    Task { await jack.refresh() }
-                }
+            }
+            .sheet(isPresented: $showingHandoff) {
+                HandoffView()
+            }
+            .sheet(isPresented: $showingHuckleberry) {
+                huckleberrySheet
+            }
+            .sheet(isPresented: $showingFeedAmountSheet) {
+                feedAmountSheet
+            }
+            .sheet(isPresented: $showingFeedEditor) {
+                FeedLogEditorSheet()
+            }
+            .sheet(isPresented: $showingDiaperEditor) {
+                DiaperLogEditorSheet()
+            }
+            .sheet(isPresented: $showingSleepEditor) {
+                SleepLogEditorSheet()
+            }
+            .sheet(item: $editingEntry) { target in
+                editorSheet(for: target)
+            }
+            .refreshable {
+                await jack.refresh()
+                await reminders.refresh()
+            }
+            .onChange(of: familyProfile.selectedKidID) { _, _ in
+                Task { await jack.refresh() }
+            }
         }
         .task {
             await jack.restoreIfNeeded()
@@ -57,221 +102,58 @@ struct JackView: View {
         }
     }
 
-    @ViewBuilder
-    private var content: some View {
-        if jack.isSignedIn {
-            signedIn
-        } else {
-            signedOut
-        }
-    }
-
-    private var signedOut: some View {
-        Form {
-            HuckleberryAccountSection()
-            MilestonesSection()
-            KidsSectionTilesSection()
-            MonthlyRecapSection()
-        }
-        .hubCanvas()
-        .hubReadableWidth()
-        .refreshable {
-            await reminders.refresh()
-        }
-    }
+    // MARK: - Status
 
     @ViewBuilder
-    private var signedIn: some View {
-        if let summary = jack.summary {
-            summaryList(summary)
-        } else if jack.isLoading || jack.isAuthenticating {
-            LoadingState(title: "Loading \(familyProfile.kidName)’s day")
-        } else {
-            HubEmptyState(
-                systemImage: "figure.and.child.holdinghands",
-                message: jack.statusMessage ?? "Couldn’t load Huckleberry.",
-                actionTitle: "Try Again",
-                tint: HubColor.sectionKids
-            ) {
-                Task { await jack.refresh() }
+    private var statusSection: some View {
+        if jack.isLoading && jack.summary == nil {
+            Section {
+                HStack(spacing: 10) {
+                    ProgressView()
+                    Text("Loading Huckleberry…")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(HubBackground())
+        } else if let message = jack.statusMessage, jack.statusIsError {
+            Section {
+                Text(message)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 
-    private func summaryList(_ summary: JackSummary) -> some View {
-        List {
-            if let message = jack.statusMessage, jack.statusIsError {
-                Section {
-                    Text(message)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    Text("Showing the last update.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-            }
+    // MARK: - Header
 
-            Section {
-                LazyVGrid(columns: columns, spacing: 12) {
-                    statTile(
-                        symbol: "drop.fill",
-                        tint: HubColor.ben,
-                        value: summary.lastDiaperAgo ?? "—",
-                        label: summary.lastDiaperText ?? "No diaper"
-                    )
-                    statTile(
-                        symbol: "fork.knife",
-                        tint: HubColor.sectionKids,
-                        value: summary.lastFeedAgo ?? "—",
-                        label: summary.lastFeedText ?? "No feed"
-                    )
-                    feedTile(summary)
-                    statTile(
-                        symbol: "drop.circle.fill",
-                        tint: HubColor.jordyn,
-                        value: "\(summary.diaperCountToday)",
-                        label: "diapers today"
-                    )
-                    if let nextFeed = summary.nextFeed {
-                        statTile(
-                            symbol: "clock.fill",
-                            tint: HubColor.jordyn,
-                            value: "~\(nextFeed.timeText)",
-                            label: nextFeed.countdownText.map { "Next feed · \($0)" } ?? "Next feed"
-                        )
+    private var headerSection: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 10) {
+                if (familyProfile.profile?.kids.count ?? 0) > 1 {
+                    Picker("Child", selection: kidSelection) {
+                        ForEach(familyProfile.profile?.kids ?? []) { kid in
+                            Text(kid.name.nilIfBlank ?? "Child").tag(kid.id)
+                        }
                     }
+                    .pickerStyle(.segmented)
                 }
-                .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
-                .listRowBackground(Color.clear)
-
-                if let bottles = summary.bottleTotalText {
-                    statTile(
-                        symbol: "waterbottle.fill",
-                        tint: Color("HubHoney"),
-                        value: bottles,
-                        label: "by bottle"
-                    )
-                    .listRowBackground(Color.clear)
-                }
-                if let gap = jack.dashboard?.averageFeedIntervalText {
-                    Text("Gap · \(gap)")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                }
-            } header: {
-                Text(header(summary))
-                    .textCase(nil)
+                Text(headerTitle)
+                    .font(.title3.weight(.bold))
+                    .fontDesign(.serif)
+                    .foregroundStyle(HubColor.ink)
             }
-
-            FeedLogSection()
-
-            LookingAheadSection()
-
-            MilestonesSection()
-
-            KidsSectionTilesSection()
-
-            MonthlyRecapSection()
-
-            if let dashboard = jack.dashboard {
-                Section {
-                    feedChart(dashboard)
-                        .frame(height: 160)
-                } header: {
-                    Text("Feeds")
-                        .textCase(nil)
-                }
-
-                if dashboard.showsMilk, let unit = dashboard.milkUnit {
-                    Section {
-                        milkChart(dashboard, unit: unit)
-                            .frame(height: 160)
-                    } header: {
-                        Text("Milk · \(unit.label)")
-                            .textCase(nil)
-                    }
-                } else {
-                    Section {
-                        Text("No bottle amounts this week.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                Section {
-                    diaperChart(dashboard)
-                        .frame(height: 180)
-                } header: {
-                    Text("Diapers")
-                        .textCase(nil)
-                }
-            }
-
-            DiaperLogSection()
-
-            SleepLogSection()
-
-            SleepSection()
-
-            if !summary.recent.isEmpty {
-                let rows = timelineRows(for: summary.recent, now: Date())
-                Section("Today") {
-                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                        JackTimelineRow(
-                            row: row,
-                            isFirst: index == 0,
-                            isLast: index == rows.count - 1
-                        )
-                    }
-                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(Color.clear)
-                }
-            }
-
-            Section {
-                HStack {
-                    Text("Read-only")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    InfoButton(
-                        title: "Huckleberry",
-                        message: "Diapers and feeds are read from Huckleberry. Log the next change there."
-                    )
-                }
-                if summary.skippedRecords > 0 {
-                    Text("Some entries were skipped.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-            }
+            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 4, trailing: 16))
         }
-        .listStyle(.insetGrouped)
-        .refreshable {
-            await jack.refresh()
-            await reminders.refresh()
-        }
-        .hubCanvas()
-        .hubReadableWidth()
     }
 
-    private func timelineRows(for entries: [JackTimelineEntry], now: Date) -> [JackTimelineRowKind] {
-        var rows: [JackTimelineRowKind] = []
-        var didInsertNow = false
-        for entry in entries {
-            if !didInsertNow, entry.start <= now {
-                rows.append(.now(now))
-                didInsertNow = true
-            }
-            rows.append(.entry(entry))
-        }
-        if !didInsertNow {
-            rows.append(.now(now))
-        }
-        return rows
+    private var headerTitle: String {
+        if let age = kidAgeText { return "\(familyProfile.kidName) · \(age)" }
+        return familyProfile.kidName
+    }
+
+    private var kidAgeText: String? {
+        guard let birthday = familyProfile.kidBirthday ?? jack.birthdate else { return nil }
+        return JackSummary.ageText(birthdate: birthday, now: jack.clock(), calendar: jack.calendar)
     }
 
     private var kidSelection: Binding<String> {
@@ -281,74 +163,604 @@ struct JackView: View {
         )
     }
 
-    private func header(_ summary: JackSummary) -> String {
-        let name = familyProfile.kidName
-        let birthday = familyProfile.kidBirthday ?? jack.birthdate
-        if let birthday, let age = JackSummary.ageText(birthdate: birthday, now: jack.clock(), calendar: jack.calendar) {
-            return "\(name) · \(age)"
+    private var kidID: String? { familyProfile.selectedKid?.id }
+
+    /// Presented as a sheet (not pushed), so it needs its own `NavigationStack`
+    /// and a `Done` button, unlike the push-only `JackSectionScreen`.
+    private var huckleberrySheet: some View {
+        NavigationStack {
+            List {
+                HuckleberryAccountSection()
+            }
+            .listStyle(.insetGrouped)
+            .navigationTitle("Huckleberry")
+            .navigationBarTitleDisplayMode(.inline)
+            .hubCanvas()
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { showingHuckleberry = false }
+                }
+            }
         }
-        if let age = summary.ageText {
-            return "\(name) · \(age)"
-        }
-        return name
     }
 
-    private func statTile(symbol: String, tint: Color, value: String, label: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SymbolBadge(systemName: symbol, tint: tint, size: 32)
+    // MARK: - Right now
+
+    private var rightNowSection: some View {
+        Section {
+            TimelineView(.periodic(from: .now, by: 30)) { context in
+                HStack(spacing: 10) {
+                    feedCard(now: context.date)
+                    sleepCard
+                    diaperCard(now: context.date)
+                }
+            }
+            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+            .listRowBackground(Color.clear)
+            if let pendingUndo {
+                QuickLogUndoBar(undo: pendingUndo, onUndo: undo)
+                    .listRowBackground(Color.clear)
+            }
+        } header: {
+            Text("Right now")
+        }
+    }
+
+    private func feedCard(now: Date) -> some View {
+        Button {
+            showingFeedAmountSheet = true
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                SymbolBadge(systemName: "fork.knife", tint: HubColor.sectionKids, size: 28)
+                Text("Feed")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.secondary)
+                if let lastFeed {
+                    Text(JackSummary.timeSince(from: lastFeed.start, to: now))
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    if let detail = feedAmountText(lastFeed) {
+                        Text(detail)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                } else {
+                    Text("No feed yet")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+                if let nextFeed = jack.summary?.nextFeed {
+                    Text("Next ~\(nextFeed.timeText)")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
+            .padding(12)
+            .hubCard(radius: 16)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .simultaneousGesture(
+            LongPressGesture(minimumDuration: 0.5).onEnded { _ in showingFeedEditor = true }
+        )
+        .accessibilityHint("Long press to log a feed manually")
+    }
+
+    @ViewBuilder
+    private var sleepCard: some View {
+        Button {
+            toggleSleep()
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                SymbolBadge(
+                    systemName: activeSleep == nil ? "sun.max.fill" : "moon.zzz.fill",
+                    tint: HubColor.dustyBlue,
+                    size: 28
+                )
+                Text("Sleep")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.secondary)
+                if let activeSleep {
+                    Text("Asleep")
+                        .font(.subheadline.weight(.semibold))
+                    Text(activeSleep.start, style: .timer)
+                        .font(.title3.weight(.bold))
+                        .monospacedDigit()
+                        .foregroundStyle(HubColor.dustyBlue)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                } else if let lastSleepEnd {
+                    Text("Awake")
+                        .font(.subheadline.weight(.semibold))
+                    Text(JackSummary.timeSince(from: lastSleepEnd, to: Date()))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("No sleep yet")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
+            .padding(12)
+            .hubCard(radius: 16)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .simultaneousGesture(
+            LongPressGesture(minimumDuration: 0.5).onEnded { _ in showingSleepEditor = true }
+        )
+        .accessibilityHint("Long press to log sleep manually")
+    }
+
+    private func diaperCard(now: Date) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            SymbolBadge(systemName: "drop.fill", tint: HubColor.jordyn, size: 28)
+            Text("Diaper")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.secondary)
+            if let lastDiaper {
+                Text(diaperLabel(lastDiaper.kind))
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Text(JackSummary.timeSince(from: lastDiaper.start, to: now))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("No diaper yet")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+            if showingDiaperChoice {
+                HStack(spacing: 6) {
+                    diaperChoiceButton("Wet", .pee)
+                    diaperChoiceButton("Dirty", .poo)
+                    diaperChoiceButton("Both", .both)
+                }
+                .transition(.opacity)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
+        .padding(12)
+        .hubCard(radius: 16)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            withAnimation(.default) { showingDiaperChoice.toggle() }
+        }
+        .simultaneousGesture(
+            LongPressGesture(minimumDuration: 0.5).onEnded { _ in showingDiaperEditor = true }
+        )
+        .accessibilityHint("Tap to choose wet, dirty, or both. Long press to log manually.")
+    }
+
+    private func diaperChoiceButton(_ title: String, _ kind: JackDiaperKind) -> some View {
+        Button(title) { quickLogDiaper(kind) }
+            .font(.caption2.weight(.bold))
+            .buttonStyle(.bordered)
+            .tint(HubColor.jordyn)
+    }
+
+    private func diaperLabel(_ kind: JackDiaperKind) -> String {
+        switch kind {
+        case .pee: "Wet"
+        case .poo: "Dirty"
+        case .both: "Wet & dirty"
+        case .dry: "Dry"
+        }
+    }
+
+    private func feedAmountText(_ feed: JackFeedEvent) -> String? {
+        switch feed.kind {
+        case .bottle:
+            guard let amount = feed.bottleAmount, amount > 0, let unit = feed.bottleUnit else { return nil }
+            let formatted = amount.rounded() == amount ? String(Int(amount)) : String(format: "%.1f", amount)
+            return "\(formatted) \(unit.label)"
+        case .breast:
+            let seconds = max(feed.leftSeconds ?? 0, feed.rightSeconds ?? 0)
+            guard seconds > 0 else { return nil }
+            return "\(Int((seconds / 60).rounded())) min"
+        case .solids:
+            return "Solids"
+        }
+    }
+
+    @ViewBuilder
+    private var feedAmountSheet: some View {
+        if let kid = familyProfile.selectedKid {
+            QuickFeedAmountSheet(kid: kid, lastFeed: lastFeed) { fields in
+                quickLogFeedAmount(fields)
+            }
+        }
+    }
+
+    // MARK: - Right now actions
+
+    private func quickLogFeedAmount(_ fields: NativeFeedFields) {
+        guard let kidID else { return }
+        let entry = NativeLogEntry.feed(kidID: kidID, fields: fields)
+        Haptics.tap()
+        Task {
+            await nativeLog.save(entry)
+            jack.recomputeFromCache()
+        }
+        beginUndo(message: "Logged a feed") {
+            await nativeLog.delete(id: entry.id)
+            jack.recomputeFromCache()
+        }
+    }
+
+    private func quickLogDiaper(_ kind: JackDiaperKind) {
+        guard let kidID else { return }
+        showingDiaperChoice = false
+        let entry = NativeLogEntry.diaper(kidID: kidID, kind: kind)
+        Haptics.tap()
+        Task {
+            await nativeLog.save(entry)
+            jack.recomputeFromCache()
+        }
+        beginUndo(message: "Logged a diaper") {
+            await nativeLog.delete(id: entry.id)
+            jack.recomputeFromCache()
+        }
+    }
+
+    private func toggleSleep() {
+        guard let kidID else { return }
+        Haptics.tap()
+        if let active = activeSleep {
+            var updated = active
+            updated.sleep?.end = Date()
+            Task {
+                await nativeLog.save(updated)
+                jack.recomputeFromCache()
+            }
+            beginUndo(message: "Logged sleep end") {
+                await nativeLog.save(active)
+                jack.recomputeFromCache()
+            }
+        } else {
+            let entry = NativeLogEntry.sleep(kidID: kidID)
+            Task {
+                await nativeLog.save(entry)
+            }
+            beginUndo(message: "Started sleep") {
+                await nativeLog.delete(id: entry.id)
+            }
+        }
+    }
+
+    private func beginUndo(message: String, revert: @escaping () async -> Void) {
+        let undo = QuickLogUndo(message: message, revert: revert)
+        pendingUndo = undo
+        Task {
+            try? await Task.sleep(for: .seconds(5))
+            if pendingUndo?.id == undo.id {
+                pendingUndo = nil
+            }
+        }
+    }
+
+    private func undo() {
+        guard let pendingUndo else { return }
+        self.pendingUndo = nil
+        Task { await pendingUndo.revert() }
+    }
+
+    // MARK: - Event sources
+
+    /// The selected kid's events, merged with Huckleberry when signed in
+    /// (see `JackStore.apply`); native-only when signed out, so the Kids
+    /// tab works fully without a Huckleberry account.
+    private var allFeeds: [JackFeedEvent] {
+        guard let kidID else { return [] }
+        return jack.isSignedIn ? jack.feedEvents : nativeLog.feedEvents(forKidID: kidID)
+    }
+
+    private var allDiapers: [JackDiaperEvent] {
+        guard let kidID else { return [] }
+        return jack.isSignedIn ? jack.diaperEvents : nativeLog.diaperEvents(forKidID: kidID)
+    }
+
+    private var allSleeps: [JackSleepEvent] {
+        guard let kidID else { return [] }
+        return jack.isSignedIn ? jack.sleepEvents : nativeLog.sleepEvents(forKidID: kidID)
+    }
+
+    private var activeSleep: NativeLogEntry? {
+        guard let kidID else { return nil }
+        return nativeLog.activeSleep(forKidID: kidID)
+    }
+
+    private var lastFeed: JackFeedEvent? {
+        allFeeds.max { $0.start < $1.start }
+    }
+
+    private var lastDiaper: JackDiaperEvent? {
+        allDiapers.max { $0.start < $1.start }
+    }
+
+    private var lastSleepEnd: Date? {
+        allSleeps.max { $0.end < $1.end }?.end
+    }
+
+    private var todayFeeds: [JackFeedEvent] {
+        allFeeds.filter { jack.calendar.isDate($0.start, inSameDayAs: Date()) }
+    }
+
+    private var todayDiapers: [JackDiaperEvent] {
+        allDiapers.filter { jack.calendar.isDate($0.start, inSameDayAs: Date()) }
+    }
+
+    private var todaySleeps: [JackSleepEvent] {
+        allSleeps.filter { jack.calendar.isDate($0.start, inSameDayAs: Date()) }
+    }
+
+    // MARK: - Today
+
+    private var todaySection: some View {
+        Section {
+            todayTotalsRow
+            if todayRows.isEmpty {
+                Text("Nothing logged today yet.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(todayRows) { row in
+                    todayRowView(row)
+                }
+                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                .listRowSeparator(.hidden)
+            }
+        } header: {
+            Text("Today")
+        } footer: {
+            if let summary = jack.summary, summary.skippedRecords > 0 {
+                Text("Some Huckleberry entries were skipped.")
+            }
+        }
+    }
+
+    private var todayTotalsRow: some View {
+        HStack(spacing: 0) {
+            totalTile(value: feedsTotalValue, label: "Feeds")
+            Divider().frame(height: 36)
+            totalTile(value: sleepTotalValue, label: "Sleep")
+            Divider().frame(height: 36)
+            totalTile(value: "\(todayDiapers.count)", label: "Diapers")
+        }
+        .listRowBackground(Color.clear)
+    }
+
+    private func totalTile(value: String, label: String) -> some View {
+        VStack(spacing: 2) {
             Text(value)
-                .font(.title2.weight(.bold))
-                .minimumScaleFactor(0.55)
+                .font(.title3.weight(.bold))
                 .lineLimit(1)
+                .minimumScaleFactor(0.7)
             Text(label)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .lineLimit(2)
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, minHeight: 118, alignment: .topLeading)
-        .hubCard(radius: 18)
-        .accessibilityElement(children: .combine)
-    }
-
-    private func feedTile(_ summary: JackSummary) -> some View {
-        let typical = jack.dashboard?.typicalFeedCount
-        let progress = feedProgress(today: summary.feedCountToday, typical: typical)
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                SymbolBadge(systemName: "fork.knife", tint: HubColor.sectionKids, size: 32)
-                Spacer()
-                ProgressRing(progress: progress, tint: HubColor.sectionKids)
-                    .frame(width: 36, height: 36)
-            }
-            Text("\(summary.feedCountToday)")
-                .font(.system(size: 28, weight: .bold, design: .rounded))
-            Text(feedCaption(typical: typical))
-                .font(.caption.weight(.semibold))
+                .font(.caption2.weight(.semibold))
                 .foregroundStyle(.secondary)
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, minHeight: 118, alignment: .topLeading)
-        .hubCard(radius: 18)
-        .accessibilityElement(children: .combine)
+        .frame(maxWidth: .infinity)
     }
 
-    private func feedCaption(typical: Int?) -> String {
-        if let typical {
-            return "feeds · \(typical) usual"
+    private var feedsTotalValue: String {
+        let count = todayFeeds.count
+        guard let amount = todayFeedAmountText else { return "\(count)" }
+        return "\(count) · \(amount)"
+    }
+
+    private var todayFeedAmountText: String? {
+        let bottles = todayFeeds.filter { $0.kind == .bottle }
+        guard !bottles.isEmpty else { return nil }
+        let unit = bottles.compactMap(\.bottleUnit).first ?? .oz
+        var total = 0.0
+        var counted = false
+        for feed in bottles {
+            guard let amount = feed.bottleAmount, let source = feed.bottleUnit else { continue }
+            total += unit.amount(amount, convertedFrom: source)
+            counted = true
         }
-        return "feeds today"
+        guard counted, total > 0 else { return nil }
+        let formatted = total.rounded() == total ? String(Int(total)) : String(format: "%.1f", total)
+        return "\(formatted) \(unit.label)"
     }
 
-    private func feedProgress(today: Int, typical: Int?) -> Double {
-        guard let typical, typical > 0 else {
-            if today > 0 {
-                return 1
+    private var sleepTotalValue: String {
+        var seconds = todaySleeps.reduce(0.0) { $0 + $1.durationSeconds }
+        if let activeSleep, jack.calendar.isDateInToday(activeSleep.start) {
+            seconds += max(0, Date().timeIntervalSince(activeSleep.start))
+        }
+        let minutes = Int(seconds / 60)
+        let hours = minutes / 60
+        let remain = minutes % 60
+        if hours == 0 { return "\(remain)m" }
+        return "\(hours)h \(remain)m"
+    }
+
+    private var todayRows: [TodayRowKind] {
+        var rows: [TodayRowKind] = []
+        rows += todayFeeds.map { .feed($0) }
+        rows += todayDiapers.map { .diaper($0) }
+        rows += todaySleeps.map { .sleep($0) }
+        return rows.sorted { $0.start > $1.start }
+    }
+
+    @ViewBuilder
+    private func todayRowView(_ row: TodayRowKind) -> some View {
+        let target = editTarget(for: row)
+        TodayTimelineRow(
+            title: title(for: row),
+            timeLabel: JackSummary.timeLabel(row.start, calendar: jack.calendar),
+            symbolName: symbolName(for: row),
+            tint: tint(for: row),
+            isEditable: target != nil
+        ) {
+            if let target { editingEntry = target }
+        }
+        .swipeActions(edge: .trailing) {
+            if let target {
+                Button(role: .destructive) {
+                    delete(target)
+                } label: {
+                    Label("Delete", systemImage: "trash")
+                }
             }
-            return 0
         }
-        return min(Double(today) / Double(typical), 1)
     }
+
+    private func title(for row: TodayRowKind) -> String {
+        switch row {
+        case .feed(let feed): JackSummary.feedTitle(feed)
+        case .diaper(let diaper): diaperLabel(diaper.kind)
+        case .sleep(let sleep): JackSummary.sleepTitle(sleep)
+        }
+    }
+
+    private func symbolName(for row: TodayRowKind) -> String {
+        switch row {
+        case .feed: "fork.knife"
+        case .diaper(let diaper): diaper.kind.symbolName
+        case .sleep: "moon.zzz.fill"
+        }
+    }
+
+    private func tint(for row: TodayRowKind) -> Color {
+        switch row {
+        case .feed: HubColor.sectionKids
+        case .diaper: HubColor.jordyn
+        case .sleep: HubColor.dustyBlue
+        }
+    }
+
+    private func nativeEntry(id: String) -> NativeLogEntry? {
+        nativeLog.entries.first { $0.id == id }
+    }
+
+    private func editTarget(for row: TodayRowKind) -> TodayEditTarget? {
+        switch row {
+        case .feed(let feed): nativeEntry(id: feed.id).map { .feed($0) }
+        case .diaper(let diaper): nativeEntry(id: diaper.id).map { .diaper($0) }
+        case .sleep(let sleep): nativeEntry(id: sleep.id).map { .sleep($0) }
+        }
+    }
+
+    private func delete(_ target: TodayEditTarget) {
+        Task {
+            await nativeLog.delete(id: target.id)
+            jack.recomputeFromCache()
+        }
+    }
+
+    @ViewBuilder
+    private func editorSheet(for target: TodayEditTarget) -> some View {
+        switch target {
+        case .feed(let entry): FeedLogEditorSheet(existing: entry)
+        case .diaper(let entry): DiaperLogEditorSheet(existing: entry)
+        case .sleep(let entry): SleepLogEditorSheet(existing: entry)
+        }
+    }
+
+    // MARK: - Growth & health
+
+    private var growthHealthSection: some View {
+        Section {
+            DisclosureGroup("Growth & health") {
+                navRow(title: "Growth", systemName: "chart.line.uptrend.xyaxis", tint: HubColor.sectionKids) {
+                    JackSectionScreen(title: "Growth") { GrowthSection() }
+                }
+                navRow(title: "Teeth", systemName: "mouth.fill", tint: HubColor.ochre) {
+                    JackSectionScreen(title: "Teeth") { TeethSection() }
+                }
+                navRow(title: "Vaccines", systemName: "syringe.fill", tint: HubColor.jordyn) {
+                    JackSectionScreen(title: "Vaccines") { VaccineSection() }
+                }
+                navRow(title: "Health", systemName: "pills.fill", tint: HubColor.ben) {
+                    JackSectionScreen(title: "Health") { HealthSection() }
+                }
+                navRow(title: "Solids", systemName: "fork.knife", tint: Color("HubHoney")) {
+                    JackSectionScreen(title: "Solids") { SolidsSection() }
+                }
+                if jack.sleepPattern != nil {
+                    navRow(title: "Sleep patterns", systemName: "moon.zzz.fill", tint: HubColor.dustyBlue) {
+                        JackSectionScreen(title: "Sleep patterns") { SleepSection() }
+                    }
+                }
+                if jack.dashboard != nil {
+                    navRow(title: "Weekly trends", systemName: "chart.bar.fill", tint: HubColor.sectionKids) {
+                        weeklyTrendsScreen
+                    }
+                }
+            }
+        }
+    }
+
+    private var weeklyTrendsScreen: some View {
+        List {
+            if let dashboard = jack.dashboard {
+                Section("Feeds") {
+                    feedChart(dashboard)
+                        .frame(height: 160)
+                }
+                if dashboard.showsMilk, let unit = dashboard.milkUnit {
+                    Section("Milk · \(unit.label)") {
+                        milkChart(dashboard, unit: unit)
+                            .frame(height: 160)
+                    }
+                }
+                Section("Diapers") {
+                    diaperChart(dashboard)
+                        .frame(height: 180)
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle("Weekly trends")
+        .navigationBarTitleDisplayMode(.inline)
+        .hubCanvas()
+    }
+
+    // MARK: - Memories
+
+    private var memoriesSection: some View {
+        Section {
+            DisclosureGroup("Memories") {
+                navRow(title: "Milestones", systemName: "star.fill", tint: Color("HubHoney")) {
+                    JackSectionScreen(title: "Milestones") { MilestonesSection() }
+                }
+                navRow(title: "Memories", systemName: "photo.on.rectangle.angled", tint: HubColor.plum) {
+                    JackSectionScreen(title: "Memories") { MemoriesSection() }
+                }
+                navRow(title: "Monthly recap", systemName: "gift.fill", tint: Color("HubHoney")) {
+                    JackSectionScreen(title: "Monthly recap") { MonthlyRecapSection() }
+                }
+            }
+        }
+    }
+
+    // MARK: - Navigation row
+
+    private func navRow<Destination: View>(
+        title: String,
+        systemName: String,
+        tint: Color,
+        @ViewBuilder destination: @escaping () -> Destination
+    ) -> some View {
+        NavigationLink {
+            destination()
+        } label: {
+            HStack(spacing: 12) {
+                SymbolBadge(systemName: systemName, tint: tint, size: 28)
+                Text(title)
+                    .font(.body.weight(.semibold))
+            }
+        }
+    }
+
+    // MARK: - Weekly trend charts (Huckleberry's 7-day dashboard)
 
     private func feedChart(_ data: JackDashboardData) -> some View {
         let maxValue = max(data.days.map(\.feedCount).max() ?? 0, 1)
@@ -449,107 +861,106 @@ struct JackView: View {
     }
 }
 
-private enum JackTimelineRowKind: Identifiable {
-    case now(Date)
-    case entry(JackTimelineEntry)
+/// One entry in the "Today" merged timeline.
+private enum TodayRowKind: Identifiable {
+    case feed(JackFeedEvent)
+    case diaper(JackDiaperEvent)
+    case sleep(JackSleepEvent)
 
     var id: String {
         switch self {
-        case .now: "now-marker"
-        case .entry(let entry): entry.id
+        case .feed(let feed): "feed-\(feed.id)"
+        case .diaper(let diaper): "diaper-\(diaper.id)"
+        case .sleep(let sleep): "sleep-\(sleep.id)"
         }
     }
-}
 
-extension JackTimelineKind {
-    var tint: Color {
+    var start: Date {
         switch self {
-        case .feed: HubColor.sectionKids
-        case .diaper: HubColor.jordyn
-        case .pump: Color("HubHoney")
-        case .sleep: HubColor.dustyBlue
+        case .feed(let feed): feed.start
+        case .diaper(let diaper): diaper.start
+        case .sleep(let sleep): sleep.start
         }
     }
 }
 
-/// One row of the Today timeline: a fixed-width time column, a connecting
-/// line with a colored node, and the event details to the right.
-private struct JackTimelineRow: View {
-    var row: JackTimelineRowKind
-    var isFirst: Bool
-    var isLast: Bool
+/// Which native editor sheet "Today" should open, for an entry that's
+/// native-logged (and so editable/deletable). A Huckleberry-only import has
+/// no match in `JackNativeLogStore` and so has no target, no chevron, and
+/// no tap/swipe action.
+private enum TodayEditTarget: Identifiable {
+    case feed(NativeLogEntry)
+    case diaper(NativeLogEntry)
+    case sleep(NativeLogEntry)
 
-    private static let timeColumnWidth: CGFloat = 60
-    private static let nodeSize: CGFloat = 28
+    var id: String {
+        switch self {
+        case .feed(let entry): entry.id
+        case .diaper(let entry): entry.id
+        case .sleep(let entry): entry.id
+        }
+    }
+}
+
+/// One row in the "Today" list: a time column, an icon, and a title, with a
+/// chevron and tap/swipe-to-delete when the entry is editable.
+private struct TodayTimelineRow: View {
+    var title: String
+    var timeLabel: String
+    var symbolName: String
+    var tint: Color
+    var isEditable: Bool
+    var onTap: () -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Text(timeText)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-                .frame(width: Self.timeColumnWidth, alignment: .trailing)
-                .padding(.top, 6)
-
-            VStack(spacing: 0) {
-                Rectangle()
-                    .fill(isFirst ? Color.clear : Color.secondary.opacity(0.22))
-                    .frame(width: 2)
-                    .frame(minHeight: 4)
-                node
-                    .accessibilityHidden(true)
-                Rectangle()
-                    .fill(isLast ? Color.clear : Color.secondary.opacity(0.22))
-                    .frame(width: 2)
-                    .frame(minHeight: 4)
+        Button(action: onTap) {
+            HStack(spacing: 12) {
+                Text(timeLabel)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .frame(width: 60, alignment: .trailing)
+                ZStack {
+                    Circle().fill(tint.opacity(0.18))
+                    Image(systemName: symbolName)
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(tint)
+                }
+                .frame(width: 28, height: 28)
+                Text(title)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                Spacer()
+                if isEditable {
+                    Image(systemName: "chevron.right")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(.tertiary)
+                }
             }
-
-            details
-                .padding(.vertical, 8)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 6)
+            .contentShape(Rectangle())
         }
-        .accessibilityElement(children: .combine)
+        .buttonStyle(.plain)
+        .disabled(!isEditable)
     }
+}
 
-    @ViewBuilder
-    private var node: some View {
-        switch row {
-        case .now:
-            Circle()
-                .fill(HubColor.sectionKids)
-                .frame(width: 10, height: 10)
-                .frame(width: Self.nodeSize, height: Self.nodeSize)
-        case .entry(let entry):
-            ZStack {
-                Circle()
-                    .fill(entry.kind.tint.opacity(0.18))
-                Image(systemName: entry.symbolName)
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(entry.kind.tint)
-            }
-            .frame(width: Self.nodeSize, height: Self.nodeSize)
-        }
-    }
+/// Generic "push to a full section" destination, so Growth/Teeth/Vaccines/
+/// Health/Solids/Milestones/Memories/Monthly recap each get their own
+/// screen without each needing a bespoke wrapper type.
+private struct JackSectionScreen<Content: View>: View {
+    var title: String
+    @ViewBuilder var content: () -> Content
 
-    @ViewBuilder
-    private var details: some View {
-        switch row {
-        case .now:
-            Text("Now")
-                .font(.footnote.weight(.bold))
-                .foregroundStyle(HubColor.sectionKids)
-                .padding(.top, 2)
-        case .entry(let entry):
-            Text(entry.title)
-                .font(.body.weight(.semibold))
+    var body: some View {
+        List {
+            content()
         }
-    }
-
-    private var timeText: String {
-        switch row {
-        case .now(let date): date.formatted(date: .omitted, time: .shortened)
-        case .entry(let entry): entry.timeLabel
-        }
+        .listStyle(.insetGrouped)
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .hubCanvas()
     }
 }
 

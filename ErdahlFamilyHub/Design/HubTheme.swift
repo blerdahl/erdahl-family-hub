@@ -341,6 +341,33 @@ enum Haptics {
     }
 }
 
+/// A short-lived undo offer shown after a quick log action (feed/sleep/
+/// diaper), so a mistaken tap can be reverted within a few seconds. Shared
+/// by `HearthNowCard` and `JackView`'s "Right now" cards, which each own
+/// their own `@State` of this type and schedule its auto-dismiss.
+struct QuickLogUndo: Identifiable {
+    let id = UUID()
+    let message: String
+    let revert: () async -> Void
+}
+
+struct QuickLogUndoBar: View {
+    var undo: QuickLogUndo
+    var onUndo: () -> Void
+
+    var body: some View {
+        HStack {
+            Label(undo.message, systemImage: "checkmark.circle.fill")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(HubColor.sage)
+            Spacer()
+            Button("Undo", action: onUndo)
+                .font(.caption.weight(.bold))
+        }
+        .transition(.opacity)
+    }
+}
+
 enum PhoneActions {
     @discardableResult
     static func call(_ number: String) -> Bool {

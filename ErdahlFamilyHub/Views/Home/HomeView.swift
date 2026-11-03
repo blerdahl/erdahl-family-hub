@@ -17,45 +17,67 @@ struct HomeView: View {
     @FocusState private var quickAddFocused: Bool
     @State private var selectedWeekDay = Calendar.current.startOfDay(for: Date())
     @State private var showingHandoff = false
+    /// Last-known Home snapshot, loaded instantly on open so the glanceable
+    /// cards don't sit empty while Reminders/Calendar/Huckleberry reload.
+    /// Cleared field by field as each live store finishes loading.
+    @State private var cache: HomeSnapshot?
+    /// Mental load and the week outlook aren't needed for first paint, so
+    /// they're held back briefly to keep the initial render fast.
+    @State private var showDeferredSections = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    header
-
-                    weatherStatusCard
-
-                    HearthNowCard()
-
-                    if reminders.access == .granted && reminders.hasLoaded {
-                        quickAddCard
+                VStack(alignment: .leading, spacing: 28) {
+                    // Greeting + weather: one glanceable unit at the top.
+                    VStack(alignment: .leading, spacing: 12) {
+                        header
+                        weatherStatusCard
                     }
 
-                    if settings.householdPerson == nil {
-                        identityCard
+                    // Baby status: HearthNowCard's own last-fed/diaper/sleep
+                    // readout plus the separate next-feed estimate.
+                    VStack(alignment: .leading, spacing: 12) {
+                        HearthNowCard()
+                        if let nextFeed = jack.summary?.nextFeed {
+                            nextFeedCard(text: nextFeed.displayText)
+                        } else if jack.summary == nil, let text = cache?.babyNextFeedText {
+                            nextFeedCard(text: text)
+                        }
                     }
 
+                    // Most urgent/actionable item, then the full day.
                     upNextCard
-
-                    TonightPlanCard()
-
-                    MentalLoadBalanceCard()
-
-                    if !statTiles.isEmpty {
-                        statRow
-                    }
-
-                    if let nextFeed = jack.summary?.nextFeed {
-                        nextFeedCard(nextFeed)
-                    }
 
                     if showsTodayTimeline {
                         todayTimelineSection
                     }
 
-                    if !weekEvents.isEmpty || !weekTasksDue.isEmpty {
-                        weekOutlookCard
+                    if reminders.access == .granted && reminders.hasLoaded {
+                        quickAddCard
+                    }
+
+                    // Looking ahead: tonight's split, then the week.
+                    VStack(alignment: .leading, spacing: 12) {
+                        TonightPlanCard()
+                        if showDeferredSections, !weekEvents.isEmpty || !weekTasksDue.isEmpty {
+                            weekOutlookCard
+                        }
+                    }
+
+                    // Household meta/reflective stats, lowest urgency.
+                    VStack(alignment: .leading, spacing: 12) {
+                        if !statTiles.isEmpty {
+                            statRow
+                        }
+                        if showDeferredSections {
+                            MentalLoadBalanceCard()
+                        }
+                    }
+
+                    // One-time setup nudge; stays out of the way once dismissed.
+                    if settings.householdPerson == nil {
+                        identityCard
                     }
                 }
                 .padding(16)
@@ -77,16 +99,61 @@ struct HomeView: View {
             }
             .hubSettings()
             .refreshable {
-                await reminders.refresh()
+                async let remindersRefresh: Void = reminders.refresh()
+                async let jackRefresh: Void = jack.refreshIfSignedIn()
                 schedule.reloadAnchor()
-                await jack.refreshIfSignedIn()
+                weather.start()
+                _ = await (remindersRefresh, jackRefresh)
+                persistSnapshot()
             }
         }
         .task {
-            await reminders.prepare()
-            await schedule.prepare()
+            cache = HomeSnapshotCache.load()
+            // Each section loads independently and renders as soon as its
+            // own store finishes — none of them wait on the slowest. The
+            // deferred-section reveal runs on its own short timer rather
+            // than waiting on Reminders/Calendar, so it tracks first paint
+            // instead of the data load.
+            async let remindersPrep: Void = reminders.prepare()
+            async let schedulePrep: Void = schedule.prepare()
+            async let deferredReveal: Void = revealDeferredSections()
             weather.start()
+            _ = await (remindersPrep, schedulePrep, deferredReveal)
+            persistSnapshot()
         }
+    }
+
+    // MARK: - Snapshot cache
+
+    /// Briefly yields so the first paint (weather, baby status, up next,
+    /// today) lands before the lower-priority mental-load and week-outlook
+    /// cards do their own work.
+    private func revealDeferredSections() async {
+        guard !showDeferredSections else { return }
+        try? await Task.sleep(for: .milliseconds(50))
+        showDeferredSections = true
+    }
+
+    /// Saves a fresh snapshot once Reminders and Calendar have both loaded
+    /// for real, so the next cold launch has something current to show
+    /// immediately instead of the previous session's data.
+    private func persistSnapshot() {
+        guard reminders.hasLoaded, schedule.hasLoaded else { return }
+        let snapshot = HomeSnapshot(
+            updatedAt: Date(),
+            nextEvent: nextEvent.map {
+                HomeSnapshot.Event(title: $0.displayTitle, start: $0.start, end: $0.end, isAllDay: $0.isAllDay)
+            },
+            mostUrgentTask: mostUrgentTask.map {
+                HomeSnapshot.Task(title: $0.displayTitle, isOverdue: $0.isOverdue, dueDescription: $0.dueDescription)
+            },
+            overdueCount: reminders.overdueCount,
+            dueTodayCount: dueTodayCount,
+            groceryCount: openGroceries.count,
+            babyNextFeedText: jack.summary?.nextFeed?.displayText
+        )
+        cache = snapshot
+        HomeSnapshotCache.save(snapshot)
     }
 
     // MARK: - Header
@@ -312,17 +379,31 @@ struct HomeView: View {
         }
     }
 
+    /// Display-ready rather than the raw `CalendarEventItem`/`ReminderItem`,
+    /// so a cached snapshot from before those stores finished loading can
+    /// stand in using the exact same card.
     fileprivate enum UpNextItem {
-        case event(CalendarEventItem)
-        case task(ReminderItem)
+        case event(title: String, subtitle: String)
+        case task(title: String, subtitle: String, isOverdue: Bool)
     }
 
     private var upNextItem: UpNextItem? {
         if let event = nextEvent {
-            return .event(event)
+            return .event(title: event.displayTitle, subtitle: event.isAllDay ? "All day" : shortTime(event))
         }
         if let task = mostUrgentTask {
-            return .task(task)
+            return .task(title: task.displayTitle, subtitle: task.dueDescription ?? "No due date", isOverdue: task.isOverdue)
+        }
+        // Stores haven't loaded for real yet — fall back to the last snapshot.
+        guard !schedule.hasLoaded || !reminders.hasLoaded, let cache else { return nil }
+        if let cachedEvent = cache.nextEvent {
+            return .event(
+                title: cachedEvent.title,
+                subtitle: cachedEvent.isAllDay ? "All day" : cachedEvent.start.formatted(date: .omitted, time: .shortened)
+            )
+        }
+        if let cachedTask = cache.mostUrgentTask {
+            return .task(title: cachedTask.title, subtitle: cachedTask.dueDescription ?? "No due date", isOverdue: cachedTask.isOverdue)
         }
         return nil
     }
@@ -358,47 +439,44 @@ struct HomeView: View {
     }
 
     private var statTiles: [StatTileModel] {
+        guard reminders.access == .granted else { return [] }
+        // Access itself is known synchronously (no network/EventKit fetch
+        // involved), so while the real counts are still loading, show the
+        // last cached ones rather than an empty row.
+        let overdue = reminders.hasLoaded ? reminders.overdueCount : (cache?.overdueCount ?? reminders.overdueCount)
+        let dueToday = reminders.hasLoaded ? dueTodayCount : (cache?.dueTodayCount ?? dueTodayCount)
+        let groceries = reminders.hasLoaded ? openGroceries.count : (cache?.groceryCount ?? openGroceries.count)
         var tiles: [StatTileModel] = []
-        if reminders.access == .granted && reminders.hasLoaded {
-            tiles.append(
-                StatTileModel(
-                    id: "overdue",
-                    systemImage: "exclamationmark.triangle.fill",
-                    tint: reminders.overdueCount == 0 ? Color.secondary : Color.red,
-                    value: "\(reminders.overdueCount)",
-                    label: "Overdue"
-                )
+        tiles.append(
+            StatTileModel(
+                id: "overdue",
+                systemImage: "exclamationmark.triangle.fill",
+                tint: overdue == 0 ? Color.secondary : Color.red,
+                value: "\(overdue)",
+                label: "Overdue"
             )
-            tiles.append(
-                StatTileModel(
-                    id: "dueToday",
-                    systemImage: "calendar.badge.clock",
-                    tint: HubColor.sectionTodos,
-                    value: "\(dueTodayCount)",
-                    label: "Due today"
-                )
+        )
+        tiles.append(
+            StatTileModel(
+                id: "dueToday",
+                systemImage: "calendar.badge.clock",
+                tint: HubColor.sectionTodos,
+                value: "\(dueToday)",
+                label: "Due today"
             )
-            tiles.append(
-                StatTileModel(
-                    id: "groceries",
-                    systemImage: "cart.fill",
-                    tint: HubColor.sectionGroceries,
-                    value: "\(openGroceries.count)",
-                    label: "Groceries"
-                )
+        )
+        tiles.append(
+            StatTileModel(
+                id: "groceries",
+                systemImage: "cart.fill",
+                tint: HubColor.sectionGroceries,
+                value: "\(groceries)",
+                label: "Groceries"
             )
-        }
-        if let ago = jack.summary?.lastFeedAgo {
-            tiles.append(
-                StatTileModel(
-                    id: "jack",
-                    systemImage: "fork.knife",
-                    tint: HubColor.jordyn,
-                    value: ago,
-                    label: "\(familyProfile.kidName) fed"
-                )
-            )
-        }
+        )
+        // No "last fed" tile here — `HearthNowCard`, right above this group,
+        // already shows that prominently; repeating it would be a true
+        // duplicate rather than a different cut of the same data.
         return tiles
     }
 
@@ -462,10 +540,10 @@ struct HomeView: View {
         }
     }
 
-    private func nextFeedCard(_ estimate: JackNextFeedEstimate) -> some View {
+    private func nextFeedCard(text: String) -> some View {
         HubSectionCard(icon: "fork.knife", title: familyProfile.kidName, tint: HubColor.jordyn) {
             HStack(spacing: 12) {
-                Text(estimate.displayText)
+                Text(text)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
                 Spacer()
@@ -754,7 +832,7 @@ private struct UpNextHeroCard: View {
     private var kicker: String {
         switch item {
         case .event: return "Up next"
-        case .task(let task): return task.isOverdue ? "Overdue" : "Due soon"
+        case .task(_, _, let isOverdue): return isOverdue ? "Overdue" : "Due soon"
         }
     }
 
@@ -767,18 +845,15 @@ private struct UpNextHeroCard: View {
 
     private var title: String {
         switch item {
-        case .event(let event): return event.displayTitle
-        case .task(let task): return task.displayTitle
+        case .event(let title, _): return title
+        case .task(let title, _, _): return title
         }
     }
 
     private var subtitle: String {
         switch item {
-        case .event(let event):
-            if event.isAllDay { return "All day" }
-            return event.start.formatted(date: .omitted, time: .shortened)
-        case .task(let task):
-            return task.dueDescription ?? "No due date"
+        case .event(_, let subtitle): return subtitle
+        case .task(_, let subtitle, _): return subtitle
         }
     }
 
@@ -786,8 +861,8 @@ private struct UpNextHeroCard: View {
         switch item {
         case .event:
             return [Color(red: 0.78, green: 0.33, blue: 0.24), Color(red: 0.62, green: 0.27, blue: 0.20)]
-        case .task(let task):
-            return task.isOverdue
+        case .task(_, _, let isOverdue):
+            return isOverdue
                 ? [Color(red: 0.70, green: 0.20, blue: 0.16), Color(red: 0.78, green: 0.33, blue: 0.24)]
                 : [Color(red: 0.42, green: 0.57, blue: 0.44), Color(red: 0.32, green: 0.46, blue: 0.36)]
         }

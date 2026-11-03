@@ -34,16 +34,37 @@ struct FeedLogEditorSheet: View {
     @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(\.dismiss) private var dismiss
 
-    @State private var feedKind: JackFeedKind = .bottle
-    @State private var start = Date()
-    @State private var bottleAmountText = ""
-    @State private var bottleUnit: VolumeUnit = .oz
-    @State private var leftSeconds: Double = 0
-    @State private var rightSeconds: Double = 0
+    /// The entry being edited, if this sheet was opened on an existing log
+    /// rather than to create a new one. Saving keeps its id so the edit
+    /// replaces it in place; a Delete button becomes available.
+    var existing: NativeLogEntry?
+
+    @State private var feedKind: JackFeedKind
+    @State private var start: Date
+    @State private var bottleAmountText: String
+    @State private var bottleUnit: VolumeUnit
+    @State private var leftSeconds: Double
+    @State private var rightSeconds: Double
     @State private var runningSide: BreastSide?
     @State private var runningSince: Date?
     @State private var solidFoodID: String?
     @State private var isSaving = false
+
+    init(existing: NativeLogEntry? = nil) {
+        self.existing = existing
+        let fields = existing?.feed
+        _feedKind = State(initialValue: fields?.feedKind ?? .bottle)
+        _start = State(initialValue: existing?.start ?? Date())
+        if let amount = fields?.bottleAmount, amount > 0 {
+            _bottleAmountText = State(initialValue: amount.rounded() == amount ? String(Int(amount)) : String(format: "%.1f", amount))
+        } else {
+            _bottleAmountText = State(initialValue: "")
+        }
+        _bottleUnit = State(initialValue: fields?.bottleUnit ?? .oz)
+        _leftSeconds = State(initialValue: fields?.leftSeconds ?? 0)
+        _rightSeconds = State(initialValue: fields?.rightSeconds ?? 0)
+        _solidFoodID = State(initialValue: fields?.solidFoodID)
+    }
 
     var body: some View {
         NavigationStack {
@@ -68,11 +89,16 @@ struct FeedLogEditorSheet: View {
                 }
             }
             .hubCanvas()
-            .navigationTitle("Log a Feed")
+            .navigationTitle(existing == nil ? "Log a Feed" : "Edit Feed")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
+                }
+                if existing != nil {
+                    ToolbarItem(placement: .destructiveAction) {
+                        Button("Delete", role: .destructive) { delete() }
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { save() }
@@ -209,10 +235,21 @@ struct FeedLogEditorSheet: View {
             fields.solidFoodID = solidFoodID
         }
 
-        let entry = NativeLogEntry.feed(kidID: kidID, start: start, fields: fields)
+        let entry = NativeLogEntry.feed(id: existing?.id ?? UUID().uuidString, kidID: kidID, start: start, fields: fields)
         isSaving = true
         Task {
             await nativeLog.save(entry)
+            jack.recomputeFromCache()
+            isSaving = false
+            dismiss()
+        }
+    }
+
+    private func delete() {
+        guard let existing else { return }
+        isSaving = true
+        Task {
+            await nativeLog.delete(id: existing.id)
             jack.recomputeFromCache()
             isSaving = false
             dismiss()

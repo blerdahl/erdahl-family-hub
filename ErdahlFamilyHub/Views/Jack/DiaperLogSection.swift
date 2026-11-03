@@ -28,9 +28,20 @@ struct DiaperLogEditorSheet: View {
     @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(\.dismiss) private var dismiss
 
-    @State private var kind: JackDiaperKind = .pee
-    @State private var start = Date()
+    /// The entry being edited, if this sheet was opened on an existing log
+    /// rather than to create a new one. Saving keeps its id so the edit
+    /// replaces it in place; a Delete button becomes available.
+    var existing: NativeLogEntry?
+
+    @State private var kind: JackDiaperKind
+    @State private var start: Date
     @State private var isSaving = false
+
+    init(existing: NativeLogEntry? = nil) {
+        self.existing = existing
+        _kind = State(initialValue: existing?.diaper?.kind ?? .pee)
+        _start = State(initialValue: existing?.start ?? Date())
+    }
 
     var body: some View {
         NavigationStack {
@@ -46,11 +57,16 @@ struct DiaperLogEditorSheet: View {
                 }
             }
             .hubCanvas()
-            .navigationTitle("Log a Diaper")
+            .navigationTitle(existing == nil ? "Log a Diaper" : "Edit Diaper")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
+                }
+                if existing != nil {
+                    ToolbarItem(placement: .destructiveAction) {
+                        Button("Delete", role: .destructive) { delete() }
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { save() }
@@ -62,10 +78,21 @@ struct DiaperLogEditorSheet: View {
 
     private func save() {
         guard let kidID = familyProfile.selectedKid?.id else { return }
-        let entry = NativeLogEntry.diaper(kidID: kidID, start: start, kind: kind)
+        let entry = NativeLogEntry.diaper(id: existing?.id ?? UUID().uuidString, kidID: kidID, start: start, kind: kind)
         isSaving = true
         Task {
             await nativeLog.save(entry)
+            jack.recomputeFromCache()
+            isSaving = false
+            dismiss()
+        }
+    }
+
+    private func delete() {
+        guard let existing else { return }
+        isSaving = true
+        Task {
+            await nativeLog.delete(id: existing.id)
             jack.recomputeFromCache()
             isSaving = false
             dismiss()

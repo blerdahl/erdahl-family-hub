@@ -90,9 +90,22 @@ struct SleepLogEditorSheet: View {
     @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(\.dismiss) private var dismiss
 
-    @State private var start = Date().addingTimeInterval(-30 * 60)
-    @State private var end = Date()
+    /// The entry being edited, if this sheet was opened on an existing log
+    /// rather than to create a new one. Saving keeps its id so the edit
+    /// replaces it in place; a Delete button becomes available. A still-
+    /// running sleep (no end yet) defaults its end field to now, so saving
+    /// also stops it.
+    var existing: NativeLogEntry?
+
+    @State private var start: Date
+    @State private var end: Date
     @State private var isSaving = false
+
+    init(existing: NativeLogEntry? = nil) {
+        self.existing = existing
+        _start = State(initialValue: existing?.start ?? Date().addingTimeInterval(-30 * 60))
+        _end = State(initialValue: existing?.sleep?.end ?? Date())
+    }
 
     var body: some View {
         NavigationStack {
@@ -101,11 +114,16 @@ struct SleepLogEditorSheet: View {
                 DatePicker("End", selection: $end)
             }
             .hubCanvas()
-            .navigationTitle("Log Sleep")
+            .navigationTitle(existing == nil ? "Log Sleep" : "Edit Sleep")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
+                }
+                if existing != nil {
+                    ToolbarItem(placement: .destructiveAction) {
+                        Button("Delete", role: .destructive) { delete() }
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { save() }
@@ -121,10 +139,21 @@ struct SleepLogEditorSheet: View {
 
     private func save() {
         guard let kidID = familyProfile.selectedKid?.id else { return }
-        let entry = NativeLogEntry.sleep(kidID: kidID, start: start, end: end)
+        let entry = NativeLogEntry.sleep(id: existing?.id ?? UUID().uuidString, kidID: kidID, start: start, end: end)
         isSaving = true
         Task {
             await nativeLog.save(entry)
+            jack.recomputeFromCache()
+            isSaving = false
+            dismiss()
+        }
+    }
+
+    private func delete() {
+        guard let existing else { return }
+        isSaving = true
+        Task {
+            await nativeLog.delete(id: existing.id)
             jack.recomputeFromCache()
             isSaving = false
             dismiss()
