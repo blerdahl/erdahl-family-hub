@@ -418,6 +418,54 @@ final class FamilyCloud: HubErrorReporting {
         hasMigratedPublicRecords = false
     }
 
+    /// Called from Settings' "Leave family": unlike `deleteFamilyData()`
+    /// (which also erases every record in the owner's zone, for "Delete all
+    /// my data"), this only revokes sharing — the owner's zone and its
+    /// records stay in CloudKit untouched, so sharing can be set up again
+    /// later if needed.
+    ///
+    /// For a participant, deletes this device's own copy of the share
+    /// record from the shared database — CloudKit's documented way for a
+    /// participant to leave a share on their own, without the owner's
+    /// involvement; the owner and any other participant keep their access.
+    /// For the owner, deletes the zone-wide share record itself from their
+    /// private database, which revokes every participant's access at once.
+    /// Nothing to delete (CloudKit unavailable, or there was never a share)
+    /// still counts as success, since the caller resets this device's local
+    /// state either way.
+    func leaveFamily() async -> Result<Void, ShareError> {
+        guard let container else { return .success(()) }
+        do {
+            if isParticipant {
+                if let zoneID {
+                    let shareID = CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: zoneID)
+                    try await container.sharedCloudDatabase.deleteRecord(withID: shareID)
+                }
+                isParticipant = false
+                participantZoneID = nil
+            } else {
+                let ownZoneID = CKRecordZone.ID(zoneName: Self.zoneName, ownerName: CKCurrentUserDefaultName)
+                if let existingShare = share ?? (try await fetchExistingShare(for: ownZoneID, in: container.privateCloudDatabase)) {
+                    try await container.privateCloudDatabase.deleteRecord(withID: existingShare.recordID)
+                }
+            }
+            share = nil
+            return .success(())
+        } catch let error as CKError where error.code == .unknownItem {
+            // Already gone: never shared, or already left from another device.
+            share = nil
+            isParticipant = false
+            participantZoneID = nil
+            return .success(())
+        } catch let error as CKError {
+            report(error)
+            return .failure(.cloudKit(error))
+        } catch {
+            report(error)
+            return .failure(.other(error))
+        }
+    }
+
     private func ensureZoneExists(_ zoneID: CKRecordZone.ID, in database: CKDatabase) async throws {
         do {
             _ = try await database.recordZone(for: zoneID)
