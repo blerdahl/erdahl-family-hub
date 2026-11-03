@@ -1,5 +1,6 @@
 import ActivityKit
 import Foundation
+import WidgetKit
 
 /// Snapshot of the "<Name> now" card's status, written by the app and read
 /// by BrightDoorWidgets through the shared app group container — the
@@ -107,6 +108,58 @@ enum BrightDoorWidgetStore {
     private static func readAll(from defaults: UserDefaults) -> [String: BrightDoorWidgetSnapshot] {
         guard let data = defaults.data(forKey: snapshotsKey) else { return [:] }
         return (try? JSONDecoder().decode([String: BrightDoorWidgetSnapshot].self, from: data)) ?? [:]
+    }
+}
+
+/// Every widget kind BrightDoorWidgets declares, named once here so a
+/// kind string typo can't silently desync a `Widget.kind` from the kind a
+/// reload call targets. See `BrightDoorWidgetReload`.
+enum BrightDoorWidgetKind: String, CaseIterable {
+    case status = "BrightDoorStatusWidget"
+    case sleep = "BrightDoorSleepWidget"
+    case feed = "BrightDoorFeedWidget"
+    case diaper = "BrightDoorDiaperWidget"
+    case quickLog = "BrightDoorQuickLogWidget"
+}
+
+/// Centralizes every `WidgetCenter` reload call so a widget `AppIntent`
+/// only pays for the Lock Screen/Home Screen timelines its own tap actually
+/// changed, rather than every BrightDoor widget kind, which is otherwise
+/// easy to over-reload one call site at a time and burn through the
+/// system's daily reload budget faster than necessary.
+enum BrightDoorWidgetReload {
+    /// Reloads just the given kinds — e.g. logging a feed only needs to
+    /// refresh the Status, Feed, and Quick Log widgets, never Sleep or Diaper.
+    static func reload(_ kinds: [BrightDoorWidgetKind]) {
+        for kind in kinds {
+            WidgetCenter.shared.reloadTimelines(ofKind: kind.rawValue)
+        }
+    }
+
+    /// Every snapshot field for every kid changed (or might have) — used by
+    /// `JackNativeLogStore.refreshWidgetSnapshots()`, the one place that
+    /// genuinely can't narrow down which kind needs it.
+    static func reloadAll() {
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+}
+
+/// Lock Screen refresh cadence shared by every `AppIntentTimelineProvider`
+/// in `BrightDoorWidgets`: a run of entries 15 minutes apart for the next
+/// few hours, rather than one entry far in the future. The displayed "time
+/// since" text already ticks on its own (`Text(_:style:)` with `.relative`
+/// or `.timer`), so this isn't needed for that — it exists so WidgetKit
+/// re-polls `BrightDoorWidgetStore`'s app-group snapshot periodically on its
+/// own, catching a change that arrived without an explicit `WidgetCenter`
+/// reload (e.g. a partner's CloudKit sync landing while this device has no
+/// silent-push capability to be told about it immediately).
+enum BrightDoorTimelineSchedule {
+    private static let stepMinutes = 15
+    private static let stepCount = 16
+
+    /// `stepCount + 1` dates, `now` through `now + stepCount * stepMinutes`.
+    static func entryDates(from now: Date = .now) -> [Date] {
+        (0...stepCount).map { now.addingTimeInterval(TimeInterval($0 * stepMinutes * 60)) }
     }
 }
 
