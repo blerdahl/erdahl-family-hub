@@ -18,9 +18,15 @@ struct FamilyExtraRecord: Codable, Equatable {
 enum EFHCloudKit {
     static let containerIdentifier = "iCloud.com.erdahl.familyhub"
 
+    /// `EFHCloudKitEnabled` alone, without the `ubiquityIdentityToken` check
+    /// `isAvailable` also does — lets `FamilyCloud` tell an entitlement
+    /// that's off in this build apart from a device that's just signed out.
+    static var isEntitlementEnabled: Bool {
+        Bundle.main.object(forInfoDictionaryKey: "EFHCloudKitEnabled") as? Bool ?? false
+    }
+
     static var isAvailable: Bool {
-        let enabled = Bundle.main.object(forInfoDictionaryKey: "EFHCloudKitEnabled") as? Bool ?? false
-        return enabled && FileManager.default.ubiquityIdentityToken != nil
+        isEntitlementEnabled && FileManager.default.ubiquityIdentityToken != nil
     }
 
     static var publicDatabase: CKDatabase? {
