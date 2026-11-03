@@ -58,8 +58,15 @@ struct FamilyProfile: Codable, Equatable, Sendable {
     var familyName: String
     var adults: [FamilyAdultProfile]
     var kids: [FamilyKidProfile]
+    /// The one kid the Huckleberry account belongs to (Huckleberry only ever
+    /// tracks a single baby). Fixed once a family has a first kid so it stays
+    /// put when a second kid is added or the Kids tab switches between them.
+    /// Optional only so a profile synced before this field existed decodes;
+    /// `FamilyProfileStore.huckleberryKidID` falls back to the first kid and
+    /// `FamilyProfileStore.save` backfills this field going forward.
+    var huckleberryKidID: String?
 
-    static let empty = FamilyProfile(familyName: "", adults: [], kids: [])
+    static let empty = FamilyProfile(familyName: "", adults: [], kids: [], huckleberryKidID: nil)
 
     /// Stable ids for the auto-seeded family. Pre-profile assignment values
     /// `Ben` and `Jordyn` migrate to these ids, so a later rename does not
@@ -70,7 +77,8 @@ struct FamilyProfile: Codable, Equatable, Sendable {
 
     /// What an install that already had family data before this feature
     /// shipped gets auto-seeded with, so it skips onboarding but still has a
-    /// profile to see and edit in Settings.
+    /// profile to see and edit in Settings. The pre-existing Huckleberry
+    /// account belongs to this seeded kid.
     static let seededForExistingInstall = FamilyProfile(
         familyName: "",
         adults: [
@@ -79,7 +87,8 @@ struct FamilyProfile: Codable, Equatable, Sendable {
         ],
         kids: [
             FamilyKidProfile(id: seededJackKidID, name: "Jack", birthday: FamilyProfile.date(year: 2026, month: 10, day: 23))
-        ]
+        ],
+        huckleberryKidID: seededJackKidID
     )
 
     static func date(year: Int, month: Int, day: Int) -> Date {
