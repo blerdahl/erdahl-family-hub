@@ -15,7 +15,7 @@ struct HearthNowCard: View {
     @State private var showingFeedAmountSheet = false
     @State private var showingDiaperSheet = false
     @State private var showingSleepSheet = false
-    @State private var pendingConfirmation: PendingConfirmation?
+    @State private var pendingUndo: QuickLogUndo?
 
     var body: some View {
         if let kid = displayedKid {
@@ -37,8 +37,8 @@ struct HearthNowCard: View {
                     }
                     .buttonStyle(.plain)
                     actionRow(kid)
-                    if let pendingConfirmation {
-                        confirmationBar(pendingConfirmation)
+                    if let pendingUndo {
+                        QuickLogUndoBar(undo: pendingUndo, onUndo: undo)
                     }
                 }
             }
@@ -54,7 +54,7 @@ struct HearthNowCard: View {
         }
         .sheet(isPresented: $showingDiaperSheet) { DiaperLogEditorSheet() }
         .sheet(isPresented: $showingSleepSheet) { SleepLogEditorSheet() }
-        .animation(.default, value: pendingConfirmation != nil)
+        .animation(.default, value: pendingUndo != nil)
     }
 
     private func displayName(_ kid: FamilyKidProfile) -> String {
@@ -210,18 +210,6 @@ struct HearthNowCard: View {
         .accessibilityHint("Long press to log sleep manually")
     }
 
-    private func confirmationBar(_ confirmation: PendingConfirmation) -> some View {
-        HStack {
-            Label(confirmation.message, systemImage: "checkmark.circle.fill")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(HubColor.sage)
-            Spacer()
-            Button("Undo", action: undo)
-                .font(.caption.weight(.bold))
-        }
-        .transition(.opacity)
-    }
-
     private func quickLogFeedAmount(_ kid: FamilyKidProfile, fields: NativeFeedFields) {
         selectChild(id: kid.id)
         let entry = NativeLogEntry.feed(kidID: kid.id, fields: fields)
@@ -275,27 +263,21 @@ struct HearthNowCard: View {
         }
     }
 
-    private struct PendingConfirmation: Identifiable {
-        let id = UUID()
-        let message: String
-        let revert: () async -> Void
-    }
-
     private func beginUndo(message: String, revert: @escaping () async -> Void) {
-        let confirmation = PendingConfirmation(message: message, revert: revert)
-        pendingConfirmation = confirmation
+        let undo = QuickLogUndo(message: message, revert: revert)
+        pendingUndo = undo
         Task {
             try? await Task.sleep(for: .seconds(5))
-            if pendingConfirmation?.id == confirmation.id {
-                pendingConfirmation = nil
+            if pendingUndo?.id == undo.id {
+                pendingUndo = nil
             }
         }
     }
 
     private func undo() {
-        guard let confirmation = pendingConfirmation else { return }
-        pendingConfirmation = nil
-        Task { await confirmation.revert() }
+        guard let pendingUndo else { return }
+        self.pendingUndo = nil
+        Task { await pendingUndo.revert() }
     }
 
     private func openKidDetail(_ kid: FamilyKidProfile) {
@@ -415,7 +397,7 @@ private enum HearthAgeStamp {
     }
 }
 
-private enum QuickBreastSide: Equatable {
+enum QuickBreastSide: Equatable {
     case left
     case right
 }
@@ -424,8 +406,9 @@ private enum QuickBreastSide: Equatable {
 /// bottle amount or nursing side/duration can be recorded without leaving
 /// Home. Saves through the same `NativeFeedFields`/`NativeLogEntry.feed`
 /// shape `FeedLogEditorSheet` (the Kids tab's full feed sheet) uses, so the
-/// entry shows up in the same history and charts either way.
-private struct QuickFeedAmountSheet: View {
+/// entry shows up in the same history and charts either way. Shared with the
+/// Kids tab's own "Right now" Feed card.
+struct QuickFeedAmountSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var kid: FamilyKidProfile

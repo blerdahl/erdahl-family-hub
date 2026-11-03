@@ -44,6 +44,10 @@ final class AppGraph {
         navigation = HubNavigation()
         notifications = TaskNotificationScheduler()
         weather = WeatherStore()
+        // Kick off location + WeatherKit immediately at launch, rather than
+        // waiting for Home to appear, so its ~10s worst case overlaps with
+        // onboarding/splash instead of blocking the first Home paint.
+        weather.start()
         milestonePhotos = MilestonePhotoStore(familyCloud: familyCloud)
         jackGrowth = JackGrowthStore(familySync: familySync)
         jackSolids = JackSolidsStore(familySync: familySync)
