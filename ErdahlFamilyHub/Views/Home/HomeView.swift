@@ -497,7 +497,9 @@ struct HomeView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) {
                     ForEach(statTiles) { tile in
-                        StatTileView(tile: tile)
+                        StatTileView(tile: tile) { tab in
+                            navigation.tab = tab
+                        }
                     }
                 }
             }
@@ -507,48 +509,66 @@ struct HomeView: View {
 
     private struct StatTileView: View {
         var tile: StatTileModel
+        var onSelect: (HubTab) -> Void
+
+        private var destinationTab: HubTab {
+            tile.id == "groceries" ? .groceries : .todos
+        }
 
         var body: some View {
-            VStack(alignment: .leading, spacing: 10) {
-                Image(systemName: tile.systemImage)
-                    .font(.title3.weight(.semibold))
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(tile.tint)
-                Text(tile.value)
-                    .font(.title2.weight(.bold))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                Text(tile.label)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-            }
-            .padding(14)
-            .frame(width: 108, alignment: .leading)
-            .hearthCard()
-            .overlay {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [tile.tint.opacity(0.14), .clear],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
+            Button {
+                onSelect(destinationTab)
+            } label: {
+                VStack(alignment: .leading, spacing: 10) {
+                    Image(systemName: tile.systemImage)
+                        .font(.title3.weight(.semibold))
+                        .symbolRenderingMode(.hierarchical)
+                        .foregroundStyle(tile.tint)
+                    Text(tile.value)
+                        .font(.title2.weight(.bold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Text(tile.label)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+                .padding(14)
+                .frame(width: 108, alignment: .leading)
+                .hearthCard()
+                .overlay {
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [tile.tint.opacity(0.14), .clear],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
                         )
-                    )
+                }
+                .accessibilityElement(children: .combine)
             }
-            .accessibilityElement(children: .combine)
+            .buttonStyle(HomePressableStyle())
         }
     }
 
     private func nextFeedCard(text: String) -> some View {
-        HubSectionCard(icon: "fork.knife", title: familyProfile.kidName, tint: HubColor.jordyn) {
-            HStack(spacing: 12) {
-                Text(text)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.primary)
-                Spacer()
+        Button {
+            navigation.tab = .kids
+        } label: {
+            HubSectionCard(icon: "fork.knife", title: familyProfile.kidName, tint: HubColor.jordyn) {
+                HStack(spacing: 12) {
+                    Text(text)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
             }
         }
+        .buttonStyle(.plain)
     }
 
     // MARK: - Today timeline
@@ -609,7 +629,9 @@ struct HomeView: View {
             now: Date(),
             onToggleReminder: toggleTask,
             onSelectEvent: { navigation.tab = .schedule },
-            onSelectBaby: { navigation.tab = .kids }
+            onSelectBaby: { navigation.tab = .kids },
+            onSelectTask: { navigation.tab = .todos },
+            onSelectGrocery: { navigation.tab = .groceries }
         )
     }
 
@@ -866,6 +888,15 @@ private struct UpNextHeroCard: View {
                 ? [Color(red: 0.70, green: 0.20, blue: 0.16), Color(red: 0.78, green: 0.33, blue: 0.24)]
                 : [Color(red: 0.42, green: 0.57, blue: 0.44), Color(red: 0.32, green: 0.46, blue: 0.36)]
         }
+    }
+}
+
+/// Dims a tappable card slightly while pressed — the small stat tiles have
+/// no room for a chevron, so this is their tap affordance instead.
+private struct HomePressableStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.6 : 1)
     }
 }
 

@@ -7,31 +7,31 @@ import Foundation
 /// `JackNativeLogStore` directly.
 struct BrightDoorWidgetSnapshot: Codable, Equatable {
     var childName: String
-    var childID: String?
-    var lastFeedAt: Date?
-    var lastFeedAmountText: String?
+    var childID: String? = nil
+    var lastFeedAt: Date? = nil
+    var lastFeedAmountText: String? = nil
     /// Structured form of the last feed, carried alongside `lastFeedAmountText`
     /// so `LogFeedIntent` can repeat "the same thing Ben logged last time"
     /// (amount, unit, kind) with one tap rather than just displaying it.
-    var lastFeedKindRaw: String?
-    var lastFeedBottleAmount: Double?
-    var lastFeedBottleUnitRaw: String?
-    var lastFeedLeftSeconds: Double?
-    var lastFeedRightSeconds: Double?
-    var lastDiaperAt: Date?
-    var lastDiaperKind: String?
-    var sleepStartedAt: Date?
+    var lastFeedKindRaw: String? = nil
+    var lastFeedBottleAmount: Double? = nil
+    var lastFeedBottleUnitRaw: String? = nil
+    var lastFeedLeftSeconds: Double? = nil
+    var lastFeedRightSeconds: Double? = nil
+    var lastDiaperAt: Date? = nil
+    var lastDiaperKind: String? = nil
+    var sleepStartedAt: Date? = nil
     /// The `NativeLogEntry.id` of the in-progress sleep, if any. Carried so
     /// `StartStopSleepIntent` can end the *same* record later rather than
     /// create an orphaned one — see `BrightDoorPendingLogStore`.
-    var activeSleepEntryID: String?
+    var activeSleepEntryID: String? = nil
     var updatedAt: Date
     /// Set by a widget intent right after it logs something, so the widget
     /// can show "Logged 4 oz bottle 6:12 PM" before the app has even seen the
     /// write. `JackNativeLogStore.refreshWidgetSnapshots()` never sets this,
     /// so the confirmation clears itself the next time the app rebuilds the
     /// snapshot from the real, synced data.
-    var confirmationText: String?
+    var confirmationText: String? = nil
 }
 
 /// A family kid, just enough to populate a widget's child-configuration
