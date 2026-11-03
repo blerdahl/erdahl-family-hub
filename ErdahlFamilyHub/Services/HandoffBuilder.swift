@@ -3,18 +3,26 @@ import Foundation
 /// Builds a `HandoffSnapshot` for the "Hand off" card: the last feed, sleep,
 /// and diaper within the window, the next-feed estimate, meds given in the
 /// window with their next-dose-OK times, and today's open to-dos.
+///
+/// `feeds`/`sleeps`/`diapers` are the caller's choice of source: Huckleberry
+/// is pinned to one kid (see `FamilyProfileStore.huckleberryKidID`), so the
+/// caller passes `jack.feedEvents`/etc. for that kid and
+/// `JackNativeLogStore` events for every other kid, rather than this
+/// function reading `JackStore` directly and mixing them up.
 @MainActor
 enum HandoffBuilder {
     static func make(
         childName: String,
         kidID: String?,
         windowHours: Double,
-        jack: JackStore,
+        feeds: [JackFeedEvent],
+        sleeps: [JackSleepEvent],
+        diapers: [JackDiaperEvent],
+        calendar: Calendar,
         health: JackHealthStore,
         reminders: ReminderStore,
         now: Date = Date()
     ) -> HandoffSnapshot {
-        let calendar = jack.calendar
         let windowStart = now.addingTimeInterval(-windowHours * 3600)
         let doses = kidID.map(health.doses(forKidID:)) ?? []
 
@@ -22,10 +30,10 @@ enum HandoffBuilder {
             childName: childName,
             windowHours: windowHours,
             generatedAt: now,
-            lastFeed: lastFeedEvent(jack.feedEvents, windowStart: windowStart, now: now, calendar: calendar),
-            lastSleep: lastSleepEvent(jack.sleepEvents, windowStart: windowStart, now: now, calendar: calendar),
-            lastDiaper: lastDiaperEvent(jack.diaperEvents, windowStart: windowStart, now: now, calendar: calendar),
-            nextFeed: jack.summary?.nextFeed,
+            lastFeed: lastFeedEvent(feeds, windowStart: windowStart, now: now, calendar: calendar),
+            lastSleep: lastSleepEvent(sleeps, windowStart: windowStart, now: now, calendar: calendar),
+            lastDiaper: lastDiaperEvent(diapers, windowStart: windowStart, now: now, calendar: calendar),
+            nextFeed: JackSummary.nextFeedEstimate(feeds: feeds, now: now, calendar: calendar),
             dosesGiven: dosesGiven(doses, windowStart: windowStart, now: now),
             nextDoses: nextDoses(doses, health: health, kidID: kidID, windowStart: windowStart, now: now),
             todosDueToday: todosDueToday(reminders, now: now, calendar: calendar)

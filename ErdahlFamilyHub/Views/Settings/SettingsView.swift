@@ -771,14 +771,22 @@ struct SettingsView: View {
         DataExportService.writeJSONExport(exportPayload)
     }
 
+    /// Unlike `exportPayload` (every record the family has, for the full
+    /// JSON backup), this is just the selected kid's — a pediatrician visit
+    /// summary for one kid shouldn't include another kid's growth,
+    /// vaccines, or doctor visits.
     private var pediatricianPDFURL: URL? {
-        let payload = exportPayload
-        let visits = MilestoneNote.entries(from: reminders.milestoneItems).filter { $0.kind == .doctor }
+        guard let kidID = familyProfileStore.selectedKid?.id else { return nil }
+        let visits = MilestoneNote.entries(
+            from: reminders.milestoneItems,
+            forKidID: kidID,
+            firstKidID: familyProfileStore.profile?.kids.first?.id
+        ).filter { $0.kind == .doctor }
         return DataExportService.writePDFSummary(
             kidName: familyProfileStore.kidName,
             kidBirthday: familyProfileStore.kidBirthday,
-            growthEntries: payload.growthEntries,
-            vaccineDoses: payload.vaccineDoses,
+            growthEntries: jackGrowth.entries(forKidID: kidID).sorted { $0.date < $1.date },
+            vaccineDoses: DataExportService.exportedVaccineDoses(from: jackVaccines.records(forKidID: kidID)),
             visits: visits
         )
     }

@@ -316,6 +316,60 @@ final class MilestoneNoteTests: XCTestCase {
         }
     }
 
+    /// A milestone saved for one kid must not show up under a second kid —
+    /// the bug reported after adding a second kid was exactly this: a new
+    /// kid's tab showing the first kid's logged data. A milestone saved
+    /// before multiple kids existed (no `Kid-ID` line) is the first kid's,
+    /// not every kid's.
+    func testMilestonesAreScopedPerKidWithFirstKidFallbackForLegacyEntries() {
+        let firstKidID = "kid-first"
+        let secondKidID = "kid-second"
+
+        let firstKidMilestone = reminderItem(id: "r1", notes: """
+        Milestone: first
+        Date: 2026-10-01
+        Value: smiled
+        Kid-ID: \(firstKidID)
+        """)
+        let secondKidMilestone = reminderItem(id: "r2", notes: """
+        Milestone: first
+        Date: 2026-10-15
+        Value: rolled over
+        Kid-ID: \(secondKidID)
+        """)
+        let legacyMilestone = reminderItem(id: "r3", notes: """
+        Milestone: weight
+        Date: 2026-09-01
+        Value: 8 lb
+        """)
+        let items = [firstKidMilestone, secondKidMilestone, legacyMilestone]
+
+        let firstKidEntries = MilestoneNote.entries(from: items, forKidID: firstKidID, firstKidID: firstKidID)
+        XCTAssertEqual(Set(firstKidEntries.map(\.id)), ["r1", "r3"])
+
+        let secondKidEntries = MilestoneNote.entries(from: items, forKidID: secondKidID, firstKidID: firstKidID)
+        XCTAssertEqual(secondKidEntries.map(\.id), ["r2"])
+    }
+
+    private func reminderItem(id: String, notes: String) -> ReminderItem {
+        ReminderItem(
+            id: id,
+            title: "Milestone",
+            notes: notes,
+            isCompleted: true,
+            dueDate: nil,
+            dueHasTime: false,
+            completionDate: Date(),
+            createdAt: .distantPast,
+            listID: "milestones",
+            listName: "Jack Milestones",
+            bucket: .milestones,
+            hasAlarm: false,
+            choreFrequency: nil,
+            assignee: nil
+        )
+    }
+
     private var chicago: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "America/Chicago")!

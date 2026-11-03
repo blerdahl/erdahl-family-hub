@@ -45,13 +45,22 @@ struct LookingAheadSection: View {
         }
     }
 
+    /// Huckleberry only tracks one baby (`familyProfile.huckleberryKidID`),
+    /// so `jack.summary`/`jack.insights` (feeding pace, trends, and the
+    /// milestone/visit projections built on that data) only apply to that
+    /// kid; every other kid has no native equivalent for these yet, so this
+    /// section shows nothing rather than another kid's projections.
+    private var usesHuckleberryData: Bool {
+        jack.isSignedIn && familyProfile.isHuckleberryKid(familyProfile.selectedKid?.id)
+    }
+
     private var unlocked: some View {
         Section {
-            if let nextFeed = jack.summary?.nextFeed {
+            if usesHuckleberryData, let nextFeed = jack.summary?.nextFeed {
                 row(symbol: "clock.fill", tint: HubColor.jordyn, title: "Next feed", value: nextFeed.displayText)
             }
 
-            if let projection = jack.insights?.milkProjection {
+            if usesHuckleberryData, let projection = jack.insights?.milkProjection {
                 row(
                     symbol: "chart.line.uptrend.xyaxis",
                     tint: HubColor.sectionKids,
@@ -60,15 +69,15 @@ struct LookingAheadSection: View {
                 )
             }
 
-            if let trends = jack.insights?.trends, !trends.isEmpty {
+            if usesHuckleberryData, let trends = jack.insights?.trends, !trends.isEmpty {
                 trendRow(trends)
             }
 
-            if let insights = jack.insights, !insights.upcomingMilestones.isEmpty {
+            if usesHuckleberryData, let insights = jack.insights, !insights.upcomingMilestones.isEmpty {
                 milestoneRow(insights)
             }
 
-            if let visit = jack.insights?.nextVisit {
+            if usesHuckleberryData, let visit = jack.insights?.nextVisit {
                 visitRow(visit)
             }
 

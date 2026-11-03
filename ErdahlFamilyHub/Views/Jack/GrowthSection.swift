@@ -237,8 +237,8 @@ struct GrowthSection: View {
     }
 
     private func linkedVisitTitle(_ entry: GrowthEntry) -> String? {
-        guard let linkedID = entry.linkedMilestoneID else { return nil }
-        return MilestoneNote.entries(from: reminders.milestoneItems, calendar: jack.calendar)
+        guard let linkedID = entry.linkedMilestoneID, let kidID = familyProfile.selectedKid?.id else { return nil }
+        return MilestoneNote.entries(from: reminders.milestoneItems, forKidID: kidID, firstKidID: familyProfile.profile?.kids.first?.id, calendar: jack.calendar)
             .first { $0.id == linkedID }?
             .value
             .nilIfBlank
@@ -262,7 +262,8 @@ struct GrowthEntryEditorSheet: View {
     @State private var isSaving = false
 
     private var matchingVisits: [MilestoneEntry] {
-        MilestoneNote.entries(from: reminders.milestoneItems, calendar: jack.calendar)
+        guard let kidID = familyProfile.selectedKid?.id else { return [] }
+        return MilestoneNote.entries(from: reminders.milestoneItems, forKidID: kidID, firstKidID: familyProfile.profile?.kids.first?.id, calendar: jack.calendar)
             .filter { $0.kind == .doctor && jack.calendar.isDate($0.date, inSameDayAs: date) }
     }
 

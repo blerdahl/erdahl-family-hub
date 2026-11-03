@@ -87,6 +87,10 @@ struct ParsedMilestone: Equatable {
     var note: String
     var eventID: String?
     var weightPounds: Double?
+    /// Which kid this milestone belongs to. Missing on a milestone saved
+    /// before multiple kids existed — `MilestoneNote.entries` treats a
+    /// missing id as the family's first kid (the legacy data owner).
+    var kidID: String? = nil
 }
 
 struct MilestoneEntry: Identifiable, Equatable {
@@ -98,6 +102,7 @@ struct MilestoneEntry: Identifiable, Equatable {
     var note: String
     var eventID: String?
     var weightPounds: Double?
+    var kidID: String? = nil
 
     var dateLabel: String {
         if includesTime {
@@ -132,6 +137,7 @@ struct WeightPoint: Identifiable, Equatable {
 /// Date: 2026-10-29
 /// Value: 8 lb 6 oz
 /// Note: checkup
+/// Kid-ID: <id>
 /// ```
 ///
 /// A doctor visit adds `Event-ID:` after the calendar event is saved.
@@ -144,6 +150,7 @@ enum MilestoneNote {
         var valueText: String?
         var noteText: String?
         var eventID: String?
+        var kidID: String?
         for line in lines(in: notes) {
             if kind == nil, let raw = value(after: "milestone:", in: line) {
                 kind = MilestoneKind(rawValue: raw.lowercased())
@@ -165,6 +172,10 @@ enum MilestoneNote {
                 eventID = raw
                 continue
             }
+            if kidID == nil, let raw = value(after: "kid-id:", in: line), !raw.isEmpty {
+                kidID = raw
+                continue
+            }
         }
         guard let kind, let dateText, let parsedDate = parseDate(dateText, calendar: calendar) else {
             return nil
@@ -178,7 +189,8 @@ enum MilestoneNote {
             value: measurement,
             note: noteText ?? "",
             eventID: eventID,
-            weightPounds: pounds
+            weightPounds: pounds,
+            kidID: kidID
         )
     }
 
@@ -197,6 +209,9 @@ enum MilestoneNote {
         }
         if let eventID = milestone.eventID?.nilIfBlank {
             kept.append("Event-ID: \(eventID)")
+        }
+        if let kidID = milestone.kidID?.nilIfBlank {
+            kept.append("Kid-ID: \(kidID)")
         }
         return kept.joined(separator: "\n")
     }
@@ -220,7 +235,8 @@ enum MilestoneNote {
                 value: parsed.value,
                 note: parsed.note,
                 eventID: parsed.eventID,
-                weightPounds: parsed.weightPounds
+                weightPounds: parsed.weightPounds,
+                kidID: parsed.kidID
             )
         }
         .sorted { lhs, rhs in
@@ -229,6 +245,13 @@ enum MilestoneNote {
             }
             return lhs.id < rhs.id
         }
+    }
+
+    /// Entries belonging to `kidID`, treating a missing `Kid-ID` (a
+    /// milestone saved before multiple kids existed) as belonging to
+    /// `firstKidID` — the family's original kid and legacy data owner.
+    static func entries(from items: [ReminderItem], forKidID kidID: String, firstKidID: String?, calendar: Calendar = .current) -> [MilestoneEntry] {
+        entries(from: items, calendar: calendar).filter { ($0.kidID ?? firstKidID) == kidID }
     }
 
     static func weightPoints(from entries: [MilestoneEntry]) -> [WeightPoint] {

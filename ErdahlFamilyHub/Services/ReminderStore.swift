@@ -363,7 +363,7 @@ final class ReminderStore: HubErrorReporting {
         await familySync.save(key: FamilySyncKey.choreAssignee(savedChoreID), payload: Self.assigneePayload(assignee))
     }
 
-    func addMilestone(_ draft: MilestoneComposer, eventID: String?) async throws {
+    func addMilestone(_ draft: MilestoneComposer, eventID: String?, kidID: String?) async throws {
         let value = draft.value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty else {
             throw HubError(message: "Add a value first.")
@@ -377,7 +377,8 @@ final class ReminderStore: HubErrorReporting {
             value: value,
             note: draft.note,
             eventID: eventID,
-            weightPounds: nil
+            weightPounds: nil,
+            kidID: kidID
         )
         let notes = MilestoneNote.notes(for: parsed)
         let title = MilestoneNote.reminderTitle(kind: draft.kind, value: value)

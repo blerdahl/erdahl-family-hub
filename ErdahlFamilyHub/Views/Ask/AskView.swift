@@ -15,6 +15,7 @@ struct AskView: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(CalendarStore.self) private var schedule
     @Environment(JackStore.self) private var jack
+    @Environment(JackNativeLogStore.self) private var nativeLog
     @Environment(HubSettings.self) private var settings
     @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(EntitlementStore.self) private var entitlements
@@ -60,7 +61,7 @@ struct AskView: View {
         .task {
             await reminders.prepare()
             await schedule.prepare()
-            let next = AskToolHost(reminders: reminders, schedule: schedule, jack: jack, settings: settings, familyProfile: familyProfile)
+            let next = AskToolHost(reminders: reminders, schedule: schedule, jack: jack, nativeLog: nativeLog, settings: settings, familyProfile: familyProfile)
             host = next
             AskToolHost.current = next
         }
@@ -147,7 +148,7 @@ struct AskView: View {
             await schedule.prepare()
         }
         if host == nil {
-            let next = AskToolHost(reminders: reminders, schedule: schedule, jack: jack, settings: settings, familyProfile: familyProfile)
+            let next = AskToolHost(reminders: reminders, schedule: schedule, jack: jack, nativeLog: nativeLog, settings: settings, familyProfile: familyProfile)
             host = next
             AskToolHost.current = next
         } else {

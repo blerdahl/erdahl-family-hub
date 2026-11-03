@@ -6,6 +6,7 @@ import UIKit
 /// Built by `HandoffBuilder`, summarized by `HandoffSummaryText`.
 struct HandoffView: View {
     @Environment(JackStore.self) private var jack
+    @Environment(JackNativeLogStore.self) private var nativeLog
     @Environment(JackHealthStore.self) private var health
     @Environment(ReminderStore.self) private var reminders
     @Environment(FamilyProfileStore.self) private var familyProfile
@@ -179,11 +180,19 @@ struct HandoffView: View {
     }
 
     private func refresh() async {
+        let kidID = familyProfile.selectedKid?.id
+        let usesHuckleberryData = jack.isSignedIn && familyProfile.isHuckleberryKid(kidID)
+        let feeds = usesHuckleberryData ? jack.feedEvents : (kidID.map(nativeLog.feedEvents(forKidID:)) ?? [])
+        let sleeps = usesHuckleberryData ? jack.sleepEvents : (kidID.map(nativeLog.sleepEvents(forKidID:)) ?? [])
+        let diapers = usesHuckleberryData ? jack.diaperEvents : (kidID.map(nativeLog.diaperEvents(forKidID:)) ?? [])
         let next = HandoffBuilder.make(
             childName: familyProfile.kidName,
-            kidID: familyProfile.selectedKid?.id,
+            kidID: kidID,
             windowHours: windowHours,
-            jack: jack,
+            feeds: feeds,
+            sleeps: sleeps,
+            diapers: diapers,
+            calendar: jack.calendar,
             health: health,
             reminders: reminders
         )

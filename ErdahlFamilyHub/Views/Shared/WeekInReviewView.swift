@@ -92,7 +92,10 @@ struct WeekInReviewView: View {
 
     private func jackCard(_ summary: WeeklySummaryData) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("\(familyProfile.kidName) this week")
+            // Huckleberry only tracks one baby, so this is always that kid's
+            // data (see `FamilyProfileStore.huckleberryKidName`) regardless
+            // of which kid the Kids tab currently has selected.
+            Text("\(familyProfile.huckleberryKidName) this week")
                 .font(.headline)
             if let feedingText = summary.feedingAverageText {
                 trendRow(

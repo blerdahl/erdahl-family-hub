@@ -64,7 +64,7 @@ struct FamilyProfile: Codable, Equatable, Sendable {
     /// Optional only so a profile synced before this field existed decodes;
     /// `FamilyProfileStore.huckleberryKidID` falls back to the first kid and
     /// `FamilyProfileStore.save` backfills this field going forward.
-    var huckleberryKidID: String?
+    var huckleberryKidID: String? = nil
 
     static let empty = FamilyProfile(familyName: "", adults: [], kids: [], huckleberryKidID: nil)
 

@@ -9,13 +9,15 @@ final class AskToolHost {
     let reminders: ReminderStore
     let schedule: CalendarStore
     let jack: JackStore
+    let nativeLog: JackNativeLogStore
     let settings: HubSettings
     let familyProfile: FamilyProfileStore
 
-    init(reminders: ReminderStore, schedule: CalendarStore, jack: JackStore, settings: HubSettings, familyProfile: FamilyProfileStore) {
+    init(reminders: ReminderStore, schedule: CalendarStore, jack: JackStore, nativeLog: JackNativeLogStore, settings: HubSettings, familyProfile: FamilyProfileStore) {
         self.reminders = reminders
         self.schedule = schedule
         self.jack = jack
+        self.nativeLog = nativeLog
         self.settings = settings
         self.familyProfile = familyProfile
     }
@@ -104,8 +106,29 @@ final class AskToolHost {
         return AskSpeech.schedule(events, heading: "Today", includeWeekday: false)
     }
 
+    /// Huckleberry only tracks one baby (`familyProfile.huckleberryKidID`),
+    /// so `jack.summary` only applies to that kid; every other kid gets the
+    /// same summary built from their own native log.
     func jackSummary() -> String {
-        AskSpeech.jack(jack.summary, childName: familyProfile.kidName)
+        guard let kidID = familyProfile.selectedKid?.id else {
+            return AskSpeech.jack(nil, childName: familyProfile.kidName)
+        }
+        if jack.isSignedIn, familyProfile.isHuckleberryKid(kidID) {
+            return AskSpeech.jack(jack.summary, childName: familyProfile.kidName)
+        }
+        let summary = JackSummary.make(
+            childName: familyProfile.kidName,
+            birthdate: familyProfile.kidBirthday,
+            preferredUnits: nil,
+            feeds: nativeLog.feedEvents(forKidID: kidID),
+            diapers: nativeLog.diaperEvents(forKidID: kidID),
+            pumps: [],
+            sleeps: nativeLog.sleepEvents(forKidID: kidID),
+            skippedRecords: 0,
+            now: jack.clock(),
+            calendar: jack.calendar
+        )
+        return AskSpeech.jack(summary, childName: familyProfile.kidName)
     }
 
     private func addGroceries(_ titles: [String]) async -> String {

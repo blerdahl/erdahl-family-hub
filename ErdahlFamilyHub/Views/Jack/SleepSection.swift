@@ -7,6 +7,7 @@ import SwiftUI
 /// only, not medical advice — see the info button.
 struct SleepSection: View {
     @Environment(JackStore.self) private var jack
+    @Environment(JackNativeLogStore.self) private var nativeLog
     @Environment(FamilyProfileStore.self) private var familyProfile
 
     private let columns = [
@@ -14,8 +15,19 @@ struct SleepSection: View {
         GridItem(.flexible(), spacing: 12)
     ]
 
+    /// Huckleberry only tracks one baby (`familyProfile.huckleberryKidID`),
+    /// so `jack.sleepPattern` only applies to that kid — every other kid
+    /// gets the same pattern computed from their own native sleep log.
+    private var pattern: JackSleepPatternData? {
+        guard let kidID = familyProfile.selectedKid?.id else { return nil }
+        if jack.isSignedIn, familyProfile.isHuckleberryKid(kidID) {
+            return jack.sleepPattern
+        }
+        return JackSleepPatternData.make(sleeps: nativeLog.sleepEvents(forKidID: kidID), now: jack.clock(), calendar: jack.calendar)
+    }
+
     var body: some View {
-        if let pattern = jack.sleepPattern {
+        if let pattern {
             Section {
                 if pattern.hasData {
                     statsGrid(pattern)
