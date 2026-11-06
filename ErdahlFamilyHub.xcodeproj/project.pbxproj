@@ -183,6 +183,8 @@
 		EFW6000000000000000000003 /* BrightDoorChildEntity.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFW6000000000000000000001 /* BrightDoorChildEntity.swift */; };
 		EFW7000000000000000000002 /* BrightDoorChildConfigurationIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFW7000000000000000000001 /* BrightDoorChildConfigurationIntent.swift */; };
 		EFW2000000000000000000002 /* BrightDoorQuickLogIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFW2000000000000000000001 /* BrightDoorQuickLogIntents.swift */; };
+		EFW2000000000000000000004 /* BrightDoorQuickLogIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFW2000000000000000000001 /* BrightDoorQuickLogIntents.swift */; };
+		EFW8000000000000000000002 /* BrightDoorLoggingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFW8000000000000000000001 /* BrightDoorLoggingTests.swift */; };
 		EFW3000000000000000000002 /* BrightDoorActionWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFW3000000000000000000001 /* BrightDoorActionWidgets.swift */; };
 		EFW4000000000000000000002 /* BrightDoorQuickLogWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFW4000000000000000000001 /* BrightDoorQuickLogWidget.swift */; };
 		EFW5000000000000000000001 /* LiveActivityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE7E728484C6646AD0B6700 /* LiveActivityManager.swift */; };
@@ -362,6 +364,7 @@
 		EF441542A5012461DCA6C89D /* BrightDoorWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = BrightDoorWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		EFW1000000000000000000001 /* BrightDoorSleepIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorSleepIntent.swift; sourceTree = "<group>"; };
 		EFW2000000000000000000001 /* BrightDoorQuickLogIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorQuickLogIntents.swift; sourceTree = "<group>"; };
+		EFW8000000000000000000001 /* BrightDoorLoggingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorLoggingTests.swift; sourceTree = "<group>"; };
 		EFW3000000000000000000001 /* BrightDoorActionWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorActionWidgets.swift; sourceTree = "<group>"; };
 		EFW4000000000000000000001 /* BrightDoorQuickLogWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorQuickLogWidget.swift; sourceTree = "<group>"; };
 		EFW6000000000000000000001 /* BrightDoorChildEntity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorChildEntity.swift; sourceTree = "<group>"; };
@@ -723,6 +726,7 @@
 				EF4481EBB9CDB790A8316B5A /* BrightDoorWidgetShared.swift */,
 				EFW1000000000000000000001 /* BrightDoorSleepIntent.swift */,
 				EFW6000000000000000000001 /* BrightDoorChildEntity.swift */,
+				EFW2000000000000000000001 /* BrightDoorQuickLogIntents.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -733,7 +737,6 @@
 				EF282D63C6E7B6D5691B4FFA /* BrightDoorWidgetsBundle.swift */,
 				EF9B85E50D76E85BDFFFEB3C /* BrightDoorStatusWidget.swift */,
 				EF1DC3D552B572C1480B1801 /* BrightDoorLiveActivityWidget.swift */,
-				EFW2000000000000000000001 /* BrightDoorQuickLogIntents.swift */,
 				EFW3000000000000000000001 /* BrightDoorActionWidgets.swift */,
 				EFW4000000000000000000001 /* BrightDoorQuickLogWidget.swift */,
 				EFW7000000000000000000001 /* BrightDoorChildConfigurationIntent.swift */,
@@ -759,6 +762,7 @@
 				EFH100000000000000000009 /* FamilyProfileTests.swift */,
 				EFB00000000000000000008E /* JackEventMergeTests.swift */,
 				EFP100000000000000000000A /* EntitlementsTests.swift */,
+				EFW8000000000000000000001 /* BrightDoorLoggingTests.swift */,
 			);
 			path = ErdahlFamilyHubTests;
 			sourceTree = "<group>";
@@ -1051,6 +1055,7 @@
 				EF290544CD5493FA48DF8A52 /* BrightDoorWidgetShared.swift in Sources */,
 				EF265A5C86805A3118DAA9D5 /* LiveActivityManager.swift in Sources */,
 				EFW1000000000000000000002 /* BrightDoorSleepIntent.swift in Sources */,
+				EFW2000000000000000000004 /* BrightDoorQuickLogIntents.swift in Sources */,
 				EFW6000000000000000000002 /* BrightDoorChildEntity.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1091,6 +1096,7 @@
 				EFH100000000000000000010 /* FamilyProfileTests.swift in Sources */,
 				EFB00000000000000000008F /* JackEventMergeTests.swift in Sources */,
 				EFP100000000000000000000B /* EntitlementsTests.swift in Sources */,
+				EFW8000000000000000000002 /* BrightDoorLoggingTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

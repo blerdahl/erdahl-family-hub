@@ -4,8 +4,8 @@ import WidgetKit
 
 /// Home Screen "Quick Log" widget: Feed, Sleep, Wet, and Dirty buttons so a
 /// feed, sleep toggle, or diaper can be logged without opening BrightDoor.
-/// Shows the snapshot's `confirmationText` right after a tap ("Logged 4 oz
-/// bottle 6:12 PM"); otherwise shows the same status lines
+/// Shows the snapshot's `confirmationText` right after a tap ("Logged a 4 oz
+/// bottle for the child at 6:12 PM"); otherwise shows the same status lines
 /// `BrightDoorStatusWidget` does.
 struct BrightDoorQuickLogWidget: Widget {
     let kind = BrightDoorWidgetKind.quickLog.rawValue
