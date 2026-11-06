@@ -75,13 +75,16 @@ enum AskAnswerCard: Equatable {
 /// Every phrase that names the child reads `kidName` rather than a literal
 /// name, so it always matches whichever kid is selected.
 enum AskSuggestions {
+    /// Starters mix a question chip with an action chip for the same topic,
+    /// so the empty state shows Ask can both answer and do things — Ben's
+    /// "do-everything" request.
     static func starters(kidName: String) -> [String] {
         let name = childName(kidName)
         return [
             "When did \(name) last eat?",
-            "How much sleep today?",
-            "What's on the grocery list?",
-            "What's this week look like?"
+            "Log a feed",
+            "Start sleep",
+            "What's on the grocery list?"
         ]
     }
 
@@ -89,17 +92,17 @@ enum AskSuggestions {
         let name = childName(kidName)
         switch topic {
         case .feed:
-            return ["How much sleep today?", "Any diapers today?", "What's on the grocery list?"]
+            return ["Log a feed", "Start sleep", "Any diapers today?"]
         case .sleep:
-            return ["When did \(name) last eat?", "Any diapers today?", "What's overdue?"]
+            return ["Start sleep", "Stop sleep", "When did \(name) last eat?"]
         case .diaper:
-            return ["When did \(name) last eat?", "How much sleep today?", "What's this week look like?"]
+            return ["Log a diaper", "When did \(name) last eat?", "How much sleep today?"]
         case .groceries:
-            return ["What's overdue?", "What's this week look like?", "When did \(name) last eat?"]
+            return ["Add milk to groceries", "What's overdue?", "What's this week look like?"]
         case .todos:
-            return ["What's on the grocery list?", "What's this week look like?", "How much sleep today?"]
+            return ["Remind me to pump at 3", "What's on the grocery list?", "What's this week look like?"]
         case .schedule:
-            return ["What's overdue?", "What's on the grocery list?", "When did \(name) last eat?"]
+            return ["Add pediatrician Thursday 10am", "What's overdue?", "What's on the grocery list?"]
         case nil:
             return starters(kidName: kidName)
         }

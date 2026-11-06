@@ -13,6 +13,10 @@ struct GroceryAddition: Equatable {
 struct GroceryAddResult: Equatable {
     var added: Int
     var skipped: Int
+    /// Ids of the reminders actually created, in the same order as `additions`
+    /// was walked — lets a caller (Ask's undo) delete exactly what it just
+    /// added rather than guessing by title.
+    var addedIDs: [String] = []
 
     var message: String {
         switch (added, skipped) {

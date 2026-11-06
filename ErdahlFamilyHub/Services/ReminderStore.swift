@@ -254,7 +254,7 @@ final class ReminderStore: HubErrorReporting {
             throw error
         }
         await refresh()
-        return GroceryAddResult(added: pending.count, skipped: skipped)
+        return GroceryAddResult(added: pending.count, skipped: skipped, addedIDs: pending.map(\.calendarItemIdentifier))
     }
 
     func clearCompletedGroceries() async throws {
@@ -274,7 +274,8 @@ final class ReminderStore: HubErrorReporting {
         await refresh()
     }
 
-    func saveTodo(_ draft: TodoDraft) async throws {
+    @discardableResult
+    func saveTodo(_ draft: TodoDraft) async throws -> String {
         let title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else {
             throw HubError(message: "Add a title first.")
@@ -312,6 +313,7 @@ final class ReminderStore: HubErrorReporting {
             savedID = reminder.calendarItemIdentifier
         }
         await familySync.save(key: FamilySyncKey.assignee(savedID), payload: Self.assigneePayload(draft.assignee))
+        return savedID
     }
 
     func saveChore(_ draft: ChoreDraft) async throws {

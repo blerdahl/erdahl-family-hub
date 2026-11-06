@@ -21,6 +21,12 @@ enum AskCommand: Equatable {
     case lastFeed
     case todaySchedule
     case weekSchedule
+    case logFeed(amountOz: Double?, kidName: String?)
+    case logDiaper(kind: JackDiaperKind, kidName: String?)
+    case startSleep(kidName: String?)
+    case stopSleep(kidName: String?)
+    case addReminder(title: String, due: Date?)
+    case addEvent(title: String, start: Date)
     case unrecognized
 }
 
@@ -44,6 +50,21 @@ enum AskCommandParser {
         }
         if let query = pantryQuery(text, folded: folded) {
             return .pantry(query)
+        }
+        if let reminder = reminderCommand(text, folded: folded) {
+            return reminder
+        }
+        if let event = eventCommand(text, folded: folded) {
+            return event
+        }
+        if let feed = feedCommand(text, folded: folded, kidNames: family.kidNames) {
+            return feed
+        }
+        if let diaper = diaperCommand(text, folded: folded, kidNames: family.kidNames) {
+            return diaper
+        }
+        if let sleep = sleepCommand(text, folded: folded, kidNames: family.kidNames) {
+            return sleep
         }
         if let task = taskCommand(text, folded: folded, adults: family.adults) {
             return task
@@ -154,6 +175,142 @@ enum AskCommandParser {
             break
         }
         return value
+    }
+
+    // MARK: - Logging ("log a feed", "start sleep", ...)
+
+    private static func feedCommand(_ text: String, folded: String, kidNames: [String]) -> AskCommand? {
+        let prefixes = ["log a feed", "log feed", "log a bottle", "log bottle", "log a breastfeeding session", "log breastfeeding"]
+        for prefix in prefixes {
+            guard let raw = remainder(afterPrefix: prefix, text: text, folded: folded) else { continue }
+            let split = kidNameSuffix(from: raw, kidNames: kidNames)
+            return .logFeed(amountOz: feedAmountOz(in: split.title), kidName: split.kidName)
+        }
+        return nil
+    }
+
+    private static func feedAmountOz(in text: String) -> Double? {
+        guard let regex = try? NSRegularExpression(pattern: #"(\d+(?:\.\d+)?)\s*(oz|ounces?|ml|milliliters?)?"#, options: .caseInsensitive) else { return nil }
+        let ns = text as NSString
+        guard let match = regex.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)) else { return nil }
+        guard let numberRange = Range(match.range(at: 1), in: text), let amount = Double(text[numberRange]) else { return nil }
+        if match.range(at: 2).location != NSNotFound, let unitRange = Range(match.range(at: 2), in: text) {
+            let unit = text[unitRange].lowercased()
+            if unit.hasPrefix("ml") || unit.hasPrefix("milliliter") {
+                return amount / VolumeUnit.millilitersPerOunce
+            }
+        }
+        return amount
+    }
+
+    private static func diaperCommand(_ text: String, folded: String, kidNames: [String]) -> AskCommand? {
+        let prefixes = ["log a diaper", "log diaper", "log a nappy", "log nappy"]
+        for prefix in prefixes {
+            guard let raw = remainder(afterPrefix: prefix, text: text, folded: folded) else { continue }
+            let split = kidNameSuffix(from: raw, kidNames: kidNames)
+            return .logDiaper(kind: diaperKind(in: fold(split.title)), kidName: split.kidName)
+        }
+        return nil
+    }
+
+    private static func diaperKind(in folded: String) -> JackDiaperKind {
+        if folded.contains("both") { return .both }
+        if folded.contains("dirty") || folded.contains("poo") || folded.contains("bm") { return .poo }
+        return .pee
+    }
+
+    private static let sleepStartPhrases = ["start sleep", "started sleep", "start a nap", "start nap", "begin sleep", "put to sleep", "put down for a nap"]
+    private static let sleepStopPhrases = ["stop sleep", "stopped sleep", "end sleep", "ended sleep", "wake up", "woke up", "end nap", "stop nap"]
+
+    private static func sleepCommand(_ text: String, folded: String, kidNames: [String]) -> AskCommand? {
+        for phrase in sleepStartPhrases {
+            guard let kidName = kidNameAfterPhrase(phrase, text: text, folded: folded, kidNames: kidNames) else { continue }
+            return .startSleep(kidName: kidName)
+        }
+        for phrase in sleepStopPhrases {
+            guard let kidName = kidNameAfterPhrase(phrase, text: text, folded: folded, kidNames: kidNames) else { continue }
+            return .stopSleep(kidName: kidName)
+        }
+        return nil
+    }
+
+    /// `nil` when `phrase` doesn't match `text` at all; `.some(nil)` on a
+    /// bare match with no kid named; `.some(name)` when followed by "for
+    /// <kid>". Callers unwrap the outer optional with `guard let` to tell
+    /// "no match" apart from "matched, no kid named".
+    private static func kidNameAfterPhrase(_ phrase: String, text: String, folded: String, kidNames: [String]) -> String?? {
+        if folded == phrase { return .some(nil) }
+        guard let raw = remainder(afterPrefix: phrase, text: text, folded: folded), !raw.isEmpty else { return nil }
+        let split = kidNameSuffix(from: raw, kidNames: kidNames)
+        guard split.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return .some(split.kidName)
+    }
+
+    // MARK: - Reminders and events
+
+    private static func reminderCommand(_ text: String, folded: String) -> AskCommand? {
+        let prefixes = ["remind me to ", "remind me ", "add a reminder to ", "add reminder to ", "reminder to ", "set a reminder to "]
+        for prefix in prefixes {
+            guard folded.hasPrefix(prefix), let remainder = dropPrefix(prefix, from: text) else { continue }
+            return makeReminder(from: remainder)
+        }
+        return nil
+    }
+
+    private static func makeReminder(from text: String) -> AskCommand {
+        guard let match = AskDateParser.firstDate(in: text) else {
+            let title = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            return title.isEmpty ? .unrecognized : .addReminder(title: title, due: nil)
+        }
+        let title = AskDateParser.title(removing: match, from: text)
+        guard !title.isEmpty else { return .unrecognized }
+        return .addReminder(title: title, due: match.date)
+    }
+
+    private static func eventCommand(_ text: String, folded: String) -> AskCommand? {
+        let prefixes = ["add event ", "add an event ", "add appointment ", "add an appointment ", "add calendar event ", "schedule "]
+        for prefix in prefixes {
+            guard folded.hasPrefix(prefix), let remainder = dropPrefix(prefix, from: text) else { continue }
+            return makeEvent(from: remainder)
+        }
+        // A plain "add" with a specific time reads as a calendar event
+        // ("add pediatrician Thursday 10am") rather than a grocery item
+        // ("add milk"), which never carries a clock time.
+        guard folded.hasPrefix("add "), let remainder = dropPrefix("add ", from: text) else { return nil }
+        guard let match = AskDateParser.firstDate(in: remainder), match.hasTime else { return nil }
+        return makeEvent(from: remainder, match: match)
+    }
+
+    private static func makeEvent(from text: String, match: AskDateParser.Match? = nil) -> AskCommand {
+        guard let match = match ?? AskDateParser.firstDate(in: text) else { return .unrecognized }
+        let title = AskDateParser.title(removing: match, from: text)
+        guard !title.isEmpty else { return .unrecognized }
+        return .addEvent(title: title, start: match.date)
+    }
+
+    // MARK: - Shared helpers
+
+    /// `""` on an exact match, the text after `"<prefix> "` on a prefix
+    /// match, or `nil` when `prefix` doesn't match `text` at all.
+    private static func remainder(afterPrefix prefix: String, text: String, folded: String) -> String? {
+        if folded == prefix { return "" }
+        return dropPrefix(prefix + " ", from: text)
+    }
+
+    /// Splits a trailing "for <kid>" off `text`, matching the longest kid
+    /// name first so "for Jack" isn't swallowed by a shorter near-match.
+    private static func kidNameSuffix(from text: String, kidNames: [String]) -> (title: String, kidName: String?) {
+        let folded = fold(text)
+        let ordered = kidNames.sorted { $0.count > $1.count }
+        for name in ordered {
+            let foldedName = fold(name)
+            guard !foldedName.isEmpty else { continue }
+            let suffix = " for \(foldedName)"
+            guard folded.hasSuffix(suffix) else { continue }
+            let title = String(text.dropLast(suffix.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+            return (title, name)
+        }
+        return (text.trimmingCharacters(in: .whitespacesAndNewlines), nil)
     }
 
     private static func taskCommand(_ text: String, folded: String, adults: [FamilyAdultProfile]) -> AskCommand? {

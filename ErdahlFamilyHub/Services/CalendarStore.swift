@@ -242,7 +242,8 @@ final class CalendarStore: HubErrorReporting {
         return writableCalendars.first?.id ?? ""
     }
 
-    func save(_ draft: EventDraft) throws {
+    @discardableResult
+    func save(_ draft: EventDraft) throws -> String {
         let title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else {
             throw HubError(message: "Add a title first.")
@@ -293,6 +294,7 @@ final class CalendarStore: HubErrorReporting {
 
         try eventStore.save(event, span: .thisEvent, commit: true)
         load(containing: anchor)
+        return event.calendarItemIdentifier
     }
 
     /// Doctor visits from the Kids tab. The alarm is 24 hours before the start.

@@ -1,5 +1,20 @@
 import Foundation
 
+/// The outcome of a mutating Ask action — an in-chat undo, and, when a
+/// matching tab exists, a way to jump straight to it. Read once, right
+/// after `AskToolHost.reply(to:)` or a tool call finishes, by whichever
+/// surface is driving the conversation (`AskView`) — stashed here rather
+/// than returned directly, since the on-device model's `Tool.call` can only
+/// hand back the `String` it reads out loud.
+struct AskActionResult: Equatable {
+    var undo: (() async -> Void)?
+    var openTab: HubTab?
+
+    static func == (lhs: AskActionResult, rhs: AskActionResult) -> Bool {
+        lhs.openTab == rhs.openTab && (lhs.undo != nil) == (rhs.undo != nil)
+    }
+}
+
 /// Live household data for Ask. The command parser and the on-device tools both
 /// call this, so a phrase and a tool report the same facts.
 @MainActor
@@ -13,6 +28,10 @@ final class AskToolHost {
     let settings: HubSettings
     let familyProfile: FamilyProfileStore
 
+    /// Set by whichever mutating method last ran; consumed once by
+    /// `consumeLastActionResult()` right after a reply finishes.
+    private(set) var lastActionResult: AskActionResult?
+
     init(reminders: ReminderStore, schedule: CalendarStore, jack: JackStore, nativeLog: JackNativeLogStore, settings: HubSettings, familyProfile: FamilyProfileStore) {
         self.reminders = reminders
         self.schedule = schedule
@@ -24,6 +43,11 @@ final class AskToolHost {
 
     private var adults: [FamilyAdultProfile] {
         familyProfile.profile?.adults ?? []
+    }
+
+    func consumeLastActionResult() -> AskActionResult? {
+        defer { lastActionResult = nil }
+        return lastActionResult
     }
 
     func reply(to command: AskCommand) async -> String {
@@ -42,9 +66,212 @@ final class AskToolHost {
             return scheduleReply(scope: "today")
         case .weekSchedule:
             return scheduleReply(scope: "week")
+        case .logFeed(let amountOz, let kidName):
+            return await logFeed(amountOz: amountOz, kidName: kidName)
+        case .logDiaper(let kind, let kidName):
+            return await logDiaper(kind: kind, kidName: kidName)
+        case .startSleep(let kidName):
+            return await startSleep(kidName: kidName)
+        case .stopSleep(let kidName):
+            return await stopSleep(kidName: kidName)
+        case .addReminder(let title, let due):
+            return await addReminder(title: title, due: due)
+        case .addEvent(let title, let start):
+            return await addEvent(title: title, start: start)
         case .unrecognized:
-            return "Try “what’s overdue”, “do we have eggs”, or “add milk”."
+            return "Try “log a feed”, “start sleep”, “what’s overdue”, or “add milk”."
         }
+    }
+
+    // MARK: - Logging
+
+    /// Logs a feed for `kidName` (or the selected kid when empty/unmatched)
+    /// through the same `JackNativeLogStore` write `FeedLogSection` and
+    /// `HearthNowCard`'s quick Feed button use, so the entry, its widgets,
+    /// and the Huckleberry merge all stay consistent regardless of whether
+    /// it was tapped or typed.
+    func logFeed(amountOz: Double?, kidName: String?) async -> String {
+        guard let kid = resolveKid(named: kidName) else { return "Add a kid first." }
+        var fields = NativeFeedFields(feedKind: .bottle)
+        if let amountOz, amountOz > 0 {
+            fields.bottleAmount = amountOz
+            fields.bottleUnit = .oz
+        }
+        let entry = NativeLogEntry.feed(kidID: kid.id, fields: fields)
+        await nativeLog.save(entry)
+        jack.recomputeFromCache()
+        let name = displayName(kid)
+        lastActionResult = AskActionResult(
+            undo: { [nativeLog, jack] in
+                await nativeLog.delete(id: entry.id)
+                jack.recomputeFromCache()
+            },
+            openTab: .kids
+        )
+        if let amountOz, amountOz > 0 {
+            return "Logged a feed for \(name) (\(Self.formattedOz(amountOz)) oz)."
+        }
+        return "Logged a feed for \(name)."
+    }
+
+    func logDiaper(kind: JackDiaperKind, kidName: String?) async -> String {
+        guard let kid = resolveKid(named: kidName) else { return "Add a kid first." }
+        let entry = NativeLogEntry.diaper(kidID: kid.id, kind: kind)
+        await nativeLog.save(entry)
+        jack.recomputeFromCache()
+        let name = displayName(kid)
+        lastActionResult = AskActionResult(
+            undo: { [nativeLog, jack] in
+                await nativeLog.delete(id: entry.id)
+                jack.recomputeFromCache()
+            },
+            openTab: .kids
+        )
+        return "Logged a \(diaperWord(kind)) diaper for \(name)."
+    }
+
+    /// For the on-device model's `log_diaper` tool, whose `kind` argument is
+    /// free text ("wet", "dirty", "both") rather than an already-resolved
+    /// `JackDiaperKind`.
+    func logDiaper(kindText raw: String?, kidName: String?) async -> String {
+        await logDiaper(kind: diaperKind(fromText: raw), kidName: kidName)
+    }
+
+    func startSleep(kidName: String?) async -> String {
+        guard let kid = resolveKid(named: kidName) else { return "Add a kid first." }
+        let name = displayName(kid)
+        if nativeLog.activeSleep(forKidID: kid.id) != nil {
+            return "\(name) is already asleep."
+        }
+        let entry = NativeLogEntry.sleep(kidID: kid.id)
+        await nativeLog.save(entry)
+        lastActionResult = AskActionResult(
+            undo: { [nativeLog] in await nativeLog.delete(id: entry.id) },
+            openTab: .kids
+        )
+        return "Started sleep for \(name)."
+    }
+
+    func stopSleep(kidName: String?) async -> String {
+        guard let kid = resolveKid(named: kidName) else { return "Add a kid first." }
+        let name = displayName(kid)
+        guard let active = nativeLog.activeSleep(forKidID: kid.id) else {
+            return "\(name) isn’t asleep right now."
+        }
+        var updated = active
+        updated.sleep?.end = Date()
+        await nativeLog.save(updated)
+        jack.recomputeFromCache()
+        lastActionResult = AskActionResult(
+            undo: { [nativeLog, jack] in
+                await nativeLog.save(active)
+                jack.recomputeFromCache()
+            },
+            openTab: .kids
+        )
+        return "Ended sleep for \(name)."
+    }
+
+    // MARK: - Reminders and calendar events
+
+    /// Adds a reminder through the same `ReminderStore.saveTodo` write the
+    /// To-Dos tab uses (bucket `.tasks`, so it shows up alongside other
+    /// personal reminders there) — the app has no separate "Reminders"
+    /// concept apart from a to-do with a due date.
+    func addReminder(title: String, due: Date?) async -> String {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "Say what to remind you about." }
+        var draft = TodoDraft.create(bucket: .tasks)
+        draft.title = trimmed
+        if let due {
+            draft.hasDueDate = true
+            draft.dueDate = due
+            draft.dueHasTime = true
+        }
+        let id: String
+        do {
+            id = try await reminders.saveTodo(draft)
+        } catch {
+            return error.localizedDescription
+        }
+        lastActionResult = AskActionResult(
+            undo: { [reminders] in try? await reminders.delete(id: id) },
+            openTab: .todos
+        )
+        if let due {
+            return "Reminder set: \(trimmed) — \(due.formatted(date: .abbreviated, time: .shortened))."
+        }
+        return "Reminder set: \(trimmed)."
+    }
+
+    /// Adds a calendar event through the same `CalendarStore.save` write the
+    /// Schedule tab's editor uses, defaulting to a one-hour block starting
+    /// at `start`.
+    func addEvent(title: String, start: Date) async -> String {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "Say the event to add." }
+        guard schedule.access == .granted else { return "Calendar access is off." }
+        var draft = EventDraft.create(on: start, calendarID: schedule.preferredCalendarID())
+        draft.title = trimmed
+        draft.start = start
+        draft.end = Calendar.current.date(byAdding: .hour, value: 1, to: start) ?? start.addingTimeInterval(3600)
+        let id: String
+        do {
+            id = try schedule.save(draft)
+        } catch {
+            return error.localizedDescription
+        }
+        lastActionResult = AskActionResult(
+            undo: { [schedule] in schedule.deleteCalendarItem(id: id) },
+            openTab: .schedule
+        )
+        return "Added \(trimmed) to the calendar — \(start.formatted(date: .abbreviated, time: .shortened))."
+    }
+
+    // MARK: - Small helpers
+
+    private func resolveKid(named raw: String?) -> FamilyKidProfile? {
+        let kids = familyProfile.profile?.kids ?? []
+        guard !kids.isEmpty else { return nil }
+        guard let raw, !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return familyProfile.selectedKid
+        }
+        let folded = fold(raw)
+        return kids.first { fold($0.name) == folded } ?? familyProfile.selectedKid
+    }
+
+    private func displayName(_ kid: FamilyKidProfile) -> String {
+        kid.name.nilIfBlank ?? "the baby"
+    }
+
+    private func diaperWord(_ kind: JackDiaperKind) -> String {
+        switch kind {
+        case .pee: return "wet"
+        case .poo: return "dirty"
+        case .both: return "wet and dirty"
+        case .dry: return "dry"
+        }
+    }
+
+    private func diaperKind(fromText raw: String?) -> JackDiaperKind {
+        diaperKind(in: fold(raw ?? ""))
+    }
+
+    private func diaperKind(in folded: String) -> JackDiaperKind {
+        if folded.contains("both") { return .both }
+        if folded.contains("dirty") || folded.contains("poo") || folded.contains("bm") { return .poo }
+        return .pee
+    }
+
+    private func fold(_ text: String) -> String {
+        AskCommandParser.normalize(text).folding(
+            options: [.caseInsensitive, .diacriticInsensitive],
+            locale: Locale(identifier: "en_US_POSIX")
+        )
+    }
+
+    private static func formattedOz(_ value: Double) -> String {
+        value.rounded() == value ? String(Int(value)) : String(format: "%.1f", value)
     }
 
     func openTasks(person raw: String?) -> String {
@@ -140,6 +367,16 @@ final class AskToolHost {
         guard !additions.isEmpty else { return "Say the item to add." }
         do {
             let result = try await reminders.addGroceries(additions)
+            if !result.addedIDs.isEmpty {
+                lastActionResult = AskActionResult(
+                    undo: { [reminders] in
+                        for id in result.addedIDs {
+                            try? await reminders.delete(id: id)
+                        }
+                    },
+                    openTab: .groceries
+                )
+            }
             return groceryReply(result, additions: additions)
         } catch {
             return error.localizedDescription
@@ -180,11 +417,16 @@ final class AskToolHost {
         draft.title = title
         draft.assignee = assignee
         draft.hasDueDate = false
+        let id: String
         do {
-            try await reminders.saveTodo(draft)
+            id = try await reminders.saveTodo(draft)
         } catch {
             return error.localizedDescription
         }
+        lastActionResult = AskActionResult(
+            undo: { [reminders] in try? await reminders.delete(id: id) },
+            openTab: .todos
+        )
         if let assignee {
             return "Added \(title) for \(assignee.name(in: adults))."
         }
