@@ -80,6 +80,14 @@ enum BrightDoorWidgetStore {
         return all.values.first
     }
 
+    /// That child's snapshot only. Unlike `read(childID:)`, this does not
+    /// fall back to another kid — Siri asking about one child must not
+    /// answer with another's last feed.
+    static func readExact(childID: String) -> BrightDoorWidgetSnapshot? {
+        guard let defaults = UserDefaults(suiteName: appGroupID) else { return nil }
+        return readAll(from: defaults)[childID]
+    }
+
     static func writeChildren(_ children: [BrightDoorChildSummary]) {
         guard let defaults = UserDefaults(suiteName: appGroupID) else { return }
         guard let data = try? JSONEncoder().encode(children) else { return }
@@ -230,9 +238,9 @@ enum BrightDoorDeepLink {
 
 /// Formats a feed's amount for display ("4 oz", "10 min", "Solids") from
 /// primitive values rather than `NativeFeedFields`, so both
-/// `JackNativeLogStore` (app target) and `LogFeedIntent` (widget target,
-/// which doesn't compile `JackNativeLogModels.swift`) describe a feed the
-/// same way.
+/// `JackNativeLogStore` (app target) and `LogFeedIntent` (shared by the
+/// app and the widget, which doesn't compile `JackNativeLogModels.swift`)
+/// describe a feed the same way.
 enum BrightDoorFeedText {
     static func amount(feedKindRaw: String, bottleAmount: Double?, bottleUnitRaw: String?, leftSeconds: Double?, rightSeconds: Double?) -> String? {
         switch feedKindRaw {
