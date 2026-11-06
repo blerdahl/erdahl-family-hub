@@ -72,13 +72,67 @@ struct AddTaskIntent: AppIntent {
 }
 
 struct LastFeedIntent: AppIntent {
-    static var title: LocalizedStringResource = "When Did the Baby Last Eat"
-    static var description = IntentDescription("Reads the latest feed from the Huckleberry summary.")
+    static var title: LocalizedStringResource = "When Was the Last Feed"
+    static var description = IntentDescription("Reads the latest feed for the selected child, or a chosen child. Uses the same native and Huckleberry feeds the Kids tab shows.")
     static var openAppWhenRun = false
 
+    /// Nil uses the kid selected in BrightDoor.
+    @Parameter(title: "Child", requestValueDialog: IntentDialog("Which child?"))
+    var child: ChildEntity?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("When was the last feed") {
+            \.$child
+        }
+    }
+
     func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<String> {
-        let message = await ShortcutActions.lastFeedMessage()
+        let message = await ShortcutActions.lastFeedMessage(childID: child?.id)
         return .result(value: message, dialog: IntentDialog(stringLiteral: message))
+    }
+}
+
+/// Starts sleep. Separate from the widget's toggle so saying "start sleep"
+/// never wakes a child who is already asleep.
+struct StartSleepIntent: AppIntent {
+    static var title: LocalizedStringResource = "Start Sleep"
+    static var description = IntentDescription("Starts sleep for the selected child, or a chosen child. If that child is already asleep, says so and does not log another start.")
+    static var openAppWhenRun = false
+
+    @Parameter(title: "Child", requestValueDialog: IntentDialog("Which child?"))
+    var child: ChildEntity?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Start sleep") {
+            \.$child
+        }
+    }
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let message = await BrightDoorSleepLogging.perform(child: child, command: .start)
+        return .result(dialog: IntentDialog(stringLiteral: message))
+    }
+}
+
+/// Ends sleep. Separate from the widget's toggle so saying "wake" or
+/// "stop sleep" never starts a nap.
+struct StopSleepIntent: AppIntent {
+    static var title: LocalizedStringResource = "Stop Sleep"
+    static var description = IntentDescription("Ends sleep for the selected child, or a chosen child. If that child is not asleep, says so and does not start sleep.")
+    static var openAppWhenRun = false
+
+    @Parameter(title: "Child", requestValueDialog: IntentDialog("Which child?"))
+    var child: ChildEntity?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Stop sleep") {
+            \.$child
+        }
+    }
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let message = await BrightDoorSleepLogging.perform(child: child, command: .stop)
+        return .result(dialog: IntentDialog(stringLiteral: message))
     }
 }
 
@@ -126,10 +180,57 @@ struct ErdahlShortcuts: AppShortcutsProvider {
             intent: LastFeedIntent(),
             phrases: [
                 "When did the baby last eat in \(.applicationName)",
-                "Log a feed in \(.applicationName)"
+                "When was the last feed in \(.applicationName)"
             ],
             shortTitle: "Last Feed",
             systemImageName: "fork.knife"
+        )
+        AppShortcut(
+            intent: LogFeedIntent(),
+            phrases: [
+                "Log a feed in \(.applicationName)",
+                "Log a \(\.$amount) ounce feed in \(.applicationName)",
+                "Log \(\.$amount) ounces in \(.applicationName)"
+            ],
+            shortTitle: "Log a Feed",
+            systemImageName: "fork.knife"
+        )
+        AppShortcut(
+            intent: LogDiaperIntent(),
+            phrases: [
+                "Log a diaper in \(.applicationName)",
+                "Log a \(\.$kind) diaper in \(.applicationName)"
+            ],
+            shortTitle: "Log a Diaper",
+            systemImageName: "drop.fill"
+        )
+        AppShortcut(
+            intent: StartSleepIntent(),
+            phrases: [
+                "Start sleep in \(.applicationName)",
+                "Start a nap in \(.applicationName)"
+            ],
+            shortTitle: "Start Sleep",
+            systemImageName: "moon.zzz.fill"
+        )
+        AppShortcut(
+            intent: StopSleepIntent(),
+            phrases: [
+                "Stop sleep in \(.applicationName)",
+                "Wake the baby in \(.applicationName)",
+                "End sleep in \(.applicationName)"
+            ],
+            shortTitle: "Stop Sleep",
+            systemImageName: "sun.max.fill"
+        )
+        AppShortcut(
+            intent: StartStopSleepIntent(),
+            phrases: [
+                "Start or stop sleep in \(.applicationName)",
+                "Toggle sleep in \(.applicationName)"
+            ],
+            shortTitle: "Start or Stop Sleep",
+            systemImageName: "moon.zzz"
         )
     }
 }
