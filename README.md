@@ -2,11 +2,13 @@
 
 BrightDoor is a native SwiftUI app for iPhone (iOS 17 and later). It is a front end for the lists and calendars Ben Erdahl and his wife already share. Apple Reminders and Calendar stay the source of truth, so a change on one iPhone shows up on the other through iCloud.
 
-The Xcode project is `ErdahlFamilyHub.xcodeproj`. The app target is **Erdahl Family Hub**, bundle identifier `com.erdahl.familyhub`, deployment target iOS 17.0. The phones get the app through TestFlight. GitHub Actions supplies the Mac that builds it.
+The Xcode project is `ErdahlFamilyHub.xcodeproj`. The app target is **Erdahl Family Hub**, bundle identifier `com.erdahl.familyhub`, deployment target iOS 17.0. The phones get the app through TestFlight. Codemagic supplies the Mac that builds it.
 
 ## Install with TestFlight (no Mac)
 
-Ben can start a build from his phone. Jordyn installs it with Apple’s TestFlight app. The workflow file is `.github/workflows/testflight.yml`.
+Ben starts a build in Codemagic. Jordyn installs it with Apple’s TestFlight app. The workflow file is `codemagic.yaml` (workflow id `testflight`). The steps it runs are in `scripts/testflight_codemagic.sh`.
+
+GitHub Actions is not the build path. `.github/workflows/testflight.yml` is disabled and kept only as a record of the signing steps. Do not turn it back on.
 
 Use these exact values when App Store Connect asks:
 
@@ -20,30 +22,26 @@ Use these exact values when App Store Connect asks:
 ### One-time setup
 
 1. Sign in to [App Store Connect](https://appstoreconnect.apple.com) with the Apple ID enrolled in the Apple Developer Program.
-2. The API key has to be an **Admin** team key. The workflow creates the distribution certificate and the App Store profile, and Apple only lets an Admin key do that. An App Manager key can upload a finished build, but it cannot create the certificate, so the job stops before the compile. Check **Users and Access → Integrations → Team Keys**. If the key says App Manager, generate a new one with Access set to **Admin**, download the `.p8` once, and update `ASC_KEY_ID` and `ASC_API_KEY_P8`. Update `ASC_ISSUER_ID` too if Apple shows a different issuer. The team secret stays `R6WDL985SY`. Revoke the old key after the new secrets are saved.
-3. Confirm the four repository secrets exist. On GitHub open the repo, then **Settings → Secrets and variables → Actions**. The names are:
+2. The API key has to be an **Admin** team key. The build creates the distribution certificate and the App Store profile, and Apple only lets an Admin key do that. An App Manager key can upload a finished build, but it cannot create the certificate, so the job stops before the compile. Check **Users and Access → Integrations → Team Keys**. If the key says App Manager, generate a new one with Access set to **Admin**, download the `.p8` once, and update `ASC_KEY_ID` and `ASC_API_KEY_P8`. Update `ASC_ISSUER_ID` too if Apple shows a different issuer. The team id stays `R6WDL985SY`. Revoke the old key after the new values are saved.
+3. In [Codemagic](https://codemagic.io/apps), add this repository and choose the `codemagic.yaml` configuration. Open the app’s **Environment variables** tab and create a group named `app_store_connect`. Add these four variables and mark each one **Secret**:
    - `ASC_ISSUER_ID` — the issuer ID on the Integrations page
    - `ASC_KEY_ID` — the 10-character key ID
    - `ASC_TEAM_ID` — `R6WDL985SY`
    - `ASC_API_KEY_P8` — the full `.p8` text, including the `BEGIN PRIVATE KEY` and `END PRIVATE KEY` lines
-   If the private key was pasted as one long line, the workflow puts the line breaks back before it writes `AuthKey_<key id>.p8` in a private folder. The log does not print the key. Keep the `.p8` out of pull requests, issues, and chat.
-4. Create the app record. The workflow registers the bundle ID, and it cannot create the App Store Connect app itself. Choose **Apps → Add Apps** (the + button) and enter: platform **iOS**, name **BrightDoor**, primary language **English (U.S.)**, bundle ID **com.erdahl.familyhub**, SKU **erdahl-family-hub**, full access. The App Store listing can stay blank. TestFlight does not need a public release.
-   The first workflow run registers the bundle ID if it is missing. You can also register it yourself at [Identifiers](https://developer.apple.com/account/resources/identifiers/list) with the same ID and the name **Erdahl Family Hub**, then create the app record. Create the app record before the upload step, or the upload stops and asks for it.
+   If the private key was pasted as one long line, the build puts the line breaks back before it writes `AuthKey_<key id>.p8` in a private folder. The log does not print the key. Keep the `.p8` out of pull requests, issues, and chat. The values stay in the Codemagic UI. They are not in the repository.
+4. Create the app record. The build registers the bundle ID, and it cannot create the App Store Connect app itself. Choose **Apps → Add Apps** (the + button) and enter: platform **iOS**, name **BrightDoor**, primary language **English (U.S.)**, bundle ID **com.erdahl.familyhub**, SKU **erdahl-family-hub**, full access. The App Store listing can stay blank. TestFlight does not need a public release.
+   The first build registers the bundle ID if it is missing. You can also register it yourself at [Identifiers](https://developer.apple.com/account/resources/identifiers/list) with the same ID and the name **Erdahl Family Hub**, then create the app record. Create the app record before the upload step, or the upload stops and asks for it.
 
-### Run a build from a phone
+### Run a build
 
-The **Run workflow** button is on the Actions tab once this file is on `main`.
+A push to `main` does not upload. Start the workflow when a change should go to TestFlight.
 
-1. Open [the TestFlight workflow](https://github.com/blerdahl/erdahl-family-hub/actions/workflows/testflight.yml) in the phone’s browser, or in the GitHub app under **Actions**.
-2. Tap **TestFlight**, then **Run workflow**. Leave the branch on **main** and start it.
-3. The job uses a GitHub-hosted Mac (macOS 15 with Xcode 26) and the API key. It signs with an App Store distribution profile, which does not need any iPhone registered to the Apple account. The build number goes up on every run (the GitHub run number, times 100, plus the attempt). The version on the phone stays **1.0.0** until someone changes Marketing Version in the Xcode project.
-4. When the job is green, wait for Apple to finish processing. The build usually shows under the app’s **TestFlight** tab 10 to 30 minutes later.
+1. Open the app in [Codemagic](https://codemagic.io/apps) and choose **Start new build**.
+2. Pick the branch (usually **main**) and the workflow **BrightDoor TestFlight** (`testflight`).
+3. Start the build. The machine is a Mac mini with Xcode 26.6. It signs with an App Store distribution profile, which does not need any iPhone registered to the Apple account. The marketing version stays **1.0.0**. The build number is `7000 + PROJECT_BUILD_NUMBER * 100 + 1`. Codemagic’s project build number starts at 1, so the first upload is **7101**, then **7201**, and so on. That stays above the last GitHub Actions TestFlight build, **6701**.
+4. When the build is green, wait for Apple to finish processing. The build usually shows under the app’s **TestFlight** tab 10 to 30 minutes later.
 
-Merging to `main` leaves the phones as they are. Run the workflow when a change should go to TestFlight. The same workflow downloads Swift packages, so it still builds after the Huckleberry tab adds the Firebase package.
-
-The workflow also runs by itself at 16:00 UTC on the 1st of January, March, May, July, September, and November. That is about every two months. GitHub runs that schedule only if the repository has had a commit, issue, or pull request in the last 60 days, and a quiet repo can skip it. The **Run workflow** button is the reliable backup, and it works from a phone.
-
-If the run fails immediately and says no Mac runner was free, open the run and tap **Re-run jobs**. That happens before the build starts, so it is safe to try again.
+The build downloads Swift packages, so it still builds after the Huckleberry tab adds the Firebase package.
 
 ### Add Jordyn as an internal tester
 
@@ -57,16 +55,16 @@ Internal testers skip Apple’s beta review.
 
 ### Builds last 90 days
 
-A TestFlight build stops opening 90 days after upload. The every-other-month run uploads a fresh build about every 60 days, before that cutoff. Jordyn opens TestFlight and updates. If a scheduled run fails, or GitHub skips it, run the workflow from the Actions tab before day 90. The current build keeps working until it expires.
+A TestFlight build stops opening 90 days after upload. Codemagic does not start this workflow on a timer or on a push. Before day 90, start a build from **Start new build** so Jordyn can update. The current build keeps working until it expires.
 
 Each run creates a fresh Apple Distribution certificate and an App Store provisioning profile. An App Store profile does not list iPhones, so Ben does not register a device. The private key exists only on that temporary Mac. Apple only allows a few distribution certificates, so the next run deletes the previous one and makes another. Leave distribution certificates to this workflow.
 
 If TestFlight shows **Missing Compliance** on a build, open the build and answer that the app does not use non-exempt encryption. The project already sets that. The app uses the Keychain and ordinary HTTPS, which are exempt.
 
-### If the workflow fails
+### If the build fails
 
-- **HTTP 403** while registering the bundle ID or the certificates: the API key is not an Admin key. Generate an Admin team key and update the secrets, then run the workflow again.
-- **No suitable application records**: the app record is missing. Add it with the name, bundle ID, and SKU above, then run the workflow again.
+- **HTTP 403** while registering the bundle ID or the certificates: the API key is not an Admin key. Generate an Admin team key and update the Codemagic variables, then start the build again.
+- **No suitable application records**: the app record is missing. Add it with the name, bundle ID, and SKU above, then start the build again.
 - **Bundle ID is unavailable**: `com.erdahl.familyhub` belongs to another developer account. Pick a new ID before creating the app record, and use that same ID in the Xcode project.
 
 ## What stays in sync
@@ -162,7 +160,7 @@ After the membership is active:
 2. On the target’s **Signing & Capabilities** tab, select that paid team instead of the Personal Team. Leave **Automatically manage signing** on.
 3. Keep the bundle identifier, or change it once and leave it. The identifier you archive with is the one App Store Connect uses.
 
-The paid membership is what TestFlight uses. The GitHub workflow signs with team `R6WDL985SY` and refreshes the build before the 90-day TestFlight limit. The steps are in **Install with TestFlight** above.
+The paid membership is what TestFlight uses. The Codemagic workflow signs with team `R6WDL985SY`. Start a new build before the 90-day TestFlight limit. The steps are in **Install with TestFlight** above.
 
 ## Install on his iPhone
 
@@ -186,7 +184,7 @@ Follow **Install with TestFlight** above. That is the build she installs. On a M
 
 On her phone, accept the shared Reminders lists and the shared calendar, then allow Reminders, Calendars, and Contacts when the app asks. In **Settings** (the gear on any tab), point Groceries, House to-dos, and Tasks at the shared lists if the names differ, and choose the family contacts again. Under **On the schedule**, turn on any calendar that should show in the week. Birthdays and read-only holiday calendars start off. Wi-Fi passwords are per phone; use **Share** from his phone or type them on hers.
 
-A new build is a new run of the TestFlight workflow. The workflow raises the build number. She updates inside TestFlight.
+A new build is a new Codemagic run of the TestFlight workflow. The workflow raises the build number. She updates inside TestFlight.
 
 ## Using the app
 
@@ -365,7 +363,7 @@ The house list default is the name `Erdahl House To Do’s`, including the curly
 
 **The phone says the developer is not trusted, or Developer Mode is off.** Trust the Apple ID under **Settings → General → VPN & Device Management**, and enable **Developer Mode** under **Privacy & Security**.
 
-**The app opens and then refuses to launch a week later.** The free profile expired. Connect the phone and press Run again. A TestFlight build lasts 90 days. Run the TestFlight workflow again and update inside the TestFlight app.
+**The app opens and then refuses to launch a week later.** The free profile expired. Connect the phone and press Run again. A TestFlight build lasts 90 days. Start the Codemagic TestFlight build again and update inside the TestFlight app.
 
 **Reminders or Calendar says access is denied.** Open iOS Settings from the button on that tab and allow full access. Write-only Reminders access is not enough, because the app has to read the lists.
 

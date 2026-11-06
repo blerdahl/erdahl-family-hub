@@ -1,3 +1,7 @@
+# DISABLED. Codemagic is the active TestFlight path (codemagic.yaml, workflow
+# id testflight). This file is historical. Do not re-enable it and do not
+# spend GitHub Actions minutes on it. The job below is if: false.
+#
 # Builds a signed release IPA on a GitHub-hosted Mac and uploads it to TestFlight.
 #
 # Signing does not use Xcode automatic signing. Automatic signing asks Apple for
@@ -36,6 +40,9 @@ permissions:
 jobs:
   testflight:
     name: Build and upload
+    # Hard off. Codemagic (codemagic.yaml) uploads to TestFlight.
+    # Leave this job skipped so a click in the Actions UI cannot spend minutes.
+    if: false
     runs-on: macos-15
     timeout-minutes: 90
     env:

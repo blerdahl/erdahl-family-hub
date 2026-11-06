@@ -956,6 +956,136 @@ def self_test() -> None:
         die("The upload step should explain a missing App Store Connect app record.")
     if "GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT" not in workflow:
         die("Build numbers must keep increasing from the GitHub run number.")
+    if "codemagic.yaml" not in workflow or "if: false" not in workflow:
+        die("The GitHub Actions workflow should stay disabled and point at codemagic.yaml.")
+
+    codemagic = (root / "codemagic.yaml").read_text()
+    codemagic_script = (root / "scripts" / "testflight_codemagic.sh").read_text()
+    for needle in (
+        "xcode: 26.6",
+        "mac_mini_m2",
+        "app_store_connect",
+        "ASC_API_KEY_P8",
+        "ASC_ISSUER_ID",
+        "ASC_KEY_ID",
+        "ASC_TEAM_ID",
+        "testflight_codemagic.sh",
+        "workflows:",
+        "7000 + PROJECT_BUILD_NUMBER * 100 + 1",
+    ):
+        if needle not in codemagic:
+            die(f"codemagic.yaml is missing {needle}.")
+    if re.search(r"(?m)^\s*triggering\s*:", codemagic):
+        die("codemagic.yaml must not start builds automatically. Omit triggering.")
+    if re.search(r"(?m)^\s*events\s*:", codemagic):
+        die("codemagic.yaml must not list automatic trigger events.")
+    for blob, label in (
+        (codemagic, "codemagic.yaml"),
+        (codemagic_script, "scripts/testflight_codemagic.sh"),
+    ):
+        if "allowProvisioningUpdates" in blob or "CODE_SIGN_STYLE=Automatic" in blob:
+            die(f"{label} must not ask Xcode to create profiles. That path requires a registered device.")
+        if 'echo "$ASC_API_KEY_P8"' in blob or "echo $ASC_API_KEY_P8" in blob:
+            die(f"{label} must not print ASC_API_KEY_P8.")
+        if "iTMSTransporter" in blob:
+            die(f"{label} must use altool. The iTMSTransporter command on Xcode 26 is a stub.")
+        if "-----BEGIN" in blob:
+            die(f"{label} must not contain a private key.")
+    for needle in (
+        "prepare-app-store-signing",
+        "xcrun altool --upload-app",
+        'API_PRIVATE_KEYS_DIR="$ASC_KEY_DIR"',
+        "No suitable application records",
+        "7000 + PROJECT_BUILD_NUMBER * 100 + 1",
+        "6701",
+        "CM_ENV",
+        "CM_BUILD_DIR",
+        "generic/platform=iOS",
+        "com.erdahl.familyhub",
+        "1.0.0",
+        "${HOME}/asc-private",
+    ):
+        if needle not in codemagic_script:
+            die(f"scripts/testflight_codemagic.sh is missing {needle}.")
+
+    script_path = root / "scripts" / "testflight_codemagic.sh"
+    syntax = subprocess.run(["bash", "-n", str(script_path)], capture_output=True, text=True)
+    if syntax.returncode != 0:
+        die(f"scripts/testflight_codemagic.sh has a bash syntax error.\n{syntax.stderr}")
+
+    def run_build_number(value: str) -> subprocess.CompletedProcess[str]:
+        env = {"PATH": os.environ.get("PATH", ""), "PROJECT_BUILD_NUMBER": value}
+        return subprocess.run(
+            ["bash", str(script_path), "print-build-number"],
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+
+    first = run_build_number("1")
+    if first.returncode != 0 or first.stdout.strip() != "7101":
+        die(f"The first Codemagic build number should be 7101.\n{first.stdout}\n{first.stderr}")
+    second = run_build_number("2")
+    if second.returncode != 0 or second.stdout.strip() != "7201":
+        die("The second Codemagic build number should be 7201.")
+    for bad in ("", "0", "abc"):
+        rejected = run_build_number(bad)
+        if rejected.returncode == 0:
+            die(f"Build number calculation accepted {bad!r}.")
+
+    secret_env = {
+        "PATH": os.environ.get("PATH", ""),
+        "ASC_ISSUER_ID": "issuer",
+        "ASC_KEY_ID": "TESTKEY123",
+        "ASC_TEAM_ID": TEAM_ID,
+        "ASC_API_KEY_P8": "present-but-not-a-real-key",
+    }
+    checked = subprocess.run(
+        ["bash", str(script_path), "check-secrets"],
+        env=secret_env,
+        capture_output=True,
+        text=True,
+    )
+    if checked.returncode != 0:
+        die(f"check-secrets rejected non-empty variables.\n{checked.stderr}")
+    if "present-but-not-a-real-key" in checked.stdout or "present-but-not-a-real-key" in checked.stderr:
+        die("check-secrets printed ASC_API_KEY_P8.")
+    missing = subprocess.run(
+        ["bash", str(script_path), "check-secrets"],
+        env={"PATH": os.environ.get("PATH", ""), "ASC_KEY_ID": "TESTKEY123"},
+        capture_output=True,
+        text=True,
+    )
+    if missing.returncode == 0 or "ASC_API_KEY_P8" not in missing.stdout:
+        die("check-secrets should name each missing variable and fail.")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp) / "home"
+        key_dir = home / "asc-private"
+        key_dir.mkdir(parents=True)
+        (key_dir / "AuthKey_TEST.p8").write_text("secret-material")
+        private_keys = home / ".appstoreconnect" / "private_keys"
+        private_keys.mkdir(parents=True)
+        (private_keys / "AuthKey_TEST.p8").write_text("secret-material")
+        cleaned = subprocess.run(
+            ["bash", str(script_path), "cleanup"],
+            env={
+                "PATH": os.environ.get("PATH", ""),
+                "HOME": str(home),
+                "ASC_KEY_DIR": str(key_dir),
+                "KEYCHAIN_PATH": str(Path(tmp) / "not-our-keychain"),
+            },
+            capture_output=True,
+            text=True,
+        )
+        if cleaned.returncode != 0:
+            die(f"cleanup failed.\n{cleaned.stderr}")
+        if key_dir.exists() or private_keys.exists():
+            die("cleanup left the API key on disk.")
+        if "secret-material" in cleaned.stdout or "secret-material" in cleaned.stderr:
+            die("cleanup printed key material.")
+        if (Path(tmp) / "not-our-keychain").exists():
+            die("cleanup created a keychain outside the private directory.")
 
     generated = subprocess.run(
         ["openssl", "genpkey", "-algorithm", "EC", "-pkeyopt", "ec_paramgen_curve:P-256"],
@@ -981,6 +1111,59 @@ def self_test() -> None:
             write_secret_file(path, normalized)
             if not openssl_accepts(path):
                 die(f"openssl rejected the repaired {name} key.")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp) / "home"
+        home.mkdir()
+        cm_env = Path(tmp) / "cm.env"
+        base_env = {
+            "PATH": os.environ.get("PATH", ""),
+            "HOME": str(home),
+            "CM_ENV": str(cm_env),
+            "ASC_API_KEY_P8": cases["spaces"],
+            "ASC_KEY_ID": "TESTKEY123",
+            "ASC_ISSUER_ID": "00000000-0000-4000-8000-000000000000",
+            "ASC_TEAM_ID": TEAM_ID,
+        }
+        prepared = subprocess.run(
+            ["bash", str(script_path), "prepare-key-dir"],
+            env=base_env,
+            capture_output=True,
+            text=True,
+        )
+        if prepared.returncode != 0:
+            die(f"prepare-key-dir failed.\n{prepared.stderr}")
+        leaked = body[:24]
+        if leaked in prepared.stdout or leaked in prepared.stderr:
+            die("prepare-key-dir printed key material.")
+        key_dir = home / "asc-private"
+        env_text = cm_env.read_text()
+        if f"ASC_KEY_DIR={key_dir}" not in env_text:
+            die("prepare-key-dir did not record ASC_KEY_DIR for the next step.")
+        if not key_dir.is_dir() or stat.S_IMODE(key_dir.stat().st_mode) != 0o700:
+            die("prepare-key-dir did not create a private directory.")
+        write_env = dict(base_env)
+        write_env["ASC_KEY_DIR"] = str(key_dir)
+        written = subprocess.run(
+            ["bash", str(script_path), "write-key"],
+            env=write_env,
+            capture_output=True,
+            text=True,
+        )
+        if written.returncode != 0:
+            die(f"Codemagic write-key failed.\n{written.stderr}{written.stdout}")
+        if leaked in written.stdout or leaked in written.stderr or "PRIVATE KEY" in written.stdout:
+            die("Codemagic write-key printed private key material.")
+        env_text = cm_env.read_text()
+        auth_path = key_dir / "AuthKey_TESTKEY123.p8"
+        if f"ASC_KEY_PATH={auth_path}" not in env_text:
+            die("Codemagic write-key did not record ASC_KEY_PATH.")
+        if "ASC_API_KEY_P8=" not in env_text:
+            die("Codemagic write-key did not clear ASC_API_KEY_P8 for later steps.")
+        if "BEGIN" in env_text or leaked in env_text:
+            die("CM_ENV contains key material.")
+        if not auth_path.is_file() or stat.S_IMODE(auth_path.stat().st_mode) != 0o600:
+            die("Codemagic write-key did not leave a private AuthKey file.")
 
     token = _jwt_roundtrip(original)
     if token.count(".") != 2:
