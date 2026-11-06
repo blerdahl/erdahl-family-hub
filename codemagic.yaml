@@ -1,0 +1,69 @@
+# BrightDoor TestFlight. Start this by hand in Codemagic: Start new build,
+# branch (usually main), workflow BrightDoor TestFlight.
+#
+# There is no triggering block. A push to main does not upload a build.
+# GitHub Actions (.github/workflows/testflight.yml) is disabled.
+#
+# Signing matches that old workflow. scripts/asc_api.py creates a throwaway
+# Apple Distribution certificate and an App Store profile. The team has no
+# registered devices, so automatic Development signing cannot create a profile.
+# This file has no secret values.
+#
+# Required Codemagic variable group: app_store_connect
+#   $ASC_ISSUER_ID  $ASC_KEY_ID  $ASC_TEAM_ID  $ASC_API_KEY_P8
+# Create the group in the Codemagic UI and mark each variable Secret.
+# ASC_API_KEY_P8 is the full .p8 text. The build log does not print it.
+#
+# Xcode 26.6 is the current Codemagic 26.x image (macOS 26, Mac mini M2).
+# App Store Connect rejects an iOS upload built with an older Xcode.
+# mac_mini_m4 also has Xcode 26.6 if the account can select that machine.
+#
+# Build number: 7000 + PROJECT_BUILD_NUMBER * 100 + 1.
+# PROJECT_BUILD_NUMBER is Codemagic's project-wide counter and starts at 1,
+# so the first upload is 7101, then 7201. That stays above the last GitHub
+# Actions TestFlight build (6701). A UUID such as CM_BUILD_ID is not a valid
+# App Store build number. Marketing version stays 1.0.0.
+#
+# Steps live in scripts/testflight_codemagic.sh. The publishing script is the
+# finally step: it runs after success and after failure and deletes the key.
+
+workflows:
+  testflight:
+    name: BrightDoor TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+    environment:
+      groups:
+        - app_store_connect
+      xcode: 26.6
+    scripts:
+      - name: Check the four signing variables are set
+        script: bash scripts/testflight_codemagic.sh check-secrets
+      - name: Check Xcode is 26 or later
+        script: bash scripts/testflight_codemagic.sh verify-xcode
+      - name: Check the project, the icon, and key repair
+        script: python3 scripts/asc_api.py self-test
+      - name: Prepare a private directory for the API key
+        script: bash scripts/testflight_codemagic.sh prepare-key-dir
+      - name: Write the API key
+        script: bash scripts/testflight_codemagic.sh write-key
+      - name: Register the bundle ID
+        script: bash scripts/testflight_codemagic.sh register-bundle-id
+      - name: Revoke leftover distribution certificates
+        script: bash scripts/testflight_codemagic.sh revoke-distribution-certs
+      - name: Create the App Store certificate and profile
+        script: bash scripts/testflight_codemagic.sh prepare-signing
+      - name: Resolve Swift packages
+        script: bash scripts/testflight_codemagic.sh resolve-packages
+      - name: Archive the release build
+        script: bash scripts/testflight_codemagic.sh archive
+      - name: Export the IPA
+        script: bash scripts/testflight_codemagic.sh export-ipa
+      - name: Upload to TestFlight
+        script: bash scripts/testflight_codemagic.sh upload
+    artifacts:
+      - build/export/*.ipa
+    publishing:
+      scripts:
+        - name: Remove the API key and signing keychain
+          script: bash scripts/testflight_codemagic.sh cleanup

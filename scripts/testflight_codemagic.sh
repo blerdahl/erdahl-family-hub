@@ -1,0 +1,389 @@
+#!/usr/bin/env bash
+# TestFlight steps for the Codemagic workflow in codemagic.yaml.
+#
+# Signing is scripts/asc_api.py, the same sequence as the disabled GitHub
+# Actions workflow: a throwaway Apple Distribution certificate and an App
+# Store profile. The team has no registered devices, so automatic
+# Development signing cannot create a profile.
+#
+# The .p8 private key arrives as ASC_API_KEY_P8. This script never prints it.
+#
+# Temp files, instead of GitHub's RUNNER_TEMP and GITHUB_ENV:
+#   $HOME/asc-private       API key, certificate, keychain, export options
+#   $CM_BUILD_DIR/build     archive, IPA, Swift package checkouts
+# Values the next step needs are appended to $CM_ENV.
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ASC_PY="${ROOT}/scripts/asc_api.py"
+
+# Last build uploaded by the disabled GitHub Actions workflow.
+LAST_TESTFLIGHT_BUILD=6701
+# PROJECT_BUILD_NUMBER starts at 1 on a new Codemagic app, so
+# PROJECT_BUILD_NUMBER * 100 + 1 alone would be 101 and App Store Connect
+# would reject it. 7000 sits above 6701 and above the next Actions-shaped
+# numbers (6801, 6901). First Codemagic upload is 7101, then 7201, ...
+# CM_BUILD_ID is a UUID, and Apple wants a numeric build number.
+BUILD_NUMBER_OFFSET=7000
+
+usage() {
+  echo "Usage: testflight_codemagic.sh check-secrets | verify-xcode | prepare-key-dir | write-key | register-bundle-id | revoke-distribution-certs | prepare-signing | resolve-packages | archive | export-ipa | upload | cleanup | print-build-number" >&2
+  exit 1
+}
+
+drop_private_key() {
+  unset ASC_API_KEY_P8 || true
+}
+
+require_env_file() {
+  if [ -z "${CM_ENV:-}" ]; then
+    echo "CM_ENV is not set. Run this step on Codemagic." >&2
+    exit 1
+  fi
+}
+
+require_build_dir() {
+  if [ -z "${CM_BUILD_DIR:-}" ] || [ ! -d "$CM_BUILD_DIR" ]; then
+    echo "CM_BUILD_DIR is not a directory. Run this step on Codemagic." >&2
+    exit 1
+  fi
+}
+
+require_key_dir() {
+  if [ -z "${ASC_KEY_DIR:-}" ] || [ ! -d "$ASC_KEY_DIR" ]; then
+    echo "ASC_KEY_DIR is missing. The prepare-key-dir step has to run first." >&2
+    exit 1
+  fi
+}
+
+# Keep KEY=value lines for the next Codemagic step. Show anything else.
+# Refuse to copy a private key into CM_ENV.
+persist_assignments() {
+  local line
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+      *PRIVATE\ KEY*|*BEGIN\ *)
+        echo "Refusing to store key material in the environment file." >&2
+        exit 1
+        ;;
+      [A-Z_]*=*)
+        printf '%s\n' "$line" >> "$CM_ENV"
+        ;;
+      "")
+        ;;
+      *)
+        printf '%s\n' "$line"
+        ;;
+    esac
+  done
+}
+
+compute_build_number() {
+  if ! [[ "${PROJECT_BUILD_NUMBER:-}" =~ ^[0-9]+$ ]]; then
+    echo "PROJECT_BUILD_NUMBER must be a positive integer. Codemagic sets it for each build." >&2
+    exit 1
+  fi
+  # 10# keeps a leading zero from being read as octal.
+  local project_build=$((10#$PROJECT_BUILD_NUMBER))
+  if [ "$project_build" -lt 1 ]; then
+    echo "PROJECT_BUILD_NUMBER must be a positive integer. Codemagic sets it for each build." >&2
+    exit 1
+  fi
+  # 7000 + PROJECT_BUILD_NUMBER * 100 + 1
+  build_number=$((BUILD_NUMBER_OFFSET + project_build * 100 + 1))
+  if [ "$build_number" -le "$LAST_TESTFLIGHT_BUILD" ]; then
+    echo "Build number $build_number is not above the last TestFlight build $LAST_TESTFLIGHT_BUILD." >&2
+    exit 1
+  fi
+}
+
+check_secrets() {
+  # Explicit tests, not ${!name}. macOS bash 3.2 mishandles that form.
+  local missing=0
+  if [ -z "${ASC_ISSUER_ID:-}" ]; then
+    echo "Missing Codemagic variable: ASC_ISSUER_ID"
+    missing=1
+  fi
+  if [ -z "${ASC_KEY_ID:-}" ]; then
+    echo "Missing Codemagic variable: ASC_KEY_ID"
+    missing=1
+  fi
+  if [ -z "${ASC_TEAM_ID:-}" ]; then
+    echo "Missing Codemagic variable: ASC_TEAM_ID"
+    missing=1
+  fi
+  if [ -z "${ASC_API_KEY_P8:-}" ]; then
+    echo "Missing Codemagic variable: ASC_API_KEY_P8"
+    missing=1
+  fi
+  if [ "$missing" -ne 0 ]; then
+    echo "Add them in the Codemagic UI, group app_store_connect, and mark each one Secret. The private key stays in ASC_API_KEY_P8."
+    exit 1
+  fi
+  echo "The four App Store Connect variables are set."
+}
+
+verify_xcode() {
+  drop_private_key
+  if ! command -v xcodebuild >/dev/null 2>&1; then
+    echo "xcodebuild is not on this machine." >&2
+    exit 1
+  fi
+  xcode-select -p || true
+  xcodebuild -version
+  local version major
+  version="$(xcodebuild -version | awk 'NR==1 { print $2 }')"
+  major="${version%%.*}"
+  if ! [[ "$major" =~ ^[0-9]+$ ]] || [ "$major" -lt 26 ]; then
+    echo "App Store Connect requires an iOS build from Xcode 26 or later. This machine selected Xcode $version." >&2
+    exit 1
+  fi
+}
+
+prepare_key_dir() {
+  drop_private_key
+  require_env_file
+  local dir="${HOME}/asc-private"
+  umask 077
+  rm -rf "$dir"
+  mkdir -p "$dir"
+  chmod 700 "$dir"
+  printf 'ASC_KEY_DIR=%s\n' "$dir" >> "$CM_ENV"
+  echo "Private signing directory is ready."
+}
+
+write_key() {
+  require_env_file
+  require_key_dir
+  umask 077
+  python3 "$ASC_PY" write-key | persist_assignments
+  # The key file is written. Drop the PEM so later steps do not keep it.
+  printf 'ASC_API_KEY_P8=\n' >> "$CM_ENV"
+  drop_private_key
+}
+
+register_bundle_id() {
+  drop_private_key
+  require_key_dir
+  python3 "$ASC_PY" register-bundle-id
+}
+
+revoke_distribution_certs() {
+  drop_private_key
+  require_key_dir
+  python3 "$ASC_PY" revoke-distribution-certs
+}
+
+prepare_signing() {
+  drop_private_key
+  require_env_file
+  require_key_dir
+  python3 "$ASC_PY" prepare-app-store-signing | persist_assignments
+}
+
+resolve_packages() {
+  drop_private_key
+  require_build_dir
+  cd "$ROOT"
+  if grep -q "XCRemoteSwiftPackageReference" ErdahlFamilyHub.xcodeproj/project.pbxproj; then
+    echo "Resolving Swift packages."
+    mkdir -p "$CM_BUILD_DIR/build/SourcePackages"
+    xcodebuild -resolvePackageDependencies \
+      -project ErdahlFamilyHub.xcodeproj \
+      -scheme ErdahlFamilyHub \
+      -clonedSourcePackagesDirPath "$CM_BUILD_DIR/build/SourcePackages" \
+      -skipPackagePluginValidation \
+      -skipMacroValidation
+  else
+    echo "No Swift packages in this revision. Resolution runs once a package dependency is added."
+  fi
+}
+
+unlock_signing_keychain() {
+  require_key_dir
+  if [ -z "${KEYCHAIN_PATH:-}" ] || [ ! -f "$ASC_KEY_DIR/keychain.pass" ]; then
+    echo "The signing keychain is missing. The prepare-signing step has to run first." >&2
+    exit 1
+  fi
+  security unlock-keychain -p "$(cat "$ASC_KEY_DIR/keychain.pass")" "$KEYCHAIN_PATH"
+}
+
+assert_archived_app() {
+  local app="$1"
+  local built_id built_version short_version
+  if [ ! -d "$app" ]; then
+    echo "The archive does not contain ErdahlFamilyHub.app." >&2
+    exit 1
+  fi
+  built_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
+  built_version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist")"
+  short_version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")"
+  if [ "$built_id" != "com.erdahl.familyhub" ]; then
+    echo "Archive bundle ID is $built_id, expected com.erdahl.familyhub." >&2
+    exit 1
+  fi
+  if [ "$built_version" != "$build_number" ]; then
+    echo "Archive build number is $built_version, expected $build_number." >&2
+    exit 1
+  fi
+  if [ "$short_version" != "1.0.0" ]; then
+    echo "Marketing version is $short_version, expected 1.0.0." >&2
+    exit 1
+  fi
+  local key
+  for key in NSCalendarsFullAccessUsageDescription NSRemindersFullAccessUsageDescription; do
+    if ! /usr/libexec/PlistBuddy -c "Print :$key" "$app/Info.plist" >/dev/null; then
+      echo "Built app is missing $key." >&2
+      exit 1
+    fi
+  done
+  if ! /usr/libexec/PlistBuddy -c 'Print :ITSAppUsesNonExemptEncryption' "$app/Info.plist" >/dev/null; then
+    echo "Built app is missing ITSAppUsesNonExemptEncryption." >&2
+    exit 1
+  fi
+  if [ ! -f "$app/Assets.car" ]; then
+    echo "The archive has no asset catalog, so the app icon did not get compiled in." >&2
+    exit 1
+  fi
+}
+
+archive() {
+  drop_private_key
+  require_env_file
+  require_build_dir
+  require_key_dir
+  compute_build_number
+  printf 'BUILD_NUMBER=%s\n' "$build_number" >> "$CM_ENV"
+  echo "Marketing version stays 1.0.0. Build number is $build_number."
+  unlock_signing_keychain
+  mkdir -p "$CM_BUILD_DIR/build/SourcePackages"
+  cd "$ROOT"
+  # Signing settings stay in the app target. Putting them on this command
+  # would force Firebase and the other Swift packages to use the same
+  # profile. The App Store profile has no device list.
+  # CURRENT_PROJECT_VERSION is the build number. Marketing version stays
+  # 1.0.0 in the Xcode project; the archive check rejects anything else.
+  xcodebuild archive \
+    -project ErdahlFamilyHub.xcodeproj \
+    -scheme ErdahlFamilyHub \
+    -configuration Release \
+    -sdk iphoneos \
+    -destination "generic/platform=iOS" \
+    -archivePath "$CM_BUILD_DIR/build/ErdahlFamilyHub.xcarchive" \
+    -clonedSourcePackagesDirPath "$CM_BUILD_DIR/build/SourcePackages" \
+    -skipPackagePluginValidation \
+    -skipMacroValidation \
+    CURRENT_PROJECT_VERSION="$build_number"
+
+  assert_archived_app "$CM_BUILD_DIR/build/ErdahlFamilyHub.xcarchive/Products/Applications/ErdahlFamilyHub.app"
+}
+
+export_ipa() {
+  drop_private_key
+  require_env_file
+  require_build_dir
+  require_key_dir
+  if [ -z "${EXPORT_OPTIONS_PATH:-}" ] || [ ! -f "$EXPORT_OPTIONS_PATH" ]; then
+    echo "EXPORT_OPTIONS_PATH is missing. The prepare-signing step has to run first." >&2
+    exit 1
+  fi
+  unlock_signing_keychain
+  local export_dir="$CM_BUILD_DIR/build/export"
+  rm -rf "$export_dir"
+  mkdir -p "$export_dir"
+  xcodebuild -exportArchive \
+    -archivePath "$CM_BUILD_DIR/build/ErdahlFamilyHub.xcarchive" \
+    -exportPath "$export_dir" \
+    -exportOptionsPlist "$EXPORT_OPTIONS_PATH"
+  local ipa
+  ipa="$(/usr/bin/find "$export_dir" -name '*.ipa' -type f)"
+  if [ -z "$ipa" ]; then
+    echo "Export did not produce an IPA." >&2
+    exit 1
+  fi
+  ipa="${ipa%%$'\n'*}"
+  printf 'IPA_PATH=%s\n' "$ipa" >> "$CM_ENV"
+  if [ -n "${CM_EXPORT_DIR:-}" ]; then
+    cp "$ipa" "$CM_EXPORT_DIR/"
+  fi
+  local bytes
+  bytes="$(stat -f%z "$ipa")"
+  echo "Exported $(basename "$ipa") ($((bytes / 1024 / 1024)) MB)."
+}
+
+upload() {
+  drop_private_key
+  require_build_dir
+  require_key_dir
+  if [ -z "${IPA_PATH:-}" ] || [ ! -f "$IPA_PATH" ]; then
+    echo "IPA_PATH is missing. The export step has to run first." >&2
+    exit 1
+  fi
+  if [ -z "${BUILD_NUMBER:-}" ]; then
+    echo "BUILD_NUMBER is missing. The archive step has to run first." >&2
+    exit 1
+  fi
+  if [ -z "${ASC_KEY_ID:-}" ] || [ -z "${ASC_ISSUER_ID:-}" ]; then
+    echo "ASC_KEY_ID or ASC_ISSUER_ID is missing." >&2
+    exit 1
+  fi
+  # altool looks for AuthKey_<id>.p8 in this directory. The same file
+  # is also copied to ~/.appstoreconnect/private_keys when the key is written.
+  export API_PRIVATE_KEYS_DIR="$ASC_KEY_DIR"
+  local log="$CM_BUILD_DIR/build/upload.log"
+  local code
+  set +o pipefail
+  xcrun altool --upload-app \
+    -f "$IPA_PATH" \
+    -t ios \
+    --apiKey "$ASC_KEY_ID" \
+    --apiIssuer "$ASC_ISSUER_ID" \
+    2>&1 | tee "$log"
+  code="${PIPESTATUS[0]}"
+  set -o pipefail
+  if [ "$code" -ne 0 ]; then
+    if grep -q -i "No suitable application records" "$log"; then
+      echo "Create the app in App Store Connect before the next run: name Erdahl Family Hub, bundle ID com.erdahl.familyhub, SKU erdahl-family-hub, platform iOS."
+    fi
+    exit "$code"
+  fi
+  echo "Upload finished. Build number $BUILD_NUMBER will show in TestFlight after Apple finishes processing."
+}
+
+cleanup() {
+  # Publishing runs this after success and after failure. Always exit 0.
+  set +e
+  local dir="${HOME}/asc-private"
+  if [ -n "${KEYCHAIN_PATH:-}" ]; then
+    case "$KEYCHAIN_PATH" in
+      "$dir"/*)
+        security delete-keychain "$KEYCHAIN_PATH" >/dev/null 2>&1
+        ;;
+    esac
+  fi
+  rm -rf "$dir"
+  rm -rf "$HOME/.appstoreconnect/private_keys" "$HOME/.private_keys" "$HOME/private_keys"
+  exit 0
+}
+
+command="${1:-}"
+case "$command" in
+  check-secrets) check_secrets ;;
+  verify-xcode) verify_xcode ;;
+  prepare-key-dir) prepare_key_dir ;;
+  write-key) write_key ;;
+  register-bundle-id) register_bundle_id ;;
+  revoke-distribution-certs) revoke_distribution_certs ;;
+  prepare-signing) prepare_signing ;;
+  resolve-packages) resolve_packages ;;
+  archive) archive ;;
+  export-ipa) export_ipa ;;
+  upload) upload ;;
+  cleanup) cleanup ;;
+  print-build-number)
+    compute_build_number
+    echo "$build_number"
+    ;;
+  *) usage ;;
+esac
