@@ -363,6 +363,7 @@ struct QuickLogUndoBar: View {
             Spacer()
             Button("Undo", action: onUndo)
                 .font(.caption.weight(.bold))
+                .tint(HubColor.terracotta)
         }
         .transition(.opacity)
     }

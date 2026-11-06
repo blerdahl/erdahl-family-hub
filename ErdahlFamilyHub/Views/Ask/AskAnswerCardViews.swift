@@ -247,7 +247,7 @@ struct AskQuickActionsView: View {
     }
 }
 
-private struct AskPillButtonStyle: ButtonStyle {
+struct AskPillButtonStyle: ButtonStyle {
     var tint: Color
 
     func makeBody(configuration: Configuration) -> some View {

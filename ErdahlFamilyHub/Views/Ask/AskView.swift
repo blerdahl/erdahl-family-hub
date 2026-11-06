@@ -15,6 +15,14 @@ struct AskMessage: Identifiable, Equatable {
     /// The rich visual answer to show under this reply's text, if the
     /// topic had data to show. Nil for plain-text answers.
     var card: AskAnswerCard? = nil
+    /// Set when this reply actually did something (logged a feed, added a
+    /// reminder, ...) rather than just answering a question — see
+    /// `AskToolHost.lastActionResult`.
+    var actionResult: AskActionResult? = nil
+    /// True once this message's action has been undone, so its "Undo"
+    /// button is replaced by a quiet "Undone" label instead of staying
+    /// tappable a second time.
+    var actionUndone = false
 }
 
 struct AskView: View {
@@ -38,6 +46,7 @@ struct AskView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
+                AskQuickLogBar()
                 transcript
                 if !AskAvailability.modelIsReady {
                     Text(AskAvailability.fallbackReason)
@@ -88,6 +97,15 @@ struct AskView: View {
                                 AskAnswerCardView(card: card)
                                 AskQuickActionsView(card: card) { dismiss() }
                             }
+                            if message.role == .assistant, let result = message.actionResult {
+                                AskActionResultRow(
+                                    result: result,
+                                    isUndone: message.actionUndone,
+                                    showOpenTab: message.card == nil,
+                                    dismissAsk: { dismiss() },
+                                    onUndo: { performUndo(for: message.id, result: result) }
+                                )
+                            }
                         }
                         .id(message.id)
                     }
@@ -113,26 +131,35 @@ struct AskView: View {
     }
 
     private var composer: some View {
-        HStack(spacing: 12) {
-            TextField("Ask", text: $draft)
+        HStack(spacing: 10) {
+            TextField("Ask, or tell me what to log", text: $draft)
                 .textFieldStyle(.plain)
                 .focused($focused)
                 .submitLabel(.send)
                 .onSubmit { send(draft) }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(HubColor.canvas, in: Capsule())
             Button {
                 send(draft)
             } label: {
-                Image(systemName: "arrow.up.circle.fill")
-                    .font(.title2)
-                    .symbolRenderingMode(.hierarchical)
+                Image(systemName: "arrow.up")
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 36, height: 36)
+                    .background(canSend ? HubColor.terracotta : HubColor.muted.opacity(0.4), in: Circle())
             }
-            .disabled(busy || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .disabled(!canSend)
             .accessibilityLabel("Send")
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(.ultraThinMaterial)
+        .padding(.vertical, 10)
+        .background(HubColor.card)
         .overlay(alignment: .top) { Divider() }
+    }
+
+    private var canSend: Bool {
+        !busy && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private func send(_ raw: String) {
@@ -184,12 +211,32 @@ struct AskView: View {
     /// sleep, diapers, groceries, to-dos, or schedule and there's data to
     /// show — same topic detection either answering path lands on, so a
     /// full-chat and a fallback-parser answer about the same thing look the
-    /// same here.
+    /// same here. Also picks up whatever `AskToolHost.lastActionResult` was
+    /// just set to, whether the reply came from a deterministic command or
+    /// an on-device tool call — both read/write through the same host.
     private func attachCardIfNeeded(to id: UUID, question: String) {
-        guard let topic = AskCardTopic.detect(in: question) else { return }
         guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
-        messages[index].topic = topic
-        messages[index].card = host?.answerCard(for: topic)
+        if let topic = AskCardTopic.detect(in: question) {
+            messages[index].topic = topic
+            messages[index].card = host?.answerCard(for: topic)
+        }
+        messages[index].actionResult = host?.consumeLastActionResult()
+    }
+
+    /// Reverts a mutating reply's action and, when it had one, rebuilds its
+    /// card from the (now-reverted) live data, so a feed/diaper/sleep/
+    /// grocery count shown right above doesn't stay stale after Undo.
+    private func performUndo(for id: UUID, result: AskActionResult) {
+        guard let undo = result.undo else { return }
+        guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
+        messages[index].actionUndone = true
+        Task {
+            await undo()
+            guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
+            if let topic = messages[index].topic {
+                messages[index].card = host?.answerCard(for: topic)
+            }
+        }
     }
 
     /// Follow-ups keyed off whatever the latest finished answer was about;
@@ -221,6 +268,9 @@ private struct AskEmptyMark: View {
             Text("Ask")
                 .font(.title2.weight(.bold))
                 .fontDesign(.serif)
+            Text("Ask a question, or log a feed, diaper, or sleep right above.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.bottom, 8)

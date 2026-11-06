@@ -168,7 +168,13 @@ final class AskModelChat {
                 ListGroceriesTool(),
                 CheckPantryTool(),
                 ScheduleTool(),
-                JackSummaryTool(kidName: kidName)
+                JackSummaryTool(kidName: kidName),
+                LogFeedTool(),
+                LogDiaperTool(),
+                StartSleepTool(),
+                StopSleepTool(),
+                AddReminderTool(),
+                AddEventTool()
             ],
             instructions: """
                 You help this family. Be brief and warm.
@@ -176,6 +182,9 @@ final class AskModelChat {
                 Do not invent tasks, groceries, pantry items, events, or a child's care.
                 Use the adult and child names the tools mention.
                 Use a tool for tasks, groceries, the pantry, the schedule, and the child.
+                Also use a tool to log a feed, a diaper, or sleep, and to add a
+                reminder or a calendar event — do these right away rather than
+                just describing how to do them.
                 Keep the answer to a few short sentences.
                 """
         )
@@ -364,5 +373,137 @@ private struct JackSummaryTool: Tool {
             return "Household data isn’t loaded."
         }
         return await host.jackSummary()
+    }
+}
+
+@available(iOS 26, *)
+private struct LogFeedTool: Tool {
+    let name = "log_feed"
+    let description = "Log a feed for the child right now. Amount in ounces is optional."
+    let includesSchemaInInstructions = true
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Amount in ounces, if known")
+        var amountOz: Double?
+        @Guide(description: "The child's name, or empty for the currently selected child")
+        var childName: String?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        guard let host = await AskToolHost.current else {
+            return "Household data isn’t loaded."
+        }
+        return await host.logFeed(amountOz: arguments.amountOz, kidName: arguments.childName)
+    }
+}
+
+@available(iOS 26, *)
+private struct LogDiaperTool: Tool {
+    let name = "log_diaper"
+    let description = "Log a diaper change for the child right now. Kind is wet, dirty, or both."
+    let includesSchemaInInstructions = true
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "wet, dirty, or both")
+        var kind: String?
+        @Guide(description: "The child's name, or empty for the currently selected child")
+        var childName: String?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        guard let host = await AskToolHost.current else {
+            return "Household data isn’t loaded."
+        }
+        return await host.logDiaper(kindText: arguments.kind, kidName: arguments.childName)
+    }
+}
+
+@available(iOS 26, *)
+private struct StartSleepTool: Tool {
+    let name = "start_sleep"
+    let description = "Start a sleep or nap timer for the child right now."
+    let includesSchemaInInstructions = true
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "The child's name, or empty for the currently selected child")
+        var childName: String?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        guard let host = await AskToolHost.current else {
+            return "Household data isn’t loaded."
+        }
+        return await host.startSleep(kidName: arguments.childName)
+    }
+}
+
+@available(iOS 26, *)
+private struct StopSleepTool: Tool {
+    let name = "stop_sleep"
+    let description = "Stop or end the child's current sleep, if one is running."
+    let includesSchemaInInstructions = true
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "The child's name, or empty for the currently selected child")
+        var childName: String?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        guard let host = await AskToolHost.current else {
+            return "Household data isn’t loaded."
+        }
+        return await host.stopSleep(kidName: arguments.childName)
+    }
+}
+
+@available(iOS 26, *)
+private struct AddReminderTool: Tool {
+    let name = "add_reminder"
+    let description = "Add a reminder with an optional due date and time, like \"pump at 3pm\" or \"call the pediatrician tomorrow\"."
+    let includesSchemaInInstructions = true
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "What to be reminded about")
+        var title: String
+        @Guide(description: "When it's due, in plain English (e.g. \"tomorrow at 3pm\"), or empty for no due date")
+        var when: String?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        guard let host = await AskToolHost.current else {
+            return "Household data isn’t loaded."
+        }
+        let due = arguments.when.flatMap { AskDateParser.firstDate(in: $0)?.date }
+        return await host.addReminder(title: arguments.title, due: due)
+    }
+}
+
+@available(iOS 26, *)
+private struct AddEventTool: Tool {
+    let name = "add_event"
+    let description = "Add a calendar event with a title and when it happens, like \"pediatrician tomorrow at 10am\"."
+    let includesSchemaInInstructions = true
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Event title")
+        var title: String
+        @Guide(description: "When it happens, in plain English (e.g. \"tomorrow at 3pm\", \"Thursday 10am\")")
+        var when: String
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        guard let host = await AskToolHost.current else {
+            return "Household data isn’t loaded."
+        }
+        guard let match = AskDateParser.firstDate(in: arguments.when) else {
+            return "Say when, like “tomorrow at 3pm.”"
+        }
+        return await host.addEvent(title: arguments.title, start: match.date)
     }
 }

@@ -1,0 +1,264 @@
+import SwiftUI
+
+/// Always-visible quick-log row on Ask, so a feed, diaper, or sleep can be
+/// logged without asking a question or opening a card first — Ben's
+/// "do-everything" Ask request. Writes through the same
+/// `JackNativeLogStore` save/delete path as the Kids tab
+/// (`FeedLogSection`/`DiaperLogSection`/`SleepLogSection`) and Home's
+/// `HearthNowCard`, so entries, widgets, and the sleep Live Activity all
+/// stay in sync no matter where a log came from. There's no quick-log
+/// button here for pumping: the app has no native pump data model to write
+/// to yet (Huckleberry-only), so one isn't invented for this bar — see
+/// CHANGES_K17.md.
+struct AskQuickLogBar: View {
+    @Environment(JackNativeLogStore.self) private var nativeLog
+    @Environment(JackStore.self) private var jack
+    @Environment(FamilyProfileStore.self) private var familyProfile
+
+    @State private var showingFeedAmountSheet = false
+    @State private var showingFeedSheet = false
+    @State private var showingDiaperSheet = false
+    @State private var showingSleepSheet = false
+    @State private var pendingUndo: QuickLogUndo?
+
+    private var kids: [FamilyKidProfile] {
+        familyProfile.profile?.kids ?? []
+    }
+
+    var body: some View {
+        if let kid = familyProfile.selectedKid {
+            content(for: kid)
+        }
+    }
+
+    private func content(for kid: FamilyKidProfile) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if kids.count > 1 {
+                kidSwitcher(current: kid)
+            }
+            HStack(spacing: 8) {
+                feedButton(kid)
+                diaperButton(kid)
+                sleepButton(kid)
+            }
+            if let pendingUndo {
+                QuickLogUndoBar(undo: pendingUndo, onUndo: undo)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
+        .padding(.bottom, 10)
+        .background(HubColor.card)
+        .overlay(alignment: .bottom) {
+            Divider()
+        }
+        .sheet(isPresented: $showingFeedSheet) { FeedLogEditorSheet() }
+        .sheet(isPresented: $showingFeedAmountSheet) {
+            QuickFeedAmountSheet(kid: kid, lastFeed: lastFeed(for: kid)) { fields in
+                quickLogFeed(kid, fields: fields)
+            }
+        }
+        .sheet(isPresented: $showingDiaperSheet) { DiaperLogEditorSheet() }
+        .sheet(isPresented: $showingSleepSheet) { SleepLogEditorSheet() }
+        .animation(.default, value: pendingUndo != nil)
+    }
+
+    // MARK: - Kid switcher
+
+    private func kidSwitcher(current: FamilyKidProfile) -> some View {
+        Menu {
+            ForEach(kids) { kid in
+                Button {
+                    selectKid(kid.id)
+                } label: {
+                    if kid.id == current.id {
+                        Label(displayName(kid), systemImage: "checkmark")
+                    } else {
+                        Text(displayName(kid))
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text("Logging for \(displayName(current))")
+                    .font(.caption.weight(.bold))
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.caption2.weight(.bold))
+            }
+            .foregroundStyle(HubColor.muted)
+        }
+    }
+
+    // MARK: - Buttons
+
+    private func feedButton(_ kid: FamilyKidProfile) -> some View {
+        Button {
+            showingFeedAmountSheet = true
+        } label: {
+            Label("Feed", systemImage: "fork.knife")
+        }
+        .buttonStyle(AskQuickLogButtonStyle(tint: HubColor.terracotta))
+        .simultaneousGesture(
+            LongPressGesture(minimumDuration: 0.5).onEnded { _ in
+                showingFeedSheet = true
+            }
+        )
+        .accessibilityHint("Long press for bottle, nursing, or solids detail")
+    }
+
+    private func diaperButton(_ kid: FamilyKidProfile) -> some View {
+        HStack(spacing: 2) {
+            Menu {
+                Button("Wet") { quickLogDiaper(kid, kind: .pee) }
+                Button("Dirty") { quickLogDiaper(kid, kind: .poo) }
+                Button("Both") { quickLogDiaper(kid, kind: .both) }
+            } label: {
+                Label("Diaper", systemImage: "drop.fill")
+                    .frame(maxWidth: .infinity)
+            }
+            Button {
+                showingDiaperSheet = true
+            } label: {
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.bold))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Log a diaper in detail")
+        }
+        .font(.subheadline.weight(.bold))
+        .foregroundStyle(.white)
+        .padding(.vertical, 10)
+        .padding(.horizontal, 10)
+        .frame(maxWidth: .infinity)
+        .background(HubColor.sage, in: Capsule())
+    }
+
+    private func sleepButton(_ kid: FamilyKidProfile) -> some View {
+        let isAsleep = nativeLog.activeSleep(forKidID: kid.id) != nil
+        return Button {
+            toggleSleep(kid)
+        } label: {
+            Label(isAsleep ? "Wake" : "Sleep", systemImage: isAsleep ? "sun.max.fill" : "moon.zzz.fill")
+        }
+        .buttonStyle(AskQuickLogButtonStyle(tint: isAsleep ? HubColor.ochre : HubColor.dustyBlue))
+        .simultaneousGesture(
+            LongPressGesture(minimumDuration: 0.5).onEnded { _ in
+                showingSleepSheet = true
+            }
+        )
+        .accessibilityHint("Long press to log sleep manually")
+    }
+
+    // MARK: - Actions
+
+    private func quickLogFeed(_ kid: FamilyKidProfile, fields: NativeFeedFields) {
+        let entry = NativeLogEntry.feed(kidID: kid.id, fields: fields)
+        Haptics.tap()
+        Task {
+            await nativeLog.save(entry)
+            jack.recomputeFromCache()
+        }
+        beginUndo(message: "Logged a feed") {
+            await nativeLog.delete(id: entry.id)
+            jack.recomputeFromCache()
+        }
+    }
+
+    private func quickLogDiaper(_ kid: FamilyKidProfile, kind: JackDiaperKind) {
+        let entry = NativeLogEntry.diaper(kidID: kid.id, kind: kind)
+        Haptics.tap()
+        Task {
+            await nativeLog.save(entry)
+            jack.recomputeFromCache()
+        }
+        beginUndo(message: "Logged a diaper") {
+            await nativeLog.delete(id: entry.id)
+            jack.recomputeFromCache()
+        }
+    }
+
+    private func toggleSleep(_ kid: FamilyKidProfile) {
+        Haptics.tap()
+        if let active = nativeLog.activeSleep(forKidID: kid.id) {
+            var updated = active
+            updated.sleep?.end = Date()
+            Task {
+                await nativeLog.save(updated)
+                jack.recomputeFromCache()
+            }
+            beginUndo(message: "Logged sleep end") {
+                await nativeLog.save(active)
+                jack.recomputeFromCache()
+            }
+        } else {
+            let entry = NativeLogEntry.sleep(kidID: kid.id)
+            Task {
+                await nativeLog.save(entry)
+            }
+            beginUndo(message: "Started sleep") {
+                await nativeLog.delete(id: entry.id)
+            }
+        }
+    }
+
+    private func beginUndo(message: String, revert: @escaping () async -> Void) {
+        let undo = QuickLogUndo(message: message, revert: revert)
+        pendingUndo = undo
+        Task {
+            try? await Task.sleep(for: .seconds(5))
+            if pendingUndo?.id == undo.id {
+                pendingUndo = nil
+            }
+        }
+    }
+
+    private func undo() {
+        guard let pendingUndo else { return }
+        self.pendingUndo = nil
+        Task { await pendingUndo.revert() }
+    }
+
+    private func selectKid(_ id: String) {
+        guard id != familyProfile.selectedKid?.id else { return }
+        familyProfile.selectKid(id)
+        Task { await jack.refresh() }
+    }
+
+    // MARK: - Data
+
+    private func displayName(_ kid: FamilyKidProfile) -> String {
+        kid.name.nilIfBlank ?? "Child"
+    }
+
+    /// The Huckleberry kid's last feed is read from the merged `jack` data
+    /// (matching `HearthNowCard`'s own `QuickFeedAmountSheet` prefill);
+    /// every other kid only has what's logged natively.
+    private func lastFeed(for kid: FamilyKidProfile) -> JackFeedEvent? {
+        let events = jack.isSignedIn && familyProfile.isHuckleberryKid(kid.id)
+            ? jack.feedEvents
+            : nativeLog.feedEvents(forKidID: kid.id)
+        return events.max(by: { $0.start < $1.start })
+    }
+}
+
+/// Filled capsule button, bigger and higher-contrast than `AskPillButtonStyle`'s
+/// outline chips — this bar is meant for one-handed use at 3am, so its
+/// targets stay large and unambiguous rather than blending into the chips.
+private struct AskQuickLogButtonStyle: ButtonStyle {
+    var tint: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline.weight(.bold))
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, minHeight: 28)
+            .padding(.vertical, 10)
+            .background(tint, in: Capsule())
+            .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+#Preview("Ask Quick Log Bar") {
+    AskQuickLogBar()
+        .hubPreview()
+}
