@@ -1,0 +1,149 @@
+import XCTest
+@testable import ErdahlFamilyHub
+
+final class BrightDoorLoggingTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 1_700_000_000)
+
+    func testRepeatLastBottleKeepsUnitAndAmount() {
+        let fields = BrightDoorFeedLogging.resolvedFields(snapshot: bottleSnapshot(amount: 120, unit: "ml"), ounces: 0)
+        XCTAssertEqual(fields.feedKindRaw, "bottle")
+        XCTAssertEqual(fields.bottleAmount, 120)
+        XCTAssertEqual(fields.bottleUnitRaw, "ml")
+        XCTAssertNil(fields.leftSeconds)
+    }
+
+    func testZeroOuncesWithNoHistoryLogsFourOunceBottle() {
+        let fields = BrightDoorFeedLogging.resolvedFields(snapshot: emptySnapshot(name: "Ada"), ounces: 0)
+        XCTAssertEqual(fields, PendingWidgetFeedFields(feedKindRaw: "bottle", bottleAmount: 4, bottleUnitRaw: "oz", leftSeconds: nil, rightSeconds: nil))
+    }
+
+    func testSpokenOuncesLogABottleEvenWhenLastFeedWasNursing() {
+        var snapshot = emptySnapshot(name: "Ada")
+        snapshot.lastFeedKindRaw = "breast"
+        snapshot.lastFeedLeftSeconds = 300
+        snapshot.lastFeedRightSeconds = 180
+        snapshot.lastFeedAmountText = "5 min"
+        let fields = BrightDoorFeedLogging.resolvedFields(snapshot: snapshot, ounces: 4.5)
+        XCTAssertEqual(fields.feedKindRaw, "bottle")
+        XCTAssertEqual(fields.bottleAmount, 4.5)
+        XCTAssertEqual(fields.bottleUnitRaw, "oz")
+        XCTAssertNil(fields.leftSeconds)
+        XCTAssertNil(fields.rightSeconds)
+    }
+
+    func testNonPositiveOuncesRepeatNursing() {
+        var snapshot = emptySnapshot(name: "Ada")
+        snapshot.lastFeedKindRaw = "breast"
+        snapshot.lastFeedLeftSeconds = 600
+        snapshot.lastFeedRightSeconds = 0
+        let fields = BrightDoorFeedLogging.resolvedFields(snapshot: snapshot, ounces: .nan)
+        XCTAssertEqual(fields.feedKindRaw, "breast")
+        XCTAssertEqual(fields.leftSeconds, 600)
+        XCTAssertNil(fields.bottleAmount)
+    }
+
+    func testFeedConfirmationUsesTheChildOnTheSnapshot() {
+        let fields = PendingWidgetFeedFields(feedKindRaw: "bottle", bottleAmount: 4, bottleUnitRaw: "oz", leftSeconds: nil, rightSeconds: nil)
+        let message = BrightDoorFeedLogging.confirmation(fields: fields, childName: "Ada", timeText: "6:12 PM")
+        XCTAssertEqual(message, "Logged a 4 oz bottle for Ada at 6:12 PM.")
+        XCTAssertFalse(message.contains("Jack"))
+    }
+
+    func testDiaperKindRawValuesMatchTheNativeLog() {
+        XCTAssertEqual(BrightDoorDiaperKind.wet.nativeLogKindRaw, "pee")
+        XCTAssertEqual(BrightDoorDiaperKind.dirty.nativeLogKindRaw, "poo")
+        XCTAssertEqual(BrightDoorDiaperKind.both.nativeLogKindRaw, "both")
+        XCTAssertEqual(
+            BrightDoorDiaperLogging.confirmation(kind: .dirty, childName: "Ada", timeText: "6:12 PM"),
+            "Logged a dirty diaper for Ada at 6:12 PM."
+        )
+        XCTAssertEqual(BrightDoorDiaperKind.both.spokenLabel, "wet and dirty")
+    }
+
+    func testSleepStartDoesNotEndAndStopDoesNotStart() {
+        XCTAssertEqual(BrightDoorSleepLogging.decision(activeSleepEntryID: nil, command: .start), .start)
+        XCTAssertEqual(BrightDoorSleepLogging.decision(activeSleepEntryID: "sleep-1", command: .start), .alreadyAsleep)
+        XCTAssertEqual(BrightDoorSleepLogging.decision(activeSleepEntryID: "sleep-1", command: .stop), .end(entryID: "sleep-1"))
+        XCTAssertEqual(BrightDoorSleepLogging.decision(activeSleepEntryID: nil, command: .stop), .notAsleep)
+        XCTAssertEqual(BrightDoorSleepLogging.decision(activeSleepEntryID: nil, command: .toggle), .start)
+        XCTAssertEqual(BrightDoorSleepLogging.decision(activeSleepEntryID: "sleep-1", command: .toggle), .end(entryID: "sleep-1"))
+    }
+
+    func testSleepDialogNamesTheChildAndDoesNotStartWhenAlreadyAsleep() {
+        XCTAssertEqual(
+            BrightDoorSleepLogging.message(for: .alreadyAsleep, leadingName: "Ada", timeText: "6:12 PM"),
+            "Ada is already asleep."
+        )
+        XCTAssertEqual(
+            BrightDoorSleepLogging.message(for: .notAsleep, leadingName: "Ada", timeText: "6:12 PM"),
+            "Ada isn’t asleep."
+        )
+        XCTAssertEqual(
+            BrightDoorSleepLogging.message(for: .start, leadingName: "Ada", timeText: "6:12 PM"),
+            "Ada is asleep."
+        )
+        XCTAssertEqual(
+            BrightDoorSleepLogging.message(for: .end(entryID: "sleep-1"), leadingName: "Ada", timeText: "6:12 PM"),
+            "Ada woke up at 6:12 PM."
+        )
+    }
+
+    func testLastFeedSpeechUsesSnapshotChildAndAmount() {
+        var snapshot = bottleSnapshot(amount: 4, unit: "oz")
+        snapshot.childName = "Ada"
+        snapshot.lastFeedAt = now.addingTimeInterval(-3600)
+        snapshot.lastFeedAmountText = "4 oz"
+        let message = JackLastFeedSpeech.message(snapshot: snapshot, now: now)
+        XCTAssertEqual(message, "Ada last ate 1 hr ago: 4 oz bottle.")
+        XCTAssertFalse(message.contains("Jack"))
+        XCTAssertFalse(message.contains("Huckleberry"))
+    }
+
+    func testLastFeedSpeechForNursingSolidsAndNone() {
+        var nursing = emptySnapshot(name: "Bea")
+        nursing.lastFeedAt = now.addingTimeInterval(-600)
+        nursing.lastFeedKindRaw = "breast"
+        nursing.lastFeedAmountText = "10 min"
+        XCTAssertEqual(
+            JackLastFeedSpeech.message(snapshot: nursing, now: now),
+            "Bea last ate 10 min ago: nursing, 10 min."
+        )
+
+        var solids = emptySnapshot(name: "Bea")
+        solids.lastFeedAt = now.addingTimeInterval(-86_400)
+        solids.lastFeedKindRaw = "solids"
+        solids.lastFeedAmountText = "Solids"
+        XCTAssertEqual(
+            JackLastFeedSpeech.message(snapshot: solids, now: now),
+            "Bea last ate yesterday: solids."
+        )
+
+        XCTAssertEqual(
+            JackLastFeedSpeech.message(snapshot: emptySnapshot(name: "Bea"), now: now),
+            "Bea doesn’t have a feed logged yet."
+        )
+        XCTAssertEqual(
+            JackLastFeedSpeech.message(snapshot: nil, now: now),
+            "Open BrightDoor once so it can read the last feed."
+        )
+    }
+
+    func testHuckleberryFallbackStillExplainsAMissingSummary() {
+        let message = JackLastFeedSpeech.message(record: nil, now: now)
+        XCTAssertEqual(message, "No Huckleberry summary yet. Open Kids in BrightDoor and sign in.")
+        XCTAssertFalse(message.localizedCaseInsensitiveContains("log a feed"))
+    }
+
+    private func emptySnapshot(name: String) -> BrightDoorWidgetSnapshot {
+        BrightDoorWidgetSnapshot(childName: name, childID: "kid-\(name)", updatedAt: now)
+    }
+
+    private func bottleSnapshot(amount: Double, unit: String) -> BrightDoorWidgetSnapshot {
+        var snapshot = emptySnapshot(name: "Ada")
+        snapshot.lastFeedKindRaw = "bottle"
+        snapshot.lastFeedBottleAmount = amount
+        snapshot.lastFeedBottleUnitRaw = unit
+        snapshot.lastFeedAmountText = unit == "oz" ? "\(Int(amount)) oz" : "\(Int(amount)) mL"
+        return snapshot
+    }
+}

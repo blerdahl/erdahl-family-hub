@@ -99,8 +99,31 @@ enum ShortcutActions {
         return spokenOverdue(overdue, onlyMine: onlyMine, person: identity, adults: adults)
     }
 
-    static func lastFeedMessage(now: Date = Date()) -> String {
-        JackLastFeedSpeech.message(record: JackLastFeedStore.load(), now: now)
+    /// Latest feed for `childID`, or the app's selected kid when `childID`
+    /// is nil. Reads the per-kid widget snapshot, which `JackNativeLogStore`
+    /// fills with the same native-plus-Huckleberry merge the Kids tab shows.
+    /// Falls back to the on-device Huckleberry summary only when no snapshot
+    /// has been written yet and nobody asked about a specific child.
+    static func lastFeedMessage(childID: String? = nil, now: Date = Date()) -> String {
+        if let childID {
+            if let snapshot = BrightDoorWidgetStore.readExact(childID: childID) {
+                return JackLastFeedSpeech.message(snapshot: snapshot, now: now)
+            }
+            if let known = BrightDoorWidgetStore.readChildren().first(where: { $0.id == childID })?.name.nilIfBlank {
+                return "Open BrightDoor once so it can read \(known)’s last feed."
+            }
+            return JackLastFeedSpeech.message(snapshot: nil, now: now)
+        }
+        if let defaultID = BrightDoorWidgetStore.defaultChildID() {
+            if let snapshot = BrightDoorWidgetStore.readExact(childID: defaultID) {
+                return JackLastFeedSpeech.message(snapshot: snapshot, now: now)
+            }
+            return JackLastFeedSpeech.message(snapshot: nil, now: now)
+        }
+        if let snapshot = BrightDoorWidgetStore.read(childID: nil) {
+            return JackLastFeedSpeech.message(snapshot: snapshot, now: now)
+        }
+        return JackLastFeedSpeech.message(record: JackLastFeedStore.load(), now: now)
     }
 
     private static func spokenOverdue(_ items: [ReminderItem], onlyMine: Bool, person: HouseholdPerson?, adults: [FamilyAdultProfile]) -> String {
