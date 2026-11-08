@@ -12,6 +12,13 @@ private struct EventRoute: Identifiable, Hashable {
     }
 }
 
+/// The draft smart-add just parsed, waiting for `EventEditorSheet` to
+/// present once the smart-add sheet has finished dismissing.
+private struct SmartAddRoute: Identifiable, Hashable {
+    let id = UUID()
+    let draft: EventDraft
+}
+
 struct ScheduleView: View {
     @Environment(CalendarStore.self) private var schedule
     @Environment(FamilyProfileStore.self) private var familyProfile
@@ -21,6 +28,9 @@ struct ScheduleView: View {
     @State private var mode: ScheduleMode = .week
     @State private var showingAdd = false
     @State private var editingRoute: EventRoute?
+    @State private var showingSmartAdd = false
+    @State private var smartAddResult: EventDraft?
+    @State private var smartAddRoute: SmartAddRoute?
 
     var body: some View {
         NavigationStack {
@@ -31,8 +41,17 @@ struct ScheduleView: View {
                 .toolbar {
                     if schedule.access == .granted {
                         ToolbarItem(placement: .primaryAction) {
-                            Button {
-                                showingAdd = true
+                            Menu {
+                                Button {
+                                    showingAdd = true
+                                } label: {
+                                    Label("New Event", systemImage: "plus")
+                                }
+                                Button {
+                                    showingSmartAdd = true
+                                } label: {
+                                    Label("Smart Add", systemImage: "sparkles")
+                                }
                             } label: {
                                 Image(systemName: "plus")
                             }
@@ -44,6 +63,20 @@ struct ScheduleView: View {
                     EventEditorSheet(draft: .create(on: selectedDay, calendarID: schedule.preferredCalendarID()))
                 }
                 .sheet(item: $editingRoute) { route in
+                    EventEditorSheet(draft: route.draft)
+                }
+                .sheet(isPresented: $showingSmartAdd, onDismiss: {
+                    if let smartAddResult {
+                        smartAddRoute = SmartAddRoute(draft: smartAddResult)
+                        self.smartAddResult = nil
+                    }
+                }) {
+                    SmartEventEntrySheet(calendarID: schedule.preferredCalendarID()) { draft in
+                        smartAddResult = draft
+                        showingSmartAdd = false
+                    }
+                }
+                .sheet(item: $smartAddRoute) { route in
                     EventEditorSheet(draft: route.draft)
                 }
         }
