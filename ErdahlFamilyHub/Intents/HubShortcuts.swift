@@ -188,9 +188,7 @@ struct ErdahlShortcuts: AppShortcutsProvider {
         AppShortcut(
             intent: LogFeedIntent(),
             phrases: [
-                "Log a feed in \(.applicationName)",
-                "Log a \(\.$amount) ounce feed in \(.applicationName)",
-                "Log \(\.$amount) ounces in \(.applicationName)"
+                "Log a feed in \(.applicationName)"
             ],
             shortTitle: "Log a Feed",
             systemImageName: "fork.knife"
