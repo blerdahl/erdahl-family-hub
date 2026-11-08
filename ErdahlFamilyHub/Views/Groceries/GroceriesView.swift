@@ -216,6 +216,17 @@ private struct GroceryListView: View {
                 }
             }
 
+            if canEdit, search.isEmpty, !suggestions.isEmpty {
+                Section {
+                    GrocerySuggestionsCard(suggestions: suggestions, add: addSuggestion)
+                } header: {
+                    Text("Suggested")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .textCase(nil)
+                }
+            }
+
             if incomplete.isEmpty && completed.isEmpty {
                 Section {
                     HubEmptyState(
@@ -411,6 +422,33 @@ private struct GroceryListView: View {
 
     private var canEdit: Bool {
         reminders.resolvedGroceries?.allowsModifications == true
+    }
+
+    /// Pantry items marked running low, feeding `GrocerySuggestionEngine`
+    /// alongside the on-device purchase-history log — see
+    /// `GroceryPurchaseHistory`. Apple Reminders stays the source of truth;
+    /// this only decides what to offer.
+    private var lowPantryNames: [String] {
+        reminders.pantryItems
+            .filter { !$0.isCompleted && PantryTag.isLow(in: $0.notes) }
+            .map(\.displayTitle)
+    }
+
+    private var suggestions: [GrocerySuggestion] {
+        GrocerySuggestionEngine.suggestions(
+            history: GroceryPurchaseHistory.records(),
+            openGroceryTitles: reminders.groceryItems.filter { !$0.isCompleted }.map(\.displayTitle),
+            pantryNames: reminders.pantryItems.filter { !$0.isCompleted }.map(\.displayTitle),
+            lowPantryNames: lowPantryNames
+        )
+    }
+
+    private func addSuggestion(_ suggestion: GrocerySuggestion) {
+        guard canEdit else { return }
+        Task {
+            do { try await reminders.addGrocery(title: suggestion.displayName) }
+            catch { reminders.report(error) }
+        }
     }
 
     private var incomplete: [ReminderItem] {

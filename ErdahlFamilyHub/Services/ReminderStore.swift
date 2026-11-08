@@ -124,8 +124,9 @@ final class ReminderStore: HubErrorReporting {
     }
 
     func setCompleted(_ completed: Bool, id: String) async throws {
-        if completed, groceryItems.contains(where: { $0.id == id }) {
+        if completed, let groceryItem = groceryItems.first(where: { $0.id == id }) {
             rememberNeedsStock(id)
+            GroceryPurchaseHistory.record(titles: [groceryItem.displayTitle])
         }
         var rotation: (choreID: String, assignee: HouseholdPerson?)?
         try await mutate {
