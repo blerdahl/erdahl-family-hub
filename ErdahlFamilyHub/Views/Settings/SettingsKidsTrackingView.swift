@@ -5,13 +5,17 @@ import SwiftUI
 struct SettingsKidsTrackingView: View {
     @Environment(HubSettings.self) private var settings
     @Environment(JackStore.self) private var jack
+    @Environment(JackNativeLogStore.self) private var nativeLog
     @Environment(EntitlementStore.self) private var entitlements
     @Environment(FamilyProfileStore.self) private var familyProfileStore
     @Environment(ReminderStore.self) private var reminders
     @Environment(JackGrowthStore.self) private var jackGrowth
     @Environment(JackVaccineStore.self) private var jackVaccines
+    @Environment(JackMemoryStore.self) private var jackMemories
+    @Environment(MilestonePhotoStore.self) private var photos
 
     @State private var showPaywall = false
+    @State private var reportPeriod: PediatricianReportPeriod = .last30Days
 
     var body: some View {
         Form {
@@ -20,6 +24,7 @@ struct SettingsKidsTrackingView: View {
                 HuckleberryAccountSection()
             }
             pediatricianSection
+            babyBookSection
         }
         .navigationTitle("Kids & Tracking")
         .navigationBarTitleDisplayMode(.inline)
@@ -42,6 +47,11 @@ struct SettingsKidsTrackingView: View {
     private var pediatricianSection: some View {
         Section {
             if entitlements.isUnlocked(.pediatricianPDF) {
+                Picker("Feeding & diaper range", selection: $reportPeriod) {
+                    ForEach(PediatricianReportPeriod.allCases) { period in
+                        Text(period.title).tag(period)
+                    }
+                }
                 if let pediatricianPDFURL {
                     ShareLink(item: pediatricianPDFURL) {
                         Label("Pediatrician PDF", systemImage: "doc.richtext")
@@ -57,7 +67,25 @@ struct SettingsKidsTrackingView: View {
         } header: {
             Text("Pediatrician")
         } footer: {
-            Text("A PDF of growth, vaccines, and doctor visits for \(familyProfileStore.kidName), ready to share at the next appointment.")
+            Text("A PDF of growth, vaccines, and doctor visits (full history) for \(familyProfileStore.kidName), plus a feeding and diaper summary for the range above, ready to share at the next appointment. Informational only — not medical advice.")
+        }
+    }
+
+    private var babyBookSection: some View {
+        Section {
+            if let babyBookPDFURL {
+                ShareLink(item: babyBookPDFURL) {
+                    Label("Baby Book PDF", systemImage: "book.closed.fill")
+                }
+            } else {
+                Text("Log a milestone or a memory for \(familyProfileStore.kidName) to make a baby book.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        } header: {
+            Text("Baby Book")
+        } footer: {
+            Text("A keepsake PDF of \(familyProfileStore.kidName)’s milestones and memories, with any photos you’ve added. Always free.")
         }
     }
 
@@ -81,13 +109,65 @@ struct SettingsKidsTrackingView: View {
             forKidID: kidID,
             firstKidID: familyProfileStore.profile?.kids.first?.id
         ).filter { $0.kind == .doctor }
+        let (start, end) = reportPeriod.interval(endingAt: jack.clock(), calendar: jack.calendar)
+        let unit = PediatricianSummaryBuilder.displayUnit(feeds: kidFeedEvents(kidID), locale: jack.calendar.locale ?? .current)
         return DataExportService.writePDFSummary(
             kidName: familyProfileStore.kidName,
             kidBirthday: familyProfileStore.kidBirthday,
             growthEntries: jackGrowth.entries(forKidID: kidID).sorted { $0.date < $1.date },
             vaccineDoses: DataExportService.exportedVaccineDoses(from: jackVaccines.records(forKidID: kidID)),
-            visits: visits
+            visits: visits,
+            feedingDiaperPeriodLabel: reportPeriod.title,
+            feedingSummary: PediatricianSummaryBuilder.feedingSummary(feeds: kidFeedEvents(kidID), start: start, end: end, unit: unit),
+            diaperSummary: PediatricianSummaryBuilder.diaperSummary(diapers: kidDiaperEvents(kidID), start: start, end: end),
+            feedingDiaperSourceNote: feedingDiaperSourceNote(kidID)
         )
+    }
+
+    /// A kid's feeding and diaper events are merged with Huckleberry only
+    /// for the one kid Huckleberry actually tracks — see
+    /// `FamilyProfileStore.isHuckleberryKid` and `HearthNowCard`'s identical
+    /// split, so this PDF never double-counts a Huckleberry entry that was
+    /// also copied into the native log, and never mixes in another kid's data.
+    private func usesHuckleberryData(forKidID kidID: String) -> Bool {
+        jack.isSignedIn && familyProfileStore.isHuckleberryKid(kidID)
+    }
+
+    private func kidFeedEvents(_ kidID: String) -> [JackFeedEvent] {
+        usesHuckleberryData(forKidID: kidID) ? jack.feedEvents : nativeLog.feedEvents(forKidID: kidID)
+    }
+
+    private func kidDiaperEvents(_ kidID: String) -> [JackDiaperEvent] {
+        usesHuckleberryData(forKidID: kidID) ? jack.diaperEvents : nativeLog.diaperEvents(forKidID: kidID)
+    }
+
+    private func feedingDiaperSourceNote(_ kidID: String) -> String {
+        usesHuckleberryData(forKidID: kidID)
+            ? "Feeding and diaper source: BrightDoor logged here, merged with \(familyProfileStore.kidName)’s Huckleberry account (an unofficial, read-only connection)."
+            : "Feeding and diaper source: logged in BrightDoor only."
+    }
+
+    /// Milestones and memories for the selected kid, oldest first, with any
+    /// photo already attached — reuses the same data `MilestonesSection` and
+    /// `MemoriesSection` show, so there's nothing new to collect.
+    private var babyBookPDFURL: URL? {
+        guard let kidID = familyProfileStore.selectedKid?.id else { return nil }
+        let milestones = MilestoneNote.entries(
+            from: reminders.milestoneItems,
+            forKidID: kidID,
+            firstKidID: familyProfileStore.profile?.kids.first?.id
+        )
+        let book = BabyBookBuilder.make(
+            kidName: familyProfileStore.kidName,
+            birthday: familyProfileStore.kidBirthday,
+            milestones: milestones,
+            memories: jackMemories.entries(forKidID: kidID),
+            hasPhoto: photos.hasPhoto,
+            now: jack.clock(),
+            calendar: jack.calendar
+        )
+        guard !book.isEmpty else { return nil }
+        return DataExportService.writeBabyBookPDF(book: book, thumbnail: photos.thumbnail)
     }
 }
 

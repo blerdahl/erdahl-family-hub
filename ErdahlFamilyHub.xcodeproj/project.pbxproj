@@ -156,6 +156,10 @@
 		EFP1000000000000000000006 /* AskUsageTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFP1000000000000000000005 /* AskUsageTracker.swift */; };
 		EFQ1000000000000000000002 /* DataExportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFQ1000000000000000000001 /* DataExportService.swift */; };
 		EFQ2000000000000000000002 /* LegalLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFQ2000000000000000000001 /* LegalLinks.swift */; };
+		EFR1000000000000000000002 /* PediatricianSummaryBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFR1000000000000000000001 /* PediatricianSummaryBuilder.swift */; };
+		EFR3000000000000000000002 /* BabyBookBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFR3000000000000000000001 /* BabyBookBuilder.swift */; };
+		EFR5000000000000000000002 /* PediatricianSummaryBuilderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFR5000000000000000000001 /* PediatricianSummaryBuilderTests.swift */; };
+		EFR7000000000000000000002 /* BabyBookBuilderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFR7000000000000000000001 /* BabyBookBuilderTests.swift */; };
 		EFP1000000000000000000008 /* PaywallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFP1000000000000000000007 /* PaywallView.swift */; };
 		EFP100000000000000000000B /* EntitlementsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFP100000000000000000000A /* EntitlementsTests.swift */; };
 		EFHA00000000000000000002 /* HandoffModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFHA00000000000000000001 /* HandoffModels.swift */; };
@@ -340,6 +344,10 @@
 		EFP1000000000000000000005 /* AskUsageTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskUsageTracker.swift; sourceTree = "<group>"; };
 		EFQ1000000000000000000001 /* DataExportService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataExportService.swift; sourceTree = "<group>"; };
 		EFQ2000000000000000000001 /* LegalLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegalLinks.swift; sourceTree = "<group>"; };
+		EFR1000000000000000000001 /* PediatricianSummaryBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PediatricianSummaryBuilder.swift; sourceTree = "<group>"; };
+		EFR3000000000000000000001 /* BabyBookBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BabyBookBuilder.swift; sourceTree = "<group>"; };
+		EFR5000000000000000000001 /* PediatricianSummaryBuilderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PediatricianSummaryBuilderTests.swift; sourceTree = "<group>"; };
+		EFR7000000000000000000001 /* BabyBookBuilderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BabyBookBuilderTests.swift; sourceTree = "<group>"; };
 		EFP1000000000000000000007 /* PaywallView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaywallView.swift; sourceTree = "<group>"; };
 		EFP1000000000000000000009 /* Products.storekit */ = {isa = PBXFileReference; lastKnownFileType = text; path = Products.storekit; sourceTree = "<group>"; };
 		EFP100000000000000000000A /* EntitlementsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntitlementsTests.swift; sourceTree = "<group>"; };
@@ -520,6 +528,8 @@
 				EFP1000000000000000000003 /* EntitlementStore.swift */,
 				EFP1000000000000000000005 /* AskUsageTracker.swift */,
 				EFQ1000000000000000000001 /* DataExportService.swift */,
+				EFR1000000000000000000001 /* PediatricianSummaryBuilder.swift */,
+				EFR3000000000000000000001 /* BabyBookBuilder.swift */,
 				EFQ2000000000000000000001 /* LegalLinks.swift */,
 				EFHA00000000000000000003 /* HandoffBuilder.swift */,
 				EFHA00000000000000000005 /* HandoffText.swift */,
@@ -763,6 +773,8 @@
 				EFB00000000000000000008E /* JackEventMergeTests.swift */,
 				EFP100000000000000000000A /* EntitlementsTests.swift */,
 				EFW8000000000000000000001 /* BrightDoorLoggingTests.swift */,
+				EFR5000000000000000000001 /* PediatricianSummaryBuilderTests.swift */,
+				EFR7000000000000000000001 /* BabyBookBuilderTests.swift */,
 			);
 			path = ErdahlFamilyHubTests;
 			sourceTree = "<group>";
@@ -1039,6 +1051,8 @@
 				EFP1000000000000000000006 /* AskUsageTracker.swift in Sources */,
 				EFP1000000000000000000008 /* PaywallView.swift in Sources */,
 				EFQ1000000000000000000002 /* DataExportService.swift in Sources */,
+				EFR1000000000000000000002 /* PediatricianSummaryBuilder.swift in Sources */,
+				EFR3000000000000000000002 /* BabyBookBuilder.swift in Sources */,
 				EFQ2000000000000000000002 /* LegalLinks.swift in Sources */,
 				EFHA00000000000000000002 /* HandoffModels.swift in Sources */,
 				EFHA00000000000000000004 /* HandoffBuilder.swift in Sources */,
@@ -1097,6 +1111,8 @@
 				EFB00000000000000000008F /* JackEventMergeTests.swift in Sources */,
 				EFP100000000000000000000B /* EntitlementsTests.swift in Sources */,
 				EFW8000000000000000000002 /* BrightDoorLoggingTests.swift in Sources */,
+				EFR5000000000000000000002 /* PediatricianSummaryBuilderTests.swift in Sources */,
+				EFR7000000000000000000002 /* BabyBookBuilderTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
