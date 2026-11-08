@@ -192,6 +192,18 @@
 		EFW3000000000000000000002 /* BrightDoorActionWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFW3000000000000000000001 /* BrightDoorActionWidgets.swift */; };
 		EFW4000000000000000000002 /* BrightDoorQuickLogWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFW4000000000000000000001 /* BrightDoorQuickLogWidget.swift */; };
 		EFW5000000000000000000001 /* LiveActivityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE7E728484C6646AD0B6700 /* LiveActivityManager.swift */; };
+		EFS1000000000000000000002 /* NightModeSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFS1000000000000000000001 /* NightModeSchedule.swift */; };
+		EFS2000000000000000000002 /* GroceryPurchaseHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFS2000000000000000000001 /* GroceryPurchaseHistory.swift */; };
+		EFS3000000000000000000002 /* GrocerySuggestionEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFS3000000000000000000001 /* GrocerySuggestionEngine.swift */; };
+		EFS4000000000000000000002 /* PantryRestockSuggestions.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFS4000000000000000000001 /* PantryRestockSuggestions.swift */; };
+		EFS5000000000000000000002 /* EventQuickEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFS5000000000000000000001 /* EventQuickEntry.swift */; };
+		EFS6000000000000000000002 /* GrocerySuggestionsCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFS6000000000000000000001 /* GrocerySuggestionsCard.swift */; };
+		EFS7000000000000000000002 /* PantryRestockCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFS7000000000000000000001 /* PantryRestockCard.swift */; };
+		EFS8000000000000000000002 /* SmartEventEntrySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFS8000000000000000000001 /* SmartEventEntrySheet.swift */; };
+		EFS9000000000000000000002 /* NightModeScheduleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFS9000000000000000000001 /* NightModeScheduleTests.swift */; };
+		EFSA000000000000000000002 /* GrocerySuggestionEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSA000000000000000000001 /* GrocerySuggestionEngineTests.swift */; };
+		EFSB000000000000000000002 /* PantryRestockSuggestionsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSB000000000000000000001 /* PantryRestockSuggestionsTests.swift */; };
+		EFSC000000000000000000002 /* EventQuickEntryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSC000000000000000000001 /* EventQuickEntryTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -377,6 +389,18 @@
 		EFW4000000000000000000001 /* BrightDoorQuickLogWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorQuickLogWidget.swift; sourceTree = "<group>"; };
 		EFW6000000000000000000001 /* BrightDoorChildEntity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorChildEntity.swift; sourceTree = "<group>"; };
 		EFW7000000000000000000001 /* BrightDoorChildConfigurationIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorChildConfigurationIntent.swift; sourceTree = "<group>"; };
+		EFS1000000000000000000001 /* NightModeSchedule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NightModeSchedule.swift; sourceTree = "<group>"; };
+		EFS2000000000000000000001 /* GroceryPurchaseHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroceryPurchaseHistory.swift; sourceTree = "<group>"; };
+		EFS3000000000000000000001 /* GrocerySuggestionEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrocerySuggestionEngine.swift; sourceTree = "<group>"; };
+		EFS4000000000000000000001 /* PantryRestockSuggestions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantryRestockSuggestions.swift; sourceTree = "<group>"; };
+		EFS5000000000000000000001 /* EventQuickEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventQuickEntry.swift; sourceTree = "<group>"; };
+		EFS6000000000000000000001 /* GrocerySuggestionsCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrocerySuggestionsCard.swift; sourceTree = "<group>"; };
+		EFS7000000000000000000001 /* PantryRestockCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantryRestockCard.swift; sourceTree = "<group>"; };
+		EFS8000000000000000000001 /* SmartEventEntrySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmartEventEntrySheet.swift; sourceTree = "<group>"; };
+		EFS9000000000000000000001 /* NightModeScheduleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NightModeScheduleTests.swift; sourceTree = "<group>"; };
+		EFSA000000000000000000001 /* GrocerySuggestionEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrocerySuggestionEngineTests.swift; sourceTree = "<group>"; };
+		EFSB000000000000000000001 /* PantryRestockSuggestionsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantryRestockSuggestionsTests.swift; sourceTree = "<group>"; };
+		EFSC000000000000000000001 /* EventQuickEntryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventQuickEntryTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -537,6 +561,11 @@
 				EFK1000000000000000000003 /* MentalLoadBuilder.swift */,
 				EFM1000000000000000000001 /* AskCardBuilder.swift */,
 				EFN1000000000000000000001 /* AskDateParser.swift */,
+				EFS1000000000000000000001 /* NightModeSchedule.swift */,
+				EFS2000000000000000000001 /* GroceryPurchaseHistory.swift */,
+				EFS3000000000000000000001 /* GrocerySuggestionEngine.swift */,
+				EFS4000000000000000000001 /* PantryRestockSuggestions.swift */,
+				EFS5000000000000000000001 /* EventQuickEntry.swift */,
 				EFB000000000000000000087 /* Huckleberry */,
 			);
 			path = Services;
@@ -610,6 +639,8 @@
 				EFF100000000000000000013 /* PantryIntakeSheet.swift */,
 				EFF100000000000000000011 /* PantryView.swift */,
 				EFF400000000000000000001 /* MealIdeasCard.swift */,
+				EFS6000000000000000000001 /* GrocerySuggestionsCard.swift */,
+				EFS7000000000000000000001 /* PantryRestockCard.swift */,
 				EFD000000000000000000013 /* RecipeImportSheet.swift */,
 				EFF10000000000000000001C /* StoreModeView.swift */,
 			);
@@ -632,6 +663,7 @@
 			isa = PBXGroup;
 			children = (
 				EFB000000000000000000024 /* ScheduleView.swift */,
+				EFS8000000000000000000001 /* SmartEventEntrySheet.swift */,
 			);
 			path = Schedule;
 			sourceTree = "<group>";
@@ -775,6 +807,10 @@
 				EFW8000000000000000000001 /* BrightDoorLoggingTests.swift */,
 				EFR5000000000000000000001 /* PediatricianSummaryBuilderTests.swift */,
 				EFR7000000000000000000001 /* BabyBookBuilderTests.swift */,
+				EFS9000000000000000000001 /* NightModeScheduleTests.swift */,
+				EFSA000000000000000000001 /* GrocerySuggestionEngineTests.swift */,
+				EFSB000000000000000000001 /* PantryRestockSuggestionsTests.swift */,
+				EFSC000000000000000000001 /* EventQuickEntryTests.swift */,
 			);
 			path = ErdahlFamilyHubTests;
 			sourceTree = "<group>";
@@ -1071,6 +1107,14 @@
 				EFW1000000000000000000002 /* BrightDoorSleepIntent.swift in Sources */,
 				EFW2000000000000000000004 /* BrightDoorQuickLogIntents.swift in Sources */,
 				EFW6000000000000000000002 /* BrightDoorChildEntity.swift in Sources */,
+				EFS1000000000000000000002 /* NightModeSchedule.swift in Sources */,
+				EFS2000000000000000000002 /* GroceryPurchaseHistory.swift in Sources */,
+				EFS3000000000000000000002 /* GrocerySuggestionEngine.swift in Sources */,
+				EFS4000000000000000000002 /* PantryRestockSuggestions.swift in Sources */,
+				EFS5000000000000000000002 /* EventQuickEntry.swift in Sources */,
+				EFS6000000000000000000002 /* GrocerySuggestionsCard.swift in Sources */,
+				EFS7000000000000000000002 /* PantryRestockCard.swift in Sources */,
+				EFS8000000000000000000002 /* SmartEventEntrySheet.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1113,6 +1157,10 @@
 				EFW8000000000000000000002 /* BrightDoorLoggingTests.swift in Sources */,
 				EFR5000000000000000000002 /* PediatricianSummaryBuilderTests.swift in Sources */,
 				EFR7000000000000000000002 /* BabyBookBuilderTests.swift in Sources */,
+				EFS9000000000000000000002 /* NightModeScheduleTests.swift in Sources */,
+				EFSA000000000000000000002 /* GrocerySuggestionEngineTests.swift in Sources */,
+				EFSB000000000000000000002 /* PantryRestockSuggestionsTests.swift in Sources */,
+				EFSC000000000000000000002 /* EventQuickEntryTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
