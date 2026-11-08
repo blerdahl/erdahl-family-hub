@@ -51,6 +51,9 @@ final class HubSettings {
     private(set) var careRoles: [String: CareRole]
     private(set) var householdPerson: HouseholdPerson?
     private(set) var appearanceMode: AppearanceMode
+    private(set) var nightModeSetting: NightModeSetting
+    private(set) var nightModeStartHour: Int
+    private(set) var nightModeEndHour: Int
     private(set) var dueNotificationsEnabled: Bool
     private(set) var digestNotificationsEnabled: Bool
     private(set) var digestHour: Int
@@ -112,6 +115,13 @@ final class HubSettings {
         } else {
             appearanceMode = .system
         }
+        if let raw = defaults.string(forKey: Key.nightModeSetting), let mode = NightModeSetting(rawValue: raw) {
+            nightModeSetting = mode
+        } else {
+            nightModeSetting = .auto
+        }
+        nightModeStartHour = defaults.object(forKey: Key.nightModeStartHour) as? Int ?? 22
+        nightModeEndHour = defaults.object(forKey: Key.nightModeEndHour) as? Int ?? 7
         if defaults.object(forKey: Key.dueNotificationsEnabled) == nil {
             dueNotificationsEnabled = true
         } else {
@@ -171,6 +181,20 @@ final class HubSettings {
     func setAppearanceMode(_ mode: AppearanceMode) {
         appearanceMode = mode
         defaults.set(mode.rawValue, forKey: Key.appearanceMode)
+    }
+
+    func setNightModeSetting(_ setting: NightModeSetting) {
+        nightModeSetting = setting
+        defaults.set(setting.rawValue, forKey: Key.nightModeSetting)
+    }
+
+    /// Hours are clamped to 0–23. An overnight window (start greater than
+    /// end) is valid and expected — see `NightModeSchedule.isWithinWindow`.
+    func setNightModeHours(start: Int, end: Int) {
+        nightModeStartHour = min(max(start, 0), 23)
+        nightModeEndHour = min(max(end, 0), 23)
+        defaults.set(nightModeStartHour, forKey: Key.nightModeStartHour)
+        defaults.set(nightModeEndHour, forKey: Key.nightModeEndHour)
     }
 
     func resetListMappings() {
@@ -326,6 +350,8 @@ final class HubSettings {
         careRoles = [:]
         setHouseholdPerson(nil)
         setAppearanceMode(.system)
+        setNightModeSetting(.auto)
+        setNightModeHours(start: 22, end: 7)
         setDueNotificationsEnabled(true)
         setDigestNotificationsEnabled(true)
         setDigestTime(hour: 18, minute: 0)
@@ -347,6 +373,9 @@ final class HubSettings {
         static let pantryListName = "pantryListName"
         static let legacyNightMode = "nightMode"
         static let appearanceMode = "appearanceMode"
+        static let nightModeSetting = "nightModeSetting"
+        static let nightModeStartHour = "nightModeStartHour"
+        static let nightModeEndHour = "nightModeEndHour"
         static let defaultCalendarID = "defaultCalendarID"
         static let scheduleEnabledCalendarIDs = "scheduleEnabledCalendarIDs"
         static let scheduleKnownCalendarIDs = "scheduleKnownCalendarIDs"

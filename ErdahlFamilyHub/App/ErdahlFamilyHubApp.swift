@@ -213,13 +213,35 @@ struct RootView: View {
     }
 }
 
+/// Dims the whole app and shifts it toward red when Night mode is active —
+/// easier on the eyes (and on melatonin) for a 3 AM feed than the normal
+/// palette. Driven by `HubSettings.nightModeSetting` and its configured
+/// hour window (`SettingsAppearanceHomeView`); the hour check re-runs every
+/// minute so an auto window turns on and off without reopening the app.
 private struct NightModeHost<Content: View>: View {
     @Environment(HubSettings.self) private var settings
+    @State private var now = Date()
     @ViewBuilder var content: () -> Content
+
+    private let minuteTick = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
 
     var body: some View {
         content()
-            .preferredColorScheme(settings.appearanceMode.colorScheme)
+            .colorMultiply(isNightModeActive ? Color(red: 1, green: 0.56, blue: 0.5) : .white)
+            .saturation(isNightModeActive ? 0.4 : 1)
+            .brightness(isNightModeActive ? -0.2 : 0)
+            .preferredColorScheme(isNightModeActive ? .dark : settings.appearanceMode.colorScheme)
+            .animation(.easeInOut(duration: 0.4), value: isNightModeActive)
+            .onReceive(minuteTick) { now = $0 }
+    }
+
+    private var isNightModeActive: Bool {
+        NightModeSchedule.isActive(
+            setting: settings.nightModeSetting,
+            now: now,
+            startHour: settings.nightModeStartHour,
+            endHour: settings.nightModeEndHour
+        )
     }
 }
 

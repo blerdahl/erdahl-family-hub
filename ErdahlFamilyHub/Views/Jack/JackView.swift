@@ -14,6 +14,7 @@ struct JackView: View {
     @Environment(CalendarStore.self) private var schedule
     @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(HubNavigation.self) private var navigation
+    @Environment(HubSettings.self) private var settings
 
     @State private var showingHandoff = false
     @State private var showingHuckleberry = false
@@ -44,6 +45,14 @@ struct JackView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
+                        Button {
+                            toggleNightMode()
+                        } label: {
+                            Label(
+                                nightModeIsActive ? "Turn Off Night Mode" : "Turn On Night Mode",
+                                systemImage: nightModeIsActive ? "moon.fill" : "moon"
+                            )
+                        }
                         Button {
                             showingHuckleberry = true
                         } label: {
@@ -119,6 +128,21 @@ struct JackView: View {
         guard navigation.openDiaperPicker else { return }
         showingDiaperChoice = true
         navigation.openDiaperPicker = false
+    }
+
+    /// A one-tap override for an actual night feed, regardless of the
+    /// configured Auto window — see `SettingsAppearanceHomeView` for the
+    /// full Auto/On/Off control and hours.
+    private var nightModeIsActive: Bool {
+        NightModeSchedule.isActive(
+            setting: settings.nightModeSetting,
+            startHour: settings.nightModeStartHour,
+            endHour: settings.nightModeEndHour
+        )
+    }
+
+    private func toggleNightMode() {
+        settings.setNightModeSetting(nightModeIsActive ? .off : .on)
     }
 
     // MARK: - Status

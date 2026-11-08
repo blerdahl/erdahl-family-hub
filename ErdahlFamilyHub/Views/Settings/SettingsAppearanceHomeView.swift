@@ -11,6 +11,7 @@ struct SettingsAppearanceHomeView: View {
     var body: some View {
         Form {
             appearanceSection
+            nightModeSection
             mentalLoadSection
         }
         .navigationTitle("Appearance & Home")
@@ -35,6 +36,37 @@ struct SettingsAppearanceHomeView: View {
                 InfoButton(
                     title: "Appearance",
                     message: "System follows the device appearance. Light and Dark stay fixed, even in daylight or at night. This stays on this phone."
+                )
+            }
+        }
+    }
+
+    private var nightModeSection: some View {
+        Section {
+            Picker("Night mode", selection: nightModeSettingBinding) {
+                ForEach(NightModeSetting.allCases) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }
+            if settings.nightModeSetting == .auto {
+                Picker("Starts", selection: nightModeStartBinding) {
+                    ForEach(0..<24, id: \.self) { hour in
+                        Text(Self.hourLabel(hour)).tag(hour)
+                    }
+                }
+                Picker("Ends", selection: nightModeEndBinding) {
+                    ForEach(0..<24, id: \.self) { hour in
+                        Text(Self.hourLabel(hour)).tag(hour)
+                    }
+                }
+            }
+        } header: {
+            HStack {
+                Text("Night Mode")
+                Spacer()
+                InfoButton(
+                    title: "Night Mode",
+                    message: "Dims the app and shifts it toward red for late-night feeds — easier on the eyes than the normal palette. Auto follows the hours below, which can span overnight (10 PM to 7 AM, for example). Always On and Always Off override the schedule until you change it back."
                 )
             }
         }
@@ -75,6 +107,35 @@ struct SettingsAppearanceHomeView: View {
             get: { settings.mentalLoadHomeVisible },
             set: { settings.setMentalLoadHomeVisible($0) }
         )
+    }
+
+    private var nightModeSettingBinding: Binding<NightModeSetting> {
+        Binding(
+            get: { settings.nightModeSetting },
+            set: { settings.setNightModeSetting($0) }
+        )
+    }
+
+    private var nightModeStartBinding: Binding<Int> {
+        Binding(
+            get: { settings.nightModeStartHour },
+            set: { settings.setNightModeHours(start: $0, end: settings.nightModeEndHour) }
+        )
+    }
+
+    private var nightModeEndBinding: Binding<Int> {
+        Binding(
+            get: { settings.nightModeEndHour },
+            set: { settings.setNightModeHours(start: settings.nightModeStartHour, end: $0) }
+        )
+    }
+
+    private static func hourLabel(_ hour: Int) -> String {
+        var components = DateComponents()
+        components.hour = hour
+        components.minute = 0
+        let date = Calendar.current.date(from: components) ?? Date()
+        return date.formatted(date: .omitted, time: .shortened)
     }
 }
 
