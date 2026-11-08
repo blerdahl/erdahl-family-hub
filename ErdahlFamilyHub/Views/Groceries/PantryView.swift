@@ -73,6 +73,9 @@ struct PantryView: View {
     @State private var mealIdeas: [MealIdea] = []
     @State private var mealIdeaSource: MealIdeaSource = .builtIn
     @State private var mealIdeasLoading = false
+    @State private var restockSuggestions: [PantryRestockSuggestion] = []
+    @State private var restockSource: PantryRestockSource = .builtIn
+    @State private var restockLoading = false
     @FocusState private var addFocused: Bool
 
     var body: some View {
@@ -101,6 +104,7 @@ struct PantryView: View {
             }
             .task { await openListIfNeeded() }
             .task(id: mealIdeaKey) { await loadMealIdeas() }
+            .task(id: restockKey) { await loadRestockSuggestions() }
     }
 
     @ViewBuilder
@@ -176,6 +180,21 @@ struct PantryView: View {
                     .listRowSeparator(.hidden)
                 }
             } else {
+                Section {
+                    PantryRestockCard(
+                        suggestions: restockSuggestions,
+                        source: restockSource,
+                        isLoading: restockLoading,
+                        canAddGroceries: canAddToGroceries,
+                        alreadyOnGroceryList: isOnGroceryList,
+                        add: addRestockSuggestion
+                    )
+                } header: {
+                    Text("Restock soon")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .textCase(nil)
+                }
                 Section {
                     MealIdeasCard(
                         ideas: mealIdeas,
@@ -267,6 +286,17 @@ struct PantryView: View {
         reminders.pantryItems
             .filter { !$0.isCompleted }
             .map { "\($0.id)|\($0.dueDate?.timeIntervalSinceReferenceDate ?? 0)" }
+            .sorted()
+            .joined(separator: ",")
+    }
+
+    /// Changes when the active pantry items, their use-by dates, or their
+    /// low flag change, so the restock-suggestion generation reruns only
+    /// when it actually matters.
+    private var restockKey: String {
+        reminders.pantryItems
+            .filter { !$0.isCompleted }
+            .map { "\($0.id)|\($0.dueDate?.timeIntervalSinceReferenceDate ?? 0)|\(PantryTag.isLow(in: $0.notes))" }
             .sorted()
             .joined(separator: ",")
     }
@@ -382,6 +412,37 @@ struct PantryView: View {
         Task {
             do {
                 let result = try await reminders.addGroceries(additions)
+                infoMessage = result.message
+            } catch {
+                reminders.report(error)
+            }
+        }
+    }
+
+    private func loadRestockSuggestions() async {
+        guard !restockKey.isEmpty else {
+            restockSuggestions = []
+            return
+        }
+        restockLoading = true
+        let result = await PantryRestockSuggestions.make(pantryItems: reminders.pantryItems)
+        guard !Task.isCancelled else { return }
+        restockSuggestions = result.suggestions
+        restockSource = result.source
+        restockLoading = false
+    }
+
+    private func isOnGroceryList(_ name: String) -> Bool {
+        let key = PantryName.matchKey(name)
+        guard !key.isEmpty else { return false }
+        return reminders.groceryItems.contains { !$0.isCompleted && PantryName.matchKey($0.displayTitle) == key }
+    }
+
+    private func addRestockSuggestion(_ suggestion: PantryRestockSuggestion) {
+        guard canAddToGroceries else { return }
+        Task {
+            do {
+                let result = try await reminders.addGroceries([GroceryAddition(title: suggestion.name, notes: "")])
                 infoMessage = result.message
             } catch {
                 reminders.report(error)
