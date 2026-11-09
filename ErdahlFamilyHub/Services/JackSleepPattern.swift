@@ -1,6 +1,6 @@
 import Foundation
 
-/// One day's nap/night sleep minutes for the 7-day sleep chart.
+/// One day's nap/night sleep minutes for the `Entitlements.freeHistoryDays`-day sleep chart.
 struct JackSleepDay: Identifiable, Equatable, Sendable {
     var start: Date
     var napsCount: Int
@@ -66,7 +66,7 @@ struct JackSleepPatternData: Equatable, Sendable {
 
     static func make(sleeps: [JackSleepEvent], now: Date, calendar: Calendar) -> JackSleepPatternData {
         let today = calendar.startOfDay(for: now)
-        let first = calendar.date(byAdding: .day, value: -6, to: today) ?? today
+        let first = calendar.date(byAdding: .day, value: -(Entitlements.freeHistoryDays - 1), to: today) ?? today
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: today) ?? today.addingTimeInterval(24 * 60 * 60)
         let window = DateInterval(start: first, end: tomorrow)
         let weekSleeps = sleeps.filter { window.contains($0.start) }.sorted { $0.start < $1.start }
@@ -82,7 +82,7 @@ struct JackSleepPatternData: Equatable, Sendable {
         }
 
         var days: [JackSleepDay] = []
-        for offset in 0..<7 {
+        for offset in 0..<Entitlements.freeHistoryDays {
             guard let start = calendar.date(byAdding: .day, value: offset, to: first) else { continue }
             let dayNaps = naps.filter { calendar.isDate($0.start, inSameDayAs: start) }
             let nightSessions = nightsByAnchor[start] ?? []

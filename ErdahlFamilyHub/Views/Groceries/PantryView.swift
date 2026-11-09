@@ -76,6 +76,7 @@ struct PantryView: View {
     @State private var restockSuggestions: [PantryRestockSuggestion] = []
     @State private var restockSource: PantryRestockSource = .builtIn
     @State private var restockLoading = false
+    @State private var showPaywall = false
     @FocusState private var addFocused: Bool
 
     var body: some View {
@@ -101,6 +102,9 @@ struct PantryView: View {
                     onSave: { date in setUseBy(date, item: item) },
                     onClear: item.dueDate != nil ? { setUseBy(nil, item: item) } : nil
                 )
+            }
+            .sheet(isPresented: $showPaywall) {
+                PaywallView()
             }
             .task { await openListIfNeeded() }
             .task(id: mealIdeaKey) { await loadMealIdeas() }
@@ -181,14 +185,18 @@ struct PantryView: View {
                 }
             } else {
                 Section {
-                    PantryRestockCard(
-                        suggestions: restockSuggestions,
-                        source: restockSource,
-                        isLoading: restockLoading,
-                        canAddGroceries: canAddToGroceries,
-                        alreadyOnGroceryList: isOnGroceryList,
-                        add: addRestockSuggestion
-                    )
+                    if entitlements.isUnlocked(.smartSuggestions) {
+                        PantryRestockCard(
+                            suggestions: restockSuggestions,
+                            source: restockSource,
+                            isLoading: restockLoading,
+                            canAddGroceries: canAddToGroceries,
+                            alreadyOnGroceryList: isOnGroceryList,
+                            add: addRestockSuggestion
+                        )
+                    } else {
+                        smartSuggestionsLockedRow(title: "Restock soon, picked for you")
+                    }
                 } header: {
                     Text("Restock soon")
                         .font(.subheadline.weight(.semibold))
@@ -196,13 +204,17 @@ struct PantryView: View {
                         .textCase(nil)
                 }
                 Section {
-                    MealIdeasCard(
-                        ideas: mealIdeas,
-                        source: mealIdeaSource,
-                        isLoading: mealIdeasLoading,
-                        canAddGroceries: canAddToGroceries,
-                        addMissing: addMissingToGroceries
-                    )
+                    if entitlements.isUnlocked(.smartSuggestions) {
+                        MealIdeasCard(
+                            ideas: mealIdeas,
+                            source: mealIdeaSource,
+                            isLoading: mealIdeasLoading,
+                            canAddGroceries: canAddToGroceries,
+                            addMissing: addMissingToGroceries
+                        )
+                    } else {
+                        smartSuggestionsLockedRow(title: "Meal ideas from what's on hand")
+                    }
                 } header: {
                     Text("Meal ideas")
                         .font(.subheadline.weight(.semibold))
@@ -256,6 +268,22 @@ struct PantryView: View {
         .padding(.vertical, 12)
         .background(.ultraThinMaterial)
         .overlay(alignment: .top) { Divider() }
+    }
+
+    private func smartSuggestionsLockedRow(title: String) -> some View {
+        Button {
+            showPaywall = true
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "lock.fill")
+                    .foregroundStyle(.secondary)
+                Text("\(title) — BrightDoor Premium")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.leading)
+            }
+        }
+        .buttonStyle(.plain)
     }
 
     private func pantryRow(_ item: ReminderItem) -> some View {
@@ -392,13 +420,12 @@ struct PantryView: View {
     }
 
     private func loadMealIdeas() async {
-        guard !mealIdeaKey.isEmpty else {
+        guard entitlements.isUnlocked(.smartSuggestions), !mealIdeaKey.isEmpty else {
             mealIdeas = []
             return
         }
         mealIdeasLoading = true
-        let limit = entitlements.isUnlocked(.unlimitedAsk) ? MealIdeaSuggestions.suggestionCount : Entitlements.freeMealIdeaLimit
-        let result = await MealIdeaSuggestions.make(pantryItems: reminders.pantryItems, limit: limit)
+        let result = await MealIdeaSuggestions.make(pantryItems: reminders.pantryItems)
         guard !Task.isCancelled else { return }
         mealIdeas = result.ideas
         mealIdeaSource = result.source
@@ -420,7 +447,7 @@ struct PantryView: View {
     }
 
     private func loadRestockSuggestions() async {
-        guard !restockKey.isEmpty else {
+        guard entitlements.isUnlocked(.smartSuggestions), !restockKey.isEmpty else {
             restockSuggestions = []
             return
         }

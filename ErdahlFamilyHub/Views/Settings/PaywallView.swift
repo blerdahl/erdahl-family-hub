@@ -5,16 +5,20 @@ import SwiftUI
 /// StoreKit's own `SubscriptionStoreView` (iOS 17); yearly is first in
 /// `Entitlements.productIDs` so it's the plan shown pre-selected. Restore
 /// and the Terms/Privacy footer links are StoreKit's built-in UI — nothing
-/// here talks to a server.
+/// here talks to a server. The Free/Premium comparison above the product
+/// picker is plain `Text`, so it still reads correctly even before
+/// `EntitlementStore.products` has loaded (sandbox, offline, or ASC
+/// subscriptions not configured yet).
 struct PaywallView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(EntitlementStore.self) private var entitlements
 
     @State private var showManageSubscriptions = false
 
     var body: some View {
         NavigationStack {
             SubscriptionStoreView(productIDs: Entitlements.productIDs) {
-                PaywallMarketingContent()
+                PaywallMarketingContent(yearlyPriceText: yearlyPriceText, monthlyPriceText: monthlyPriceText)
             }
             .subscriptionStoreControlStyle(.prominentPicker)
             .storeButton(.visible, for: .restorePurchases)
@@ -32,21 +36,84 @@ struct PaywallView: View {
             }
             .manageSubscriptionsSheet(isPresented: $showManageSubscriptions)
         }
+        .task {
+            await entitlements.loadProducts()
+        }
+    }
+
+    private var yearlyProduct: Product? {
+        entitlements.products.first { $0.id == Entitlements.yearlyProductID }
+    }
+
+    private var monthlyProduct: Product? {
+        entitlements.products.first { $0.id == Entitlements.monthlyProductID }
+    }
+
+    private var yearlyPriceText: String {
+        yearlyProduct.map { "\($0.displayPrice)/year" } ?? "$39.99/year"
+    }
+
+    private var monthlyPriceText: String {
+        monthlyProduct?.displayPrice ?? "Monthly"
     }
 }
 
 private struct PaywallMarketingContent: View {
+    var yearlyPriceText: String
+    var monthlyPriceText: String
+
+    private let freeItems = [
+        "All logging — feeds, diapers, sleep, and more",
+        "Groceries, to-dos, and chores",
+        "Schedule and partner sync for 2 parents",
+        "Night mode and calendar smart-add",
+        "7 days of history and charts",
+        "3 Ask questions a day"
+    ]
+
+    private let premiumItems = [
+        "Full history beyond 7 days",
+        "Looking ahead, Tonight's plan, mental-load balance, monthly recap",
+        "Pediatrician and Baby Book PDFs",
+        "Unlimited Ask and on-device AI features",
+        "Smart grocery & pantry suggestions",
+        "Caregivers beyond 2, themes, and app icons"
+    ]
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Looking ahead, the Tonight plan, pediatrician PDFs, monthly recaps, extra caregivers, unlimited Ask, and themes.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            Text("Logging, lists, groceries, and the calendar stay free, always.")
-                .font(.caption)
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Start your 14-day free trial")
+                    .font(.title3.weight(.bold))
+                Text("Free for 14 days, then \(yearlyPriceText). Cancel anytime. If you don't subscribe, BrightDoor stays free.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            HStack(alignment: .top, spacing: 20) {
+                comparisonColumn(title: "Free", items: freeItems)
+                comparisonColumn(title: "Premium", items: premiumItems)
+            }
+
+            Text("Yearly (\(yearlyPriceText)) is the best value. Monthly is \(monthlyPriceText).")
+                .font(.caption2)
                 .foregroundStyle(.secondary)
         }
         .padding(.horizontal, 4)
         .padding(.bottom, 4)
+    }
+
+    private func comparisonColumn(title: String, items: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.subheadline.weight(.bold))
+            ForEach(items, id: \.self) { item in
+                Text("• \(item)")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

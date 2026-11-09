@@ -94,6 +94,9 @@ struct SettingsView: View {
                     Task { await entitlements.restorePurchases() }
                 }
             }
+            Button("Preview Premium paywall") {
+                showPaywall = true
+            }
         } header: {
             Text("Premium")
         }

@@ -79,21 +79,29 @@ struct SettingsKidsTrackingView: View {
 
     private var babyBookSection: some View {
         Section {
-            if let babyBookPDFURL {
-                Button {
-                    pdfTarget = PDFViewerTarget(url: babyBookPDFURL, title: "Baby Book PDF")
-                } label: {
-                    Label("Baby Book PDF", systemImage: "book.closed.fill")
+            if entitlements.isUnlocked(.babyBookPDF) {
+                if let babyBookPDFURL {
+                    Button {
+                        pdfTarget = PDFViewerTarget(url: babyBookPDFURL, title: "Baby Book PDF")
+                    } label: {
+                        Label("Baby Book PDF", systemImage: "book.closed.fill")
+                    }
+                } else {
+                    Text("Log a milestone or a memory for \(familyProfileStore.kidName) to make a baby book.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                 }
             } else {
-                Text("Log a milestone or a memory for \(familyProfileStore.kidName) to make a baby book.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                Button {
+                    showPaywall = true
+                } label: {
+                    Label("Baby Book PDF", systemImage: "lock.fill")
+                }
             }
         } header: {
             Text("Baby Book")
         } footer: {
-            Text("A keepsake PDF of \(familyProfileStore.kidName)’s milestones and memories, with any photos you’ve added. Always free.")
+            Text("A keepsake PDF of \(familyProfileStore.kidName)’s milestones and memories, with any photos you’ve added. BrightDoor Premium.")
         }
     }
 

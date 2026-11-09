@@ -22,8 +22,9 @@ struct JackDiaperBar: Identifiable, Equatable {
     var count: Int
 }
 
-/// Seven local days ending today, built only from fields Huckleberry actually sent.
-/// Bottle `amount` is the only milk volume. Nursing duration is not turned into ounces.
+/// `Entitlements.freeHistoryDays` local days ending today, built only from
+/// fields Huckleberry actually sent. Bottle `amount` is the only milk
+/// volume. Nursing duration is not turned into ounces.
 struct JackDashboardData: Equatable {
     var days: [JackChartDay]
     var showsMilk: Bool
@@ -84,7 +85,7 @@ struct JackDashboardData: Equatable {
         locale: Locale
     ) -> JackDashboardData {
         let today = calendar.startOfDay(for: now)
-        let first = calendar.date(byAdding: .day, value: -6, to: today) ?? today
+        let first = calendar.date(byAdding: .day, value: -(Entitlements.freeHistoryDays - 1), to: today) ?? today
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: today) ?? today.addingTimeInterval(24 * 60 * 60)
         let window = DateInterval(start: first, end: tomorrow)
 
@@ -95,7 +96,7 @@ struct JackDashboardData: Equatable {
         let showsMilk = weekFeeds.contains { measurableBottle($0) != nil }
 
         var days: [JackChartDay] = []
-        for offset in 0..<7 {
+        for offset in 0..<Entitlements.freeHistoryDays {
             guard let start = calendar.date(byAdding: .day, value: offset, to: first) else { continue }
             let dayFeeds = weekFeeds.filter { calendar.isDate($0.start, inSameDayAs: start) }
             let dayDiapers = weekDiapers.filter { calendar.isDate($0.start, inSameDayAs: start) }

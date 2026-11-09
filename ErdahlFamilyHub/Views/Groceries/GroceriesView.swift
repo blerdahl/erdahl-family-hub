@@ -42,6 +42,7 @@ private struct GroceryListView: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(HubSettings.self) private var settings
     @Environment(FamilyProfileStore.self) private var familyProfile
+    @Environment(EntitlementStore.self) private var entitlements
 
     @State private var newItem = ""
     @State private var search = ""
@@ -53,6 +54,7 @@ private struct GroceryListView: View {
     @State private var confirmClear = false
     @State private var infoMessage: String?
     @State private var showingStoreMode = false
+    @State private var showPaywall = false
     @FocusState private var addFocused: Bool
 
     var body: some View {
@@ -90,6 +92,9 @@ private struct GroceryListView: View {
             }
             .fullScreenCover(isPresented: $showingStoreMode) {
                 StoreModeView()
+            }
+            .sheet(isPresented: $showPaywall) {
+                PaywallView()
             }
             .onAppear {
                 Task { await reminders.prepare() }
@@ -218,12 +223,16 @@ private struct GroceryListView: View {
 
             if search.isEmpty {
                 Section {
-                    if suggestions.isEmpty {
-                        Text("Suggestions appear as you check off items you buy regularly, or mark pantry items low.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                    if entitlements.isUnlocked(.smartSuggestions) {
+                        if suggestions.isEmpty {
+                            Text("Suggestions appear as you check off items you buy regularly, or mark pantry items low.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            GrocerySuggestionsCard(suggestions: suggestions, canAdd: canEdit, add: addSuggestion)
+                        }
                     } else {
-                        GrocerySuggestionsCard(suggestions: suggestions, canAdd: canEdit, add: addSuggestion)
+                        smartSuggestionsLockedRow
                     }
                 } header: {
                     Text("Suggested")
@@ -438,6 +447,22 @@ private struct GroceryListView: View {
         reminders.pantryItems
             .filter { !$0.isCompleted && PantryTag.isLow(in: $0.notes) }
             .map(\.displayTitle)
+    }
+
+    private var smartSuggestionsLockedRow: some View {
+        Button {
+            showPaywall = true
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "lock.fill")
+                    .foregroundStyle(.secondary)
+                Text("Smart suggestions from your pantry and rebuy habits — BrightDoor Premium")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.leading)
+            }
+        }
+        .buttonStyle(.plain)
     }
 
     private var suggestions: [GrocerySuggestion] {

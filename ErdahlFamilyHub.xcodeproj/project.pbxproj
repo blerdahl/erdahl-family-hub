@@ -155,6 +155,7 @@
 		EFP1000000000000000000004 /* EntitlementStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFP1000000000000000000003 /* EntitlementStore.swift */; };
 		EFP1000000000000000000006 /* AskUsageTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFP1000000000000000000005 /* AskUsageTracker.swift */; };
 		EFQ1000000000000000000002 /* DataExportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFQ1000000000000000000001 /* DataExportService.swift */; };
+		EFBD000000000000000000002 /* BrandPDFKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFBD000000000000000000001 /* BrandPDFKit.swift */; };
 		EFQ2000000000000000000002 /* LegalLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFQ2000000000000000000001 /* LegalLinks.swift */; };
 		EFR1000000000000000000002 /* PediatricianSummaryBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFR1000000000000000000001 /* PediatricianSummaryBuilder.swift */; };
 		EFR3000000000000000000002 /* BabyBookBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFR3000000000000000000001 /* BabyBookBuilder.swift */; };
@@ -356,6 +357,7 @@
 		EFP1000000000000000000003 /* EntitlementStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntitlementStore.swift; sourceTree = "<group>"; };
 		EFP1000000000000000000005 /* AskUsageTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskUsageTracker.swift; sourceTree = "<group>"; };
 		EFQ1000000000000000000001 /* DataExportService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataExportService.swift; sourceTree = "<group>"; };
+		EFBD000000000000000000001 /* BrandPDFKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrandPDFKit.swift; sourceTree = "<group>"; };
 		EFQ2000000000000000000001 /* LegalLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegalLinks.swift; sourceTree = "<group>"; };
 		EFR1000000000000000000001 /* PediatricianSummaryBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PediatricianSummaryBuilder.swift; sourceTree = "<group>"; };
 		EFR3000000000000000000001 /* BabyBookBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BabyBookBuilder.swift; sourceTree = "<group>"; };
@@ -554,6 +556,7 @@
 				EFP1000000000000000000003 /* EntitlementStore.swift */,
 				EFP1000000000000000000005 /* AskUsageTracker.swift */,
 				EFQ1000000000000000000001 /* DataExportService.swift */,
+				EFBD000000000000000000001 /* BrandPDFKit.swift */,
 				EFR1000000000000000000001 /* PediatricianSummaryBuilder.swift */,
 				EFR3000000000000000000001 /* BabyBookBuilder.swift */,
 				EFQ2000000000000000000001 /* LegalLinks.swift */,
@@ -1090,6 +1093,7 @@
 				EFP1000000000000000000006 /* AskUsageTracker.swift in Sources */,
 				EFP1000000000000000000008 /* PaywallView.swift in Sources */,
 				EFQ1000000000000000000002 /* DataExportService.swift in Sources */,
+				EFBD000000000000000000002 /* BrandPDFKit.swift in Sources */,
 				EFR1000000000000000000002 /* PediatricianSummaryBuilder.swift in Sources */,
 				EFR3000000000000000000002 /* BabyBookBuilder.swift in Sources */,
 				EFQ2000000000000000000002 /* LegalLinks.swift in Sources */,

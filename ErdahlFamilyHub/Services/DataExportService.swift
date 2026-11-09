@@ -106,10 +106,12 @@ enum DataExportService {
         }
     }
 
-    /// A one-page-ish PDF with what a pediatrician's visit needs: growth
-    /// measurements, vaccines given, logged doctor visits (full history,
-    /// same as before), plus a feeding/diaper summary scoped to
-    /// `feedingDiaperPeriodLabel` — see `PediatricianReportPeriod`.
+    /// A clinical, doctor-ready PDF with what a pediatrician's visit needs:
+    /// growth measurements, vaccines given, logged doctor visits (full
+    /// history, same as before), plus a feeding/diaper summary scoped to
+    /// `feedingDiaperPeriodLabel` — see `PediatricianReportPeriod`. Laid out
+    /// with `BrandPDFCanvas` so every page carries the BrightDoor mark and
+    /// Nordic Sage palette and a "Page X of Y" footer.
     static func writePDFSummary(
         kidName: String,
         kidBirthday: Date?,
@@ -122,256 +124,262 @@ enum DataExportService {
         feedingDiaperSourceNote: String
     ) -> URL? {
         let pageRect = CGRect(x: 0, y: 0, width: 612, height: 792)
-        let margin: CGFloat = 36
-        let renderer = UIGraphicsPDFRenderer(bounds: pageRect)
+        let margin: CGFloat = 50
         let fileName = "BrightDoor-\(kidName)-Summary.pdf".replacingOccurrences(of: " ", with: "-")
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
 
-        let titleFont = UIFont.boldSystemFont(ofSize: 20)
-        let headerFont = UIFont.boldSystemFont(ofSize: 14)
-        let bodyFont = UIFont.systemFont(ofSize: 11)
-        let secondaryFont = UIFont.systemFont(ofSize: 10)
         let dateFormatter = DateFormatter()
         dateFormatter.dateStyle = .medium
+        let generatedText = "Generated \(dateFormatter.string(from: Date()))"
+
+        let data = BrandPDFCanvas.renderTwoPass(
+            pageRect: pageRect,
+            margin: margin,
+            documentTitle: "Pediatrician Summary",
+            childName: kidName,
+            generatedText: generatedText,
+            accent: BrandPDF.sage
+        ) { page, context in
+            page.text("\(kidName)’s Health Summary", font: BrandPDF.Font.pageTitle, spacing: 4, context: context)
+
+            var subtitleParts: [String] = []
+            if let kidBirthday {
+                subtitleParts.append("Date of birth \(dateFormatter.string(from: kidBirthday))")
+                if let ageLabel = MilestoneNote.ageLabel(from: kidBirthday, to: Date(), calendar: .current) {
+                    subtitleParts.append("Age \(ageLabel)")
+                }
+            }
+            subtitleParts.append("Report range: \(feedingDiaperPeriodLabel)")
+            page.text(subtitleParts.joined(separator: "  ·  "), font: BrandPDF.Font.pageSubtitle, color: BrandPDF.slateMuted, spacing: 2, context: context)
+            page.text(
+                "\(generatedText) by BrightDoor. General record only — not a substitute for clinical records or medical advice.",
+                font: BrandPDF.Font.caption,
+                color: BrandPDF.slateFaint,
+                spacing: 16,
+                context: context
+            )
+
+            let sortedGrowth = growthEntries.sorted { $0.date < $1.date }
+            page.statTiles([
+                BrandPDFStat(value: "\(feedingSummary.totalFeeds)", label: "Feeds logged", accent: BrandPDF.sage),
+                BrandPDFStat(value: feedingSummary.bottleTotalText ?? "—", label: "Bottle total", accent: BrandPDF.amber),
+                BrandPDFStat(value: feedingSummary.nursingTotalDurationText ?? "—", label: "Nursing total", accent: BrandPDF.terracotta),
+                BrandPDFStat(value: "\(diaperSummary.total)", label: "Diapers logged", accent: BrandPDF.mauve),
+                BrandPDFStat(value: "\(sortedGrowth.count)", label: "Growth checks", accent: BrandPDF.sage),
+                BrandPDFStat(value: "\(vaccineDoses.count)", label: "Vaccine doses", accent: BrandPDF.amber)
+            ], context: context)
+
+            page.sectionHeader("Growth", accent: BrandPDF.sage, context: context)
+            page.table(
+                headers: ["Date", "Weight", "Length", "Head"],
+                rows: sortedGrowth.map { entry in
+                    [
+                        dateFormatter.string(from: entry.date),
+                        entry.weightOunces.map { GrowthUnits.weightText(ounces: $0) } ?? "—",
+                        entry.lengthInches.map { GrowthUnits.lengthText(inches: $0) } ?? "—",
+                        entry.headCircumferenceInches.map { GrowthUnits.headCircumferenceText(inches: $0) } ?? "—"
+                    ]
+                },
+                colFractions: [0.22, 0.30, 0.26, 0.22],
+                accent: BrandPDF.sage,
+                emptyText: "No growth measurements logged.",
+                context: context
+            )
+
+            page.sectionHeader("Vaccines given", accent: BrandPDF.amber, context: context)
+            page.table(
+                headers: ["Date", "Vaccine", "Dose", "Note"],
+                rows: vaccineDoses.map { dose in
+                    [dateFormatter.string(from: dose.givenDate), dose.vaccineName, dose.doseLabel, dose.note.isEmpty ? "—" : dose.note]
+                },
+                colFractions: [0.18, 0.28, 0.16, 0.38],
+                accent: BrandPDF.amber,
+                emptyText: "No vaccine doses logged.",
+                context: context
+            )
+
+            page.sectionHeader("Doctor visits", accent: BrandPDF.terracotta, context: context)
+            let sortedVisits = visits.sorted { $0.date < $1.date }
+            page.table(
+                headers: ["Date", "Visit", "Note"],
+                rows: sortedVisits.map { visit in
+                    [dateFormatter.string(from: visit.date), visit.value.isEmpty ? "Visit" : visit.value, visit.note.isEmpty ? "—" : visit.note]
+                },
+                colFractions: [0.2, 0.32, 0.48],
+                accent: BrandPDF.terracotta,
+                emptyText: "No doctor visits logged.",
+                context: context
+            )
+
+            page.sectionHeader("Feeding and diapers (\(feedingDiaperPeriodLabel))", accent: BrandPDF.mauve, context: context)
+            page.keyValueRows(feedingDiaperRows(feedingSummary: feedingSummary, diaperSummary: diaperSummary), context: context)
+            if !feedingSummary.isEmpty {
+                page.barChart(
+                    title: "Feeds by type",
+                    bars: [
+                        BrandPDFBar(label: "Bottle", value: Double(feedingSummary.bottleFeeds), accent: BrandPDF.amber),
+                        BrandPDFBar(label: "Nursing", value: Double(feedingSummary.breastFeeds), accent: BrandPDF.sage),
+                        BrandPDFBar(label: "Solids", value: Double(feedingSummary.solidFeeds), accent: BrandPDF.terracotta)
+                    ],
+                    context: context
+                )
+            }
+            if !diaperSummary.isEmpty {
+                page.barChart(
+                    title: "Diapers by type",
+                    bars: [
+                        BrandPDFBar(label: "Wet", value: Double(diaperSummary.wetOnly), accent: BrandPDF.sage),
+                        BrandPDFBar(label: "Dirty", value: Double(diaperSummary.dirtyOnly), accent: BrandPDF.terracotta),
+                        BrandPDFBar(label: "Both", value: Double(diaperSummary.both), accent: BrandPDF.mauve),
+                        BrandPDFBar(label: "Dry", value: Double(diaperSummary.dry), accent: BrandPDF.amber)
+                    ],
+                    context: context
+                )
+            }
+            page.text(feedingDiaperSourceNote, font: BrandPDF.Font.caption, color: BrandPDF.slateFaint, spacing: 2, context: context)
+            page.text(
+                "Counts reflect only what was logged — a feed or diaper that wasn't logged isn't counted as zero.",
+                font: BrandPDF.Font.caption,
+                color: BrandPDF.slateFaint,
+                spacing: 2,
+                context: context
+            )
+        }
 
         do {
-            try renderer.writePDF(to: url) { context in
-                let page = PDFPageWriter(context: context, pageRect: pageRect, margin: margin)
-
-                page.draw("\(kidName)’s Health Summary", font: titleFont, spacing: 6)
-                if let kidBirthday {
-                    page.draw("Date of birth: \(dateFormatter.string(from: kidBirthday))", font: secondaryFont, color: .darkGray, spacing: 2)
-                }
-                page.draw(
-                    "Generated \(dateFormatter.string(from: Date())) by BrightDoor. General record only — not a substitute for clinical records or medical advice.",
-                    font: secondaryFont,
-                    color: .darkGray,
-                    spacing: 16
-                )
-
-                page.draw("Growth", font: headerFont, spacing: 8)
-                let sortedGrowth = growthEntries.sorted { $0.date < $1.date }
-                if sortedGrowth.isEmpty {
-                    page.draw("No growth measurements logged.", font: bodyFont, spacing: 12)
-                } else {
-                    for entry in sortedGrowth {
-                        var parts: [String] = []
-                        if let weight = entry.weightOunces { parts.append(GrowthUnits.weightText(ounces: weight)) }
-                        if let length = entry.lengthInches { parts.append("Length " + GrowthUnits.lengthText(inches: length)) }
-                        if let head = entry.headCircumferenceInches { parts.append("Head " + GrowthUnits.headCircumferenceText(inches: head)) }
-                        let detail = parts.isEmpty ? "—" : parts.joined(separator: " · ")
-                        page.draw("\(dateFormatter.string(from: entry.date)) — \(detail)", font: bodyFont, spacing: 3)
-                    }
-                    page.addSpacing(10)
-                }
-
-                page.draw("Vaccines given", font: headerFont, spacing: 8)
-                if vaccineDoses.isEmpty {
-                    page.draw("No vaccine doses logged.", font: bodyFont, spacing: 12)
-                } else {
-                    for dose in vaccineDoses {
-                        let noteSuffix = dose.note.isEmpty ? "" : " — \(dose.note)"
-                        page.draw("\(dateFormatter.string(from: dose.givenDate)) — \(dose.vaccineName), \(dose.doseLabel)\(noteSuffix)", font: bodyFont, spacing: 3)
-                    }
-                    page.addSpacing(10)
-                }
-
-                page.draw("Doctor visits", font: headerFont, spacing: 8)
-                let sortedVisits = visits.sorted { $0.date < $1.date }
-                if sortedVisits.isEmpty {
-                    page.draw("No doctor visits logged.", font: bodyFont, spacing: 12)
-                } else {
-                    for visit in sortedVisits {
-                        let noteSuffix = visit.note.isEmpty ? "" : " — \(visit.note)"
-                        let title = visit.value.isEmpty ? "Visit" : visit.value
-                        page.draw("\(dateFormatter.string(from: visit.date)) — \(title)\(noteSuffix)", font: bodyFont, spacing: 3)
-                    }
-                }
-                page.addSpacing(10)
-
-                page.draw("Feeding and diapers (\(feedingDiaperPeriodLabel))", font: headerFont, spacing: 8)
-                drawFeedingSummary(feedingSummary, into: page, font: bodyFont)
-                page.addSpacing(6)
-                drawDiaperSummary(diaperSummary, into: page, font: bodyFont)
-                page.addSpacing(8)
-                page.draw(feedingDiaperSourceNote, font: secondaryFont, color: .darkGray, spacing: 2)
-                page.draw("Counts reflect only what was logged — a feed or diaper that wasn't logged isn't counted as zero.", font: secondaryFont, color: .darkGray, spacing: 2)
-            }
+            try data.write(to: url, options: .atomic)
             return url
         } catch {
             return nil
         }
     }
 
-    private static func drawFeedingSummary(_ summary: PediatricianFeedingSummary, into page: PDFPageWriter, font: UIFont) {
-        guard !summary.isEmpty else {
-            page.draw("Feedings: none logged in this period.", font: font, spacing: 3)
-            return
-        }
-        page.draw(
-            "\(summary.totalFeeds) feed\(summary.totalFeeds == 1 ? "" : "s") logged — \(summary.bottleFeeds) bottle, \(summary.breastFeeds) nursing, \(summary.solidFeeds) solids.",
-            font: font,
-            spacing: 3
-        )
-        if let bottleTotalText = summary.bottleTotalText {
-            var line = "Bottle total: \(bottleTotalText) across \(summary.bottleFeedsWithAmount) feed\(summary.bottleFeedsWithAmount == 1 ? "" : "s") with a logged amount."
-            if summary.bottleFeedsMissingAmount > 0 {
-                line += " \(summary.bottleFeedsMissingAmount) more bottle feed\(summary.bottleFeedsMissingAmount == 1 ? "" : "s") had no amount logged and isn't included in the total."
+    /// Same counts and caveats `drawFeedingSummary`/`drawDiaperSummary` used
+    /// to render as paragraphs, reshaped into label/value pairs for
+    /// `BrandPDFCanvas.keyValueRows`.
+    private static func feedingDiaperRows(
+        feedingSummary: PediatricianFeedingSummary,
+        diaperSummary: PediatricianDiaperSummary
+    ) -> [(label: String, value: String)] {
+        var rows: [(label: String, value: String)] = []
+
+        if feedingSummary.isEmpty {
+            rows.append(("Feeds logged", "None logged in this period."))
+        } else {
+            rows.append((
+                "Feeds logged",
+                "\(feedingSummary.totalFeeds) feed\(feedingSummary.totalFeeds == 1 ? "" : "s") — \(feedingSummary.bottleFeeds) bottle, \(feedingSummary.breastFeeds) nursing, \(feedingSummary.solidFeeds) solids."
+            ))
+            if let bottleTotalText = feedingSummary.bottleTotalText {
+                var line = "\(bottleTotalText) across \(feedingSummary.bottleFeedsWithAmount) feed\(feedingSummary.bottleFeedsWithAmount == 1 ? "" : "s") with a logged amount."
+                if feedingSummary.bottleFeedsMissingAmount > 0 {
+                    line += " \(feedingSummary.bottleFeedsMissingAmount) more bottle feed\(feedingSummary.bottleFeedsMissingAmount == 1 ? "" : "s") had no amount logged and isn't included in the total."
+                }
+                rows.append(("Bottle total", line))
+            } else if feedingSummary.bottleFeeds > 0 {
+                rows.append(("Bottle total", "Bottle feeds were logged without an amount, so no total is shown."))
             }
-            page.draw(line, font: font, spacing: 3)
-        } else if summary.bottleFeeds > 0 {
-            page.draw("Bottle feeds were logged without an amount, so no total is shown.", font: font, spacing: 3)
-        }
-        if let nursingTotalDurationText = summary.nursingTotalDurationText {
-            var line = "Nursing total: \(nursingTotalDurationText) across \(summary.breastFeedsWithDuration) feed\(summary.breastFeedsWithDuration == 1 ? "" : "s") with a logged duration."
-            if summary.breastFeedsMissingDuration > 0 {
-                line += " \(summary.breastFeedsMissingDuration) more nursing feed\(summary.breastFeedsMissingDuration == 1 ? "" : "s") had no duration logged and isn't included in the total."
+            if let nursingTotalDurationText = feedingSummary.nursingTotalDurationText {
+                var line = "\(nursingTotalDurationText) across \(feedingSummary.breastFeedsWithDuration) feed\(feedingSummary.breastFeedsWithDuration == 1 ? "" : "s") with a logged duration."
+                if feedingSummary.breastFeedsMissingDuration > 0 {
+                    line += " \(feedingSummary.breastFeedsMissingDuration) more nursing feed\(feedingSummary.breastFeedsMissingDuration == 1 ? "" : "s") had no duration logged and isn't included in the total."
+                }
+                rows.append(("Nursing total", line))
+            } else if feedingSummary.breastFeeds > 0 {
+                rows.append(("Nursing total", "Nursing feeds were logged without a duration, so no total is shown."))
             }
-            page.draw(line, font: font, spacing: 3)
-        } else if summary.breastFeeds > 0 {
-            page.draw("Nursing feeds were logged without a duration, so no total is shown.", font: font, spacing: 3)
         }
+
+        if diaperSummary.isEmpty {
+            rows.append(("Diapers logged", "None logged in this period."))
+        } else {
+            rows.append((
+                "Diapers logged",
+                "\(diaperSummary.total) diaper\(diaperSummary.total == 1 ? "" : "s") — \(diaperSummary.wetOnly) wet, \(diaperSummary.dirtyOnly) dirty, \(diaperSummary.both) both, \(diaperSummary.dry) dry."
+            ))
+        }
+        return rows
     }
 
-    private static func drawDiaperSummary(_ summary: PediatricianDiaperSummary, into page: PDFPageWriter, font: UIFont) {
-        guard !summary.isEmpty else {
-            page.draw("Diapers: none logged in this period.", font: font, spacing: 3)
-            return
-        }
-        page.draw(
-            "\(summary.total) diaper\(summary.total == 1 ? "" : "s") logged — \(summary.wetOnly) wet, \(summary.dirtyOnly) dirty, \(summary.both) both, \(summary.dry) dry.",
-            font: font,
-            spacing: 3
-        )
-    }
-
-    /// A shareable keepsake PDF of a kid's milestones and memories, oldest
-    /// first, with any photos already logged for them. Free — this reuses
-    /// existing milestone/memory/photo data and the same PDF plumbing as
-    /// the pediatrician summary; it does not collect anything new.
+    /// A shareable keepsake PDF of a kid's milestones and memories, with any
+    /// photos already logged for them. BrightDoor Premium — this reuses existing
+    /// milestone/memory/photo data and the same `BrandPDFCanvas` plumbing as
+    /// the pediatrician summary; it does not collect anything new. A cream
+    /// cover (logo, name, birth date, hill motif) is followed by a
+    /// "Milestones" chapter and a "Memories" chapter — the same two groups
+    /// `BabyBookEntry.source` already distinguishes — each chronological.
     static func writeBabyBookPDF(
         book: BabyBook,
         thumbnail: (String) -> UIImage?
     ) -> URL? {
         let pageRect = CGRect(x: 0, y: 0, width: 612, height: 792)
-        let margin: CGFloat = 36
-        let renderer = UIGraphicsPDFRenderer(bounds: pageRect)
+        let margin: CGFloat = 50
         let fileName = "BrightDoor-\(book.kidName)-BabyBook.pdf".replacingOccurrences(of: " ", with: "-")
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
 
-        let titleFont = UIFont.boldSystemFont(ofSize: 22)
-        let headerFont = UIFont.boldSystemFont(ofSize: 13)
-        let bodyFont = UIFont.systemFont(ofSize: 11)
-        let noteFont = UIFont.italicSystemFont(ofSize: 10)
-        let secondaryFont = UIFont.systemFont(ofSize: 10)
         let dateFormatter = DateFormatter()
         dateFormatter.dateStyle = .medium
-        let maxPhotoSide: CGFloat = 220
+        let generatedText = "Generated \(dateFormatter.string(from: book.generatedAt))"
 
-        do {
-            try renderer.writePDF(to: url) { context in
-                let page = PDFPageWriter(context: context, pageRect: pageRect, margin: margin)
+        let data = BrandPDFCanvas.renderTwoPass(
+            pageRect: pageRect,
+            margin: margin,
+            documentTitle: "Baby Book",
+            childName: book.kidName,
+            generatedText: generatedText,
+            accent: BrandPDF.mauve,
+            firstPageChrome: false
+        ) { page, context in
+            let metaText = book.isEmpty ? nil : "\(book.milestoneCount) milestone\(book.milestoneCount == 1 ? "" : "s")  ·  \(book.memoryCount) memor\(book.memoryCount == 1 ? "y" : "ies")"
+            page.babyBookCover(
+                kidName: book.kidName,
+                bornText: book.birthday.map { "Born \(dateFormatter.string(from: $0))" },
+                metaText: metaText,
+                generatedText: "Made \(dateFormatter.string(from: book.generatedAt)) with BrightDoor"
+            )
 
-                page.draw("\(book.kidName)’s Baby Book", font: titleFont, spacing: 6)
-                if let birthday = book.birthday {
-                    page.draw("Born \(dateFormatter.string(from: birthday))", font: secondaryFont, color: .darkGray, spacing: 2)
-                }
-                page.draw(
-                    "\(book.milestoneCount) milestone\(book.milestoneCount == 1 ? "" : "s") · \(book.memoryCount) memor\(book.memoryCount == 1 ? "y" : "ies") · made \(dateFormatter.string(from: book.generatedAt)) with BrightDoor.",
-                    font: secondaryFont,
-                    color: .darkGray,
-                    spacing: 16
-                )
+            guard !book.isEmpty else { return }
 
-                if book.isEmpty {
-                    page.draw(
-                        "Nothing logged yet. Log a milestone from \(book.kidName)’s page, or a first/memory, to add it here.",
-                        font: bodyFont,
-                        spacing: 4
+            let milestones = book.entries.filter { $0.source == .milestone }
+            if !milestones.isEmpty {
+                page.beginPage(context: context)
+                page.sectionHeader("Milestones", accent: BrandPDF.amber, context: context)
+                for entry in milestones {
+                    page.entryCard(
+                        dateLabel: entry.dateLabel,
+                        ageLabel: entry.ageLabel,
+                        title: "\(entry.title): \(entry.value)",
+                        note: entry.note,
+                        photo: entry.photoKey.flatMap(thumbnail),
+                        accent: BrandPDF.amber,
+                        context: context
                     )
-                    return
-                }
-
-                for entry in book.entries {
-                    var header = entry.dateLabel
-                    if let ageLabel = entry.ageLabel {
-                        header += " · \(ageLabel)"
-                    }
-                    page.draw(header, font: secondaryFont, color: .darkGray, spacing: 2)
-                    let titleLine = entry.source == .milestone ? "\(entry.title): \(entry.value)" : entry.title
-                    page.draw(titleLine, font: headerFont, spacing: entry.note.isEmpty ? 4 : 2)
-                    if !entry.note.isEmpty {
-                        page.draw(entry.note, font: noteFont, color: .darkGray, spacing: 6)
-                    }
-                    if let photoKey = entry.photoKey, let image = thumbnail(photoKey) {
-                        page.draw(image, maxSide: maxPhotoSide, spacing: 6)
-                    }
-                    page.addSpacing(6)
                 }
             }
+
+            let memories = book.entries.filter { $0.source == .memory }
+            if !memories.isEmpty {
+                page.beginPage(context: context)
+                page.sectionHeader("Memories", accent: BrandPDF.mauve, context: context)
+                for entry in memories {
+                    page.entryCard(
+                        dateLabel: entry.dateLabel,
+                        ageLabel: entry.ageLabel,
+                        title: entry.title,
+                        note: entry.note,
+                        photo: entry.photoKey.flatMap(thumbnail),
+                        accent: BrandPDF.mauve,
+                        context: context
+                    )
+                }
+            }
+        }
+
+        do {
+            try data.write(to: url, options: .atomic)
             return url
         } catch {
             return nil
         }
-    }
-}
-
-/// Minimal top-down text/image layout shared by `writePDFSummary` and
-/// `writeBabyBookPDF`: draws one block at a time, advancing `y`, and starts
-/// a new page whenever a block would run past the bottom margin.
-private final class PDFPageWriter {
-    private let context: UIGraphicsPDFRendererContext
-    private let pageRect: CGRect
-    private let margin: CGFloat
-    private let contentWidth: CGFloat
-    private var y: CGFloat
-
-    init(context: UIGraphicsPDFRendererContext, pageRect: CGRect, margin: CGFloat) {
-        self.context = context
-        self.pageRect = pageRect
-        self.margin = margin
-        self.contentWidth = pageRect.width - margin * 2
-        self.y = margin
-        context.beginPage()
-    }
-
-    func addSpacing(_ amount: CGFloat) {
-        y += amount
-    }
-
-    private func newPageIfNeeded(_ neededHeight: CGFloat) {
-        if y + neededHeight > pageRect.height - margin {
-            context.beginPage()
-            y = margin
-        }
-    }
-
-    func draw(_ text: String, font: UIFont, color: UIColor = .black, spacing: CGFloat = 4) {
-        let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
-        let bounds = (text as NSString).boundingRect(
-            with: CGSize(width: contentWidth, height: .greatestFiniteMagnitude),
-            options: [.usesLineFragmentOrigin],
-            attributes: attributes,
-            context: nil
-        )
-        newPageIfNeeded(bounds.height + spacing)
-        (text as NSString).draw(
-            in: CGRect(x: margin, y: y, width: contentWidth, height: bounds.height),
-            withAttributes: attributes
-        )
-        y += bounds.height + spacing
-    }
-
-    /// Draws `image` scaled to at most `maxSide` on its longest edge,
-    /// preserving aspect ratio, starting a new page first if the full image
-    /// wouldn't fit on this one.
-    func draw(_ image: UIImage, maxSide: CGFloat, spacing: CGFloat = 8) {
-        let longest = max(image.size.width, image.size.height)
-        guard longest > 0 else { return }
-        let scale = min(maxSide / longest, 1)
-        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-        newPageIfNeeded(size.height + spacing)
-        image.draw(in: CGRect(x: margin, y: y, width: size.width, height: size.height))
-        y += size.height + spacing
     }
 }
