@@ -18,33 +18,17 @@ struct RootTabView: View {
 
     var body: some View {
         @Bindable var hub = navigation
-        ZStack(alignment: .bottomTrailing) {
-            Group {
-                if #available(iOS 18.0, *) {
-                    TabView(selection: $hub.tab) {
-                        tabs
-                    }
-                    .tabViewStyle(.sidebarAdaptable)
-                } else {
-                    TabView(selection: $hub.tab) {
-                        tabs
-                    }
+        Group {
+            if #available(iOS 18.0, *) {
+                TabView(selection: $hub.tab) {
+                    tabs
+                }
+                .tabViewStyle(.sidebarAdaptable)
+            } else {
+                TabView(selection: $hub.tab) {
+                    tabs
                 }
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                SageTabBar(
-                    selection: $hub.tab,
-                    groceryBadge: reminders.incompleteGroceryCount,
-                    todosBadge: reminders.overdueCount
-                )
-                .padding(.bottom, 6)
-            }
-
-            AskFloatingButton {
-                showingAsk = true
-            }
-            .padding(.trailing, 20)
-            .padding(.bottom, 92)
         }
         .sheet(isPresented: $showingAsk) {
             AskView()
@@ -118,28 +102,33 @@ struct RootTabView: View {
     @ViewBuilder
     private var tabs: some View {
         HomeView()
+            .modifier(SageTabBarInset(onAsk: { showingAsk = true }))
             .toolbar(.hidden, for: .tabBar)
             .tabItem { Label("Home", systemImage: "house.fill") }
             .tag(HubTab.home)
 
         GroceriesView()
+            .modifier(SageTabBarInset(onAsk: { showingAsk = true }))
             .toolbar(.hidden, for: .tabBar)
             .tabItem { Label("Groceries", systemImage: "cart.fill") }
             .badge(reminders.incompleteGroceryCount)
             .tag(HubTab.groceries)
 
         TodosView()
+            .modifier(SageTabBarInset(onAsk: { showingAsk = true }))
             .toolbar(.hidden, for: .tabBar)
             .tabItem { Label("To-Dos", systemImage: "checklist") }
             .badge(reminders.overdueCount)
             .tag(HubTab.todos)
 
         ScheduleView()
+            .modifier(SageTabBarInset(onAsk: { showingAsk = true }))
             .toolbar(.hidden, for: .tabBar)
             .tabItem { Label("Schedule", systemImage: "calendar") }
             .tag(HubTab.schedule)
 
         JackView()
+            .modifier(SageTabBarInset(onAsk: { showingAsk = true }))
             .toolbar(.hidden, for: .tabBar)
             .tabItem { Label("Kids", systemImage: "figure.and.child.holdinghands") }
             .tag(HubTab.kids)
@@ -171,13 +160,45 @@ struct RootTabView: View {
     }
 }
 
+/// Attaches the floating `SageTabBar` to each tab's own content, outside
+/// that tab's `NavigationStack`. A `safeAreaInset` on the `TabView` itself
+/// doesn't reach into the tab pages (they're hosted by UIKit's tab
+/// controller), so lists scrolled to the end — and the Groceries/Pantry
+/// add bars — ended up underneath the bar. Inset per tab, the bar's own
+/// height *is* the bottom safe area every List/ScrollView (including
+/// pushed screens) and nested bottom `safeAreaInset` sees, so the last row
+/// always scrolls fully above it while content still scrolls behind the
+/// frosted material.
+private struct SageTabBarInset: ViewModifier {
+    @Environment(ReminderStore.self) private var reminders
+    @Environment(HubNavigation.self) private var navigation
+    var onAsk: () -> Void
+
+    func body(content: Content) -> some View {
+        @Bindable var hub = navigation
+        content
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                SageTabBar(
+                    selection: $hub.tab,
+                    groceryBadge: reminders.incompleteGroceryCount,
+                    todosBadge: reminders.overdueCount,
+                    onAsk: onAsk
+                )
+                .padding(.bottom, 6)
+            }
+    }
+}
+
 /// The Nordic Sage floating tab bar: a frosted, rounded pill that replaces
 /// the system tab bar (hidden per-tab via `.toolbar(.hidden, for: .tabBar)`
-/// above) while keeping the exact same tabs, order, and badges.
+/// above) while keeping the exact same tabs, order, and badges — plus the
+/// Ask (sparkle) button docked at its trailing end instead of floating
+/// separately over tab content.
 private struct SageTabBar: View {
     @Binding var selection: HubTab
     var groceryBadge: Int
     var todosBadge: Int
+    var onAsk: () -> Void
 
     private struct Item {
         let tab: HubTab
@@ -198,6 +219,7 @@ private struct SageTabBar: View {
             ForEach(items, id: \.tab) { item in
                 tabButton(item)
             }
+            askButton
         }
         .padding(6)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
@@ -207,6 +229,31 @@ private struct SageTabBar: View {
         }
         .shadow(color: Color.black.opacity(0.16), radius: 16, y: 6)
         .padding(.horizontal, 14)
+    }
+
+    /// Docked in the tab bar's own row instead of floating over tab
+    /// content — a separately floating Ask button used to drift over the
+    /// Kids "Today" chart/pills mid-scroll with no reliable way to keep it
+    /// clear of content; living in the bar means it never overlaps anything.
+    private var askButton: some View {
+        Button(action: onAsk) {
+            Image(systemName: "sparkles")
+                .font(.system(size: 17, weight: .semibold))
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(.white)
+                .frame(width: 44, height: 44)
+                .background(
+                    LinearGradient(
+                        colors: [HubColor.sectionAsk, HubColor.jordyn],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    in: Circle()
+                )
+                .shadow(color: HubColor.sectionAsk.opacity(0.35), radius: 8, y: 3)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Ask")
     }
 
     private func tabButton(_ item: Item) -> some View {
@@ -230,7 +277,7 @@ private struct SageTabBar: View {
                     }
                 }
                 Text(item.title)
-                    .font(.system(size: 10.5, weight: isSelected ? .bold : .medium))
+                    .font(.system(size: 10.5, weight: isSelected ? .bold : .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
             }

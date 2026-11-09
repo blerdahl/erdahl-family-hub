@@ -44,6 +44,12 @@ enum HearthPalette {
     /// Warm amber accent for the Nordic Sage redesign (countdown rings,
     /// "Feed" tiles, hero highlights) — see `SageKit.swift`.
     static let amber = dynamic(light: 0xDE9B4C, dark: 0xE8B06E)
+    /// Deeper sage pair for `SageHeroCard`'s gradient. Plain `sage` is
+    /// light enough that the card's white headline/chip text read as
+    /// low-contrast white-on-white; this pair stays recognizably sage
+    /// while giving white text room to pass WCAG AA.
+    static let sageHeroStart = dynamic(light: 0x587B5D, dark: 0x3C5744)
+    static let sageHeroEnd = dynamic(light: 0x4E7058, dark: 0x2E4536)
 }
 
 enum HubColor {
@@ -60,6 +66,8 @@ enum HubColor {
     static let clay = Color(uiColor: HearthPalette.clay)
     static let moss = Color(uiColor: HearthPalette.moss)
     static let amber = Color(uiColor: HearthPalette.amber)
+    static let sageHeroStart = Color(uiColor: HearthPalette.sageHeroStart)
+    static let sageHeroEnd = Color(uiColor: HearthPalette.sageHeroEnd)
     static let ben = Color("HubBen")
     static let jordyn = Color("HubJordyn")
 
@@ -161,6 +169,19 @@ struct HearthCardModifier: ViewModifier {
 extension View {
     func hearthCard(cornerRadius: CGFloat = 20, fill: Color = HubColor.card) -> some View {
         modifier(HearthCardModifier(cornerRadius: cornerRadius, fill: fill))
+    }
+}
+
+extension Color {
+    /// A perceptibly darker variant of this color, for a feature tint used
+    /// as *text* against its own near-white tinted wash (e.g. `SageStatPill`)
+    /// — darkening the text keeps it reading as "this tint" instead of
+    /// falling back to plain ink/secondary, while restoring AA contrast.
+    /// Not meant for icons/graphics, which read fine at full strength.
+    func readableOnLight(by amount: CGFloat = 0.22) -> Color {
+        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        guard UIColor(self).getHue(&h, saturation: &s, brightness: &b, alpha: &a) else { return self }
+        return Color(hue: h, saturation: min(s * 1.05, 1), brightness: max(b - amount, 0), opacity: a)
     }
 }
 
@@ -785,31 +806,6 @@ struct HubEmptyState: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity)
-    }
-}
-
-struct AskFloatingButton: View {
-    var action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: "sparkles")
-                .font(.system(size: 22, weight: .semibold))
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(.white)
-                .frame(width: 58, height: 58)
-                .background(
-                    LinearGradient(
-                        colors: [HubColor.sectionAsk, HubColor.jordyn],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    in: Circle()
-                )
-                .shadow(color: HubColor.sectionAsk.opacity(0.4), radius: 12, y: 6)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Ask")
     }
 }
 

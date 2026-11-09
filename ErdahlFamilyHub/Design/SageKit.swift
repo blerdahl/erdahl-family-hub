@@ -12,6 +12,11 @@ import UIKit
 enum SageMetrics {
     static let cardRadius: CGFloat = 24
     static let tileRadius: CGFloat = 20
+    /// Breathing room below a tab's last row. The floating `SageTabBar`
+    /// itself is inset per tab (see `SageTabBarInset` in `RootTabView`),
+    /// so scroll content already stops above the bar; this just keeps the
+    /// last card/row from sitting flush against it.
+    static let tabBarClearance: CGFloat = 20
 }
 
 /// Layered-shadow white/cream card with 24pt corners — the base surface for
@@ -32,6 +37,71 @@ struct SageCardModifier: ViewModifier {
 extension View {
     func sageCard(radius: CGFloat = SageMetrics.cardRadius, fill: Color = HubColor.card) -> some View {
         modifier(SageCardModifier(radius: radius, fill: fill))
+    }
+}
+
+/// Invisible row appended after a tab's real content — in a `List` as the
+/// last `Section`/row, or in a `ScrollView`'s `VStack` as the last child —
+/// so the real last row has a little air above the floating `SageTabBar`.
+/// See `SageMetrics.tabBarClearance`.
+struct SageBottomSpacer: View {
+    var body: some View {
+        Color.clear
+            .frame(height: SageMetrics.tabBarClearance)
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Compact "BrightDoor" brand mark — the app icon's cropped-square artwork
+/// plus a small serif wordmark — used as the leading toolbar item on every
+/// main tab now that each tab hides its own navigation title in favor of
+/// its in-content header (`SageScreenHeader`/the Kids hero). See
+/// `sageBrandToolbar(title:)`.
+struct SageBrandMark: View {
+    var body: some View {
+        HStack(spacing: 6) {
+            Image("BrightDoorLogo")
+                .resizable()
+                .scaledToFill()
+                .frame(width: 26, height: 26)
+                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            Text("BrightDoor")
+                .font(.subheadline.weight(.bold))
+                .fontDesign(.serif)
+                .foregroundStyle(HubColor.ink)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("BrightDoor")
+    }
+}
+
+extension View {
+    /// Puts the shared `SageBrandMark` in the leading toolbar slot and
+    /// hides the navigation bar's own centered title, since the screen's
+    /// own in-content header already carries its name — `title` is kept
+    /// only as the `navigationTitle` string, for the back button on any
+    /// screen pushed from here and for accessibility, never shown on
+    /// screen. Trailing toolbar items (gear, "…", handoff, etc.) are
+    /// unaffected and stay wherever each screen already puts them.
+    func sageBrandToolbar(title: String) -> some View {
+        self
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    SageBrandMark()
+                }
+                ToolbarItem(placement: .principal) {
+                    // Occupies the principal slot so the inline title
+                    // string isn't drawn; an `EmptyView` here can let
+                    // UIKit fall back to showing the title.
+                    Color.clear
+                        .frame(width: 1, height: 1)
+                        .accessibilityHidden(true)
+                }
+            }
     }
 }
 
@@ -105,7 +175,7 @@ struct SageTile<Content: View>: View {
                     .background(tint.opacity(0.18), in: Circle())
                 Text(title)
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(HubColor.muted)
                 detail()
             }
             .sageTileBackground(tint: tint)
@@ -131,7 +201,11 @@ struct SageStatPill: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
-        .foregroundStyle(tint)
+        // A pill's tint color at full strength (amber/sage/plum) reads
+        // close to AA-failing against its own near-white `tint.opacity(0.14)`
+        // fill; `readableOnLight()` darkens it just enough to pass while
+        // still clearly reading as "this tint" rather than switching to ink.
+        .foregroundStyle(tint.readableOnLight())
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(tint.opacity(0.14), in: Capsule())
@@ -139,7 +213,10 @@ struct SageStatPill: View {
     }
 }
 
-/// Frosted inner chip inside a `SageHeroCard` (e.g. "Bottle 4 oz").
+/// Frosted inner chip inside a `SageHeroCard` (e.g. "Bottle 4 oz"). Darkens
+/// the hero gradient locally rather than lightening it — white text over a
+/// translucent *white* wash on top of an already-light sage gradient was
+/// reading as low-contrast white-on-white (see `SageHeroCard`'s gradient).
 private struct SageHeroChip: View {
     var text: String
 
@@ -150,7 +227,7 @@ private struct SageHeroChip: View {
             .lineLimit(1)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background(.white.opacity(0.22), in: Capsule())
+            .background(.black.opacity(0.16), in: Capsule())
     }
 }
 
@@ -167,7 +244,7 @@ struct SageHeroCard<Accessory: View>: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(eyebrow)
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(.white.opacity(0.8))
+                    .foregroundStyle(.white.opacity(0.95))
                 Text(headline)
                     .font(.title3.weight(.bold))
                     .fontDesign(.serif)
@@ -189,7 +266,7 @@ struct SageHeroCard<Accessory: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             LinearGradient(
-                colors: [HubColor.sage, HubColor.sage.opacity(0.76)],
+                colors: [HubColor.sageHeroStart, HubColor.sageHeroEnd],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             ),
@@ -276,16 +353,21 @@ struct SageHillsHeader: View {
                 .frame(width: proxy.size.width, height: proxy.size.height)
             }
             if showsSun {
+                // Drawn like the app icon's sun: a solid amber disc with a
+                // cream dashed ring *inside* it. The old version (a small
+                // bare dot inside a faint, nearly invisible cream ring)
+                // read as a stray colored dot rather than part of the
+                // horizon.
                 ZStack {
                     Circle()
-                        .strokeBorder(HubColor.card.opacity(0.75), style: StrokeStyle(lineWidth: 1.5, dash: [3, 4]))
-                        .frame(width: 44, height: 44)
-                    Circle()
                         .fill(HubColor.amber)
-                        .frame(width: 24, height: 24)
+                    Circle()
+                        .inset(by: 4)
+                        .stroke(HubColor.canvas.opacity(0.9), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [3, 3.5]))
                 }
-                .padding(.top, 10)
-                .padding(.trailing, 20)
+                .frame(width: 34, height: 34)
+                .padding(.top, 14)
+                .padding(.trailing, 22)
             }
         }
         .frame(height: height)
@@ -319,13 +401,16 @@ struct SageScreenHeader: View {
                 if let subtitle {
                     Text(subtitle)
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(HubColor.muted)
                 }
             }
             .padding(.horizontal, 14)
             .padding(.bottom, 8)
         }
-        .padding(.horizontal, 12)
+        // 16pt to match the Kids hero's `listRowInsets` leading/trailing —
+        // the two headers used to disagree (12 vs 16) and read as slightly
+        // misaligned when switching tabs.
+        .padding(.horizontal, 16)
         .padding(.top, 6)
         .padding(.bottom, 2)
     }
@@ -466,10 +551,14 @@ struct SageKidAvatar: View {
                     .scaledToFill()
             } else {
                 ZStack {
-                    HubColor.sage.opacity(0.18)
+                    // Solid cream disc + deep-sage initial: the old
+                    // sage-18% wash with a sage initial was pale-on-pale and
+                    // let the hills show through behind the letter.
+                    HubColor.card
+                    HubColor.sage.opacity(0.16)
                     Text(initials)
                         .font(.system(size: size * 0.38, weight: .bold, design: .rounded))
-                        .foregroundStyle(HubColor.sage)
+                        .foregroundStyle(HubColor.sageHeroEnd)
                 }
             }
         }
@@ -559,6 +648,8 @@ struct SageTodayAreaChart: View {
             AxisMarks(values: [0, 6, 12, 18, 23]) { value in
                 if let hour = value.as(Int.self) {
                     AxisValueLabel(hourLabel(hour))
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(HubColor.muted)
                 }
             }
         }

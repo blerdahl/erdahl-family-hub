@@ -35,8 +35,7 @@ struct ScheduleView: View {
     var body: some View {
         NavigationStack {
             content
-                .navigationTitle(selectedDay.formatted(.dateTime.month(.wide)))
-                .navigationBarTitleDisplayMode(.inline)
+                .sageBrandToolbar(title: "Schedule")
                 .hubSettings()
                 .toolbar {
                     if schedule.access == .granted {
@@ -124,7 +123,7 @@ struct ScheduleView: View {
                 )
             } else {
                 VStack(spacing: 0) {
-                    SageScreenHeader("Schedule")
+                    SageScreenHeader("Schedule", subtitle: todayEventsSubtitle)
                     controlBar
                     if mode == .week {
                         weekMode
@@ -160,6 +159,15 @@ struct ScheduleView: View {
                 request: {}
             )
         }
+    }
+
+    /// Events on the actual calendar day "today," independent of whichever
+    /// day `selectedDay` has scrolled to — a one-line status for the header
+    /// now that the nav bar no longer shows the month name.
+    private var todayEventsSubtitle: String {
+        let count = schedule.events(on: Date()).count
+        if count == 0 { return "Nothing today" }
+        return count == 1 ? "1 event today" : "\(count) events today"
     }
 
     private var controlBar: some View {
@@ -304,6 +312,7 @@ struct ScheduleView: View {
                     }
                 }
             }
+            SageBottomSpacer()
         }
         .hubCanvas()
     }
@@ -316,7 +325,7 @@ struct ScheduleView: View {
                 }
             }
             .padding(.horizontal, 10)
-            .padding(.bottom, 24)
+            .padding(.bottom, 24 + SageMetrics.tabBarClearance)
         }
     }
 

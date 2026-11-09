@@ -87,11 +87,14 @@ struct HomeView: View {
                     if settings.householdPerson == nil {
                         identityCard
                     }
+
+                    SageBottomSpacer()
                 }
                 .padding(16)
                 .hubReadableWidth()
             }
             .background(HubBackground())
+            .sageBrandToolbar(title: "Home")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {

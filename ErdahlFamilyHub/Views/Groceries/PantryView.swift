@@ -247,6 +247,7 @@ struct PantryView: View {
                     }
                 }
             }
+            SageBottomSpacer()
         }
         .listStyle(.insetGrouped)
         .hubCanvas()

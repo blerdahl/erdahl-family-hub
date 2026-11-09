@@ -142,6 +142,7 @@ struct KidsSectionTilesSection: View {
             case .teeth: TeethSection()
             case .memories: MemoriesSection()
             }
+            SageBottomSpacer()
         }
         .listStyle(.insetGrouped)
         .navigationTitle(kind.title)

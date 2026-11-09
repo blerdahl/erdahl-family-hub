@@ -10,11 +10,15 @@ enum GroceriesSection: String {
 
 struct GroceriesView: View {
     @AppStorage("groceriesSectionSelection") private var selection: GroceriesSection = .groceries
+    @Environment(ReminderStore.self) private var reminders
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                SageScreenHeader(selection == .groceries ? "Groceries" : "Pantry")
+                SageScreenHeader(
+                    selection == .groceries ? "Groceries" : "Pantry",
+                    subtitle: selection == .groceries ? groceriesSubtitle : pantrySubtitle
+                )
                 Picker("Section", selection: $selection) {
                     Text("Groceries").tag(GroceriesSection.groceries)
                     Text("Pantry").tag(GroceriesSection.pantry)
@@ -32,10 +36,28 @@ struct GroceriesView: View {
                     }
                 }
             }
-            .navigationTitle(selection == .groceries ? "Groceries" : "Pantry")
-            .navigationBarTitleDisplayMode(.inline)
+            .sageBrandToolbar(title: selection == .groceries ? "Groceries" : "Pantry")
             .hubSettings()
         }
+    }
+
+    /// Open grocery items left to buy — the same count `GroceryListView`'s
+    /// own `incomplete` already derives, read here too so the header above
+    /// it can show a one-line status without that private state leaking out.
+    private var groceriesSubtitle: String {
+        let count = reminders.groceryItems.filter { !$0.isCompleted }.count
+        if count == 0 { return "All stocked up" }
+        return count == 1 ? "1 item to get" : "\(count) items to get"
+    }
+
+    /// Pantry items that are expired or due within two days — mirrors
+    /// `PantryView`'s own `useSoonItems` filter.
+    private var pantrySubtitle: String {
+        let soon = reminders.pantryItems.filter { item in
+            !item.isCompleted && item.dueDate.map { UseByStatus.evaluate($0) != .ok } == true
+        }.count
+        if soon == 0 { return "Pantry looking good" }
+        return soon == 1 ? "1 item to use soon" : "\(soon) items to use soon"
     }
 }
 
@@ -63,15 +85,13 @@ private struct GroceryListView: View {
             .infoAlert($infoMessage)
             .toolbar {
                 if canEdit {
-                    ToolbarItemGroup(placement: .topBarLeading) {
+                    ToolbarItemGroup(placement: .topBarTrailing) {
                         Button {
                             showingRecipe = true
                         } label: {
                             Image(systemName: "fork.knife")
                         }
                         .accessibilityLabel("Add from recipe")
-                    }
-                    ToolbarItem(placement: .topBarTrailing) {
                         Button {
                             showingStoreMode = true
                         } label: {
@@ -286,6 +306,7 @@ private struct GroceryListView: View {
                 }
                 completedSection
             }
+            SageBottomSpacer()
         }
         .listStyle(.insetGrouped)
         .hubCanvas()

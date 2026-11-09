@@ -19,8 +19,7 @@ struct TodosView: View {
     var body: some View {
         NavigationStack {
             content
-                .navigationTitle("To-Dos")
-                .navigationBarTitleDisplayMode(.large)
+                .sageBrandToolbar(title: "To-Dos")
                 .searchable(text: $search, prompt: "Search")
                 .refreshable { await reminders.refresh() }
                 .hubSettings()
@@ -89,6 +88,7 @@ struct TodosView: View {
 
     private var browser: some View {
         VStack(spacing: 0) {
+            SageScreenHeader("To-Dos", subtitle: todosSubtitle)
             if canAdd {
                 addField
             }
@@ -99,6 +99,15 @@ struct TodosView: View {
             todoList
         }
         .background(HubBackground())
+    }
+
+    /// Overdue count the floating tab bar's own badge already uses
+    /// (`reminders.overdueCount`) — read here too for a one-line header
+    /// status, now that the nav bar's large "To-Dos" title is gone.
+    private var todosSubtitle: String {
+        let overdue = reminders.overdueCount
+        if overdue == 0 { return "All caught up" }
+        return overdue == 1 ? "1 overdue" : "\(overdue) overdue"
     }
 
     private var addField: some View {
@@ -284,6 +293,7 @@ struct TodosView: View {
                     }
                 }
             }
+            SageBottomSpacer()
         }
         .listStyle(.insetGrouped)
         .hubCanvas()

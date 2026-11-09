@@ -41,10 +41,10 @@ struct JackView: View {
                 handoffSection
                 growthHealthSection
                 memoriesSection
+                SageBottomSpacer()
             }
             .listStyle(.plain)
-            .navigationTitle(familyProfile.kidName)
-            .navigationBarTitleDisplayMode(.inline)
+            .sageBrandToolbar(title: familyProfile.kidName)
             .hubCanvas()
             .hubReadableWidth()
             .hubSettings()
@@ -178,38 +178,45 @@ struct JackView: View {
 
     // MARK: - Header
 
+    /// The child switcher used to live inside the hills header's `VStack`,
+    /// which let its segmented control sit right under the header's sun —
+    /// at a glance it read as a stray dot next to "Test" rather than part
+    /// of the horizon motif. Pulling it above the hills entirely (its own
+    /// row, visible only with more than one kid) leaves the sun with
+    /// nothing but the avatar/name/age band beneath it, same as the app
+    /// icon (sun above hills), for both the one-kid and multi-kid cases.
     private var headerSection: some View {
         Section {
+            if (familyProfile.profile?.kids.count ?? 0) > 1 {
+                Picker("Child", selection: kidSelection) {
+                    ForEach(familyProfile.profile?.kids ?? []) { kid in
+                        Text(kid.name.nilIfBlank ?? "Child").tag(kid.id)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 4, trailing: 16))
+                .listRowBackground(Color.clear)
+            }
             ZStack(alignment: .bottomLeading) {
                 SageHillsHeader(height: 118)
-                VStack(alignment: .leading, spacing: 10) {
-                    if (familyProfile.profile?.kids.count ?? 0) > 1 {
-                        Picker("Child", selection: kidSelection) {
-                            ForEach(familyProfile.profile?.kids ?? []) { kid in
-                                Text(kid.name.nilIfBlank ?? "Child").tag(kid.id)
-                            }
-                        }
-                        .pickerStyle(.segmented)
-                    }
-                    HStack(spacing: 12) {
-                        SageKidAvatar(thumbnail: kidThumbnail, name: familyProfile.kidName)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(familyProfile.kidName)
-                                .font(.title.weight(.bold))
-                                .fontDesign(.serif)
-                                .foregroundStyle(HubColor.ink)
-                            if let kidAgeText {
-                                Text(kidAgeText)
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(.secondary)
-                            }
+                HStack(spacing: 12) {
+                    SageKidAvatar(thumbnail: kidThumbnail, name: familyProfile.kidName)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(familyProfile.kidName)
+                            .font(.title.weight(.bold))
+                            .fontDesign(.serif)
+                            .foregroundStyle(HubColor.ink)
+                        if let kidAgeText {
+                            Text(kidAgeText)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(HubColor.ink.opacity(0.85))
                         }
                     }
                 }
                 .padding(.horizontal, 4)
                 .padding(.bottom, 10)
             }
-            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 4, trailing: 16))
+            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
             .listRowBackground(Color.clear)
         }
     }
@@ -301,7 +308,7 @@ struct JackView: View {
             SageHeroCard(
                 eyebrow: "Last feed",
                 headline: JackSummary.timeSince(from: lastFeed.start, to: now),
-                chips: heroChips(lastFeed)
+                chips: heroChips(lastFeed) + [feedClockText(lastFeed.start, now: now)]
             ) {
                 heroFallbackIcon
             }
@@ -326,6 +333,20 @@ struct JackView: View {
         guard total > 0 else { return 1 }
         let elapsed = now.timeIntervalSince(lastFeed.start)
         return min(max(elapsed / total, 0), 1)
+    }
+
+    /// When the last feed happened, as a clock time — "Today 9:29 PM",
+    /// "Yesterday 9:29 PM", or "Nov 6, 9:29 PM" — so "17 hr ago" next to an
+    /// empty "Today so far" reads as "that was yesterday", not as a bug.
+    private func feedClockText(_ date: Date, now: Date) -> String {
+        let calendar = jack.calendar
+        let time = date.formatted(date: .omitted, time: .shortened)
+        if calendar.isDate(date, inSameDayAs: now) { return "Today \(time)" }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
+           calendar.isDate(date, inSameDayAs: yesterday) {
+            return "Yesterday \(time)"
+        }
+        return date.formatted(.dateTime.month(.abbreviated).day().hour().minute())
     }
 
     /// Short chips describing a feed for the hero card — "Bottle 4 oz",
@@ -365,7 +386,7 @@ struct JackView: View {
                     .listRowBackground(Color.clear)
             }
         } header: {
-            SageSectionHeader("Right now")
+            SageSectionHeader("Latest")
         }
     }
 
@@ -374,19 +395,19 @@ struct JackView: View {
             showingFeedAmountSheet = true
         }) {
             if let lastFeed {
-                Text(JackSummary.timeSince(from: lastFeed.start, to: now))
+                Text("Last: \(JackSummary.timeSince(from: lastFeed.start, to: now))")
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 if let detail = feedAmountText(lastFeed) {
                     Text(detail)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(HubColor.muted)
                 }
             } else {
                 Text("No feed yet")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(HubColor.muted)
             }
             if usesHuckleberryData, entitlements.isUnlocked(.predictions), let nextFeed = jack.summary?.nextFeed {
                 Text("Next ~\(nextFeed.timeText)")
@@ -420,13 +441,13 @@ struct JackView: View {
             } else if let lastSleepEnd {
                 Text("Awake")
                     .font(.subheadline.weight(.semibold))
-                Text(JackSummary.timeSince(from: lastSleepEnd, to: Date()))
+                Text("Woke \(JackSummary.timeSince(from: lastSleepEnd, to: Date()).lowercased())")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(HubColor.muted)
             } else {
                 Text("No sleep yet")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(HubColor.muted)
             }
         }
         .simultaneousGesture(
@@ -449,19 +470,19 @@ struct JackView: View {
                 .background(HubColor.plum.opacity(0.18), in: Circle())
             Text("Diaper")
                 .font(.caption.weight(.bold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(HubColor.muted)
             if let lastDiaper {
                 Text(diaperLabel(lastDiaper.kind))
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
-                Text(JackSummary.timeSince(from: lastDiaper.start, to: now))
+                Text("Last: \(JackSummary.timeSince(from: lastDiaper.start, to: now))")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(HubColor.muted)
             } else {
                 Text("No diaper yet")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(HubColor.muted)
             }
             if showingDiaperChoice {
                 HStack(spacing: 6) {
@@ -654,14 +675,15 @@ struct JackView: View {
 
     // MARK: - Today
 
+    /// "Today" on its own read as ambiguous next to the hero's "Last feed" —
+    /// easy to mistake the zeroed-out totals for broken live data rather
+    /// than "nothing logged since midnight." "Today so far" plus a plain
+    /// empty line in place of an all-zero chart (see `todayCard`) makes the
+    /// since-midnight framing explicit without changing the underlying data.
     private var todaySection: some View {
         Section {
             todayCard
-            if todayRows.isEmpty {
-                Text("Nothing logged today yet.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            } else {
+            if !todayRows.isEmpty {
                 ForEach(todayRows) { row in
                     todayRowView(row)
                 }
@@ -669,7 +691,7 @@ struct JackView: View {
                 .listRowSeparator(.hidden)
             }
         } header: {
-            SageSectionHeader("Today")
+            SageSectionHeader("Today so far")
         } footer: {
             if usesHuckleberryData, let summary = jack.summary, summary.skippedRecords > 0 {
                 Text("Some Huckleberry entries were skipped.")
@@ -679,11 +701,19 @@ struct JackView: View {
 
     private var todayCard: some View {
         VStack(alignment: .leading, spacing: 14) {
-            SageTodayAreaChart(
-                points: todayChartPoints,
-                seriesColors: ["Feed": HubColor.amber, "Sleep": HubColor.sage, "Diaper": HubColor.plum]
-            )
-            .frame(height: 70)
+            if todayRows.isEmpty {
+                Text("Nothing logged yet today")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(HubColor.muted)
+                    .frame(maxWidth: .infinity, minHeight: 70, alignment: .center)
+                    .multilineTextAlignment(.center)
+            } else {
+                SageTodayAreaChart(
+                    points: todayChartPoints,
+                    seriesColors: ["Feed": HubColor.amber, "Sleep": HubColor.sage, "Diaper": HubColor.plum]
+                )
+                .frame(height: 70)
+            }
             HStack(spacing: 8) {
                 SageStatPill(systemImage: "fork.knife", value: feedsStatText, tint: HubColor.amber)
                 SageStatPill(systemImage: "moon.zzz.fill", value: sleepStatText, tint: HubColor.sage)
@@ -972,6 +1002,7 @@ struct JackView: View {
                         .frame(height: 180)
                 }
             }
+            SageBottomSpacer()
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Weekly trends")
@@ -1212,6 +1243,7 @@ private struct JackSectionScreen<Content: View>: View {
     var body: some View {
         List {
             content()
+            SageBottomSpacer()
         }
         .listStyle(.insetGrouped)
         .navigationTitle(title)
