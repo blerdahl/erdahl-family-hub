@@ -1,8 +1,7 @@
 # BrightDoor TestFlight. Start this by hand in Codemagic: Start new build,
 # branch (usually main), workflow BrightDoor TestFlight.
 #
-# Only a push to the dedicated `testflight` branch starts a build automatically
-# (used when the dashboard can't start one). Pushes to other branches do not.
+# There is no triggering block. A push to main does not upload a build.
 # GitHub Actions (.github/workflows/testflight.yml) is disabled.
 #
 # Signing matches that old workflow. scripts/asc_api.py creates a throwaway
@@ -33,13 +32,6 @@ workflows:
     name: BrightDoor TestFlight
     instance_type: mac_mini_m2
     max_build_duration: 120
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: 'testflight'
-          include: true
-      cancel_previous_builds: true
     environment:
       groups:
         - app_store_connect
