@@ -73,23 +73,40 @@ struct SettingsView: View {
                 Button {
                     showPaywall = true
                 } label: {
-                    HStack(spacing: 12) {
-                        SymbolBadge(systemName: "sparkles", tint: HubColor.ochre, size: 36)
+                    HStack(spacing: 14) {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 20, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 44, height: 44)
+                            .background(Color.white.opacity(0.22), in: Circle())
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Upgrade to BrightDoor Premium")
-                                .font(.body.weight(.semibold))
-                                .foregroundStyle(.primary)
+                                .font(.body.weight(.bold))
+                                .fontDesign(.serif)
+                                .foregroundStyle(.white)
                             Text("Looking ahead, recaps, the Tonight plan, and more")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.white.opacity(0.85))
                         }
-                        Spacer()
+                        Spacer(minLength: 4)
                         Image(systemName: "chevron.right")
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.white.opacity(0.85))
                     }
+                    .padding(16)
+                    .background(
+                        LinearGradient(
+                            colors: [HubColor.amber, HubColor.amber.opacity(0.78)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        in: RoundedRectangle(cornerRadius: SageMetrics.cardRadius, style: .continuous)
+                    )
+                    .shadow(color: HubColor.amber.opacity(0.35), radius: 14, y: 7)
                 }
                 .buttonStyle(.plain)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                 Button("Restore Purchases") {
                     Task { await entitlements.restorePurchases() }
                 }
@@ -98,7 +115,7 @@ struct SettingsView: View {
                 showPaywall = true
             }
         } header: {
-            Text("Premium")
+            SageSectionHeader("Premium")
         }
     }
 

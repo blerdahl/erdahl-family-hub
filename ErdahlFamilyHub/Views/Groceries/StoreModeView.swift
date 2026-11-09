@@ -50,7 +50,9 @@ struct StoreModeView: View {
             ProgressRing(progress: progress, tint: HubColor.sectionGroceries)
                 .frame(width: 52, height: 52)
         }
-        .padding(.horizontal, 20)
+        .padding(16)
+        .sageCard()
+        .padding(.horizontal, 16)
         .padding(.top, 12)
         .padding(.bottom, 4)
     }

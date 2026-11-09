@@ -41,6 +41,9 @@ enum HearthPalette {
     static let stitch = UIColor { trait in
         trait.userInterfaceStyle == .dark ? rgb(0xE07A62, alpha: 0.35) : rgb(0xC8553D, alpha: 0.28)
     }
+    /// Warm amber accent for the Nordic Sage redesign (countdown rings,
+    /// "Feed" tiles, hero highlights) — see `SageKit.swift`.
+    static let amber = dynamic(light: 0xDE9B4C, dark: 0xE8B06E)
 }
 
 enum HubColor {
@@ -56,6 +59,7 @@ enum HubColor {
     static let plum = Color(uiColor: HearthPalette.plum)
     static let clay = Color(uiColor: HearthPalette.clay)
     static let moss = Color(uiColor: HearthPalette.moss)
+    static let amber = Color(uiColor: HearthPalette.amber)
     static let ben = Color("HubBen")
     static let jordyn = Color("HubJordyn")
 

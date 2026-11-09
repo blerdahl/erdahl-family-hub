@@ -202,13 +202,15 @@ private struct GroceryListView: View {
 
     private var progressHeader: some View {
         HStack(alignment: .center, spacing: 12) {
-            HeroStat(value: "\(incomplete.count)", label: "left", tint: HubColor.sectionGroceries)
+            HeroStat(value: "\(incomplete.count)", label: "left to buy", tint: HubColor.sage)
             Spacer()
-            ProgressRing(progress: groceryProgress, tint: HubColor.sectionGroceries)
+            ProgressRing(progress: groceryProgress, tint: HubColor.sage)
                 .frame(width: 52, height: 52)
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 4)
+        .padding(16)
+        .sageCard()
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
     }
 
     private var groceryList: some View {
@@ -223,22 +225,25 @@ private struct GroceryListView: View {
 
             if search.isEmpty {
                 Section {
-                    if entitlements.isUnlocked(.smartSuggestions) {
-                        if suggestions.isEmpty {
-                            Text("Suggestions appear as you check off items you buy regularly, or mark pantry items low.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                    Group {
+                        if entitlements.isUnlocked(.smartSuggestions) {
+                            if suggestions.isEmpty {
+                                Text("Suggestions appear as you check off items you buy regularly, or mark pantry items low.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            } else {
+                                GrocerySuggestionsCard(suggestions: suggestions, canAdd: canEdit, add: addSuggestion)
+                            }
                         } else {
-                            GrocerySuggestionsCard(suggestions: suggestions, canAdd: canEdit, add: addSuggestion)
+                            smartSuggestionsLockedRow
                         }
-                    } else {
-                        smartSuggestionsLockedRow
                     }
+                    .padding(14)
+                    .sageCard()
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                 } header: {
-                    Text("Suggested")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .textCase(nil)
+                    SageSectionHeader("Suggested")
                 }
             }
 
@@ -260,7 +265,10 @@ private struct GroceryListView: View {
                     Section {
                         aisleChart
                             .frame(height: 160)
+                            .padding(14)
+                            .sageCard()
                             .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
                     }
                 }
                 ForEach(aisleGroups) { group in

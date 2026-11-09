@@ -30,7 +30,7 @@ struct SmartEventEntrySheet: View {
                         LabeledContent("Title", value: entry.title.isEmpty ? "Untitled" : entry.title)
                         LabeledContent("When", value: previewDateText(entry))
                     } header: {
-                        Text("Preview")
+                        SageSectionHeader("Preview", systemImage: "sparkles")
                     }
                 }
             }

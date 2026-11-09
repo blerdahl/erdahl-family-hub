@@ -185,41 +185,47 @@ struct PantryView: View {
                 }
             } else {
                 Section {
-                    if entitlements.isUnlocked(.smartSuggestions) {
-                        PantryRestockCard(
-                            suggestions: restockSuggestions,
-                            source: restockSource,
-                            isLoading: restockLoading,
-                            canAddGroceries: canAddToGroceries,
-                            alreadyOnGroceryList: isOnGroceryList,
-                            add: addRestockSuggestion
-                        )
-                    } else {
-                        smartSuggestionsLockedRow(title: "Restock soon, picked for you")
+                    Group {
+                        if entitlements.isUnlocked(.smartSuggestions) {
+                            PantryRestockCard(
+                                suggestions: restockSuggestions,
+                                source: restockSource,
+                                isLoading: restockLoading,
+                                canAddGroceries: canAddToGroceries,
+                                alreadyOnGroceryList: isOnGroceryList,
+                                add: addRestockSuggestion
+                            )
+                        } else {
+                            smartSuggestionsLockedRow(title: "Restock soon, picked for you")
+                        }
                     }
+                    .padding(14)
+                    .sageCard()
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                 } header: {
-                    Text("Restock soon")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .textCase(nil)
+                    SageSectionHeader("Restock soon")
                 }
                 Section {
-                    if entitlements.isUnlocked(.smartSuggestions) {
-                        MealIdeasCard(
-                            ideas: mealIdeas,
-                            source: mealIdeaSource,
-                            isLoading: mealIdeasLoading,
-                            canAddGroceries: canAddToGroceries,
-                            addMissing: addMissingToGroceries
-                        )
-                    } else {
-                        smartSuggestionsLockedRow(title: "Meal ideas from what's on hand")
+                    Group {
+                        if entitlements.isUnlocked(.smartSuggestions) {
+                            MealIdeasCard(
+                                ideas: mealIdeas,
+                                source: mealIdeaSource,
+                                isLoading: mealIdeasLoading,
+                                canAddGroceries: canAddToGroceries,
+                                addMissing: addMissingToGroceries
+                            )
+                        } else {
+                            smartSuggestionsLockedRow(title: "Meal ideas from what's on hand")
+                        }
                     }
+                    .padding(14)
+                    .sageCard()
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                 } header: {
-                    Text("Meal ideas")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .textCase(nil)
+                    SageSectionHeader("Meal ideas")
                 }
                 if !useSoonItems.isEmpty {
                     Section {
@@ -227,10 +233,7 @@ struct PantryView: View {
                             pantryRow(item)
                         }
                     } header: {
-                        Text("Use soon")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .textCase(nil)
+                        SageSectionHeader("Use soon")
                     }
                 }
                 ForEach(groups) { group in

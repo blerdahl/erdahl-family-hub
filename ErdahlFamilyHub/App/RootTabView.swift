@@ -31,12 +31,20 @@ struct RootTabView: View {
                     }
                 }
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                SageTabBar(
+                    selection: $hub.tab,
+                    groceryBadge: reminders.incompleteGroceryCount,
+                    todosBadge: reminders.overdueCount
+                )
+                .padding(.bottom, 6)
+            }
 
             AskFloatingButton {
                 showingAsk = true
             }
             .padding(.trailing, 20)
-            .padding(.bottom, 68)
+            .padding(.bottom, 92)
         }
         .sheet(isPresented: $showingAsk) {
             AskView()
@@ -110,24 +118,29 @@ struct RootTabView: View {
     @ViewBuilder
     private var tabs: some View {
         HomeView()
+            .toolbar(.hidden, for: .tabBar)
             .tabItem { Label("Home", systemImage: "house.fill") }
             .tag(HubTab.home)
 
         GroceriesView()
+            .toolbar(.hidden, for: .tabBar)
             .tabItem { Label("Groceries", systemImage: "cart.fill") }
             .badge(reminders.incompleteGroceryCount)
             .tag(HubTab.groceries)
 
         TodosView()
+            .toolbar(.hidden, for: .tabBar)
             .tabItem { Label("To-Dos", systemImage: "checklist") }
             .badge(reminders.overdueCount)
             .tag(HubTab.todos)
 
         ScheduleView()
+            .toolbar(.hidden, for: .tabBar)
             .tabItem { Label("Schedule", systemImage: "calendar") }
             .tag(HubTab.schedule)
 
         JackView()
+            .toolbar(.hidden, for: .tabBar)
             .tabItem { Label("Kids", systemImage: "figure.and.child.holdinghands") }
             .tag(HubTab.kids)
     }
@@ -154,6 +167,93 @@ struct RootTabView: View {
             wifi.errorMessage = nil
         } else {
             milestonePhotos.errorMessage = nil
+        }
+    }
+}
+
+/// The Nordic Sage floating tab bar: a frosted, rounded pill that replaces
+/// the system tab bar (hidden per-tab via `.toolbar(.hidden, for: .tabBar)`
+/// above) while keeping the exact same tabs, order, and badges.
+private struct SageTabBar: View {
+    @Binding var selection: HubTab
+    var groceryBadge: Int
+    var todosBadge: Int
+
+    private struct Item {
+        let tab: HubTab
+        let title: String
+        let systemImage: String
+    }
+
+    private let items: [Item] = [
+        Item(tab: .home, title: "Home", systemImage: "house.fill"),
+        Item(tab: .groceries, title: "Groceries", systemImage: "cart.fill"),
+        Item(tab: .todos, title: "To-Dos", systemImage: "checklist"),
+        Item(tab: .schedule, title: "Schedule", systemImage: "calendar"),
+        Item(tab: .kids, title: "Kids", systemImage: "figure.and.child.holdinghands")
+    ]
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(items, id: \.tab) { item in
+                tabButton(item)
+            }
+        }
+        .padding(6)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
+        }
+        .shadow(color: Color.black.opacity(0.16), radius: 16, y: 6)
+        .padding(.horizontal, 14)
+    }
+
+    private func tabButton(_ item: Item) -> some View {
+        let isSelected = selection == item.tab
+        let badge = badgeCount(for: item.tab)
+        return Button {
+            selection = item.tab
+        } label: {
+            VStack(spacing: 3) {
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: item.systemImage)
+                        .font(.system(size: 19, weight: isSelected ? .semibold : .regular))
+                    if badge > 0 {
+                        Text(badge > 99 ? "99+" : "\(badge)")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 1)
+                            .background(HubColor.terracotta, in: Capsule())
+                            .offset(x: 11, y: -6)
+                    }
+                }
+                Text(item.title)
+                    .font(.system(size: 10.5, weight: isSelected ? .bold : .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+            }
+            .foregroundStyle(isSelected ? HubColor.ink : HubColor.muted)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+            .background {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .fill(HubColor.sage.opacity(0.22))
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(item.title)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func badgeCount(for tab: HubTab) -> Int {
+        switch tab {
+        case .groceries: groceryBadge
+        case .todos: todosBadge
+        case .home, .schedule, .kids: 0
         }
     }
 }

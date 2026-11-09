@@ -81,18 +81,19 @@ private struct PaywallMarketingContent: View {
     ]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Start your 14-day free trial")
                     .font(.title3.weight(.bold))
+                    .fontDesign(.serif)
                 Text("Free for 14 days, then \(yearlyPriceText). Cancel anytime. If you don't subscribe, BrightDoor stays free.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
-            HStack(alignment: .top, spacing: 20) {
-                comparisonColumn(title: "Free", items: freeItems)
-                comparisonColumn(title: "Premium", items: premiumItems)
+            HStack(alignment: .top, spacing: 12) {
+                comparisonColumn(title: "Free", items: freeItems, tint: HubColor.muted)
+                comparisonColumn(title: "Premium", items: premiumItems, tint: HubColor.amber)
             }
 
             Text("Yearly (\(yearlyPriceText)) is the best value. Monthly is \(monthlyPriceText).")
@@ -103,17 +104,20 @@ private struct PaywallMarketingContent: View {
         .padding(.bottom, 4)
     }
 
-    private func comparisonColumn(title: String, items: [String]) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+    private func comparisonColumn(title: String, items: [String], tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(.subheadline.weight(.bold))
+                .foregroundStyle(tint)
             ForEach(items, id: \.self) { item in
-                Text("• \(item)")
+                Text(item)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
         }
+        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .sageCard(radius: SageMetrics.tileRadius, fill: tint.opacity(0.08))
     }
 }
 

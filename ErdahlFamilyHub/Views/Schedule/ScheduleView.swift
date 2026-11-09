@@ -275,17 +275,21 @@ struct ScheduleView: View {
                 .listRowSeparator(.hidden)
             } else {
                 if !allDay.isEmpty {
-                    Section("All day") {
+                    Section {
                         ForEach(allDay) { event in
                             eventRow(event)
                         }
+                    } header: {
+                        SageSectionHeader("All day")
                     }
                 }
                 if !timed.isEmpty {
-                    Section("Scheduled") {
+                    Section {
                         ForEach(timed) { event in
                             eventRow(event)
                         }
+                    } header: {
+                        SageSectionHeader("Scheduled")
                     }
                 }
             }
@@ -373,8 +377,8 @@ struct ScheduleView: View {
                 }
                 Spacer(minLength: 0)
             }
-            .padding(12)
-            .background(HubColor.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .padding(14)
+            .sageCard()
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
