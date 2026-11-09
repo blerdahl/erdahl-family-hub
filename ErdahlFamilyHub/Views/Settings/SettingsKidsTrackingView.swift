@@ -16,6 +16,7 @@ struct SettingsKidsTrackingView: View {
 
     @State private var showPaywall = false
     @State private var reportPeriod: PediatricianReportPeriod = .last30Days
+    @State private var pdfTarget: PDFViewerTarget?
 
     var body: some View {
         Form {
@@ -31,6 +32,9 @@ struct SettingsKidsTrackingView: View {
         .hubCanvas()
         .sheet(isPresented: $showPaywall) {
             PaywallView()
+        }
+        .fullScreenCover(item: $pdfTarget) { target in
+            PDFViewerSheet(target: target)
         }
     }
 
@@ -53,7 +57,9 @@ struct SettingsKidsTrackingView: View {
                     }
                 }
                 if let pediatricianPDFURL {
-                    ShareLink(item: pediatricianPDFURL) {
+                    Button {
+                        pdfTarget = PDFViewerTarget(url: pediatricianPDFURL, title: "Pediatrician PDF")
+                    } label: {
                         Label("Pediatrician PDF", systemImage: "doc.richtext")
                     }
                 }
@@ -74,7 +80,9 @@ struct SettingsKidsTrackingView: View {
     private var babyBookSection: some View {
         Section {
             if let babyBookPDFURL {
-                ShareLink(item: babyBookPDFURL) {
+                Button {
+                    pdfTarget = PDFViewerTarget(url: babyBookPDFURL, title: "Baby Book PDF")
+                } label: {
                     Label("Baby Book PDF", systemImage: "book.closed.fill")
                 }
             } else {

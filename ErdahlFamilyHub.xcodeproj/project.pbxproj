@@ -204,6 +204,7 @@
 		EFSA000000000000000000002 /* GrocerySuggestionEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSA000000000000000000001 /* GrocerySuggestionEngineTests.swift */; };
 		EFSB000000000000000000002 /* PantryRestockSuggestionsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSB000000000000000000001 /* PantryRestockSuggestionsTests.swift */; };
 		EFSC000000000000000000002 /* EventQuickEntryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSC000000000000000000001 /* EventQuickEntryTests.swift */; };
+		EFSD000000000000000000002 /* PDFViewerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSD000000000000000000001 /* PDFViewerSheet.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -401,6 +402,7 @@
 		EFSA000000000000000000001 /* GrocerySuggestionEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrocerySuggestionEngineTests.swift; sourceTree = "<group>"; };
 		EFSB000000000000000000001 /* PantryRestockSuggestionsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantryRestockSuggestionsTests.swift; sourceTree = "<group>"; };
 		EFSC000000000000000000001 /* EventQuickEntryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventQuickEntryTests.swift; sourceTree = "<group>"; };
+		EFSD000000000000000000001 /* PDFViewerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFViewerSheet.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -696,6 +698,7 @@
 				EFB00000000000000000002A /* SharedComponents.swift */,
 				EFFA00000000000000000001 /* WeekInReviewView.swift */,
 				EFHA00000000000000000007 /* HandoffView.swift */,
+				EFSD000000000000000000001 /* PDFViewerSheet.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -1115,6 +1118,7 @@
 				EFS6000000000000000000002 /* GrocerySuggestionsCard.swift in Sources */,
 				EFS7000000000000000000002 /* PantryRestockCard.swift in Sources */,
 				EFS8000000000000000000002 /* SmartEventEntrySheet.swift in Sources */,
+				EFSD000000000000000000002 /* PDFViewerSheet.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
