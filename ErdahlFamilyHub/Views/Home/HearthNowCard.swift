@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// "<Name> now" card on Home: a quick-glance, quick-log snapshot of whichever
+/// "<Name>" card on Home: a quick-glance, quick-log snapshot of whichever
 /// child is young enough to still be tracked day to day (has a feed/diaper/
 /// sleep log, or is under ~3), with one-tap Feed/Diaper/Sleep logging into
 /// the same native log `FeedLogSection`/`DiaperLogSection`/`SleepLogSection`
@@ -25,7 +25,7 @@ struct HearthNowCard: View {
 
     private func card(for kid: FamilyKidProfile) -> some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
-            HubSectionCard(icon: "heart.fill", title: "\(displayName(kid)) now", tint: HubColor.sectionKids) {
+            HubSectionCard(icon: "heart.fill", title: "\(displayName(kid))", tint: HubColor.sectionKids) {
                 VStack(alignment: .leading, spacing: 12) {
                     if eligibleKids.count > 1 {
                         childPicker
