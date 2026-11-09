@@ -53,3 +53,33 @@ enum GroceryPurchaseHistory {
         defaults.set(data, forKey: defaultsKey)
     }
 }
+
+/// Pure set-reconciliation logic for noticing groceries that were completed
+/// outside the app's own checkbox (Siri, the Reminders app, Apple Watch,
+/// another device) so `ReminderStore` can feed them into
+/// `GroceryPurchaseHistory` too, without double-counting completions that
+/// `ReminderStore.setCompleted` already recorded itself. Kept separate from
+/// the pantry-restock "already stocked" id set so the two features can't
+/// interfere with each other.
+enum GroceryPurchaseHistorySeeder {
+    struct Completion: Equatable {
+        var id: String
+        var title: String
+        var date: Date
+    }
+
+    /// Given everything currently completed and the ids already recorded
+    /// into history, returns the ones that are newly completed since the
+    /// last check, plus the id set to persist. Ids that are no longer
+    /// completed (unchecked, then checked off again later) drop out of
+    /// `recorded` so a genuine repeat purchase gets recorded again.
+    static func pending(completions: [Completion], recorded: Set<String>) -> (pending: [Completion], recorded: Set<String>) {
+        let completedIDs = Set(completions.map(\.id))
+        var next = recorded.intersection(completedIDs)
+        let pending = completions.filter { next.contains($0.id) == false }
+        for item in pending {
+            next.insert(item.id)
+        }
+        return (pending, next)
+    }
+}

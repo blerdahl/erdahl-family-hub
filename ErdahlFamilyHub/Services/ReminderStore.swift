@@ -127,6 +127,7 @@ final class ReminderStore: HubErrorReporting {
         if completed, let groceryItem = groceryItems.first(where: { $0.id == id }) {
             rememberNeedsStock(id)
             GroceryPurchaseHistory.record(titles: [groceryItem.displayTitle])
+            markGroceryPurchaseRecorded(id)
         }
         var rotation: (choreID: String, assignee: HouseholdPerson?)?
         try await mutate {
@@ -726,6 +727,7 @@ final class ReminderStore: HubErrorReporting {
         lists = mapped
         let loadedGroceries = items(from: fetched, calendar: groceriesCalendar, bucket: .groceries).sortedForShopping()
         if groceriesCalendar != nil {
+            recordNewGroceryPurchases(loadedGroceries)
             _ = await absorbCompletedGroceries(loadedGroceries)
             if token != generation { return }
         }
@@ -1129,6 +1131,44 @@ final class ReminderStore: HubErrorReporting {
         UserDefaults.standard.set(Array(ids), forKey: PantryStockMemory.forced)
     }
 
+    /// Feeds `GroceryPurchaseHistory` from any grocery completed outside this
+    /// app's own checkbox — Siri, the Reminders app, Apple Watch, another
+    /// device — using the same "newly completed since last reload" detection
+    /// `absorbCompletedGroceries` uses for pantry auto-stock, but with its
+    /// own recorded-id set so an in-app completion (already recorded by
+    /// `setCompleted`/`markGroceryPurchaseRecorded`) isn't recorded twice.
+    /// The first run seeds from every already-completed grocery instead of
+    /// starting the purchase log from zero.
+    private func recordNewGroceryPurchases(_ items: [ReminderItem]) {
+        let defaults = UserDefaults.standard
+        let completions = items.filter(\.isCompleted).map {
+            GroceryPurchaseHistorySeeder.Completion(id: $0.id, title: $0.displayTitle, date: $0.completionDate ?? Date())
+        }
+        if defaults.bool(forKey: GroceryHistoryMemory.seeded) == false {
+            for item in completions {
+                GroceryPurchaseHistory.record(titles: [item.title], date: item.date)
+            }
+            defaults.set(true, forKey: GroceryHistoryMemory.seeded)
+            defaults.set(Array(completions.map(\.id)), forKey: GroceryHistoryMemory.recorded)
+            return
+        }
+        let recorded = Set(defaults.stringArray(forKey: GroceryHistoryMemory.recorded) ?? [])
+        let result = GroceryPurchaseHistorySeeder.pending(completions: completions, recorded: recorded)
+        for item in result.pending {
+            GroceryPurchaseHistory.record(titles: [item.title], date: item.date)
+        }
+        defaults.set(Array(result.recorded), forKey: GroceryHistoryMemory.recorded)
+    }
+
+    /// Marks a grocery completed in-app as already recorded, so the
+    /// reload-time detection in `recordNewGroceryPurchases` doesn't record it
+    /// again right after `setCompleted` already did.
+    private func markGroceryPurchaseRecorded(_ id: String) {
+        var ids = Set(UserDefaults.standard.stringArray(forKey: GroceryHistoryMemory.recorded) ?? [])
+        ids.insert(id)
+        UserDefaults.standard.set(Array(ids), forKey: GroceryHistoryMemory.recorded)
+    }
+
     private func pantryCalendarCreatingIfNeeded() throws -> EKCalendar {
         if let calendar = resolveCalendar(id: settings.pantryListID, name: settings.pantryListName) {
             guard calendar.allowsContentModifications else {
@@ -1231,6 +1271,11 @@ final class ReminderStore: HubErrorReporting {
         static let seeded = "pantryCompletionSeeded"
         static let stocked = "pantryStockedGroceryIDs"
         static let forced = "pantryNeedsStockIDs"
+    }
+
+    private enum GroceryHistoryMemory {
+        static let seeded = "groceryPurchaseHistorySeeded"
+        static let recorded = "groceryPurchaseHistoryRecordedIDs"
     }
 
     private static func dueInfo(from reminder: EKReminder) -> (date: Date, hasTime: Bool)? {

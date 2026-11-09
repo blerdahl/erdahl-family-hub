@@ -43,14 +43,59 @@ enum PantryRestockSource: Equatable, Sendable {
 enum PantryRestockSuggestions {
     static let suggestionCount = 6
 
+    /// How long the on-device model gets before falling back, so a hang in
+    /// `session.respond` (a known early-FoundationModels failure mode) can't
+    /// leave the caller's loading flag stuck forever and suppress the
+    /// deterministic ranking that would otherwise have shown something.
+    static let modelTimeoutSeconds: UInt64 = 4
+
     static func make(pantryItems: [ReminderItem], limit: Int = suggestionCount) async -> (suggestions: [PantryRestockSuggestion], source: PantryRestockSource) {
         let candidates = PantryRestockBook.candidates(from: pantryItems)
         guard !candidates.isEmpty else { return ([], .builtIn) }
 
-        if let ordered = await PantryRestockModel.order(candidates: candidates, limit: limit) {
+        if let ordered = await orderWithTimeout(candidates: candidates, limit: limit) {
             return (ordered, .onDeviceModel)
         }
         return (PantryRestockBook.rank(candidates, limit: limit), .builtIn)
+    }
+
+    /// Races the on-device model against a timeout. Unlike a `TaskGroup`
+    /// race (which still waits for a stuck child task to finish before
+    /// returning), this resumes as soon as whichever finishes first, and
+    /// simply abandons a still-hanging model call rather than waiting on it.
+    private static func orderWithTimeout(candidates: [PantryRestockBook.Candidate], limit: Int) async -> [PantryRestockSuggestion]? {
+        await withCheckedContinuation { (continuation: CheckedContinuation<[PantryRestockSuggestion]?, Never>) in
+            let resumer = RestockTimeoutResumer(continuation: continuation)
+            let modelTask = Task {
+                let result = await PantryRestockModel.order(candidates: candidates, limit: limit)
+                resumer.resume(with: result)
+            }
+            Task {
+                try? await Task.sleep(nanoseconds: modelTimeoutSeconds * 1_000_000_000)
+                modelTask.cancel()
+                resumer.resume(with: nil)
+            }
+        }
+    }
+}
+
+/// Guards a `orderWithTimeout` continuation so it's resumed exactly once,
+/// since the model call and the timeout timer can each finish first.
+private final class RestockTimeoutResumer: @unchecked Sendable {
+    private let lock = NSLock()
+    private var didResume = false
+    private let continuation: CheckedContinuation<[PantryRestockSuggestion]?, Never>
+
+    init(continuation: CheckedContinuation<[PantryRestockSuggestion]?, Never>) {
+        self.continuation = continuation
+    }
+
+    func resume(with value: [PantryRestockSuggestion]?) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !didResume else { return }
+        didResume = true
+        continuation.resume(returning: value)
     }
 }
 
@@ -58,7 +103,7 @@ enum PantryRestockSuggestions {
 /// use-by first), then everything else marked low, in pantry order within
 /// each group. Used when the on-device model is off, unready, or errors.
 enum PantryRestockBook {
-    struct Candidate: Equatable {
+    struct Candidate: Equatable, Sendable {
         var name: String
         var dueDate: Date?
         var reason: PantryRestockReason

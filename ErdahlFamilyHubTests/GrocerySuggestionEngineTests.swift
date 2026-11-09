@@ -112,6 +112,26 @@ final class GrocerySuggestionEngineTests: XCTestCase {
         XCTAssertTrue(suggestions.isEmpty)
     }
 
+    func testRebuyWaitIsCappedEvenWhenTheAverageGapIsLarge() {
+        let now = Date(timeIntervalSince1970: 200 * 86400)
+        // Bought ~95 days apart once; dueFraction alone wouldn't make this
+        // due for 66+ days after the last purchase, but the cap means it
+        // surfaces well before that.
+        let history = [
+            GroceryPurchaseRecord(key: "detergent", displayName: "Detergent", date: now.addingTimeInterval(-120 * dayInterval)),
+            GroceryPurchaseRecord(key: "detergent", displayName: "Detergent", date: now.addingTimeInterval(-25 * dayInterval))
+        ]
+        let suggestions = GrocerySuggestionEngine.suggestions(
+            history: history,
+            openGroceryTitles: [],
+            pantryNames: [],
+            lowPantryNames: [],
+            now: now
+        )
+        XCTAssertEqual(suggestions.count, 1)
+        XCTAssertEqual(suggestions[0].displayName, "Detergent")
+    }
+
     func testLimitCapsTheTotalSuggestions() {
         let suggestions = GrocerySuggestionEngine.suggestions(
             history: [],
@@ -121,5 +141,45 @@ final class GrocerySuggestionEngineTests: XCTestCase {
             limit: 2
         )
         XCTAssertEqual(suggestions.count, 2)
+    }
+}
+
+final class GroceryPurchaseHistorySeederTests: XCTestCase {
+    private typealias Completion = GroceryPurchaseHistorySeeder.Completion
+
+    func testNewlyCompletedItemsArePendingAndThenRecorded() {
+        let completions = [Completion(id: "1", title: "Milk", date: Date())]
+        let result = GroceryPurchaseHistorySeeder.pending(completions: completions, recorded: [])
+        XCTAssertEqual(result.pending.map(\.id), ["1"])
+        XCTAssertEqual(result.recorded, ["1"])
+    }
+
+    func testAlreadyRecordedItemsAreNotReturnedAsPendingAgain() {
+        let completions = [Completion(id: "1", title: "Milk", date: Date())]
+        let result = GroceryPurchaseHistorySeeder.pending(completions: completions, recorded: ["1"])
+        XCTAssertTrue(result.pending.isEmpty)
+        XCTAssertEqual(result.recorded, ["1"])
+    }
+
+    func testUncheckingThenRecheckingAnItemMakesItPendingAgain() {
+        // "1" was recorded before, but isn't completed in this snapshot, so
+        // it drops out of the recorded set.
+        let notCompletedYet = GroceryPurchaseHistorySeeder.pending(completions: [], recorded: ["1"])
+        XCTAssertTrue(notCompletedYet.recorded.isEmpty)
+
+        // Checked off again later: now it's pending once more.
+        let completions = [Completion(id: "1", title: "Milk", date: Date())]
+        let recheck = GroceryPurchaseHistorySeeder.pending(completions: completions, recorded: notCompletedYet.recorded)
+        XCTAssertEqual(recheck.pending.map(\.id), ["1"])
+    }
+
+    func testOnlyNewlyCompletedItemsAmongAMixAreReturnedAsPending() {
+        let completions = [
+            Completion(id: "1", title: "Milk", date: Date()),
+            Completion(id: "2", title: "Eggs", date: Date())
+        ]
+        let result = GroceryPurchaseHistorySeeder.pending(completions: completions, recorded: ["1"])
+        XCTAssertEqual(result.pending.map(\.id), ["2"])
+        XCTAssertEqual(result.recorded, ["1", "2"])
     }
 }

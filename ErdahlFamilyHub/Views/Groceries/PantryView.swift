@@ -531,6 +531,8 @@ private struct PantryRow: View {
             }
         }
         .contextMenu {
+            Button("Running low", systemImage: "cart.badge.plus", action: markLow)
+            Divider()
             Button("Category: Automatic") { setCategory(nil) }
             ForEach(GroceryAisle.allCases) { aisle in
                 Button(aisle.title) { setCategory(aisle) }

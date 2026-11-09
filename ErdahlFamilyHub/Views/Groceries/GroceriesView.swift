@@ -216,9 +216,15 @@ private struct GroceryListView: View {
                 }
             }
 
-            if canEdit, search.isEmpty, !suggestions.isEmpty {
+            if search.isEmpty {
                 Section {
-                    GrocerySuggestionsCard(suggestions: suggestions, add: addSuggestion)
+                    if suggestions.isEmpty {
+                        Text("Suggestions appear as you check off items you buy regularly, or mark pantry items low.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        GrocerySuggestionsCard(suggestions: suggestions, canAdd: canEdit, add: addSuggestion)
+                    }
                 } header: {
                     Text("Suggested")
                         .font(.subheadline.weight(.semibold))

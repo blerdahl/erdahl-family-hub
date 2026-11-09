@@ -23,7 +23,7 @@ struct PantryRestockCard: View {
                         .foregroundStyle(.secondary)
                 }
             } else {
-                Text("Nothing is low or expiring.")
+                Text("Long-press or swipe a pantry item to mark it low or set a use-by date.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }

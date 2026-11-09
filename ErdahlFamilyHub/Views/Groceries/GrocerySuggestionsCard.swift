@@ -6,6 +6,7 @@ import SwiftUI
 /// truth — tapping a suggestion just adds a normal grocery reminder.
 struct GrocerySuggestionsCard: View {
     var suggestions: [GrocerySuggestion]
+    var canAdd: Bool
     var add: (GrocerySuggestion) -> Void
 
     @State private var addedIDs: Set<GrocerySuggestion.ID> = []
@@ -29,17 +30,19 @@ struct GrocerySuggestionsCard: View {
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
-            let added = addedIDs.contains(suggestion.id)
-            Button {
-                add(suggestion)
-                addedIDs.insert(suggestion.id)
-            } label: {
-                Label(added ? "Added" : "Add", systemImage: added ? "checkmark" : "plus.circle.fill")
-                    .font(.caption.weight(.semibold))
+            if canAdd {
+                let added = addedIDs.contains(suggestion.id)
+                Button {
+                    add(suggestion)
+                    addedIDs.insert(suggestion.id)
+                } label: {
+                    Label(added ? "Added" : "Add", systemImage: added ? "checkmark" : "plus.circle.fill")
+                        .font(.caption.weight(.semibold))
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(added)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .disabled(added)
         }
         .padding(.vertical, 2)
     }

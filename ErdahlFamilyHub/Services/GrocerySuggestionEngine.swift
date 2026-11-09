@@ -20,7 +20,12 @@ enum GrocerySuggestionEngine {
     /// How far through the usual gap since the last buy today needs to be
     /// before it's suggested again, so one early rebuy doesn't make every
     /// later day "due."
-    static let dueFraction = 0.85
+    static let dueFraction = 0.7
+    /// Caps how long a rebuy pattern can make someone wait, even when the
+    /// observed gap between purchases is large, so an infrequently-bought
+    /// item still surfaces in a reasonable time instead of scaling the wait
+    /// purely off that gap.
+    static let maxWaitDays: Double = 21
 
     static func suggestions(
         history: [GroceryPurchaseRecord],
@@ -76,8 +81,9 @@ enum GrocerySuggestionEngine {
             guard !gaps.isEmpty else { continue }
             let averageGap = gaps.reduce(0, +) / Double(gaps.count)
             guard averageGap > 0 else { continue }
+            let wait = min(averageGap * dueFraction, maxWaitDays * 86400)
             let sinceLast = now.timeIntervalSince(last.date)
-            guard sinceLast >= averageGap * dueFraction else { continue }
+            guard sinceLast >= wait else { continue }
             let everyDays = max(1, Int((averageGap / 86400).rounded()))
             patterns.append(
                 RebuyPattern(
