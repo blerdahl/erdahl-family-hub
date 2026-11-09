@@ -23,7 +23,8 @@ final class EntitlementsTests: XCTestCase {
         let gatable = Set(Entitlements.Feature.allCases.map(\.rawValue))
         let premiumAdditionsOnly: Set<String> = [
             "lookingAhead", "monthlyRecap", "pediatricianPDF", "babyBookPDF", "tonightPlan",
-            "mentalLoadView", "extraCaregivers", "unlimitedAsk", "smartSuggestions", "themes"
+            "mentalLoadView", "extraCaregivers", "unlimitedAsk", "smartSuggestions", "themes",
+            "predictions", "fullHistory"
         ]
         XCTAssertEqual(gatable, premiumAdditionsOnly)
     }
@@ -33,5 +34,18 @@ final class EntitlementsTests: XCTestCase {
         XCTAssertEqual(Entitlements.freeAdultLimit, 2)
         XCTAssertEqual(Entitlements.freeHistoryDays, 7)
         XCTAssertEqual(Entitlements.subscriptionGroupID, "BrightDoor")
+    }
+
+    func testFreeHistoryCutoffIsSevenCalendarDaysInclusive() {
+        let calendar = Calendar(identifier: .gregorian)
+        let now = calendar.date(from: DateComponents(year: 2026, month: 11, day: 9))!
+        let cutoff = Entitlements.freeHistoryCutoff(calendar: calendar, now: now)
+        let expected = calendar.date(from: DateComponents(year: 2026, month: 11, day: 3))!
+        XCTAssertEqual(cutoff, expected)
+    }
+
+    func testPredictionsAndFullHistoryHaveTitles() {
+        XCTAssertEqual(Entitlements.Feature.predictions.title, "Next feed & nap predictions")
+        XCTAssertEqual(Entitlements.Feature.fullHistory.title, "Full history")
     }
 }

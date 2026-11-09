@@ -35,7 +35,7 @@ struct SettingsNotificationsView: View {
             notificationStatus
         } header: {
             HStack {
-                Text("Notifications")
+                SageSectionHeader("Notifications")
                 Spacer()
                 InfoButton(
                     title: "Notifications",

@@ -52,6 +52,8 @@ enum Entitlements {
         case unlimitedAsk
         case smartSuggestions
         case themes
+        case predictions
+        case fullHistory
 
         var title: String {
             switch self {
@@ -65,7 +67,18 @@ enum Entitlements {
             case .unlimitedAsk: "Unlimited Ask"
             case .smartSuggestions: "Smart grocery & pantry suggestions"
             case .themes: "Themes & app icons"
+            case .predictions: "Next feed & nap predictions"
+            case .fullHistory: "Full history"
             }
         }
+    }
+
+    /// Earliest date a Premium-gated activity-log list shows on the free
+    /// tier — `freeHistoryDays` calendar days back from today, inclusive.
+    /// Data from before this date is never deleted, only hidden from the
+    /// list until `.fullHistory` unlocks.
+    static func freeHistoryCutoff(calendar: Calendar = .current, now: Date = Date()) -> Date {
+        let today = calendar.startOfDay(for: now)
+        return calendar.date(byAdding: .day, value: -(freeHistoryDays - 1), to: today) ?? today
     }
 }

@@ -9,10 +9,12 @@ struct HealthSection: View {
     @Environment(JackHealthStore.self) private var health
     @Environment(JackStore.self) private var jack
     @Environment(FamilyProfileStore.self) private var familyProfile
+    @Environment(EntitlementStore.self) private var entitlements
 
     @State private var showingDoseEditor = false
     @State private var showingTemperatureEditor = false
     @State private var editingInterval: MedicineIntervalEdit?
+    @State private var showHistoryPaywall = false
 
     private var birthdate: Date { familyProfile.kidBirthday ?? jack.birthdate ?? JackInsightsData.fallbackBirthdate }
 
@@ -32,6 +34,21 @@ struct HealthSection: View {
     private var kidTemperatures: [TemperatureReading] {
         guard let kidID = familyProfile.selectedKid?.id else { return [] }
         return health.temperatures(forKidID: kidID)
+    }
+
+    /// `kidDoses`/`kidTemperatures` trimmed to `Entitlements.freeHistoryDays`
+    /// when `.fullHistory` isn't unlocked — the "Dose history"/"Temperature
+    /// history" lists only; `nextDoseRow` still uses the full, untrimmed log.
+    private var visibleDoses: [MedicineDoseRecord] {
+        guard !entitlements.isUnlocked(.fullHistory) else { return kidDoses }
+        let cutoff = Entitlements.freeHistoryCutoff()
+        return kidDoses.filter { $0.time >= cutoff }
+    }
+
+    private var visibleTemperatures: [TemperatureReading] {
+        guard !entitlements.isUnlocked(.fullHistory) else { return kidTemperatures }
+        let cutoff = Entitlements.freeHistoryCutoff()
+        return kidTemperatures.filter { $0.date >= cutoff }
     }
 
     private var activeMedicineKeys: [String] {
@@ -67,7 +84,7 @@ struct HealthSection: View {
 
             if !kidDoses.isEmpty {
                 DisclosureGroup("Dose history") {
-                    ForEach(kidDoses) { dose in
+                    ForEach(visibleDoses) { dose in
                         doseRow(dose)
                             .swipeActions {
                                 Button(role: .destructive) {
@@ -77,12 +94,17 @@ struct HealthSection: View {
                                 }
                             }
                     }
+                    if visibleDoses.count < kidDoses.count {
+                        SagePremiumLockedRow(title: "Older history is part of BrightDoor Premium") {
+                            showHistoryPaywall = true
+                        }
+                    }
                 }
             }
 
             if !kidTemperatures.isEmpty {
                 DisclosureGroup("Temperature history") {
-                    ForEach(kidTemperatures) { reading in
+                    ForEach(visibleTemperatures) { reading in
                         temperatureRow(reading)
                             .swipeActions {
                                 Button(role: .destructive) {
@@ -91,6 +113,11 @@ struct HealthSection: View {
                                     Label("Delete", systemImage: "trash")
                                 }
                             }
+                    }
+                    if visibleTemperatures.count < kidTemperatures.count {
+                        SagePremiumLockedRow(title: "Older history is part of BrightDoor Premium") {
+                            showHistoryPaywall = true
+                        }
                     }
                 }
             }
@@ -103,6 +130,9 @@ struct HealthSection: View {
                     message: "General guidance, not medical advice. The app doesn’t suggest dosing amounts — log what \(childName)’s pediatrician or the package directed, and set the minimum time between doses yourself. Ibuprofen isn’t recommended for infants under 6 months; check with \(childName)’s pediatrician first."
                 )
             }
+        }
+        .sheet(isPresented: $showHistoryPaywall) {
+            PaywallView()
         }
         .sheet(isPresented: $showingDoseEditor) {
             MedicineDoseEditorSheet(ageInMonths: ageInMonths)

@@ -31,7 +31,7 @@ struct SettingsAppearanceHomeView: View {
             }
         } header: {
             HStack {
-                Text("Appearance")
+                SageSectionHeader("Appearance")
                 Spacer()
                 InfoButton(
                     title: "Appearance",
@@ -62,7 +62,7 @@ struct SettingsAppearanceHomeView: View {
             }
         } header: {
             HStack {
-                Text("Night Mode")
+                SageSectionHeader("Night Mode")
                 Spacer()
                 InfoButton(
                     title: "Night Mode",
@@ -78,18 +78,18 @@ struct SettingsAppearanceHomeView: View {
                 NavigationLink {
                     MentalLoadBalanceView()
                 } label: {
-                    Label("Mental-load balance", systemImage: "chart.bar.fill")
+                    SageLabel("Mental-load balance", systemImage: "chart.bar.fill", tint: HubColor.sage)
                 }
                 Toggle("Show on Home", isOn: mentalLoadHomeVisibleBinding)
             } else {
                 Button {
                     showPaywall = true
                 } label: {
-                    Label("Mental-load balance", systemImage: "lock.fill")
+                    SageLabel("Mental-load balance", systemImage: "lock.fill", tint: HubColor.amber)
                 }
             }
         } header: {
-            Text("Home")
+            SageSectionHeader("Home")
         } footer: {
             Text("Who's noticed, planned, and finished tasks over the last week or month. Private to this phone unless you turn on Home.")
         }

@@ -96,7 +96,7 @@ struct SettingsListsView: View {
             }
         } header: {
             HStack {
-                Text("Reminders")
+                SageSectionHeader("Reminders")
                 Spacer()
                 InfoButton(
                     title: "Lists",
@@ -131,7 +131,7 @@ struct SettingsListsView: View {
             }
         } header: {
             HStack {
-                Text("Calendar")
+                SageSectionHeader("Calendar")
                 Spacer()
                 InfoButton(
                     title: "Calendars",

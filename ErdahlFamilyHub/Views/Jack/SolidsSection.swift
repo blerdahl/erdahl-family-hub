@@ -9,8 +9,10 @@ struct SolidsSection: View {
     @Environment(JackSolidsStore.self) private var solids
     @Environment(JackStore.self) private var jack
     @Environment(FamilyProfileStore.self) private var familyProfile
+    @Environment(EntitlementStore.self) private var entitlements
 
     @State private var showingAdd = false
+    @State private var showHistoryPaywall = false
 
     private var birthdate: Date { familyProfile.kidBirthday ?? jack.birthdate ?? JackInsightsData.fallbackBirthdate }
 
@@ -27,6 +29,18 @@ struct SolidsSection: View {
     private var kidFoods: [SolidFoodEntry] {
         guard let kidID = familyProfile.selectedKid?.id else { return [] }
         return solids.foods(forKidID: kidID)
+    }
+
+    /// `kidFoods` trimmed to `Entitlements.freeHistoryDays` when `.fullHistory`
+    /// isn't unlocked. The underlying log is never trimmed, only this list.
+    private var visibleFoods: [SolidFoodEntry] {
+        guard !entitlements.isUnlocked(.fullHistory) else { return kidFoods }
+        let cutoff = Entitlements.freeHistoryCutoff()
+        return kidFoods.filter { $0.firstTriedDate >= cutoff }
+    }
+
+    private var hasOlderFoods: Bool {
+        visibleFoods.count < kidFoods.count
     }
 
     var body: some View {
@@ -48,6 +62,9 @@ struct SolidsSection: View {
         }
         .task {
             await solids.fetchAll()
+        }
+        .sheet(isPresented: $showHistoryPaywall) {
+            PaywallView()
         }
     }
 
@@ -85,7 +102,7 @@ struct SolidsSection: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         } else {
-            ForEach(kidFoods.reversed()) { entry in
+            ForEach(visibleFoods.reversed()) { entry in
                 foodRow(entry)
                     .swipeActions {
                         Button(role: .destructive) {
@@ -94,6 +111,11 @@ struct SolidsSection: View {
                             Label("Delete", systemImage: "trash")
                         }
                     }
+            }
+            if hasOlderFoods {
+                SagePremiumLockedRow(title: "Older history is part of BrightDoor Premium") {
+                    showHistoryPaywall = true
+                }
             }
         }
 

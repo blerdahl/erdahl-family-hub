@@ -60,12 +60,11 @@ struct StoreModeView: View {
     @ViewBuilder
     private var list: some View {
         if remaining.isEmpty {
-            HubEmptyState(
+            SageEmptyState(
                 systemImage: "checkmark.circle.fill",
-                message: total > 0 ? "Everything's checked off." : "Nothing to buy.",
-                actionTitle: nil,
-                tint: HubColor.sectionGroceries,
-                action: nil
+                title: total > 0 ? "Everything's checked off" : "Nothing to buy",
+                caption: nil,
+                tint: HubColor.sage
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
@@ -92,7 +91,7 @@ struct StoreModeView: View {
             HStack(spacing: 16) {
                 Image(systemName: "circle")
                     .font(.system(size: 28))
-                    .foregroundStyle(Color.secondary)
+                    .foregroundStyle(HubColor.sage)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.displayTitle)
                         .font(.title3.weight(.semibold))

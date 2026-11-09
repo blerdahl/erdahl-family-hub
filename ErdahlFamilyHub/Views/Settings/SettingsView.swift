@@ -22,6 +22,7 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            familyHeroSection
             premiumSection
             Section {
                 familyRow
@@ -60,6 +61,38 @@ struct SettingsView: View {
             }
             await familyProfileStore.fetch()
         }
+    }
+
+    private var familyHeroSection: some View {
+        Section {
+            NavigationLink {
+                SettingsFamilyView()
+            } label: {
+                HStack(spacing: 14) {
+                    SageRowIcon(systemImage: "house.fill", tint: HubColor.sage, size: 44)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(familyDisplayName)
+                            .font(.title3.weight(.bold))
+                            .fontDesign(.serif)
+                            .foregroundStyle(HubColor.ink)
+                        Text(familySubtitle)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, 6)
+            }
+        }
+    }
+
+    private var familyDisplayName: String {
+        familyProfileStore.profile?.familyName.nilIfBlank ?? "Our Family"
+    }
+
+    private var familySubtitle: String {
+        let adults = familyProfileStore.profile?.adults.count ?? 0
+        let kids = familyProfileStore.profile?.kids.count ?? 0
+        return "\(adults) adult\(adults == 1 ? "" : "s") · \(kids) kid\(kids == 1 ? "" : "s")"
     }
 
     private var premiumSection: some View {
@@ -114,9 +147,22 @@ struct SettingsView: View {
             Button("Preview Premium paywall") {
                 showPaywall = true
             }
+            if entitlements.unlocksEverythingForTesting {
+                Toggle("Preview free tier", isOn: debugForceFreeTierBinding)
+            }
         } header: {
             SageSectionHeader("Premium")
         }
+    }
+
+    /// Only ever shown when `unlocksEverythingForTesting` is true (sandbox
+    /// or TestFlight), so Ben and Jordyn can preview the free tier's gates
+    /// without needing the hidden 7-tap toggle in Settings > About.
+    private var debugForceFreeTierBinding: Binding<Bool> {
+        Binding(
+            get: { entitlements.debugForceFreeTier },
+            set: { entitlements.debugForceFreeTier = $0 }
+        )
     }
 
     private var familyRow: some View {
@@ -193,7 +239,7 @@ struct SettingsView: View {
 
     private func menuRow(icon: String, tint: Color, title: String, subtitle: String) -> some View {
         HStack(spacing: 12) {
-            SymbolBadge(systemName: icon, tint: tint, size: 32)
+            SageRowIcon(systemImage: icon, tint: tint, size: 32)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .foregroundStyle(.primary)

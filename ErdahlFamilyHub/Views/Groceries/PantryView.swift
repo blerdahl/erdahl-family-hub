@@ -172,11 +172,12 @@ struct PantryView: View {
             }
             if groups.isEmpty {
                 Section {
-                    HubEmptyState(
+                    SageEmptyState(
                         systemImage: "archivebox",
-                        message: search.isEmpty ? "Nothing stocked." : "No matches.",
-                        actionTitle: search.isEmpty && canEdit ? "Add an item" : nil,
-                        tint: HubColor.sectionPantry
+                        title: search.isEmpty ? "Nothing stocked" : "No matches",
+                        caption: search.isEmpty ? "Add an item below to start tracking your pantry." : nil,
+                        tint: HubColor.moss,
+                        actionTitle: search.isEmpty && canEdit ? "Add an item" : nil
                     ) {
                         addFocused = true
                     }
@@ -274,19 +275,9 @@ struct PantryView: View {
     }
 
     private func smartSuggestionsLockedRow(title: String) -> some View {
-        Button {
+        SagePremiumLockedRow(title: title) {
             showPaywall = true
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "lock.fill")
-                    .foregroundStyle(.secondary)
-                Text("\(title) — BrightDoor Premium")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.leading)
-            }
         }
-        .buttonStyle(.plain)
     }
 
     private func pantryRow(_ item: ReminderItem) -> some View {

@@ -35,7 +35,7 @@ struct SettingsAboutView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         } header: {
-            Text("About")
+            SageSectionHeader("About")
         }
     }
 
@@ -45,7 +45,7 @@ struct SettingsAboutView: View {
             Link("Terms of Service", destination: LegalLinks.termsOfServiceURL)
             Link("Contact Support", destination: LegalLinks.supportMailtoURL)
         } header: {
-            Text("Legal & Support")
+            SageSectionHeader("Legal & Support")
         }
     }
 

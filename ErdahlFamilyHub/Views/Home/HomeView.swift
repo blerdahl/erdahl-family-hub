@@ -10,6 +10,7 @@ struct HomeView: View {
     @Environment(TaskNotificationScheduler.self) private var notifications
     @Environment(WeatherStore.self) private var weather
     @Environment(FamilyProfileStore.self) private var familyProfile
+    @Environment(EntitlementStore.self) private var entitlements
 
     @State private var quickAddText = ""
     @State private var quickAddKind: QuickAddKind = .grocery
@@ -17,6 +18,7 @@ struct HomeView: View {
     @FocusState private var quickAddFocused: Bool
     @State private var selectedWeekDay = Calendar.current.startOfDay(for: Date())
     @State private var showingHandoff = false
+    @State private var showPredictionsPaywall = false
     /// Last-known Home snapshot, loaded instantly on open so the glanceable
     /// cards don't sit empty while Reminders/Calendar/Huckleberry reload.
     /// Cleared field by field as each live store finishes loading.
@@ -40,10 +42,14 @@ struct HomeView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         HearthNowCard()
                         if showsHuckleberryNextFeed {
-                            if let nextFeed = jack.summary?.nextFeed {
-                                nextFeedCard(text: nextFeed.displayText)
-                            } else if jack.summary == nil, let text = cache?.babyNextFeedText {
-                                nextFeedCard(text: text)
+                            if entitlements.isUnlocked(.predictions) {
+                                if let nextFeed = jack.summary?.nextFeed {
+                                    nextFeedCard(text: nextFeed.displayText)
+                                } else if jack.summary == nil, let text = cache?.babyNextFeedText {
+                                    nextFeedCard(text: text)
+                                }
+                            } else if jack.summary?.nextFeed != nil {
+                                nextFeedLockedCard
                             }
                         }
                     }
@@ -99,6 +105,9 @@ struct HomeView: View {
             .sheet(isPresented: $showingHandoff) {
                 HandoffView()
             }
+            .sheet(isPresented: $showPredictionsPaywall) {
+                PaywallView()
+            }
             .hubSettings()
             .refreshable {
                 async let remindersRefresh: Void = reminders.refresh()
@@ -152,7 +161,7 @@ struct HomeView: View {
             overdueCount: reminders.overdueCount,
             dueTodayCount: dueTodayCount,
             groceryCount: openGroceries.count,
-            babyNextFeedText: showsHuckleberryNextFeed ? jack.summary?.nextFeed?.displayText : nil
+            babyNextFeedText: (showsHuckleberryNextFeed && entitlements.isUnlocked(.predictions)) ? jack.summary?.nextFeed?.displayText : nil
         )
         cache = snapshot
         HomeSnapshotCache.save(snapshot)
@@ -565,6 +574,28 @@ struct HomeView: View {
                         .foregroundStyle(.primary)
                     Spacer()
                     Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Compact, one-line locked teaser shown in place of `nextFeedCard` when
+    /// `.predictions` isn't unlocked — same `HubSectionCard` shell as the
+    /// unlocked version, just with a lock instead of the estimate.
+    private var nextFeedLockedCard: some View {
+        Button {
+            showPredictionsPaywall = true
+        } label: {
+            HubSectionCard(icon: "fork.knife", title: familyProfile.kidName, tint: HubColor.jordyn) {
+                HStack(spacing: 12) {
+                    Text("Next feed prediction — BrightDoor Premium")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    Spacer()
+                    Image(systemName: "lock.fill")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.tertiary)
                 }

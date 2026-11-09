@@ -42,7 +42,7 @@ struct SettingsKidsTrackingView: View {
         Section {
             Toggle("Import from Huckleberry", isOn: huckleberryImportBinding)
         } header: {
-            Text("Integrations")
+            SageSectionHeader("Integrations")
         } footer: {
             Text("When on, feeds, sleep, and diapers logged in Huckleberry are merged into \(familyProfileStore.kidName)’s log here, alongside what BrightDoor logs natively. Off shows only what's logged in BrightDoor.")
         }
@@ -60,18 +60,18 @@ struct SettingsKidsTrackingView: View {
                     Button {
                         pdfTarget = PDFViewerTarget(url: pediatricianPDFURL, title: "Pediatrician PDF")
                     } label: {
-                        Label("Pediatrician PDF", systemImage: "doc.richtext")
+                        SageLabel("Pediatrician PDF", systemImage: "doc.richtext", tint: HubColor.clay)
                     }
                 }
             } else {
                 Button {
                     showPaywall = true
                 } label: {
-                    Label("Pediatrician PDF", systemImage: "lock.fill")
+                    SageLabel("Pediatrician PDF", systemImage: "lock.fill", tint: HubColor.amber)
                 }
             }
         } header: {
-            Text("Pediatrician")
+            SageSectionHeader("Pediatrician")
         } footer: {
             Text("A PDF of growth, vaccines, and doctor visits (full history) for \(familyProfileStore.kidName), plus a feeding and diaper summary for the range above, ready to share at the next appointment. Informational only — not medical advice.")
         }
@@ -84,7 +84,7 @@ struct SettingsKidsTrackingView: View {
                     Button {
                         pdfTarget = PDFViewerTarget(url: babyBookPDFURL, title: "Baby Book PDF")
                     } label: {
-                        Label("Baby Book PDF", systemImage: "book.closed.fill")
+                        SageLabel("Baby Book PDF", systemImage: "book.closed.fill", tint: HubColor.clay)
                     }
                 } else {
                     Text("Log a milestone or a memory for \(familyProfileStore.kidName) to make a baby book.")
@@ -95,11 +95,11 @@ struct SettingsKidsTrackingView: View {
                 Button {
                     showPaywall = true
                 } label: {
-                    Label("Baby Book PDF", systemImage: "lock.fill")
+                    SageLabel("Baby Book PDF", systemImage: "lock.fill", tint: HubColor.amber)
                 }
             }
         } header: {
-            Text("Baby Book")
+            SageSectionHeader("Baby Book")
         } footer: {
             Text("A keepsake PDF of \(familyProfileStore.kidName)’s milestones and memories, with any photos you’ve added. BrightDoor Premium.")
         }

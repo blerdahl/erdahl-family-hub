@@ -14,13 +14,14 @@ struct GroceriesView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
+                SageScreenHeader(selection == .groceries ? "Groceries" : "Pantry")
                 Picker("Section", selection: $selection) {
                     Text("Groceries").tag(GroceriesSection.groceries)
                     Text("Pantry").tag(GroceriesSection.pantry)
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal, 16)
-                .padding(.top, 12)
+                .padding(.top, 4)
                 .padding(.bottom, 4)
 
                 Group {
@@ -32,7 +33,7 @@ struct GroceriesView: View {
                 }
             }
             .navigationTitle(selection == .groceries ? "Groceries" : "Pantry")
-            .navigationBarTitleDisplayMode(.large)
+            .navigationBarTitleDisplayMode(.inline)
             .hubSettings()
         }
     }
@@ -130,7 +131,8 @@ private struct GroceryListView: View {
                     Button("Allow Reminders") {
                         Task { await reminders.prepare() }
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.sagePrimary)
+                    .padding(.horizontal, 48)
                     .padding(.bottom, 32)
                 }
         case .granted:
@@ -169,11 +171,12 @@ private struct GroceryListView: View {
     }
 
     private var missingList: some View {
-        HubEmptyState(
+        SageEmptyState(
             systemImage: "cart",
-            message: "No Groceries list yet.",
-            actionTitle: "Create list",
-            tint: HubColor.sectionGroceries
+            title: "No Groceries list yet",
+            caption: nil,
+            tint: HubColor.sage,
+            actionTitle: "Create list"
         ) {
             provision(settings.groceriesListName) { id, name in
                 settings.setGroceriesList(id: id, name: name)
@@ -249,11 +252,12 @@ private struct GroceryListView: View {
 
             if incomplete.isEmpty && completed.isEmpty {
                 Section {
-                    HubEmptyState(
+                    SageEmptyState(
                         systemImage: "cart",
-                        message: search.isEmpty ? "Nothing to buy." : "No matches.",
-                        actionTitle: search.isEmpty && canEdit ? "Add an item" : nil,
-                        tint: HubColor.sectionGroceries
+                        title: search.isEmpty ? "Nothing to buy" : "No matches",
+                        caption: search.isEmpty ? "Add an item below to get started." : nil,
+                        tint: HubColor.sage,
+                        actionTitle: search.isEmpty && canEdit ? "Add an item" : nil
                     ) {
                         addFocused = true
                     }
@@ -353,7 +357,8 @@ private struct GroceryListView: View {
         HStack(alignment: .center, spacing: 12) {
             CheckCircle(
                 isOn: item.isCompleted,
-                accessibilityLabel: item.isCompleted ? "Mark \(item.displayTitle) not done" : "Mark \(item.displayTitle) done"
+                accessibilityLabel: item.isCompleted ? "Mark \(item.displayTitle) not done" : "Mark \(item.displayTitle) done",
+                tint: HubColor.sage
             ) {
                 toggle(item)
             }
@@ -458,19 +463,9 @@ private struct GroceryListView: View {
     }
 
     private var smartSuggestionsLockedRow: some View {
-        Button {
+        SagePremiumLockedRow(title: "Smart suggestions from your pantry and rebuy habits") {
             showPaywall = true
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "lock.fill")
-                    .foregroundStyle(.secondary)
-                Text("Smart suggestions from your pantry and rebuy habits — BrightDoor Premium")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.leading)
-            }
         }
-        .buttonStyle(.plain)
     }
 
     private var suggestions: [GrocerySuggestion] {

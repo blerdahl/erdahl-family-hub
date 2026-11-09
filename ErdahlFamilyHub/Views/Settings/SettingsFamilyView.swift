@@ -43,7 +43,7 @@ struct SettingsFamilyView: View {
                 }
             }
         } header: {
-            Text("Our Family")
+            SageSectionHeader("Our Family")
         } footer: {
             Text("Family name, adults, and kids, shared with this family. Add, edit, or remove kids here, and choose which one Home and the Kids tab show.")
         }
@@ -58,7 +58,7 @@ struct SettingsFamilyView: View {
                 }
             }
         } header: {
-            Text("This phone")
+            SageSectionHeader("This Phone")
         } footer: {
             Text("Used for notifications and for what’s overdue for you.")
         }
@@ -69,7 +69,7 @@ struct SettingsFamilyView: View {
             Button {
                 showFamilyView = true
             } label: {
-                Label("Open Family", systemImage: "person.2.fill")
+                SageLabel("Open Family", systemImage: "person.2.fill", tint: HubColor.plum)
             }
             if family.access == .granted {
                 Picker("Show", selection: familySourceSelection) {
@@ -106,7 +106,7 @@ struct SettingsFamilyView: View {
                 }
             }
         } header: {
-            Text("Family circle")
+            SageSectionHeader("Family Circle")
         } footer: {
             Text("A group, or people you pick, for the Family tab.")
         }

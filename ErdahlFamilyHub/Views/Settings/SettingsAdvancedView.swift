@@ -50,20 +50,20 @@ struct SettingsAdvancedView: View {
         Section {
             if let exportJSONURL {
                 ShareLink(item: exportJSONURL) {
-                    Label("Export my data", systemImage: "square.and.arrow.up")
+                    SageLabel("Export my data", systemImage: "square.and.arrow.up", tint: HubColor.muted)
                 }
             }
             Button(role: .destructive) {
                 showDeleteConfirmation = true
             } label: {
                 if isDeletingData {
-                    Label("Deleting…", systemImage: "trash")
+                    SageLabel("Deleting…", systemImage: "trash", tint: HubColor.terracotta)
                 } else {
-                    Label("Delete all my data", systemImage: "trash")
+                    SageLabel("Delete all my data", systemImage: "trash", tint: HubColor.terracotta)
                 }
             }
         } header: {
-            Text("Your data")
+            SageSectionHeader("Your Data")
         } footer: {
             Text("Export is a JSON file with every log, measurement, milestone, memory, and photo BrightDoor has stored for your family.")
         }

@@ -1,5 +1,6 @@
 import Charts
 import SwiftUI
+import UIKit
 
 /// Nordic Sage: the refreshed card/typography language applied to every tab
 /// except Home — Groceries, Pantry, Schedule, Kids, Settings, and the shared
@@ -291,6 +292,198 @@ struct SageHillsHeader: View {
         .opacity(opacity)
         .clipShape(RoundedRectangle(cornerRadius: SageMetrics.cardRadius, style: .continuous))
         .accessibilityHidden(true)
+    }
+}
+
+/// Lightweight hills header + serif screen title, used atop Groceries,
+/// Pantry, and Schedule — a toned-down version of the Kids tab's full
+/// `SageHillsHeader` (no sun, lower opacity, shorter), so those tabs read
+/// as part of the same world without repeating the Kids tab's full hero.
+struct SageScreenHeader: View {
+    var title: String
+    var subtitle: String?
+
+    init(_ title: String, subtitle: String? = nil) {
+        self.title = title
+        self.subtitle = subtitle
+    }
+
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            SageHillsHeader(height: 68, showsSun: false, opacity: 0.55)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title)
+                    .font(.title2.weight(.bold))
+                    .fontDesign(.serif)
+                    .foregroundStyle(HubColor.ink)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.bottom, 8)
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 6)
+        .padding(.bottom, 2)
+    }
+}
+
+/// Small tinted rounded-square icon — the Settings-row counterpart to
+/// `SymbolBadge`'s circle, used as the leading glyph throughout the
+/// Sage-redesigned Settings tab.
+struct SageRowIcon: View {
+    var systemImage: String
+    var tint: Color
+    var size: CGFloat = 30
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.system(size: size * 0.48, weight: .semibold))
+            .foregroundStyle(tint)
+            .frame(width: size, height: size)
+            .background(tint.opacity(0.16), in: RoundedRectangle(cornerRadius: size * 0.32, style: .continuous))
+            .accessibilityHidden(true)
+    }
+}
+
+/// `Label`-shaped row with a `SageRowIcon` instead of a plain SF Symbol —
+/// drop-in for `Label(_:systemImage:)` throughout the Sage-redesigned
+/// Settings rows so each row's icon reads as part of the tinted-square
+/// system instead of a plain glyph.
+struct SageLabel: View {
+    var title: String
+    var systemImage: String
+    var tint: Color
+
+    init(_ title: String, systemImage: String, tint: Color) {
+        self.title = title
+        self.systemImage = systemImage
+        self.tint = tint
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            SageRowIcon(systemImage: systemImage, tint: tint)
+            Text(title)
+        }
+    }
+}
+
+/// Polished empty state for the Sage-redesigned tabs (Groceries, Pantry,
+/// Store Mode, Schedule) — a tinted icon circle, serif title, optional
+/// caption, and a `.sagePrimary` action button. Kept separate from the
+/// shared `HubEmptyState` so this look stays scoped to those tabs instead
+/// of also changing Todos/Family/Wi-Fi, which still use `HubEmptyState`.
+struct SageEmptyState: View {
+    var systemImage: String
+    var title: String
+    var caption: String?
+    var tint: Color = HubColor.sage
+    var actionTitle: String?
+    var action: (() -> Void)?
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: systemImage)
+                .font(.system(size: 26, weight: .semibold))
+                .foregroundStyle(tint)
+                .frame(width: 64, height: 64)
+                .background(tint.opacity(0.14), in: Circle())
+            Text(title)
+                .font(.headline.weight(.bold))
+                .fontDesign(.serif)
+                .foregroundStyle(HubColor.ink)
+                .multilineTextAlignment(.center)
+            if let caption {
+                Text(caption)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            if let actionTitle, let action {
+                Button(actionTitle, action: action)
+                    .buttonStyle(.sagePrimary)
+                    .frame(maxWidth: 220)
+                    .padding(.top, 4)
+            }
+        }
+        .padding(28)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// Tasteful "upgrade" card standing in for a locked Premium feature, shown
+/// instead of the real card when `entitlements.isUnlocked(.smartSuggestions)`
+/// is false (`GrocerySuggestionsCard`/`PantryRestockCard`/`MealIdeasCard`).
+/// Tapping it opens the paywall.
+struct SagePremiumLockedRow: View {
+    var title: String
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(HubColor.amber)
+                    .frame(width: 34, height: 34)
+                    .background(HubColor.amber.opacity(0.18), in: Circle())
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .multilineTextAlignment(.leading)
+                    Text("BrightDoor Premium")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(HubColor.amber)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.tertiary)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Round kid photo for the Kids tab header, falling back to a tinted
+/// monogram when no photo has been set — mirrors `Avatar`'s thumbnail/
+/// initials fallback pattern for `FamilyContact`.
+struct SageKidAvatar: View {
+    var thumbnail: UIImage?
+    var name: String
+    var size: CGFloat = 56
+
+    var body: some View {
+        Group {
+            if let thumbnail {
+                Image(uiImage: thumbnail)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                ZStack {
+                    HubColor.sage.opacity(0.18)
+                    Text(initials)
+                        .font(.system(size: size * 0.38, weight: .bold, design: .rounded))
+                        .foregroundStyle(HubColor.sage)
+                }
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+        .overlay {
+            Circle().strokeBorder(HubColor.card, lineWidth: 3)
+        }
+        .shadow(color: Color.black.opacity(0.12), radius: 6, y: 3)
+        .accessibilityHidden(true)
+    }
+
+    private var initials: String {
+        String(name.prefix(1)).uppercased()
     }
 }
 

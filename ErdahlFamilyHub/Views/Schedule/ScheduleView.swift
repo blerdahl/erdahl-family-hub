@@ -36,7 +36,7 @@ struct ScheduleView: View {
         NavigationStack {
             content
                 .navigationTitle(selectedDay.formatted(.dateTime.month(.wide)))
-                .navigationBarTitleDisplayMode(.large)
+                .navigationBarTitleDisplayMode(.inline)
                 .hubSettings()
                 .toolbar {
                     if schedule.access == .granted {
@@ -105,7 +105,8 @@ struct ScheduleView: View {
                     Button("Allow Calendar Access") {
                         Task { await schedule.prepare() }
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.sagePrimary)
+                    .padding(.horizontal, 48)
                     .padding(.bottom, 32)
                 }
         case .granted:
@@ -123,6 +124,7 @@ struct ScheduleView: View {
                 )
             } else {
                 VStack(spacing: 0) {
+                    SageScreenHeader("Schedule")
                     controlBar
                     if mode == .week {
                         weekMode
@@ -165,10 +167,18 @@ struct ScheduleView: View {
             HStack {
                 shiftButton(systemName: "chevron.left", label: mode == .week ? "Previous week" : "Previous month", direction: -1)
                 Spacer()
-                VStack(spacing: 2) {
+                VStack(spacing: 4) {
                     Text(headerDateText)
                         .font(.subheadline.weight(.semibold))
-                    if !Calendar.current.isDateInToday(selectedDay) {
+                        .fontDesign(.serif)
+                    if Calendar.current.isDateInToday(selectedDay) {
+                        Text("Today")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(HubColor.sage)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 2)
+                            .background(HubColor.sage.opacity(0.14), in: Capsule())
+                    } else {
                         Button("Today") { selectedDay = Date() }
                             .font(.caption.weight(.semibold))
                     }
@@ -263,11 +273,12 @@ struct ScheduleView: View {
         let timed = events.filter { !$0.isAllDay }
         return List {
             if events.isEmpty {
-                HubEmptyState(
+                SageEmptyState(
                     systemImage: "calendar",
-                    message: "Nothing scheduled.",
-                    actionTitle: "Add event",
-                    tint: HubColor.sectionSchedule
+                    title: "Nothing scheduled",
+                    caption: "Add an event to get the day started.",
+                    tint: HubColor.sage,
+                    actionTitle: "Add event"
                 ) {
                     showingAdd = true
                 }

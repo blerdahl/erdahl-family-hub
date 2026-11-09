@@ -684,13 +684,14 @@ struct ProgressRing: View {
 struct CheckCircle: View {
     var isOn: Bool
     var accessibilityLabel: String
+    var tint: Color = Color.accentColor
     var action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
                 .font(.title2)
-                .foregroundStyle(isOn ? Color.accentColor : Color.secondary)
+                .foregroundStyle(isOn ? tint : Color.secondary)
                 .contentTransition(.symbolEffect(.replace))
                 .symbolEffect(.bounce, value: isOn)
         }

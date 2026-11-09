@@ -1,5 +1,6 @@
 import Charts
 import SwiftUI
+import UIKit
 
 /// The Kids tab: a child picker + name/age header, three tappable "Right
 /// now" cards for logging a feed/sleep/diaper without leaving this screen,
@@ -15,6 +16,8 @@ struct JackView: View {
     @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(HubNavigation.self) private var navigation
     @Environment(HubSettings.self) private var settings
+    @Environment(MilestonePhotoStore.self) private var photos
+    @Environment(EntitlementStore.self) private var entitlements
 
     @State private var showingHandoff = false
     @State private var showingHuckleberry = false
@@ -25,6 +28,7 @@ struct JackView: View {
     @State private var showingDiaperChoice = false
     @State private var pendingUndo: QuickLogUndo?
     @State private var editingEntry: TodayEditTarget?
+    @State private var showPredictionsPaywall = false
 
     var body: some View {
         NavigationStack {
@@ -40,7 +44,7 @@ struct JackView: View {
             }
             .listStyle(.plain)
             .navigationTitle(familyProfile.kidName)
-            .navigationBarTitleDisplayMode(.large)
+            .navigationBarTitleDisplayMode(.inline)
             .hubCanvas()
             .hubReadableWidth()
             .hubSettings()
@@ -94,6 +98,9 @@ struct JackView: View {
             }
             .sheet(item: $editingEntry) { target in
                 editorSheet(for: target)
+            }
+            .sheet(isPresented: $showPredictionsPaywall) {
+                PaywallView()
             }
             .refreshable {
                 await jack.refresh()
@@ -184,15 +191,18 @@ struct JackView: View {
                         }
                         .pickerStyle(.segmented)
                     }
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(familyProfile.kidName)
-                            .font(.title.weight(.bold))
-                            .fontDesign(.serif)
-                            .foregroundStyle(HubColor.ink)
-                        if let kidAgeText {
-                            Text(kidAgeText)
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.secondary)
+                    HStack(spacing: 12) {
+                        SageKidAvatar(thumbnail: kidThumbnail, name: familyProfile.kidName)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(familyProfile.kidName)
+                                .font(.title.weight(.bold))
+                                .fontDesign(.serif)
+                                .foregroundStyle(HubColor.ink)
+                            if let kidAgeText {
+                                Text(kidAgeText)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                     }
                 }
@@ -207,6 +217,14 @@ struct JackView: View {
     private var kidAgeText: String? {
         guard let birthday = familyProfile.kidBirthday ?? jack.birthdate else { return nil }
         return JackSummary.ageText(birthdate: birthday, now: jack.clock(), calendar: jack.calendar)
+    }
+
+    /// The selected kid's optional photo, set in Settings > Family — see
+    /// `FamilyKidPhotoKey`/`FamilyProfileEditView`. `SageKidAvatar` falls
+    /// back to a monogram when this is `nil`.
+    private var kidThumbnail: UIImage? {
+        guard let kidID else { return nil }
+        return photos.thumbnail(for: FamilyKidPhotoKey.make(for: kidID))
     }
 
     private var kidSelection: Binding<String> {
@@ -251,7 +269,7 @@ struct JackView: View {
 
     @ViewBuilder
     private func heroCard(now: Date) -> some View {
-        if usesHuckleberryData, let nextFeed = jack.summary?.nextFeed {
+        if usesHuckleberryData, let nextFeed = jack.summary?.nextFeed, entitlements.isUnlocked(.predictions) {
             SageHeroCard(
                 eyebrow: "Next feed",
                 headline: "~\(nextFeed.timeText)",
@@ -262,6 +280,23 @@ struct JackView: View {
                     centerText: nextFeed.countdownText ?? ""
                 )
             }
+        } else if usesHuckleberryData, jack.summary?.nextFeed != nil, let lastFeed {
+            Button {
+                showPredictionsPaywall = true
+            } label: {
+                SageHeroCard(
+                    eyebrow: "Next feed",
+                    headline: "BrightDoor Premium",
+                    chips: heroChips(lastFeed) + ["Unlock predictions"]
+                ) {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 22, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 56, height: 56)
+                        .background(Color.white.opacity(0.22), in: Circle())
+                }
+            }
+            .buttonStyle(.plain)
         } else if let lastFeed {
             SageHeroCard(
                 eyebrow: "Last feed",
@@ -353,7 +388,7 @@ struct JackView: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
             }
-            if usesHuckleberryData, let nextFeed = jack.summary?.nextFeed {
+            if usesHuckleberryData, entitlements.isUnlocked(.predictions), let nextFeed = jack.summary?.nextFeed {
                 Text("Next ~\(nextFeed.timeText)")
                     .font(.caption2)
                     .foregroundStyle(.tertiary)

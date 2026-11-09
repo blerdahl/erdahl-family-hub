@@ -53,7 +53,7 @@ struct SettingsSharingView: View {
             NavigationLink {
                 InvitePartnerView()
             } label: {
-                Label("Invite Partner", systemImage: "person.badge.plus")
+                SageLabel("Invite Partner", systemImage: "person.badge.plus", tint: HubColor.dustyBlue)
             }
         } footer: {
             Text("A direct way to invite a partner if the one on the Family screen doesn't respond.")
@@ -71,7 +71,7 @@ struct SettingsSharingView: View {
                 )
             }
         } header: {
-            Text("Sync")
+            SageSectionHeader("Sync")
         }
     }
 
@@ -80,13 +80,13 @@ struct SettingsSharingView: View {
             Button {
                 showWiFiView = true
             } label: {
-                Label("Open Wi-Fi", systemImage: "wifi")
+                SageLabel("Open Wi-Fi", systemImage: "wifi", tint: HubColor.dustyBlue)
             }
             Text("Passwords stay on this phone.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         } header: {
-            Text("Wi-Fi")
+            SageSectionHeader("Wi-Fi")
         }
     }
 
@@ -96,9 +96,9 @@ struct SettingsSharingView: View {
                 showLeaveConfirmation = true
             } label: {
                 if isLeaving {
-                    Label("Leaving…", systemImage: "rectangle.portrait.and.arrow.right")
+                    SageLabel("Leaving…", systemImage: "rectangle.portrait.and.arrow.right", tint: HubColor.terracotta)
                 } else {
-                    Label("Leave Family", systemImage: "rectangle.portrait.and.arrow.right")
+                    SageLabel("Leave Family", systemImage: "rectangle.portrait.and.arrow.right", tint: HubColor.terracotta)
                 }
             }
         } footer: {
