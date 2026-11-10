@@ -74,14 +74,20 @@ enum HubColor {
     /// One Hearth tint per feature area, so a card or icon reads as
     /// belonging to that part of the app wherever it shows up (Home stat
     /// tiles, section headers, charts, swipe actions, filter chips, …).
-    static let sectionHome = terracotta
+    /// `sectionHome` and `sectionAsk` used to be `terracotta` — a big part of
+    /// why 7801 read as "lots of red tones" even outside the UP NEXT card —
+    /// so both moved to sage/amber to match the colorful-but-not-red Sage
+    /// palette; `sectionKids`/`sectionFamily`/etc. are untouched since they
+    /// only ever show up as small icon tints on Jack's own detail
+    /// sub-screens, not as prominent blocks.
+    static let sectionHome = sage
     static let sectionSchedule = dustyBlue
     static let sectionTodos = ochre
     static let sectionGroceries = sage
     static let sectionPantry = moss
     static let sectionKids = clay
     static let sectionFamily = plum
-    static let sectionAsk = terracotta
+    static let sectionAsk = amber
     static let sectionSettings = muted
     static let sectionWiFi = dustyBlue
 }
@@ -129,15 +135,18 @@ enum HubAppearance {
         navBar.compactAppearance = standard
         navBar.scrollEdgeAppearance = edge
 
-        // Tab bar: cream paper, terracotta selection, muted unselected.
+        // Tab bar: cream paper, sage selection, muted unselected. Only
+        // reached on iPad's `.sidebarAdaptable` style, since every tab hides
+        // the system tab bar in favor of `SageTabBar`'s own sage-wash
+        // selection — kept in sync so the sidebar fallback isn't red either.
         let tab = UITabBarAppearance()
         tab.configureWithDefaultBackground()
         tab.backgroundColor = canvas.withAlphaComponent(0.94)
         for item in [tab.stackedLayoutAppearance, tab.inlineLayoutAppearance, tab.compactInlineLayoutAppearance] {
             item.normal.iconColor = HearthPalette.muted
             item.normal.titleTextAttributes = [.foregroundColor: HearthPalette.muted]
-            item.selected.iconColor = HearthPalette.terracotta
-            item.selected.titleTextAttributes = [.foregroundColor: HearthPalette.terracotta]
+            item.selected.iconColor = HearthPalette.sageHeroStart
+            item.selected.titleTextAttributes = [.foregroundColor: HearthPalette.sageHeroStart]
         }
         let tabBar = UITabBar.appearance()
         tabBar.standardAppearance = tab
@@ -613,9 +622,11 @@ struct HubSectionCard<Content: View>: View {
                 Image(systemName: icon)
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(tint)
+                // Was serif — per Ben's type rule, serif is reserved for
+                // the wordmark and each tab's one big title/greeting, and
+                // a card title like "Quick Add" or "This week" is neither.
                 Text(title)
                     .font(.headline.weight(.bold))
-                    .fontDesign(.serif)
                     .foregroundStyle(.primary)
                 Spacer(minLength: 8)
                 if let trailing {
@@ -715,6 +726,11 @@ struct CheckCircle: View {
                 .foregroundStyle(isOn ? tint : Color.secondary)
                 .contentTransition(.symbolEffect(.replace))
                 .symbolEffect(.bounce, value: isOn)
+                // The drawn glyph is smaller than 44x44; this keeps the
+                // actual tap target thumb-friendly without changing how it
+                // looks (interaction rule #3).
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
         .accessibilityLabel(accessibilityLabel)

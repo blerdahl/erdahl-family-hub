@@ -243,14 +243,18 @@ private struct SageTabBar: View {
                 .foregroundStyle(.white)
                 .frame(width: 44, height: 44)
                 .background(
+                    // Was a terracotta→jordyn gradient — a solid amber
+                    // circle in every mockup, so this drops the second
+                    // (unrelated, reddish) stop entirely rather than just
+                    // swapping terracotta for amber.
                     LinearGradient(
-                        colors: [HubColor.sectionAsk, HubColor.jordyn],
+                        colors: [HubColor.amber, HubColor.amber.opacity(0.82)],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     ),
                     in: Circle()
                 )
-                .shadow(color: HubColor.sectionAsk.opacity(0.35), radius: 8, y: 3)
+                .shadow(color: HubColor.amber.opacity(0.35), radius: 8, y: 3)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Ask")

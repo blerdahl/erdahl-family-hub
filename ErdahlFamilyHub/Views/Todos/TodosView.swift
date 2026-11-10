@@ -14,6 +14,8 @@ struct TodosView: View {
     @State private var choreEditor: ChoreDraft?
     @State private var showingNewChore = false
     @State private var infoMessage: String?
+    @State private var statusFilter: TodoStatusFilter?
+    @State private var pendingUndo: QuickLogUndo?
     @FocusState private var addFocused: Bool
 
     var body: some View {
@@ -88,7 +90,8 @@ struct TodosView: View {
 
     private var browser: some View {
         VStack(spacing: 0) {
-            SageScreenHeader("To-Dos", subtitle: todosSubtitle)
+            SageScreenHeader(todosSubtitle)
+            statusSummaryRow
             if canAdd {
                 addField
             }
@@ -99,6 +102,123 @@ struct TodosView: View {
             todoList
         }
         .background(HubBackground())
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Group {
+                if let pendingUndo {
+                    SageUndoToast(undo: pendingUndo, onUndo: undoToggle)
+                }
+            }
+            .animation(.spring(response: 0.32, dampingFraction: 0.86), value: pendingUndo?.id)
+        }
+    }
+
+    // MARK: - Status summary tiles
+
+    private enum TodoStatusFilter: Equatable {
+        case overdue, dueToday, upcoming
+    }
+
+    private var allOpenTodos: [ReminderItem] {
+        reminders.todos.filter { !$0.isCompleted }
+    }
+
+    private var overdueItems: [ReminderItem] {
+        allOpenTodos.filter(\.isOverdue)
+    }
+
+    private var dueTodayItems: [ReminderItem] {
+        allOpenTodos.filter { item in
+            guard !item.isOverdue, let due = item.dueDate else { return false }
+            return Calendar.current.isDateInToday(due)
+        }
+    }
+
+    private var upcomingItems: [ReminderItem] {
+        allOpenTodos.filter { item in
+            guard !item.isOverdue, let due = item.dueDate else { return false }
+            return due > Date() && !Calendar.current.isDateInToday(due)
+        }
+    }
+
+    /// Overdue/Due today/Upcoming tiles (interaction #2) — always counted
+    /// from every open to-do regardless of `listFilter`/`assigneeFilter`/
+    /// `search`/`statusFilter` itself, so tapping one (or typing a search)
+    /// never changes what the other two tiles say. Overdue is amber, not a
+    /// big red block, per the color rule; done stays sage.
+    private var statusSummaryRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                SageSummaryTile(
+                    value: "\(overdueItems.count)",
+                    label: "Overdue",
+                    tint: HubColor.amber,
+                    isSelected: statusFilter == .overdue,
+                    accessibilityValueLabel: "Filter: \(overdueItems.count) overdue",
+                    action: { toggleStatusFilter(.overdue) }
+                )
+                SageSummaryTile(
+                    value: "\(dueTodayItems.count)",
+                    label: "Due today",
+                    tint: HubColor.sage,
+                    isSelected: statusFilter == .dueToday,
+                    accessibilityValueLabel: "Filter: \(dueTodayItems.count) due today",
+                    action: { toggleStatusFilter(.dueToday) }
+                )
+                SageSummaryTile(
+                    value: "\(upcomingItems.count)",
+                    label: "Upcoming",
+                    tint: HubColor.plum,
+                    isSelected: statusFilter == .upcoming,
+                    accessibilityValueLabel: "Filter: \(upcomingItems.count) upcoming",
+                    action: { toggleStatusFilter(.upcoming) }
+                )
+            }
+            if statusFilter != nil {
+                SageClearFilterChip { statusFilter = nil }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+    }
+
+    private func toggleStatusFilter(_ filter: TodoStatusFilter) {
+        statusFilter = (statusFilter == filter) ? nil : filter
+    }
+
+    private func applyStatusFilter(_ items: [ReminderItem]) -> [ReminderItem] {
+        switch statusFilter {
+        case nil:
+            return items
+        case .overdue:
+            return items.filter(\.isOverdue)
+        case .dueToday:
+            return items.filter { item in
+                guard !item.isOverdue, let due = item.dueDate else { return false }
+                return Calendar.current.isDateInToday(due)
+            }
+        case .upcoming:
+            return items.filter { item in
+                guard !item.isOverdue, let due = item.dueDate else { return false }
+                return due > Date() && !Calendar.current.isDateInToday(due)
+            }
+        }
+    }
+
+    private func beginUndo(message: String, revert: @escaping () async -> Void) {
+        let undo = QuickLogUndo(message: message, revert: revert)
+        pendingUndo = undo
+        Task {
+            try? await Task.sleep(for: .seconds(4))
+            if pendingUndo?.id == undo.id {
+                pendingUndo = nil
+            }
+        }
+    }
+
+    private func undoToggle() {
+        guard let pendingUndo else { return }
+        self.pendingUndo = nil
+        Task { await pendingUndo.revert() }
     }
 
     /// Overdue count the floating tab bar's own badge already uses
@@ -417,9 +537,7 @@ struct TodosView: View {
                         .accessibilityLabel("Alternates")
                 }
                 if let due = item.dueDescription {
-                    Text(due)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(dueColor(item))
+                    dueChip(due, item: item)
                 }
                 if listFilter == .all && item.bucket == .tasks {
                     Text("Tasks")
@@ -431,9 +549,32 @@ struct TodosView: View {
     }
 
     private func dueColor(_ item: ReminderItem) -> Color {
-        if item.isOverdue { return .red }
-        if let due = item.dueDate, Calendar.current.isDateInToday(due) { return HubColor.sectionTodos }
+        // Amber for overdue ("needs attention"), sage for due today ("on
+        // track") — was red/`sectionTodos` (ochre).
+        if item.isOverdue { return HubColor.amber }
+        if let due = item.dueDate, Calendar.current.isDateInToday(due) { return HubColor.sage }
         return .secondary
+    }
+
+    /// Small amber/sage pill for an overdue or due-today row, matching the
+    /// mockup's row-level status chips — any other due description (e.g.
+    /// "in 3 days") stays plain gray text so the list doesn't turn every
+    /// row into a colorful chip, only the ones that need attention or are
+    /// due now.
+    @ViewBuilder
+    private func dueChip(_ text: String, item: ReminderItem) -> some View {
+        if item.isOverdue || (item.dueDate.map { Calendar.current.isDateInToday($0) } == true) {
+            Text(text)
+                .font(.caption2.weight(.bold))
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2)
+                .background(dueColor(item).opacity(0.16), in: Capsule())
+                .foregroundStyle(dueColor(item).readableOnLight())
+        } else {
+            Text(text)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+        }
     }
 
     private var menuSymbol: String {
@@ -508,7 +649,7 @@ struct TodosView: View {
     }
 
     private var incomplete: [ReminderItem] {
-        pool.filter { !$0.isCompleted }
+        applyStatusFilter(pool.filter { !$0.isCompleted })
     }
 
     private var completed: [ReminderItem] {
@@ -647,16 +788,21 @@ struct TodosView: View {
 
     private func toggle(_ item: ReminderItem) {
         Haptics.tap()
+        let newValue = isChore(item) ? true : !item.isCompleted
         Task {
             do {
-                if isChore(item) {
-                    try await reminders.setCompleted(true, id: item.id)
-                } else {
-                    try await reminders.setCompleted(!item.isCompleted, id: item.id)
-                }
+                try await reminders.setCompleted(newValue, id: item.id)
             } catch {
                 reminders.report(error)
             }
+        }
+        // Undo (interaction #4), only for the completing direction — the
+        // same tap/swipe on an already-completed item is already the
+        // undo of an earlier check-off.
+        guard newValue, !item.isCompleted else { return }
+        beginUndo(message: "Checked off \(item.displayTitle)") {
+            do { try await reminders.setCompleted(false, id: item.id) }
+            catch { reminders.report(error) }
         }
     }
 

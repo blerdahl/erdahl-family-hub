@@ -15,6 +15,7 @@ struct SettingsView: View {
     @Environment(FamilyProfileStore.self) private var familyProfileStore
     @Environment(JackStore.self) private var jack
     @Environment(EntitlementStore.self) private var entitlements
+    @Environment(MilestonePhotoStore.self) private var milestonePhotos
     @Environment(\.dismiss) private var dismiss
 
     @State private var showPaywall = false
@@ -63,24 +64,90 @@ struct SettingsView: View {
         }
     }
 
+    /// Hills + sun family card at the top of Settings, in the same
+    /// language as every other tab's hero — the family's real name (big
+    /// serif title, like "Erdahl" in the mockup) plus a row of the real
+    /// adults/kids: adults as colored initials circles (there's no adult
+    /// photo field in `FamilyAdultProfile`, only a color swatch, so an
+    /// initial is the real, non-placeholder option), kids as
+    /// `SageKidAvatar`, which already falls back to an initial when no
+    /// photo has been set in Settings > Family.
     private var familyHeroSection: some View {
         Section {
             NavigationLink {
                 SettingsFamilyView()
             } label: {
-                HStack(spacing: 14) {
-                    SageRowIcon(systemImage: "house.fill", tint: HubColor.sage, size: 44)
-                    VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 0) {
+                    SageHillsHeader(height: 104)
+                    VStack(alignment: .leading, spacing: 14) {
                         Text(familyDisplayName)
-                            .font(.title3.weight(.bold))
+                            .font(.title2.weight(.bold))
                             .fontDesign(.serif)
                             .foregroundStyle(HubColor.ink)
+                        if !familyMembers.isEmpty {
+                            HStack(alignment: .top, spacing: 16) {
+                                ForEach(familyMembers) { member in
+                                    familyMemberAvatar(member)
+                                }
+                            }
+                        }
                         Text(familySubtitle)
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
                     }
+                    .padding(16)
                 }
-                .padding(.vertical, 6)
+                .sageCard()
+            }
+            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+            .listRowBackground(Color.clear)
+        }
+    }
+
+    private enum FamilyMemberAvatar: Identifiable {
+        case adult(FamilyAdultProfile)
+        case kid(FamilyKidProfile)
+
+        var id: String {
+            switch self {
+            case .adult(let adult): return "adult-\(adult.id)"
+            case .kid(let kid): return "kid-\(kid.id)"
+            }
+        }
+    }
+
+    private var familyMembers: [FamilyMemberAvatar] {
+        let adults = (familyProfileStore.profile?.adults ?? []).map(FamilyMemberAvatar.adult)
+        let kids = (familyProfileStore.profile?.kids ?? []).map(FamilyMemberAvatar.kid)
+        return adults + kids
+    }
+
+    @ViewBuilder
+    private func familyMemberAvatar(_ member: FamilyMemberAvatar) -> some View {
+        switch member {
+        case .adult(let adult):
+            VStack(spacing: 4) {
+                Text(String(adult.name.prefix(1)).uppercased())
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 52, height: 52)
+                    .background(adult.color.color, in: Circle())
+                Text(adult.name)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(HubColor.muted)
+                    .lineLimit(1)
+            }
+        case .kid(let kid):
+            VStack(spacing: 4) {
+                SageKidAvatar(
+                    thumbnail: milestonePhotos.thumbnail(for: FamilyKidPhotoKey.make(for: kid.id)),
+                    name: kid.name,
+                    size: 52
+                )
+                Text(kid.name.nilIfBlank ?? "Child")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(HubColor.muted)
+                    .lineLimit(1)
             }
         }
     }
@@ -115,7 +182,6 @@ struct SettingsView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Upgrade to BrightDoor Premium")
                                 .font(.body.weight(.bold))
-                                .fontDesign(.serif)
                                 .foregroundStyle(.white)
                             Text("Looking ahead, recaps, the Tonight plan, and more")
                                 .font(.caption)
@@ -165,13 +231,19 @@ struct SettingsView: View {
         )
     }
 
+    // Row icon tints cycle sage/amber/mauve, per the Settings color rule —
+    // was a mix of plum/dustyBlue/ochre/clay/terracotta/moss/muted, which
+    // included the same terracotta the rest of the app was moving away
+    // from (Notifications).
+    private static let rowTints: [Color] = [HubColor.sage, HubColor.amber, HubColor.plum]
+
     private var familyRow: some View {
         let profile = familyProfileStore.profile
         let subtitle = "\(profile?.adults.count ?? 0) adults · \(profile?.kids.count ?? 0) kids"
         return NavigationLink {
             SettingsFamilyView()
         } label: {
-            menuRow(icon: "person.2.fill", tint: HubColor.plum, title: "Family", subtitle: subtitle)
+            menuRow(icon: "person.2.fill", tint: Self.rowTints[0], title: "Family", subtitle: subtitle)
         }
     }
 
@@ -179,7 +251,7 @@ struct SettingsView: View {
         NavigationLink {
             SettingsSharingView()
         } label: {
-            menuRow(icon: "arrow.triangle.2.circlepath", tint: HubColor.dustyBlue, title: "Sharing", subtitle: "Invite a partner, Wi-Fi, and sync")
+            menuRow(icon: "arrow.triangle.2.circlepath", tint: Self.rowTints[1], title: "Sharing", subtitle: "Invite a partner, Wi-Fi, and sync")
         }
     }
 
@@ -187,7 +259,7 @@ struct SettingsView: View {
         NavigationLink {
             SettingsListsView()
         } label: {
-            menuRow(icon: "list.bullet", tint: HubColor.ochre, title: "Lists", subtitle: "Groceries, to-dos, and calendar")
+            menuRow(icon: "list.bullet", tint: Self.rowTints[2], title: "Lists", subtitle: "Groceries, to-dos, and calendar")
         }
     }
 
@@ -196,7 +268,7 @@ struct SettingsView: View {
         return NavigationLink {
             SettingsKidsTrackingView()
         } label: {
-            menuRow(icon: "figure.2.and.child.holdinghands", tint: HubColor.clay, title: "Kids & Tracking", subtitle: subtitle)
+            menuRow(icon: "figure.2.and.child.holdinghands", tint: Self.rowTints[0], title: "Kids & Tracking", subtitle: subtitle)
         }
     }
 
@@ -209,7 +281,7 @@ struct SettingsView: View {
         return NavigationLink {
             SettingsNotificationsView()
         } label: {
-            menuRow(icon: "bell.badge.fill", tint: HubColor.terracotta, title: "Notifications", subtitle: "\(onCount) of 3 on")
+            menuRow(icon: "bell.badge.fill", tint: Self.rowTints[1], title: "Notifications", subtitle: "\(onCount) of 3 on")
         }
     }
 
@@ -217,7 +289,7 @@ struct SettingsView: View {
         NavigationLink {
             SettingsAppearanceHomeView()
         } label: {
-            menuRow(icon: "paintbrush.fill", tint: HubColor.sage, title: "Appearance & Home", subtitle: settings.appearanceMode.title)
+            menuRow(icon: "paintbrush.fill", tint: Self.rowTints[2], title: "Appearance & Home", subtitle: settings.appearanceMode.title)
         }
     }
 
@@ -225,7 +297,7 @@ struct SettingsView: View {
         NavigationLink {
             SettingsAboutView()
         } label: {
-            menuRow(icon: "info.circle.fill", tint: HubColor.moss, title: "About", subtitle: versionText)
+            menuRow(icon: "info.circle.fill", tint: Self.rowTints[0], title: "About", subtitle: versionText)
         }
     }
 
@@ -233,7 +305,7 @@ struct SettingsView: View {
         NavigationLink {
             SettingsAdvancedView()
         } label: {
-            menuRow(icon: "wrench.and.screwdriver.fill", tint: HubColor.muted, title: "Advanced", subtitle: "Export, reset, and diagnostics")
+            menuRow(icon: "wrench.and.screwdriver.fill", tint: Self.rowTints[1], title: "Advanced", subtitle: "Export, reset, and diagnostics")
         }
     }
 

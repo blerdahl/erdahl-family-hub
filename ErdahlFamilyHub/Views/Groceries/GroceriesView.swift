@@ -15,10 +15,7 @@ struct GroceriesView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                SageScreenHeader(
-                    selection == .groceries ? "Groceries" : "Pantry",
-                    subtitle: selection == .groceries ? groceriesSubtitle : pantrySubtitle
-                )
+                SageScreenHeader(selection == .groceries ? groceriesSubtitle : pantrySubtitle)
                 Picker("Section", selection: $selection) {
                     Text("Groceries").tag(GroceriesSection.groceries)
                     Text("Pantry").tag(GroceriesSection.pantry)
@@ -78,6 +75,8 @@ private struct GroceryListView: View {
     @State private var infoMessage: String?
     @State private var showingStoreMode = false
     @State private var showPaywall = false
+    @State private var categoryFilter: GroceryAisle?
+    @State private var pendingUndo: QuickLogUndo?
     @FocusState private var addFocused: Bool
 
     var body: some View {
@@ -89,13 +88,13 @@ private struct GroceryListView: View {
                         Button {
                             showingRecipe = true
                         } label: {
-                            Image(systemName: "fork.knife")
+                            SageToolbarIcon(systemName: "fork.knife")
                         }
                         .accessibilityLabel("Add from recipe")
                         Button {
                             showingStoreMode = true
                         } label: {
-                            Image(systemName: "storefront")
+                            SageToolbarIcon(systemName: "storefront")
                         }
                         .accessibilityLabel("Store Mode")
                     }
@@ -208,6 +207,9 @@ private struct GroceryListView: View {
 
     private var groceryBrowser: some View {
         VStack(spacing: 0) {
+            if !categoryTiles.isEmpty {
+                categorySummaryRow
+            }
             if !incomplete.isEmpty {
                 progressHeader
             }
@@ -217,10 +219,78 @@ private struct GroceryListView: View {
         .searchable(text: $search, prompt: "Search")
         .refreshable { await reminders.refresh() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if canEdit {
-                addBar
+            VStack(spacing: 0) {
+                if let pendingUndo {
+                    SageUndoToast(undo: pendingUndo, onUndo: undoToggle)
+                }
+                if canEdit {
+                    addBar
+                }
+            }
+            .animation(.spring(response: 0.32, dampingFraction: 0.86), value: pendingUndo?.id)
+        }
+    }
+
+    /// Top 3 categories by open-item count, amber/sage/mauve — always
+    /// computed from every open item regardless of `categoryFilter` or
+    /// `search`, so tapping one tile (or typing a search) never makes
+    /// another tile disappear out from under the user.
+    private var categoryTiles: [(aisle: GroceryAisle, count: Int)] {
+        let grouped = Dictionary(grouping: reminders.groceryItems.filter { !$0.isCompleted }, by: \.aisle)
+        let groups = GroceryAisle.allCases.compactMap { aisle -> (aisle: GroceryAisle, count: Int)? in
+            guard let items = grouped[aisle], !items.isEmpty else { return nil }
+            return (aisle, items.count)
+        }
+        return Array(groups.sorted { $0.count > $1.count }.prefix(3))
+    }
+
+    private static let tileTints: [Color] = [HubColor.amber, HubColor.sage, HubColor.plum]
+
+    /// Tappable per-category tiles (interaction #2): tapping one filters
+    /// `groceryList` down to just that aisle; tapping it again, or the
+    /// "Show all" chip, clears it. Works alongside `search`, which narrows
+    /// further within whatever `categoryFilter` already selected.
+    private var categorySummaryRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                ForEach(Array(categoryTiles.enumerated()), id: \.element.aisle) { index, group in
+                    SageSummaryTile(
+                        value: "\(group.count)",
+                        label: group.aisle.title,
+                        tint: Self.tileTints[index % Self.tileTints.count],
+                        isSelected: categoryFilter == group.aisle,
+                        accessibilityValueLabel: "Filter: \(group.count) \(group.aisle.title)",
+                        action: { toggleCategoryFilter(group.aisle) }
+                    )
+                }
+            }
+            if categoryFilter != nil {
+                SageClearFilterChip { categoryFilter = nil }
             }
         }
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+    }
+
+    private func toggleCategoryFilter(_ aisle: GroceryAisle) {
+        categoryFilter = (categoryFilter == aisle) ? nil : aisle
+    }
+
+    private func beginUndo(message: String, revert: @escaping () async -> Void) {
+        let undo = QuickLogUndo(message: message, revert: revert)
+        pendingUndo = undo
+        Task {
+            try? await Task.sleep(for: .seconds(4))
+            if pendingUndo?.id == undo.id {
+                pendingUndo = nil
+            }
+        }
+    }
+
+    private func undoToggle() {
+        guard let pendingUndo else { return }
+        self.pendingUndo = nil
+        Task { await pendingUndo.revert() }
     }
 
     private var progressHeader: some View {
@@ -521,15 +591,20 @@ private struct GroceryListView: View {
     }
 
     private var filtered: [ReminderItem] {
-        let items = reminders.groceryItems.sortedForShopping()
+        var items = reminders.groceryItems.sortedForShopping()
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return items }
-        return items.filter {
-            $0.displayTitle.localizedStandardContains(query)
-                || $0.notesBody.localizedStandardContains(query)
-                || $0.aisle.title.localizedStandardContains(query)
-                || $0.assignee?.rawValue.localizedStandardContains(query) == true
+        if !query.isEmpty {
+            items = items.filter {
+                $0.displayTitle.localizedStandardContains(query)
+                    || $0.notesBody.localizedStandardContains(query)
+                    || $0.aisle.title.localizedStandardContains(query)
+                    || $0.assignee?.rawValue.localizedStandardContains(query) == true
+            }
         }
+        if let categoryFilter {
+            items = items.filter { $0.aisle == categoryFilter }
+        }
+        return items
     }
 
     private func assign(_ item: ReminderItem, to person: HouseholdPerson?) {
@@ -604,8 +679,17 @@ private struct GroceryListView: View {
     private func toggle(_ item: ReminderItem) {
         guard canEdit else { return }
         Haptics.tap()
+        let newValue = !item.isCompleted
         Task {
-            do { try await reminders.setCompleted(!item.isCompleted, id: item.id) }
+            do { try await reminders.setCompleted(newValue, id: item.id) }
+            catch { reminders.report(error) }
+        }
+        // Only offer undo for the completing direction (interaction #4) —
+        // swiping/tapping an already-completed item back to open is
+        // already itself the "undo" of an earlier check-off.
+        guard newValue else { return }
+        beginUndo(message: "Checked off \(item.displayTitle)") {
+            do { try await reminders.setCompleted(false, id: item.id) }
             catch { reminders.report(error) }
         }
     }

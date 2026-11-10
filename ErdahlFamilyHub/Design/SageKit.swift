@@ -61,17 +61,34 @@ struct SageBottomSpacer: View {
 /// `sageBrandToolbar(title:)`.
 struct SageBrandMark: View {
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
+            // Circular crop (matches the app icon's own circular sun/hills
+            // mark in every mockup) at ~34pt, not the old 26pt rounded
+            // square — both the size and the shape were smaller/squarer
+            // than the approved look.
             Image("BrightDoorLogo")
                 .resizable()
                 .scaledToFill()
-                .frame(width: 26, height: 26)
-                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .frame(width: 34, height: 34)
+                .clipShape(Circle())
             Text("BrightDoor")
-                .font(.subheadline.weight(.bold))
+                .font(.title3.weight(.semibold))
                 .fontDesign(.serif)
                 .foregroundStyle(HubColor.ink)
+                .lineLimit(1)
+                // A last-resort shrink for xxxLarge Dynamic Type, so the
+                // wordmark never truncates/clips — see `sageBrandToolbar`.
+                .minimumScaleFactor(0.6)
         }
+        // Reports its own full ideal width to the toolbar's layout instead
+        // of accepting whatever sliver iOS 26's shared glass capsule leaves
+        // it after sizing the trailing items first — the exact 7801 bug
+        // (icon plus a sliver of "BrightDoor"). Combined with
+        // `sharedBackgroundVisibility(.hidden)` in `sageBrandToolbar` on
+        // iOS 26, which keeps this item out of that shared capsule
+        // entirely.
+        .fixedSize()
+        .layoutPriority(1)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("BrightDoor")
     }
@@ -85,28 +102,86 @@ extension View {
     /// screen pushed from here and for accessibility, never shown on
     /// screen. Trailing toolbar items (gear, "…", handoff, etc.) are
     /// unaffected and stay wherever each screen already puts them.
+    ///
+    /// On iOS 26, `ToolbarItem`s share a "Liquid Glass" capsule background
+    /// by default, and lay out as if every item in it should get an equal
+    /// share of space — on a screen with 2-3 trailing icon buttons, that
+    /// squeezed the leading brand mark down to an icon and a sliver of
+    /// "BrightDoor" (TestFlight 7801). `sharedBackgroundVisibility(.hidden)`
+    /// opts this item out of that shared capsule so it lays out at its own
+    /// full intrinsic width instead; iOS 17-25 never had this grouping
+    /// behavior; so the plain branch below is what they still use.
+    @ViewBuilder
     func sageBrandToolbar(title: String) -> some View {
-        self
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    SageBrandMark()
+        // Branch at the View level (where `ViewBuilder` supports
+        // `if #available`) rather than inside the `ToolbarContentBuilder`
+        // closure, so the iOS 26-only `ToolbarContent` modifier never has
+        // to be type-erased by the toolbar builder.
+        if #available(iOS 26, *) {
+            self
+                .navigationTitle(title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        SageBrandMark()
+                    }
+                    .sharedBackgroundVisibility(.hidden)
+                    ToolbarItem(placement: .principal) {
+                        SageHiddenPrincipalTitle()
+                    }
                 }
-                ToolbarItem(placement: .principal) {
-                    // Occupies the principal slot so the inline title
-                    // string isn't drawn; an `EmptyView` here can let
-                    // UIKit fall back to showing the title.
-                    Color.clear
-                        .frame(width: 1, height: 1)
-                        .accessibilityHidden(true)
+        } else {
+            self
+                .navigationTitle(title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        SageBrandMark()
+                    }
+                    ToolbarItem(placement: .principal) {
+                        SageHiddenPrincipalTitle()
+                    }
                 }
-            }
+        }
     }
 }
 
-/// Serif section title used in place of plain List/Form section headers
-/// across the Sage-redesigned tabs.
+/// Occupies the principal toolbar slot so the inline title string isn't
+/// drawn; an `EmptyView` here can let UIKit fall back to showing the title.
+private struct SageHiddenPrincipalTitle: View {
+    var body: some View {
+        Color.clear
+            .frame(width: 1, height: 1)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Circular sage-tinted icon used as the label for every toolbar
+/// button/menu across the Sage-redesigned tabs (gear, history, "…",
+/// handoff, add, calendar, scan, close) in place of a plain glyph that
+/// otherwise just inherits whatever the app-wide tint happens to be —
+/// keeps every toolbar control reading as a consistent "sage chip" per the
+/// mockups, regardless of tint.
+struct SageToolbarIcon: View {
+    var systemName: String
+    var size: CGFloat = 34
+
+    var body: some View {
+        Image(systemName: systemName)
+            .font(.system(size: size * 0.44, weight: .semibold))
+            .foregroundStyle(HubColor.sageHeroStart)
+            .frame(width: size, height: size)
+            .background(HubColor.sage.opacity(0.16), in: Circle())
+    }
+}
+
+/// Section title used in place of plain List/Form section headers across
+/// the Sage-redesigned tabs. Sans-serif: per Ben's type rule, serif is
+/// reserved for the "BrightDoor" wordmark and each tab's one big
+/// title/greeting/hero number — a section header like "Latest" or
+/// "Today so far" is neither, so it stays in the clean system font (it
+/// used to be serif here, which read as over-styled for a label this
+/// small/frequent).
 struct SageSectionHeader: View {
     var title: String
     var systemImage: String?
@@ -125,7 +200,6 @@ struct SageSectionHeader: View {
             }
             Text(title)
                 .font(.subheadline.weight(.bold))
-                .fontDesign(.serif)
                 .foregroundStyle(HubColor.ink)
         }
         .textCase(nil)
@@ -182,6 +256,187 @@ struct SageTile<Content: View>: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Solid-fill tappable summary tile — Groceries' per-category counts,
+/// To-Dos' Overdue/Due today/Upcoming — distinct from the soft-wash
+/// `SageTile` used for Kids/Home quick-log actions: these carry a single
+/// bold number as each tab's at-a-glance hero stat, so they're solid color
+/// with white text rather than a tint wash. Each tile is independently
+/// tappable to filter its list down to just that count (interaction #2);
+/// tapping the already-selected tile clears the filter the same way a
+/// visible "Show all" chip would. `isSelected` draws a white ring so the
+/// active filter is visible at a glance, not just inferred from the list.
+struct SageSummaryTile: View {
+    var value: String
+    var label: String
+    var tint: Color
+    var isSelected: Bool = false
+    var accessibilityValueLabel: String?
+    var action: (() -> Void)?
+
+    var body: some View {
+        Group {
+            if let action {
+                Button(action: action) { tileBody }
+                    .buttonStyle(.plain)
+            } else {
+                tileBody
+            }
+        }
+        .frame(minHeight: 44)
+        .contentShape(RoundedRectangle(cornerRadius: SageMetrics.tileRadius, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(accessibilityValueLabel ?? "\(value) \(label)")
+        // `Button` already contributes `.isButton` on its own when `action`
+        // is set; only `.isSelected` needs adding here, same pattern as
+        // `FilterChip` elsewhere in the app.
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private var tileBody: some View {
+        VStack(spacing: 2) {
+            Text(value)
+                .font(.title.weight(.bold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            Text(label)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, minHeight: 72)
+        .padding(.vertical, 14)
+        // Deepened fill so white text stays readable (raw amber/sage
+        // with white text was well under AA).
+        .background(tint.readableOnLight(by: 0.2).gradient, in: RoundedRectangle(cornerRadius: SageMetrics.tileRadius, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: SageMetrics.tileRadius, style: .continuous)
+                .strokeBorder(Color.white.opacity(isSelected ? 0.85 : 0), lineWidth: 2.5)
+        }
+        .shadow(color: tint.opacity(isSelected ? 0.4 : 0.22), radius: isSelected ? 10 : 6, y: 3)
+    }
+}
+
+/// "Clear filter"/"Show all" chip shown next to a row of `SageSummaryTile`s
+/// once one is selected — the visible, always-available way to drop a
+/// tile filter back to the full list (interaction #2), alongside tapping
+/// the selected tile again.
+struct SageClearFilterChip: View {
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label("Show all", systemImage: "xmark.circle.fill")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(HubColor.muted)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .frame(minHeight: 44)
+                .background(Color(.tertiarySystemFill), in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Short-lived floating toast offered after a swipe-to-complete or
+/// checkbox tap on a Groceries/To-Dos row (interaction #4) — sits above the
+/// floating tab bar via `sageUndoToast(_:onUndo:)` rather than inline in
+/// the list, since the row it refers to may already have animated away.
+/// Reuses `QuickLogUndo`'s plain message+revert shape (see `HubTheme.swift`)
+/// rather than a new type, since the undo itself has nothing
+/// grocery/to-do-specific about it.
+struct SageUndoToast: View {
+    var undo: QuickLogUndo
+    var onUndo: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Label(undo.message, systemImage: "checkmark.circle.fill")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            Button("Undo", action: onUndo)
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(HubColor.amber)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .frame(minHeight: 44)
+        .background(HubColor.ink.opacity(0.94), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .padding(.horizontal, 16)
+        .padding(.bottom, 6)
+        .shadow(color: .black.opacity(0.22), radius: 12, y: 6)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+}
+
+/// Shared "Diaper" quick-log tile: tap reveals a Wet/Dirty/Both choice row,
+/// long-press opens the full manual editor — the exact pattern Kids'
+/// "Right now" row already used, now shared with Home's "<Name>" card
+/// (interaction #1) so diaper logging behaves identically on both screens.
+/// Not a `SageTile` (which wraps the whole tile in one `Button`): the
+/// revealed choice row has three of its own `Button`s, and nesting those in
+/// another `Button`'s label breaks hit-testing.
+struct SageDiaperTile: View {
+    var subtitle: String
+    var detail: String?
+    @Binding var showingChoice: Bool
+    var onChoose: (JackDiaperKind) -> Void
+    var onLongPress: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Image(systemName: "drop.fill")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(HubColor.plum)
+                .frame(width: 34, height: 34)
+                .background(HubColor.plum.opacity(0.18), in: Circle())
+            Text("Diaper")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(HubColor.muted)
+            Text(subtitle)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            if let detail {
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(HubColor.muted)
+            }
+            if showingChoice {
+                HStack(spacing: 6) {
+                    choiceButton("Wet", .pee)
+                    choiceButton("Dirty", .poo)
+                    choiceButton("Both", .both)
+                }
+                .transition(.opacity)
+            }
+        }
+        .sageTileBackground(tint: HubColor.plum)
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            withAnimation(.default) { showingChoice.toggle() }
+        }
+        .simultaneousGesture(
+            LongPressGesture(minimumDuration: 0.5).onEnded { _ in onLongPress() }
+        )
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Diaper, \(subtitle)")
+        .accessibilityHint("Tap to choose wet, dirty, or both. Long press to log manually.")
+    }
+
+    private func choiceButton(_ title: String, _ kind: JackDiaperKind) -> some View {
+        Button(title) { onChoose(kind) }
+            .font(.caption2.weight(.bold))
+            .buttonStyle(.bordered)
+            .tint(HubColor.plum)
+            .frame(minHeight: 44)
     }
 }
 
@@ -310,23 +565,53 @@ struct SageCountdownRing: View {
 private struct SageHillShape: Shape {
     var amplitude: CGFloat
     var baseline: CGFloat
+    /// Horizontal position of the hill's crest (0 = leading edge, 1 =
+    /// trailing edge), so stacked layers roll at different points like the
+    /// app icon instead of all peaking dead center.
+    var peakX: CGFloat = 0.5
 
     func path(in rect: CGRect) -> Path {
         let w = rect.width
         let h = rect.height
         let baseY = h * baseline
         let peakY = baseY - h * amplitude
+        let crest = w * min(max(peakX, 0.1), 0.9)
         var path = Path()
         path.move(to: CGPoint(x: 0, y: h))
         path.addLine(to: CGPoint(x: 0, y: baseY))
         path.addCurve(
+            to: CGPoint(x: crest, y: peakY),
+            control1: CGPoint(x: crest * 0.45, y: baseY),
+            control2: CGPoint(x: crest * 0.6, y: peakY)
+        )
+        path.addCurve(
             to: CGPoint(x: w, y: baseY),
-            control1: CGPoint(x: w * 0.32, y: peakY),
-            control2: CGPoint(x: w * 0.68, y: peakY)
+            control1: CGPoint(x: crest + (w - crest) * 0.4, y: peakY),
+            control2: CGPoint(x: crest + (w - crest) * 0.55, y: baseY)
         )
         path.addLine(to: CGPoint(x: w, y: h))
         path.closeSubpath()
         return path
+    }
+}
+
+/// The app icon's amber sun motif — a solid disc with a cream dashed ring
+/// inside — on its own, for screens (Home) that need to place it somewhere
+/// other than `SageHillsHeader`'s default top-trailing spot to keep clear
+/// of other header content (the weather readout).
+struct SageSunMark: View {
+    var size: CGFloat = 34
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(HubColor.amber)
+            Circle()
+                .inset(by: 4)
+                .stroke(HubColor.canvas.opacity(0.9), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [3, 3.5]))
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
     }
 }
 
@@ -343,31 +628,27 @@ struct SageHillsHeader: View {
         ZStack(alignment: .topTrailing) {
             GeometryReader { proxy in
                 ZStack {
-                    SageHillShape(amplitude: 0.22, baseline: 0.62)
-                        .fill(HubColor.sage.opacity(0.30))
-                    SageHillShape(amplitude: 0.16, baseline: 0.76)
-                        .fill(HubColor.terracotta.opacity(0.18))
-                    SageHillShape(amplitude: 0.12, baseline: 0.90)
-                        .fill(HubColor.plum.opacity(0.16))
+                    // Back to front: a faint terracotta hint far right,
+                    // the big sage hill, sand in the middle, mauve in
+                    // front — the app icon's palette, mostly green.
+                    SageHillShape(amplitude: 0.30, baseline: 0.62, peakX: 0.88)
+                        .fill(HubColor.terracotta.opacity(0.16))
+                    SageHillShape(amplitude: 0.30, baseline: 0.68, peakX: 0.30)
+                        .fill(HubColor.sage.opacity(0.38))
+                    SageHillShape(amplitude: 0.14, baseline: 0.84, peakX: 0.42)
+                        .fill(HubColor.amber.opacity(0.22))
+                    SageHillShape(amplitude: 0.22, baseline: 0.92, peakX: 0.74)
+                        .fill(HubColor.plum.opacity(0.24))
                 }
                 .frame(width: proxy.size.width, height: proxy.size.height)
             }
             if showsSun {
-                // Drawn like the app icon's sun: a solid amber disc with a
-                // cream dashed ring *inside* it. The old version (a small
-                // bare dot inside a faint, nearly invisible cream ring)
-                // read as a stray colored dot rather than part of the
-                // horizon.
-                ZStack {
-                    Circle()
-                        .fill(HubColor.amber)
-                    Circle()
-                        .inset(by: 4)
-                        .stroke(HubColor.canvas.opacity(0.9), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [3, 3.5]))
-                }
-                .frame(width: 34, height: 34)
-                .padding(.top, 14)
-                .padding(.trailing, 22)
+                // Sits in the open sky at the top-trailing corner, above
+                // the hill crests; headers keep their own text/controls
+                // outside this band so nothing collides with it.
+                SageSunMark(size: min(52, height * 0.34))
+                    .padding(.top, 12)
+                    .padding(.trailing, 28)
             }
         }
         .frame(height: height)
@@ -377,42 +658,35 @@ struct SageHillsHeader: View {
     }
 }
 
-/// Lightweight hills header + serif screen title, used atop Groceries,
-/// Pantry, and Schedule — a toned-down version of the Kids tab's full
-/// `SageHillsHeader` (no sun, lower opacity, shorter), so those tabs read
-/// as part of the same world without repeating the Kids tab's full hero.
+/// Full hills-and-sun header used atop Groceries/Pantry, To-Dos, and
+/// Schedule — the same weight of sky band as the Kids tab's own hero (not
+/// the old faint 68pt strip with no sun), with the tab's one real headline
+/// — "6 items to get", "2 overdue", "2 events today" — sitting in the
+/// clean cream zone below it rather than overlaid on the busy hill color.
+/// There's no second, redundant "Groceries"/"To-Dos" label here:
+/// `navigationTitle` (set by `sageBrandToolbar`) already carries that
+/// string for the back button and VoiceOver, and the mockups never show it
+/// twice on screen either. Sans-serif per the type rule — none of these
+/// headlines are the wordmark, a greeting, or a kid's name.
 struct SageScreenHeader: View {
-    var title: String
-    var subtitle: String?
+    var headline: String
 
-    init(_ title: String, subtitle: String? = nil) {
-        self.title = title
-        self.subtitle = subtitle
+    init(_ headline: String) {
+        self.headline = headline
     }
 
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            SageHillsHeader(height: 68, showsSun: false, opacity: 0.55)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title)
-                    .font(.title2.weight(.bold))
-                    .fontDesign(.serif)
-                    .foregroundStyle(HubColor.ink)
-                if let subtitle {
-                    Text(subtitle)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(HubColor.muted)
-                }
-            }
-            .padding(.horizontal, 14)
-            .padding(.bottom, 8)
+        VStack(alignment: .leading, spacing: 10) {
+            SageHillsHeader(height: 150)
+            Text(headline)
+                .font(.title3.weight(.bold))
+                .foregroundStyle(HubColor.ink)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+                .padding(.horizontal, 16)
         }
-        // 16pt to match the Kids hero's `listRowInsets` leading/trailing —
-        // the two headers used to disagree (12 vs 16) and read as slightly
-        // misaligned when switching tabs.
-        .padding(.horizontal, 16)
-        .padding(.top, 6)
-        .padding(.bottom, 2)
+        .padding(.top, 2)
+        .padding(.bottom, 6)
     }
 }
 
@@ -479,7 +753,6 @@ struct SageEmptyState: View {
                 .background(tint.opacity(0.14), in: Circle())
             Text(title)
                 .font(.headline.weight(.bold))
-                .fontDesign(.serif)
                 .foregroundStyle(HubColor.ink)
                 .multilineTextAlignment(.center)
             if let caption {

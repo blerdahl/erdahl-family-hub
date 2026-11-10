@@ -31,7 +31,11 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
-                    // Greeting + weather: one glanceable unit at the top.
+                    // Greeting + weather over hills/sun: one glanceable unit
+                    // at the top, now in the same Sage system as every other
+                    // tab — this was the one screen the redesign skipped
+                    // before, which is why TestFlight 7801 still read as
+                    // "lots of red" even on tabs that already had hills.
                     VStack(alignment: .leading, spacing: 12) {
                         header
                         weatherStatusCard
@@ -100,7 +104,7 @@ struct HomeView: View {
                     Button {
                         showingHandoff = true
                     } label: {
-                        Image(systemName: "arrow.left.arrow.right.circle")
+                        SageToolbarIcon(systemName: "arrow.left.arrow.right.circle")
                     }
                     .accessibilityLabel("Hand off")
                 }
@@ -172,23 +176,43 @@ struct HomeView: View {
 
     // MARK: - Header
 
+    /// Hills + sun behind the greeting, matching every other tab's header —
+    /// the sun sits inline between the greeting and the weather readout
+    /// (not `SageHillsHeader`'s own default top-trailing spot) so it never
+    /// collides with either as the greeting wraps to two lines or the
+    /// weather column's width changes.
     private var header: some View {
-        HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(greeting)
-                    .font(.largeTitle.weight(.bold))
-                    .fontDesign(.serif)
-                    .foregroundStyle(HubColor.ink)
-                Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
+        VStack(spacing: 0) {
+            // Greeting and weather sit on clean cream, never over hill
+            // color, with the sun in its own slot between them.
+            HStack(alignment: .top, spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(greeting)
+                        .font(.largeTitle.weight(.bold))
+                        .fontDesign(.serif)
+                        .foregroundStyle(HubColor.ink)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
+                    Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HubColor.muted)
+                }
+                .layoutPriority(1)
+                Spacer(minLength: 4)
+                SageSunMark(size: 46)
+                    .padding(.top, 4)
+                Spacer(minLength: 4)
+                if let snapshot = weather.snapshot {
+                    weatherSummary(snapshot)
+                }
             }
-            Spacer(minLength: 8)
-            if let snapshot = weather.snapshot {
-                weatherSummary(snapshot)
-            }
+            .padding(.horizontal, 4)
+            .padding(.top, 4)
+            // The horizon band below the greeting, tucked slightly under
+            // the text block's bottom edge so it reads as one sky.
+            SageHillsHeader(height: 84, showsSun: false)
+                .padding(.top, -8)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var greeting: String {
@@ -234,10 +258,10 @@ struct HomeView: View {
                 Text("L:\(snapshot.low)")
             }
             .font(.caption2.weight(.semibold))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(HubColor.muted)
             Link("Weather", destination: weatherAttributionURL)
                 .font(.caption2)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(HubColor.muted)
         }
     }
 
@@ -465,7 +489,9 @@ struct HomeView: View {
             StatTileModel(
                 id: "overdue",
                 systemImage: "exclamationmark.triangle.fill",
-                tint: overdue == 0 ? Color.secondary : Color.red,
+                // Amber, not red — overdue means "needs attention," not a
+                // destructive/alarm state, per the app-wide color rule.
+                tint: overdue == 0 ? Color.secondary : HubColor.amber,
                 value: "\(overdue)",
                 label: "Overdue"
             )
@@ -851,6 +877,13 @@ private struct WeekDayChip: View {
     }
 }
 
+/// Home's one hero (per the tab hierarchy rule): the next event or most
+/// urgent task, in the same sage gradient every other tab's hero card
+/// uses — was a terracotta-to-red gradient (red for an event, an even
+/// redder red for an overdue task), the single biggest "lots of red"
+/// complaint in the 7801 feedback. An overdue task still reads as
+/// needing attention via its amber kicker text, not by turning the whole
+/// card red/terracotta.
 private struct UpNextHeroCard: View {
     @Environment(\.colorScheme) private var colorScheme
 
@@ -872,9 +905,12 @@ private struct UpNextHeroCard: View {
                         .font(.footnote.weight(.semibold))
                         .opacity(0.7)
                 }
+                .foregroundStyle(kickerColor)
+                // Sans-serif: this is the event/task's own title, not the
+                // wordmark, a greeting, or a kid's name — the only things
+                // the type rule allows serif for.
                 Text(title)
                     .font(.title2.weight(.bold))
-                    .fontDesign(.serif)
                     .lineLimit(2)
                 Text(subtitle)
                     .font(.subheadline.weight(.semibold))
@@ -885,13 +921,13 @@ private struct UpNextHeroCard: View {
             .padding(20)
             .background(
                 LinearGradient(
-                    colors: gradientColors,
+                    colors: [HubColor.sageHeroStart, HubColor.sageHeroEnd],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 ),
                 in: RoundedRectangle(cornerRadius: 28, style: .continuous)
             )
-            .shadow(color: gradientColors[0].opacity(colorScheme == .dark ? 0.5 : 0.3), radius: 16, y: 8)
+            .shadow(color: HubColor.sage.opacity(colorScheme == .dark ? 0.5 : 0.3), radius: 16, y: 8)
         }
         .buttonStyle(.plain)
     }
@@ -901,6 +937,14 @@ private struct UpNextHeroCard: View {
         case .event: return "Up next"
         case .task(_, _, let isOverdue): return isOverdue ? "Overdue" : "Due soon"
         }
+    }
+
+    /// Amber instead of white only for an overdue task — the one place
+    /// this card needs to signal "needs attention" per the color rule,
+    /// without a red/terracotta background block.
+    private var kickerColor: Color {
+        if case .task(_, _, true) = item { return HubColor.amber }
+        return .white
     }
 
     private var systemImage: String {
@@ -921,17 +965,6 @@ private struct UpNextHeroCard: View {
         switch item {
         case .event(_, let subtitle): return subtitle
         case .task(_, let subtitle, _): return subtitle
-        }
-    }
-
-    private var gradientColors: [Color] {
-        switch item {
-        case .event:
-            return [Color(red: 0.78, green: 0.33, blue: 0.24), Color(red: 0.62, green: 0.27, blue: 0.20)]
-        case .task(_, _, let isOverdue):
-            return isOverdue
-                ? [Color(red: 0.70, green: 0.20, blue: 0.16), Color(red: 0.78, green: 0.33, blue: 0.24)]
-                : [Color(red: 0.42, green: 0.57, blue: 0.44), Color(red: 0.32, green: 0.46, blue: 0.36)]
         }
     }
 }

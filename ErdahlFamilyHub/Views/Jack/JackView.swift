@@ -65,7 +65,7 @@ struct JackView: View {
                             Label("Import from Huckleberry", systemImage: "arrow.down.circle")
                         }
                     } label: {
-                        Image(systemName: "ellipsis.circle")
+                        SageToolbarIcon(systemName: "ellipsis.circle")
                     }
                     .accessibilityLabel("More")
                 }
@@ -73,7 +73,7 @@ struct JackView: View {
                     Button {
                         showingHandoff = true
                     } label: {
-                        Image(systemName: "arrow.left.arrow.right.circle")
+                        SageToolbarIcon(systemName: "arrow.left.arrow.right.circle")
                     }
                     .accessibilityLabel("Hand off")
                 }
@@ -274,8 +274,27 @@ struct JackView: View {
         }
     }
 
+    /// The Kids hero is one-tap logging, same as the Feed tile (and the
+    /// Feed tile on Home's Jack card): tapping it opens the quick feed
+    /// sheet. The Premium-locked variant keeps opening the paywall instead.
     @ViewBuilder
     private func heroCard(now: Date) -> some View {
+        if usesHuckleberryData, jack.summary?.nextFeed != nil, lastFeed != nil, !entitlements.isUnlocked(.predictions) {
+            heroCardContent(now: now)
+        } else {
+            Button {
+                showingFeedAmountSheet = true
+            } label: {
+                heroCardContent(now: now)
+                    .contentShape(RoundedRectangle(cornerRadius: SageMetrics.cardRadius, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Logs a feed")
+        }
+    }
+
+    @ViewBuilder
+    private func heroCardContent(now: Date) -> some View {
         if usesHuckleberryData, let nextFeed = jack.summary?.nextFeed, entitlements.isUnlocked(.predictions) {
             SageHeroCard(
                 eyebrow: "Next feed",
@@ -906,9 +925,9 @@ struct JackView: View {
                 HStack(spacing: 12) {
                     Image(systemName: "arrow.left.arrow.right.circle.fill")
                         .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(HubColor.terracotta)
+                        .foregroundStyle(HubColor.amber)
                         .frame(width: 34, height: 34)
-                        .background(HubColor.terracotta.opacity(0.14), in: Circle())
+                        .background(HubColor.amber.opacity(0.14), in: Circle())
                     Text("Handoff")
                         .font(.body.weight(.semibold))
                         .foregroundStyle(.primary)
@@ -918,6 +937,7 @@ struct JackView: View {
                         .foregroundStyle(.tertiary)
                 }
                 .padding(14)
+                .frame(minHeight: 44)
                 .frame(maxWidth: .infinity)
                 .sageCard()
                 .contentShape(Rectangle())

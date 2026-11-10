@@ -15,6 +15,7 @@ struct HearthNowCard: View {
     @State private var showingFeedAmountSheet = false
     @State private var showingDiaperSheet = false
     @State private var showingSleepSheet = false
+    @State private var showingDiaperChoice = false
     @State private var pendingUndo: QuickLogUndo?
 
     var body: some View {
@@ -25,7 +26,7 @@ struct HearthNowCard: View {
 
     private func card(for kid: FamilyKidProfile) -> some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
-            HubSectionCard(icon: "heart.fill", title: "\(displayName(kid))", tint: HubColor.sectionKids) {
+            HubSectionCard(icon: "heart.fill", title: "\(displayName(kid))", tint: HubColor.sage) {
                 VStack(alignment: .leading, spacing: 12) {
                     if eligibleKids.count > 1 {
                         childPicker
@@ -70,19 +71,22 @@ struct HearthNowCard: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
             }
-            statusLine(systemImage: "fork.knife", text: feedStatusText(kid, now: now))
-            statusLine(systemImage: "drop.fill", text: diaperStatusText(kid, now: now))
-            statusLine(systemImage: sleepSystemImage(kid), text: sleepStatusText(kid))
+            statusLine(systemImage: "fork.knife", tint: HubColor.amber, text: feedStatusText(kid, now: now))
+            statusLine(systemImage: "drop.fill", tint: HubColor.plum, text: diaperStatusText(kid, now: now))
+            statusLine(systemImage: sleepSystemImage(kid), tint: HubColor.sage, text: sleepStatusText(kid))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
     }
 
-    private func statusLine(systemImage: String, text: String) -> some View {
+    /// Icon tint matches the Feed/Sleep/Diaper tile directly below it
+    /// (amber/sage/mauve) — was a single reddish (`sectionKids`) tint for
+    /// all three lines.
+    private func statusLine(systemImage: String, tint: Color, text: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: systemImage)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(HubColor.sectionKids)
+                .foregroundStyle(tint)
                 .frame(width: 20)
             Text(text)
                 .font(.subheadline.weight(.semibold))
@@ -142,21 +146,37 @@ struct HearthNowCard: View {
 
     // MARK: - One-tap actions
 
+    /// Amber Feed / mauve Diaper / sage Sleep tiles — was a reddish
+    /// (`sectionKids`) outline capsule row, the other prominent red patch
+    /// in the 7801 feedback. `SageDiaperTile` is shared with the Kids tab's
+    /// own "Right now" row so diaper logging behaves identically on both
+    /// screens (tap reveals Wet/Dirty/Both, long press opens the full
+    /// editor) — everything these tiles tap into (`quickLogFeedAmount`,
+    /// `quickLogDiaper`, `toggleSleep`, and the three sheets below) is
+    /// unchanged from before.
     private func actionRow(_ kid: FamilyKidProfile) -> some View {
         HStack(spacing: 10) {
-            feedButton(kid)
-            diaperButton(kid)
-            sleepButton(kid)
+            feedTile(kid)
+            sleepTile(kid)
+            diaperTile(kid)
         }
     }
 
-    private func feedButton(_ kid: FamilyKidProfile) -> some View {
-        Button {
+    private func feedTile(_ kid: FamilyKidProfile) -> some View {
+        SageTile(systemImage: "fork.knife", title: "Feed", tint: HubColor.amber, action: {
             showingFeedAmountSheet = true
-        } label: {
-            Label("Feed", systemImage: "fork.knife")
+        }) {
+            if let last = feedEvents(for: kid).max(by: { $0.start < $1.start }) {
+                Text("Last: \(JackSummary.timeSince(from: last.start, to: Date()))")
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            } else {
+                Text("No feed yet")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(HubColor.muted)
+            }
         }
-        .buttonStyle(HearthPillButtonStyle(tint: HubColor.sectionKids))
         .simultaneousGesture(
             LongPressGesture(minimumDuration: 0.5).onEnded { _ in
                 showingFeedSheet = true
@@ -165,49 +185,40 @@ struct HearthNowCard: View {
         .accessibilityHint("Long press for more feed options")
     }
 
-    private func diaperButton(_ kid: FamilyKidProfile) -> some View {
-        HStack(spacing: 2) {
-            Menu {
-                Button("Wet") { quickLogDiaper(kid, kind: .pee) }
-                Button("Dirty") { quickLogDiaper(kid, kind: .poo) }
-                Button("Both") { quickLogDiaper(kid, kind: .both) }
-            } label: {
-                Label("Diaper", systemImage: "drop.fill")
-                    .frame(maxWidth: .infinity)
-            }
-            Button {
-                showingDiaperSheet = true
-            } label: {
-                Image(systemName: "chevron.right")
-                    .font(.caption2.weight(.bold))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Log a diaper in detail")
-        }
-        .font(.subheadline.weight(.semibold))
-        .foregroundStyle(HubColor.sectionKids)
-        .padding(.vertical, 8)
-        .padding(.horizontal, 10)
-        .frame(maxWidth: .infinity)
-        .overlay {
-            Capsule().strokeBorder(HubColor.sectionKids, lineWidth: 1)
-        }
-    }
-
-    private func sleepButton(_ kid: FamilyKidProfile) -> some View {
+    private func sleepTile(_ kid: FamilyKidProfile) -> some View {
         let isAsleep = nativeLog.activeSleep(forKidID: kid.id) != nil
-        return Button {
-            toggleSleep(kid)
-        } label: {
-            Label(isAsleep ? "Wake" : "Sleep", systemImage: isAsleep ? "sun.max.fill" : "moon.zzz.fill")
+        return SageTile(
+            systemImage: isAsleep ? "moon.zzz.fill" : "sun.max.fill",
+            title: "Sleep",
+            tint: HubColor.sage,
+            action: { toggleSleep(kid) }
+        ) {
+            Text(isAsleep ? "Asleep" : "Awake")
+                .font(.subheadline.weight(.semibold))
         }
-        .buttonStyle(HearthPillButtonStyle(tint: HubColor.sectionKids))
         .simultaneousGesture(
             LongPressGesture(minimumDuration: 0.5).onEnded { _ in
                 showingSleepSheet = true
             }
         )
         .accessibilityHint("Long press to log sleep manually")
+    }
+
+    private func diaperTile(_ kid: FamilyKidProfile) -> some View {
+        SageDiaperTile(
+            subtitle: diaperSubtitle(kid),
+            detail: nil,
+            showingChoice: $showingDiaperChoice,
+            onChoose: { kind in quickLogDiaper(kid, kind: kind) },
+            onLongPress: { showingDiaperSheet = true }
+        )
+    }
+
+    private func diaperSubtitle(_ kid: FamilyKidProfile) -> String {
+        guard let last = diaperEvents(for: kid).max(by: { $0.start < $1.start }) else {
+            return "No diaper yet"
+        }
+        return "Last: \(JackSummary.timeSince(from: last.start, to: Date()))"
     }
 
     private func quickLogFeedAmount(_ kid: FamilyKidProfile, fields: NativeFeedFields) {
@@ -226,6 +237,7 @@ struct HearthNowCard: View {
 
     private func quickLogDiaper(_ kid: FamilyKidProfile, kind: JackDiaperKind) {
         selectChild(id: kid.id)
+        showingDiaperChoice = false
         let entry = NativeLogEntry.diaper(kidID: kid.id, kind: kind)
         Haptics.tap()
         Task {
@@ -354,26 +366,6 @@ struct HearthNowCard: View {
     }
 }
 
-/// Matches `hearthCard`'s capsule-pill look for the card's own Feed/Sleep
-/// buttons, so they read the same as the Diaper control next to them (which
-/// can't use a plain `ButtonStyle` since it combines a menu and a chevron).
-private struct HearthPillButtonStyle: ButtonStyle {
-    var tint: Color
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(tint)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 8)
-            .padding(.horizontal, 10)
-            .overlay {
-                Capsule().strokeBorder(tint, lineWidth: 1)
-            }
-            .opacity(configuration.isPressed ? 0.6 : 1)
-    }
-}
-
 /// A short age readout for the "<Name> now" card: days while under two
 /// weeks, weeks while under twelve, then calendar months, then years —
 /// separate from `JackSummary.ageText`, which stops at weeks and always
@@ -477,7 +469,7 @@ struct QuickFeedAmountSheet: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(HubColor.sectionKids)
+                .tint(HubColor.amber)
                 .disabled(!canSave)
             }
             .padding(20)
@@ -545,7 +537,7 @@ struct QuickFeedAmountSheet: View {
                 .frame(maxWidth: .infinity, minHeight: 36)
         }
         .buttonStyle(.bordered)
-        .tint(isSelected ? HubColor.sectionKids : .secondary)
+        .tint(isSelected ? HubColor.amber : .secondary)
     }
 
     private var stepSize: Double { bottleUnit == .oz ? 0.5 : 10 }

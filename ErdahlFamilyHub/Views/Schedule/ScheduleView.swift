@@ -52,7 +52,7 @@ struct ScheduleView: View {
                                     Label("Smart Add", systemImage: "sparkles")
                                 }
                             } label: {
-                                Image(systemName: "plus")
+                                SageToolbarIcon(systemName: "plus")
                             }
                             .accessibilityLabel("Add event")
                         }
@@ -123,7 +123,7 @@ struct ScheduleView: View {
                 )
             } else {
                 VStack(spacing: 0) {
-                    SageScreenHeader("Schedule", subtitle: todayEventsSubtitle)
+                    SageScreenHeader(todayEventsSubtitle)
                     controlBar
                     if mode == .week {
                         weekMode
@@ -178,7 +178,6 @@ struct ScheduleView: View {
                 VStack(spacing: 4) {
                     Text(headerDateText)
                         .font(.subheadline.weight(.semibold))
-                        .fontDesign(.serif)
                     if Calendar.current.isDateInToday(selectedDay) {
                         Text("Today")
                             .font(.caption2.weight(.bold))
@@ -259,13 +258,8 @@ struct ScheduleView: View {
                     .frame(width: 30, height: 30)
                     .background(dayBackground(day), in: Circle())
                     .foregroundStyle(inCurrentMonth ? dayForeground(day) : Color.secondary.opacity(0.35))
-                    .overlay {
-                        if isSelected(day), !isToday(day) {
-                            Circle().stroke(HubColor.sectionSchedule, lineWidth: 1.5)
-                        }
-                    }
                 Circle()
-                    .fill(hasEvents ? HubColor.sectionSchedule : Color.clear)
+                    .fill(hasEvents ? HubColor.sage : Color.clear)
                     .frame(width: 5, height: 5)
             }
             .frame(maxWidth: .infinity)
@@ -496,14 +490,22 @@ struct ScheduleView: View {
         Calendar.current.isDate(day, inSameDayAs: selectedDay)
     }
 
+    /// Today = solid sage fill; a selected day that isn't today = a
+    /// lighter sage fill (used by both the week picker's day chips and the
+    /// month grid) — was a thin `sectionSchedule` (dusty blue) stroke ring
+    /// for "selected but not today," rather than the mockup's sage fill.
     private func dayBackground(_ day: Date) -> Color {
-        if isToday(day) { return HubColor.sectionSchedule }
+        if isToday(day) { return HubColor.sage }
+        if isSelected(day) { return HubColor.sage.opacity(0.32) }
         return .clear
     }
 
     private func dayForeground(_ day: Date) -> Color {
         if isToday(day) {
             return colorScheme == .dark ? Color.black.opacity(0.88) : Color.white
+        }
+        if isSelected(day) {
+            return HubColor.sageHeroEnd
         }
         return .primary
     }

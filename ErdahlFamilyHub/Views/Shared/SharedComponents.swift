@@ -14,7 +14,7 @@ struct SettingsSheetModifier: ViewModifier {
                     Button {
                         showSettings = true
                     } label: {
-                        Image(systemName: "gearshape")
+                        SageToolbarIcon(systemName: "gearshape")
                     }
                     .accessibilityLabel("Settings")
                 }

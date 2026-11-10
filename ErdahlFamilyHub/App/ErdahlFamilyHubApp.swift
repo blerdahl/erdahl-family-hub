@@ -194,7 +194,12 @@ struct RootView: View {
         .environment(graph.entitlements)
         .environment(graph.askUsage)
         .environmentObject(graph.familySync)
-        .tint(HubColor.terracotta)
+        // Was `.terracotta` — the single biggest source of "red tones"
+        // throughout the app (every default-tinted toggle, link, toolbar
+        // button, and outline button). `sageHeroStart` is a deep enough sage
+        // to clear ~4.5:1 against the cream canvas, matching `AccentColor`
+        // below for anything that reads the asset catalog color directly.
+        .tint(HubColor.sageHeroStart)
         .fontDesign(.rounded)
         .task {
             await graph.entitlements.startIfNeeded()

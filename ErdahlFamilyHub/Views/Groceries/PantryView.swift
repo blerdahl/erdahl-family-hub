@@ -87,7 +87,7 @@ struct PantryView: View {
                     Button {
                         showingIntake = true
                     } label: {
-                        Image(systemName: "barcode.viewfinder")
+                        SageToolbarIcon(systemName: "barcode.viewfinder")
                     }
                     .accessibilityLabel("Scan or photograph")
                     .disabled(!canEdit)
