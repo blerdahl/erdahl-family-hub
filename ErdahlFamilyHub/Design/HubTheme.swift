@@ -27,7 +27,13 @@ enum HearthPalette {
     static let terracotta = dynamic(light: 0xC8553D, dark: 0xE07A62)
     static let sage = dynamic(light: 0x7A9E7E, dark: 0x9CBFA0)
     static let ink = dynamic(light: 0x2B2622, dark: 0xF2EBE1)
-    static let muted = dynamic(light: 0x6E6359, dark: 0xB8AC9F)
+    // Dark variant bumped from 0xB8AC9F — readable against the card/tile
+    // surfaces it sits on in isolation, but TestFlight dark-mode feedback
+    // called out the date line, weather H/L, and section labels as too
+    // faint against the darker canvas/hero gradients the token also has to
+    // work on; this brighter tan keeps it reading as "muted" rather than
+    // "ink" while clearing those surfaces too.
+    static let muted = dynamic(light: 0x6E6359, dark: 0xCDC2B4)
     /// Hearth accent set: warm, muted tones for tinting feature areas (see
     /// `HubColor`'s `section*` tokens) so each part of the app reads as part
     /// of the same cream/terracotta/sage world instead of mixing in system
@@ -182,15 +188,39 @@ extension View {
 }
 
 extension Color {
-    /// A perceptibly darker variant of this color, for a feature tint used
-    /// as *text* against its own near-white tinted wash (e.g. `SageStatPill`)
-    /// — darkening the text keeps it reading as "this tint" instead of
-    /// falling back to plain ink/secondary, while restoring AA contrast.
-    /// Not meant for icons/graphics, which read fine at full strength.
-    func readableOnLight(by amount: CGFloat = 0.22) -> Color {
+    /// This color resolved for `scheme` and darkened by `amount` — for a
+    /// solid fill that carries *white* text (e.g. `SageSummaryTile`), which
+    /// has to get darker in both appearances. Unlike `readableOnLight`,
+    /// which lightens in dark mode because its text sits on a dark wash.
+    func deepened(by amount: CGFloat = 0.2, scheme: ColorScheme = .light) -> Color {
+        let trait = UITraitCollection(userInterfaceStyle: scheme == .dark ? .dark : .light)
+        let resolved = UIColor(self).resolvedColor(with: trait)
         var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        guard UIColor(self).getHue(&h, saturation: &s, brightness: &b, alpha: &a) else { return self }
+        guard resolved.getHue(&h, saturation: &s, brightness: &b, alpha: &a) else { return self }
         return Color(hue: h, saturation: min(s * 1.05, 1), brightness: max(b - amount, 0), opacity: a)
+    }
+
+    /// A perceptibly higher-contrast variant of this color, for a feature
+    /// tint used as *text* against its own faint tinted wash (e.g.
+    /// `SageStatPill`, the To-Dos due chip) — the tint at full strength
+    /// reads close to AA-failing against that wash. Not meant for
+    /// icons/graphics, which read fine at full strength.
+    ///
+    /// Resolves `self` against the `scheme` passed in rather than letting
+    /// `UIColor.getHue` fall back to `UITraitCollection.current` — that
+    /// trait isn't reliably the on-screen appearance when this runs outside
+    /// an active UIKit trait-propagation pass, so every caller was always
+    /// reading the *light* variant's hue/brightness even in dark mode and
+    /// then darkening it, producing dark-on-dark text on a dark wash.
+    /// Darkens for a light wash, lightens for a dark one, so the
+    /// adjustment tracks whichever appearance is actually on screen.
+    func readableOnLight(by amount: CGFloat = 0.22, scheme: ColorScheme = .light) -> Color {
+        let trait = UITraitCollection(userInterfaceStyle: scheme == .dark ? .dark : .light)
+        let resolved = UIColor(self).resolvedColor(with: trait)
+        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        guard resolved.getHue(&h, saturation: &s, brightness: &b, alpha: &a) else { return self }
+        let brightness = scheme == .dark ? min(b + amount, 1) : max(b - amount, 0)
+        return Color(hue: h, saturation: min(s * 1.05, 1), brightness: brightness, opacity: a)
     }
 }
 

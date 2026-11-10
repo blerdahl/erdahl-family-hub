@@ -12,11 +12,21 @@ import UIKit
 enum SageMetrics {
     static let cardRadius: CGFloat = 24
     static let tileRadius: CGFloat = 20
-    /// Breathing room below a tab's last row. The floating `SageTabBar`
-    /// itself is inset per tab (see `SageTabBarInset` in `RootTabView`),
-    /// so scroll content already stops above the bar; this just keeps the
-    /// last card/row from sitting flush against it.
-    static let tabBarClearance: CGFloat = 20
+    /// Clearance below a tab's last row, tall enough on its own to clear
+    /// the floating `SageTabBar` even if the `safeAreaInset` in
+    /// `SageTabBarInset` (`RootTabView`) fails to propagate into that
+    /// tab's `List`/`ScrollView` — which TestFlight dark-mode feedback
+    /// showed it does on at least one tab (the last Home row scrolled
+    /// in fully behind the bar). Sized from the bar's own layout: ~19pt
+    /// icon + 3pt spacing + ~13pt label line, 8pt vertical padding on each
+    /// tab button, 6pt padding on each side of the bar's `HStack`, plus the
+    /// 6pt gap `SageTabBarInset` adds below the bar — about 73pt — with a
+    /// few points of margin. When the inset *does* propagate (the common
+    /// case), this stacks on top of it as extra breathing room rather than
+    /// replacing it; that's an acceptable bit of double gap for the
+    /// guarantee that the last row always clears the bar even when it
+    /// doesn't.
+    static let tabBarClearance: CGFloat = 80
 }
 
 /// Layered-shadow white/cream card with 24pt corners — the base surface for
@@ -163,15 +173,26 @@ private struct SageHiddenPrincipalTitle: View {
 /// keeps every toolbar control reading as a consistent "sage chip" per the
 /// mockups, regardless of tint.
 struct SageToolbarIcon: View {
+    @Environment(\.colorScheme) private var colorScheme
     var systemName: String
     var size: CGFloat = 34
 
     var body: some View {
         Image(systemName: systemName)
             .font(.system(size: size * 0.44, weight: .semibold))
-            .foregroundStyle(HubColor.sageHeroStart)
+            .foregroundStyle(tint)
             .frame(width: size, height: size)
             .background(HubColor.sage.opacity(0.16), in: Circle())
+    }
+
+    // `sageHeroStart` is a deep sage chosen for contrast against this
+    // icon's *light*-mode wash; in dark mode that same deep sage is close
+    // in luminance to the wash sitting on an already-dark toolbar/nav bar,
+    // which is why gear/handoff/etc. toolbar icons read as faded out in
+    // TestFlight dark-mode feedback. Plain `sage` (its dark variant is much
+    // lighter) keeps the same hue while actually standing out.
+    private var tint: Color {
+        colorScheme == .dark ? HubColor.sage : HubColor.sageHeroStart
     }
 }
 
@@ -210,18 +231,28 @@ struct SageSectionHeader: View {
 /// can't be a plain `Button` (e.g. one with its own nested controls, where
 /// nesting a `Button` inside a `Button` would break hit-testing).
 struct SageTileBackgroundModifier: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
     var tint: Color
 
     func body(content: Content) -> some View {
         content
             .padding(14)
             .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
-            .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: SageMetrics.tileRadius, style: .continuous))
+            .background(tint.opacity(fillOpacity), in: RoundedRectangle(cornerRadius: SageMetrics.tileRadius, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: SageMetrics.tileRadius, style: .continuous)
-                    .strokeBorder(tint.opacity(0.18), lineWidth: 1)
+                    .strokeBorder(tint.opacity(strokeOpacity), lineWidth: 1)
             }
     }
+
+    // A 12%/18% wash read fine against the light paper card but nearly
+    // disappeared into the dark card (TestFlight dark-mode feedback: the
+    // Feed/Sleep/Diaper tiles read as "dark-on-dark") — the tile's own
+    // card-dark background and a 12% tint wash are too close in luminance
+    // to tell apart. Roughly double both in dark mode so the tint still
+    // reads as "this tile's color" instead of flattening into the card.
+    private var fillOpacity: Double { colorScheme == .dark ? 0.24 : 0.12 }
+    private var strokeOpacity: Double { colorScheme == .dark ? 0.34 : 0.18 }
 }
 
 extension View {
@@ -250,7 +281,10 @@ struct SageTile<Content: View>: View {
                 Text(title)
                     .font(.caption.weight(.bold))
                     .foregroundStyle(HubColor.muted)
+                // Explicit ink so the tile's detail line never inherits a
+                // dimmed/tinted style on the dark canvas.
                 detail()
+                    .foregroundStyle(HubColor.ink)
             }
             .sageTileBackground(tint: tint)
             .contentShape(Rectangle())
@@ -269,6 +303,7 @@ struct SageTile<Content: View>: View {
 /// visible "Show all" chip would. `isSelected` draws a white ring so the
 /// active filter is visible at a glance, not just inferred from the list.
 struct SageSummaryTile: View {
+    @Environment(\.colorScheme) private var colorScheme
     var value: String
     var label: String
     var tint: Color
@@ -311,8 +346,9 @@ struct SageSummaryTile: View {
         .frame(maxWidth: .infinity, minHeight: 72)
         .padding(.vertical, 14)
         // Deepened fill so white text stays readable (raw amber/sage
-        // with white text was well under AA).
-        .background(tint.readableOnLight(by: 0.2).gradient, in: RoundedRectangle(cornerRadius: SageMetrics.tileRadius, style: .continuous))
+        // with white text was well under AA). Always darkens — in dark
+        // mode too — since the label on top is white in both schemes.
+        .background(tint.deepened(by: 0.2, scheme: colorScheme).gradient, in: RoundedRectangle(cornerRadius: SageMetrics.tileRadius, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: SageMetrics.tileRadius, style: .continuous)
                 .strokeBorder(Color.white.opacity(isSelected ? 0.85 : 0), lineWidth: 2.5)
@@ -401,6 +437,7 @@ struct SageDiaperTile: View {
                 .foregroundStyle(HubColor.muted)
             Text(subtitle)
                 .font(.subheadline.weight(.semibold))
+                .foregroundStyle(HubColor.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             if let detail {
@@ -443,6 +480,7 @@ struct SageDiaperTile: View {
 /// Small rounded stat chip ("8 feeds · 22 oz") used in the Kids "Today" card
 /// and anywhere a compact tinted stat summary fits.
 struct SageStatPill: View {
+    @Environment(\.colorScheme) private var colorScheme
     var systemImage: String
     var value: String
     var tint: Color
@@ -457,10 +495,10 @@ struct SageStatPill: View {
                 .minimumScaleFactor(0.8)
         }
         // A pill's tint color at full strength (amber/sage/plum) reads
-        // close to AA-failing against its own near-white `tint.opacity(0.14)`
-        // fill; `readableOnLight()` darkens it just enough to pass while
+        // close to AA-failing against its own faint `tint.opacity(0.14)`
+        // fill; `readableOnLight()` adjusts it just enough to pass while
         // still clearly reading as "this tint" rather than switching to ink.
-        .foregroundStyle(tint.readableOnLight())
+        .foregroundStyle(tint.readableOnLight(scheme: colorScheme))
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(tint.opacity(0.14), in: Capsule())
@@ -596,11 +634,15 @@ private struct SageHillShape: Shape {
 }
 
 /// The app icon's amber sun motif — a solid disc with a cream dashed ring
-/// inside — on its own, for screens (Home) that need to place it somewhere
-/// other than `SageHillsHeader`'s default top-trailing spot to keep clear
-/// of other header content (the weather readout).
+/// inside. Broken out from `SageHillsHeader` (which places one at its own
+/// top-trailing spot) so it's reusable on its own if a screen ever needs
+/// the motif somewhere else.
 struct SageSunMark: View {
     var size: CGFloat = 34
+    /// Fixed cream for the dashed ring, matching the app icon in both
+    /// appearances — `HubColor.canvas` turns near-black in dark mode, which
+    /// made the ring (and the sun's icon read) disappear on the dark canvas.
+    private static let ringCream = Color(red: 0xF7 / 255, green: 0xF1 / 255, blue: 0xE8 / 255)
 
     var body: some View {
         ZStack {
@@ -608,7 +650,7 @@ struct SageSunMark: View {
                 .fill(HubColor.amber)
             Circle()
                 .inset(by: 4)
-                .stroke(HubColor.canvas.opacity(0.9), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [3, 3.5]))
+                .stroke(Self.ringCream.opacity(0.9), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [3, 3.5]))
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)

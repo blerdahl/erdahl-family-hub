@@ -176,16 +176,18 @@ struct HomeView: View {
 
     // MARK: - Header
 
-    /// Hills + sun behind the greeting, matching every other tab's header —
-    /// the sun sits inline between the greeting and the weather readout
-    /// (not `SageHillsHeader`'s own default top-trailing spot) so it never
-    /// collides with either as the greeting wraps to two lines or the
-    /// weather column's width changes.
+    /// Hills + sun behind the greeting, matching every other tab's header.
+    /// The sun used to sit inline between the greeting and the weather
+    /// readout, which put three flexible things in one `HStack` — on a
+    /// narrow phone or in front of a long greeting, the weather column lost
+    /// the width fight and wrapped mid-number ("5" / "0°"). The sun now
+    /// lives in `SageHillsHeader`'s own top-trailing spot (same as every
+    /// other tab), leaving the top row a clean two-up split: greeting
+    /// (flexible) and weather (fixed to its own content width, never
+    /// compressed).
     private var header: some View {
         VStack(spacing: 0) {
-            // Greeting and weather sit on clean cream, never over hill
-            // color, with the sun in its own slot between them.
-            HStack(alignment: .top, spacing: 10) {
+            HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(greeting)
                         .font(.largeTitle.weight(.bold))
@@ -198,10 +200,7 @@ struct HomeView: View {
                         .foregroundStyle(HubColor.muted)
                 }
                 .layoutPriority(1)
-                Spacer(minLength: 4)
-                SageSunMark(size: 46)
-                    .padding(.top, 4)
-                Spacer(minLength: 4)
+                Spacer(minLength: 8)
                 if let snapshot = weather.snapshot {
                     weatherSummary(snapshot)
                 }
@@ -210,7 +209,7 @@ struct HomeView: View {
             .padding(.top, 4)
             // The horizon band below the greeting, tucked slightly under
             // the text block's bottom edge so it reads as one sky.
-            SageHillsHeader(height: 84, showsSun: false)
+            SageHillsHeader(height: 84)
                 .padding(.top, -8)
         }
     }
@@ -243,15 +242,28 @@ struct HomeView: View {
 
     /// Compact temp/high-low readout shown next to the greeting once a
     /// snapshot has loaded, with the Apple Weather attribution WeatherKit's
-    /// terms require.
+    /// terms require. Every line is pinned to one line and `fixedSize` to
+    /// its own ideal width — sharing the header `HStack` with the greeting
+    /// used to let the greeting's `Spacer` squeeze this column below its
+    /// content width, wrapping "50°" into "5" / "0°" and overlapping the
+    /// H/L line. `minimumScaleFactor` is the fallback for a narrow phone at
+    /// a large Dynamic Type size instead of ever wrapping again.
     private func weatherSummary(_ snapshot: WeatherStore.Snapshot) -> some View {
         VStack(alignment: .trailing, spacing: 2) {
             HStack(spacing: 6) {
+                // Multicolor keeps the sun/cloud colors; the explicit ink
+                // style fills the symbol's non-colored layers (moon, stars,
+                // cloud outlines) so they stay visible on the dark canvas
+                // instead of defaulting to a dim inherited tint.
                 Image(systemName: snapshot.symbolName)
                     .font(.title3)
                     .symbolRenderingMode(.multicolor)
+                    .foregroundStyle(HubColor.ink)
                 Text(snapshot.temperature)
                     .font(.title3.weight(.bold))
+                    .foregroundStyle(HubColor.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
             HStack(spacing: 6) {
                 Text("H:\(snapshot.high)")
@@ -259,10 +271,14 @@ struct HomeView: View {
             }
             .font(.caption2.weight(.semibold))
             .foregroundStyle(HubColor.muted)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
             Link("Weather", destination: weatherAttributionURL)
                 .font(.caption2)
                 .foregroundStyle(HubColor.muted)
+                .lineLimit(1)
         }
+        .fixedSize(horizontal: true, vertical: false)
     }
 
     /// Compact Hearth-styled status card, shown above `HearthNowCard` only

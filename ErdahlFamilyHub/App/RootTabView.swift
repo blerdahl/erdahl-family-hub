@@ -165,10 +165,13 @@ struct RootTabView: View {
 /// doesn't reach into the tab pages (they're hosted by UIKit's tab
 /// controller), so lists scrolled to the end — and the Groceries/Pantry
 /// add bars — ended up underneath the bar. Inset per tab, the bar's own
-/// height *is* the bottom safe area every List/ScrollView (including
-/// pushed screens) and nested bottom `safeAreaInset` sees, so the last row
-/// always scrolls fully above it while content still scrolls behind the
-/// frosted material.
+/// height is meant to become the bottom safe area every List/ScrollView
+/// (including pushed screens) and nested bottom `safeAreaInset` sees — but
+/// TestFlight dark-mode feedback showed that doesn't always reach the
+/// content (Home's last row scrolled in fully behind the bar), so each
+/// tab's own trailing `SageBottomSpacer` is sized to clear the bar outright
+/// rather than just add breathing room on top of this inset — see
+/// `SageMetrics.tabBarClearance`.
 private struct SageTabBarInset: ViewModifier {
     @Environment(ReminderStore.self) private var reminders
     @Environment(HubNavigation.self) private var navigation

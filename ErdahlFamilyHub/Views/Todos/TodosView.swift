@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct TodosView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(ReminderStore.self) private var reminders
     @Environment(HubSettings.self) private var settings
     @Environment(FamilyProfileStore.self) private var familyProfile
@@ -569,7 +570,7 @@ struct TodosView: View {
                 .padding(.horizontal, 7)
                 .padding(.vertical, 2)
                 .background(dueColor(item).opacity(0.16), in: Capsule())
-                .foregroundStyle(dueColor(item).readableOnLight())
+                .foregroundStyle(dueColor(item).readableOnLight(scheme: colorScheme))
         } else {
             Text(text)
                 .font(.caption.weight(.semibold))
