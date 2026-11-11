@@ -194,7 +194,7 @@ struct GrowthSection: View {
             curveMarks(curves, metric: metric)
             childMarks(points, metric: metric)
         }
-        .chartForegroundStyleScale(colorScale)
+        .chartForegroundStyleScale(domain: colorDomain, range: colorRange)
         .chartLegend(.hidden)
         .chartXScale(domain: domain)
         .chartXAxis {
@@ -206,15 +206,24 @@ struct GrowthSection: View {
         .accessibilityLabel(accessibilityText)
     }
 
-    private var colorScale: [String: Color] {
-        var scale: [String: Color] = [childName: HubColor.sectionKids]
-        guard sex != nil else { return scale }
-        scale["3rd"] = Color.secondary.opacity(0.3)
-        scale["15th"] = Color.secondary.opacity(0.45)
-        scale["50th"] = Color.secondary.opacity(0.85)
-        scale["85th"] = Color.secondary.opacity(0.45)
-        scale["97th"] = Color.secondary.opacity(0.3)
-        return scale
+    private var colorDomain: [String] {
+        var domain: [String] = [childName]
+        guard sex != nil else { return domain }
+        domain.append(contentsOf: ["3rd", "15th", "50th", "85th", "97th"])
+        return domain
+    }
+
+    private var colorRange: [Color] {
+        var range: [Color] = [HubColor.sectionKids]
+        guard sex != nil else { return range }
+        range.append(contentsOf: [
+            Color.secondary.opacity(0.3),
+            Color.secondary.opacity(0.45),
+            Color.secondary.opacity(0.85),
+            Color.secondary.opacity(0.45),
+            Color.secondary.opacity(0.3),
+        ])
+        return range
     }
 
     private func percentileLabel(_ percentile: Int) -> String {
