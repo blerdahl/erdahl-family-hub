@@ -153,11 +153,18 @@ enum HubAppearance {
         let tab = UITabBarAppearance()
         tab.configureWithDefaultBackground()
         tab.backgroundColor = canvas.withAlphaComponent(0.94)
+        // Uses the `AccentColor` asset rather than `HearthPalette.sageHeroStart`
+        // directly: that token is tuned for white text on its own gradient
+        // and gets *darker* in dark mode, which read as a faded-out
+        // selected tab on the dark sidebar background (same root cause as
+        // the unreadable diaper dialog, TestFlight 8401) — `AccentColor`
+        // carries the matching light value but a lighter dark-mode one.
+        let selectedTint = UIColor(named: "AccentColor") ?? HearthPalette.sageHeroStart
         for item in [tab.stackedLayoutAppearance, tab.inlineLayoutAppearance, tab.compactInlineLayoutAppearance] {
             item.normal.iconColor = HearthPalette.muted
             item.normal.titleTextAttributes = [.foregroundColor: HearthPalette.muted]
-            item.selected.iconColor = HearthPalette.sageHeroStart
-            item.selected.titleTextAttributes = [.foregroundColor: HearthPalette.sageHeroStart]
+            item.selected.iconColor = selectedTint
+            item.selected.titleTextAttributes = [.foregroundColor: selectedTint]
         }
         let tabBar = UITabBar.appearance()
         tabBar.standardAppearance = tab

@@ -12,6 +12,15 @@ import UIKit
 enum SageMetrics {
     static let cardRadius: CGFloat = 24
     static let tileRadius: CGFloat = 20
+    /// Fixed outer height for every `SageTile` (Feed/Sleep/Diaper on Home
+    /// and Kids) so Diaper can never read as taller than its neighbors no
+    /// matter how much its content wraps — TestFlight 8401 still showed
+    /// Diaper visibly taller after 8301's "two content rows" fix, because a
+    /// long "Last: 19 hr 37 min ago" subtitle could still wrap to a second
+    /// line and grow the tile past the old `minHeight`-only frame. Sized a
+    /// little above that previous 104pt minimum to give a wrapped subtitle
+    /// line room before anything clips.
+    static let tileHeight: CGFloat = 116
     /// Clearance below a tab's last row, tall enough on its own to clear
     /// the floating `SageTabBar` even if the `safeAreaInset` in
     /// `SageTabBarInset` (`RootTabView`) fails to propagate into that
@@ -243,7 +252,9 @@ struct SageTileBackgroundModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .padding(14)
-            .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
+            // `maxHeight` pins this to the same outer height as every other
+            // `SageTile` regardless of content — see `SageMetrics.tileHeight`.
+            .frame(maxWidth: .infinity, minHeight: SageMetrics.tileHeight, maxHeight: SageMetrics.tileHeight, alignment: .topLeading)
             .background(tint.opacity(fillOpacity), in: RoundedRectangle(cornerRadius: SageMetrics.tileRadius, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: SageMetrics.tileRadius, style: .continuous)
@@ -420,10 +431,16 @@ struct SageUndoToast: View {
 /// Shared "Diaper" quick-log tile for Home's "<Name>" card and Kids' "Right
 /// now" row. Tapping used to reveal an inline Wet/Dirty/Both button row,
 /// which grew this tile to roughly twice its neighbors' height with three
-/// labels squeezed too narrow to read (TestFlight 8301). A
-/// `confirmationDialog` — built on the plain `SageTile` every other quick-log
-/// tile uses — keeps this tile's height identical to Feed/Sleep and gives
-/// each choice a full, readable button.
+/// labels squeezed too narrow to read (TestFlight 8301); a
+/// `confirmationDialog` fixed that, but TestFlight 8401 (dark mode) found
+/// its Wet/Dirty/Both button labels nearly invisible — they're drawn by the
+/// system in whatever color the environment's `.tint` resolves to, and the
+/// app-wide tint used a deep sage that doesn't lighten for dark mode at all
+/// (the opposite of every other token in `HubColor`), reading as dark sage
+/// on the dialog's dark glass. `SageDiaperChoiceSheet` below replaces it
+/// with a plain sheet whose buttons draw their own fixed-contrast fill, so
+/// the choice is readable in both appearances no matter what the ambient
+/// tint is.
 struct SageDiaperTile: View {
     var subtitle: String
     var detail: String?
@@ -435,26 +452,87 @@ struct SageDiaperTile: View {
         SageTile(systemImage: "drop.fill", title: "Diaper", tint: HubColor.plum, action: {
             showingChoice = true
         }) {
+            // `lineLimit(1)` (not 2) so a long "Last: 19 hr 37 min ago"
+            // subtitle shrinks to fit on one line instead of wrapping to a
+            // second — matching how the Feed/Sleep tiles' own subtitles
+            // behave, so Diaper never needs more vertical room than they do
+            // in the first place; `SageMetrics.tileHeight` is the backstop
+            // if it still doesn't fit.
             Text(subtitle)
                 .font(.subheadline.weight(.semibold))
-                .lineLimit(2)
-                .minimumScaleFactor(0.8)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
             if let detail {
                 Text(detail)
                     .font(.caption)
                     .foregroundStyle(HubColor.muted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
             }
         }
         .simultaneousGesture(
             LongPressGesture(minimumDuration: 0.5).onEnded { _ in onLongPress() }
         )
         .accessibilityHint("Tap to choose wet, dirty, or both. Long press to log manually.")
-        .confirmationDialog("Log a diaper", isPresented: $showingChoice, titleVisibility: .visible) {
-            Button("Wet") { onChoose(.pee) }
-            Button("Dirty") { onChoose(.poo) }
-            Button("Both") { onChoose(.both) }
-            Button("Cancel", role: .cancel) {}
+        .sheet(isPresented: $showingChoice) {
+            SageDiaperChoiceSheet(onChoose: onChoose)
         }
+    }
+}
+
+/// Wet/Dirty/Both picker shown from `SageDiaperTile`. A plain `.sheet`
+/// rather than the `confirmationDialog` it replaces (see `SageDiaperTile`'s
+/// doc comment for why) — each button paints its own solid, deepened-mauve
+/// fill with white text, so it reads the same regardless of the ambient
+/// tint or system material behind it.
+private struct SageDiaperChoiceSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+    var onChoose: (JackDiaperKind) -> Void
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 12) {
+                choiceButton(title: "Wet", systemImage: "drop.fill", kind: .pee)
+                choiceButton(title: "Dirty", systemImage: "toilet.fill", kind: .poo)
+                choiceButton(title: "Both", systemImage: "2.circle.fill", kind: .both)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 24)
+            .navigationTitle("Log a diaper")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.height(260)])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func choiceButton(title: String, systemImage: String, kind: JackDiaperKind) -> some View {
+        Button {
+            onChoose(kind)
+            dismiss()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 20, weight: .semibold))
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(.headline.weight(.bold))
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 18)
+            .frame(maxWidth: .infinity, minHeight: 56)
+            // `deepened` keeps the mauve fill dark enough for white text to
+            // clear ~4.5:1 in both appearances — the same helper
+            // `SageSummaryTile` uses for its own white-on-tint fills.
+            .background(HubColor.plum.deepened(by: 0.2, scheme: colorScheme), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -835,6 +913,7 @@ struct SagePremiumLockedRow: View {
 /// monogram when no photo has been set — mirrors `Avatar`'s thumbnail/
 /// initials fallback pattern for `FamilyContact`.
 struct SageKidAvatar: View {
+    @Environment(\.colorScheme) private var colorScheme
     var thumbnail: UIImage?
     var name: String
     var size: CGFloat = 56
@@ -852,9 +931,15 @@ struct SageKidAvatar: View {
                     // let the hills show through behind the letter.
                     HubColor.card
                     HubColor.sage.opacity(0.16)
+                    // `sageHeroEnd` only gets *darker* in dark mode (it's
+                    // tuned for white text on its own gradient, not general
+                    // use) — on the dark-brown `HubColor.card` here that was
+                    // dark-on-dark and unreadable (same bug class as the
+                    // diaper dialog). Plain `sage` lightens in dark mode, so
+                    // it stays legible while keeping the same hue.
                     Text(initials)
                         .font(.system(size: size * 0.38, weight: .bold, design: .rounded))
-                        .foregroundStyle(HubColor.sageHeroEnd)
+                        .foregroundStyle(colorScheme == .dark ? HubColor.sage : HubColor.sageHeroEnd)
                 }
             }
         }

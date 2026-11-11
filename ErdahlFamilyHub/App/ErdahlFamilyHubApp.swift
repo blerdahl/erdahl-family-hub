@@ -202,10 +202,21 @@ struct RootView: View {
         .environmentObject(graph.familySync)
         // Was `.terracotta` — the single biggest source of "red tones"
         // throughout the app (every default-tinted toggle, link, toolbar
-        // button, and outline button). `sageHeroStart` is a deep enough sage
-        // to clear ~4.5:1 against the cream canvas, matching `AccentColor`
-        // below for anything that reads the asset catalog color directly.
-        .tint(HubColor.sageHeroStart)
+        // button, and outline button). Was then `HubColor.sageHeroStart` —
+        // a deep enough sage to clear ~4.5:1 against the cream canvas in
+        // light mode, but `sageHeroStart` is tuned to carry *white* text on
+        // its own hero gradient, so its dark-mode variant gets darker
+        // rather than lighter; as the app-wide tint it leaked straight into
+        // system-drawn controls that color their own text from this
+        // environment value — `confirmationDialog`/`Menu` button labels
+        // most visibly (TestFlight 8401: the diaper "Wet/Dirty/Both" dialog
+        // read as near-invisible dark sage on dark glass). `AccentColor` in
+        // the asset catalog already carries the right pair for this exact
+        // purpose — same light value as `sageHeroStart`, but a *lighter*
+        // sage in dark mode — so using it directly keeps the light-mode
+        // look identical while fixing every system control that reads the
+        // ambient tint in dark mode.
+        .tint(Color.accentColor)
         .fontDesign(.rounded)
         .task {
             await graph.entitlements.startIfNeeded()

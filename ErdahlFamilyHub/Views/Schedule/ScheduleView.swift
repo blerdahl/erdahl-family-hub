@@ -505,7 +505,12 @@ struct ScheduleView: View {
             return colorScheme == .dark ? Color.black.opacity(0.88) : Color.white
         }
         if isSelected(day) {
-            return HubColor.sageHeroEnd
+            // `sageHeroEnd` only gets *darker* in dark mode (tuned for
+            // white text on its own gradient, not general use) — on the
+            // `sage.opacity(0.32)` wash from `dayBackground` that read as
+            // dark-on-dark in dark mode (TestFlight 8401's diaper-dialog
+            // bug class). Plain `sage` lightens in dark mode instead.
+            return colorScheme == .dark ? HubColor.sage : HubColor.sageHeroEnd
         }
         return .primary
     }
