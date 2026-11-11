@@ -798,8 +798,15 @@ struct JackView: View {
         allDiapers.filter { jack.calendar.isDate($0.start, inSameDayAs: Date()) }
     }
 
+    /// Any completed sleep overlapping today at all — not just ones that
+    /// *started* today — so an overnight nap that began before midnight but
+    /// ended this morning still counts and still draws (clipped to today's
+    /// portion by `todaySleepSpans`) instead of vanishing from both the
+    /// stat pill and the timeline.
     private var todaySleeps: [JackSleepEvent] {
-        allSleeps.filter { jack.calendar.isDate($0.start, inSameDayAs: Date()) }
+        let dayStart = jack.calendar.startOfDay(for: Date())
+        guard let dayEnd = jack.calendar.date(byAdding: .day, value: 1, to: dayStart) else { return [] }
+        return allSleeps.filter { $0.end > dayStart && $0.start < dayEnd }
     }
 
     // MARK: - Today
@@ -877,24 +884,20 @@ struct JackView: View {
             let end = min(sleep.end, dayEnd)
             guard end > start else { return nil }
             return SageTodaySleepSpan(
-                startHour: hourOfDay(start, dayStart: dayStart),
-                endHour: hourOfDay(end, dayStart: dayStart)
+                startHour: JackSummary.hourOfDay(start, dayStart: dayStart, calendar: jack.calendar),
+                endHour: JackSummary.hourOfDay(end, dayStart: dayStart, calendar: jack.calendar)
             )
         }
     }
 
     private var todayFeedHours: [Double] {
         let dayStart = jack.calendar.startOfDay(for: Date())
-        return todayFeeds.map { hourOfDay($0.start, dayStart: dayStart) }
+        return todayFeeds.map { JackSummary.hourOfDay($0.start, dayStart: dayStart, calendar: jack.calendar) }
     }
 
     private var todayDiaperHours: [Double] {
         let dayStart = jack.calendar.startOfDay(for: Date())
-        return todayDiapers.map { hourOfDay($0.start, dayStart: dayStart) }
-    }
-
-    private func hourOfDay(_ date: Date, dayStart: Date) -> Double {
-        min(max(date.timeIntervalSince(dayStart) / 3600, 0), 24)
+        return todayDiapers.map { JackSummary.hourOfDay($0.start, dayStart: dayStart, calendar: jack.calendar) }
     }
 
     private var feedsStatText: String {
@@ -929,8 +932,11 @@ struct JackView: View {
         return "\(formatted) \(unit.label)"
     }
 
+    /// Summed from `todaySleepSpans`' clipped hour ranges, not each sleep's
+    /// own full `durationSeconds` — an overnight nap that started before
+    /// midnight should only count the portion that happened today.
     private var sleepTotalValue: String {
-        var seconds = todaySleeps.reduce(0.0) { $0 + $1.durationSeconds }
+        var seconds = todaySleepSpans.reduce(0.0) { $0 + ($1.endHour - $1.startHour) * 3600 }
         if let activeSleep, jack.calendar.isDateInToday(activeSleep.start) {
             seconds += max(0, Date().timeIntervalSince(activeSleep.start))
         }

@@ -182,6 +182,37 @@ final class JackSummaryTests: XCTestCase {
         XCTAssertEqual(JackSummary.ageText(birthdate: twentyEight, now: now, calendar: calendar), "4 weeks old")
     }
 
+    func testHourOfDayMatchesTheWallClockTimeLabelReads() {
+        let dayStart = chicago(2026, 10, 27, 0, 0)
+        let event = chicago(2026, 10, 27, 9, 15)
+
+        XCTAssertEqual(JackSummary.hourOfDay(event, dayStart: dayStart, calendar: calendar), 9.25, accuracy: 0.001)
+        XCTAssertEqual(JackSummary.timeLabel(event, calendar: calendar), "9:15 AM")
+    }
+
+    func testHourOfDayClampsBeforeMidnightAndAtTheNextDayToTheAxisEdges() {
+        let dayStart = chicago(2026, 10, 27, 0, 0)
+        let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart)!
+
+        XCTAssertEqual(JackSummary.hourOfDay(chicago(2026, 10, 26, 23, 0), dayStart: dayStart, calendar: calendar), 0)
+        XCTAssertEqual(JackSummary.hourOfDay(dayEnd, dayStart: dayStart, calendar: calendar), 24)
+    }
+
+    /// DST springs forward at 2am local on March 8, 2026 — that day only
+    /// has 23 real hours between midnight and 9:15 AM, so a naive
+    /// `date.timeIntervalSince(dayStart) / 3600` would read 8.25, an hour
+    /// earlier than the clock a nap's own row actually shows (TestFlight
+    /// 8301: a sleep mark drawn hours away from where it was logged).
+    /// Reading `date`'s own wall-clock components instead keeps the two in
+    /// sync on every day, DST transition or not.
+    func testHourOfDaySurvivesASpringForwardDST() {
+        let dayStart = chicago(2026, 3, 8, 0, 0)
+        let event = chicago(2026, 3, 8, 9, 15)
+
+        XCTAssertEqual(event.timeIntervalSince(dayStart) / 3600, 8.25, accuracy: 0.001)
+        XCTAssertEqual(JackSummary.hourOfDay(event, dayStart: dayStart, calendar: calendar), 9.25, accuracy: 0.001)
+    }
+
     private func summarize(
         now: Date? = nil,
         preferredUnits: String? = "oz",

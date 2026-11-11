@@ -917,8 +917,10 @@ struct SageTodaySleepSpan: Identifiable {
     var endHour: Double
 
     /// `endHour`, floored to a sliver past `startHour` so a zero-duration
-    /// (or clock-rounded) nap still draws a visible bar.
-    var xEnd: Double { max(endHour, startHour + 0.05) }
+    /// (or clock-rounded) nap still draws a visible bar — wide enough
+    /// (~15 minutes) to actually show up against the chart's 24-hour
+    /// width instead of disappearing to a hairline.
+    var xEnd: Double { max(endHour, startHour + 0.25) }
 }
 
 /// One feed or diaper tick on `SageTodayTimelineChart`'s timeline,

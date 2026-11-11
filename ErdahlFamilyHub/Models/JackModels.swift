@@ -319,6 +319,27 @@ struct JackSummary: Equatable, Sendable {
         return String(format: "%d:%02d %@", hour12, minute, suffix)
     }
 
+    /// `date`'s position on a 0...24 "hours since local midnight" timeline
+    /// (`dayStart`, the caller's `calendar.startOfDay(for:)`), reading
+    /// `date`'s wall-clock hour/minute/second from `calendar` rather than
+    /// dividing `date.timeIntervalSince(dayStart)` by 3600 — the two agree
+    /// every day except a DST transition, where the elapsed *real* seconds
+    /// since midnight are an hour off from the elapsed *clock* time, which
+    /// shifted a same-day mark away from the time its own label (also read
+    /// via `calendar.component`, like `timeLabel` above) shows. Clamped to
+    /// 0...24, with anything at or past the next midnight reading as 24
+    /// rather than wrapping back to 0.
+    static func hourOfDay(_ date: Date, dayStart: Date, calendar: Calendar) -> Double {
+        guard let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart) else { return 0 }
+        if date <= dayStart { return 0 }
+        if date >= dayEnd { return 24 }
+        let hour = calendar.component(.hour, from: date)
+        let minute = calendar.component(.minute, from: date)
+        let second = calendar.component(.second, from: date)
+        let value = Double(hour) + Double(minute) / 60 + Double(second) / 3600
+        return min(max(value, 0), 24)
+    }
+
     static func feedTitle(_ feed: JackFeedEvent) -> String {
         switch feed.kind {
         case .breast:
