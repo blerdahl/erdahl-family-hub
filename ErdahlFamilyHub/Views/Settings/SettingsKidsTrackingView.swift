@@ -24,6 +24,7 @@ struct SettingsKidsTrackingView: View {
             if settings.huckleberryImportEnabled {
                 HuckleberryAccountSection()
             }
+            formulaSection
             pediatricianSection
             babyBookSection
         }
@@ -46,6 +47,35 @@ struct SettingsKidsTrackingView: View {
         } footer: {
             Text("When on, feeds, sleep, and diapers logged in Huckleberry are merged into \(familyProfileStore.kidName)’s log here, alongside what BrightDoor logs natively. Off shows only what's logged in BrightDoor.")
         }
+    }
+
+    private var formulaSection: some View {
+        Section {
+            Stepper(
+                "Low-stock threshold: \(settings.formulaLowStockThresholdDays) day\(settings.formulaLowStockThresholdDays == 1 ? "" : "s")",
+                value: thresholdBinding,
+                in: 1...14
+            )
+            TextField("Brand name (optional)", text: brandNameBinding)
+        } header: {
+            SageSectionHeader("Formula Supply")
+        } footer: {
+            Text("When formula on hand drops below this many days, BrightDoor adds “Formula” (or your brand name) to the Groceries list once.")
+        }
+    }
+
+    private var thresholdBinding: Binding<Int> {
+        Binding(
+            get: { settings.formulaLowStockThresholdDays },
+            set: { settings.setFormulaLowStockThresholdDays($0) }
+        )
+    }
+
+    private var brandNameBinding: Binding<String> {
+        Binding(
+            get: { settings.formulaBrandName },
+            set: { settings.setFormulaBrandName($0) }
+        )
     }
 
     private var pediatricianSection: some View {

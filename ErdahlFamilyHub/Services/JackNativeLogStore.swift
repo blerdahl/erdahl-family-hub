@@ -22,6 +22,7 @@ final class JackNativeLogStore {
 
     private let familySync: FamilySyncStore
     private let familyProfile: FamilyProfileStore
+    private let onDutyShift: OnDutyShiftStore
     private var cancellable: AnyCancellable?
     private var widgetRefreshTask: Task<Void, Never>?
 
@@ -36,9 +37,10 @@ final class JackNativeLogStore {
     /// store would otherwise need to import each other.
     @ObservationIgnored var huckleberryFeedDiaperProvider: ((String) -> (feeds: [JackFeedEvent], diapers: [JackDiaperEvent])?)?
 
-    init(familySync: FamilySyncStore, familyProfile: FamilyProfileStore) {
+    init(familySync: FamilySyncStore, familyProfile: FamilyProfileStore, onDutyShift: OnDutyShiftStore) {
         self.familySync = familySync
         self.familyProfile = familyProfile
+        self.onDutyShift = onDutyShift
         entries = Self.parseEntries(from: familySync.records)
         cancellable = familySync.$records
             .receive(on: DispatchQueue.main)
@@ -134,7 +136,17 @@ final class JackNativeLogStore {
     /// Activity side effects — split out so `drainPendingWidgetLogs()` can
     /// persist several queued entries and apply those side effects once at
     /// the end instead of per entry.
+    ///
+    /// Defaults `loggedBy` to whoever was on duty when the logged event
+    /// happened, so every call site (quick-log tiles, Ask, widgets, the
+    /// full editor sheets) gets the same attribution without each needing
+    /// to know about shifts itself. Never overwrites an attribution an
+    /// entry already carries (e.g. re-saving an edited sleep end).
     private func persist(_ entry: NativeLogEntry) async {
+        var entry = entry
+        if entry.loggedBy == nil, let onDutyPerson = onDutyShift.activeShift(at: entry.start)?.personID {
+            entry.loggedBy = onDutyPerson
+        }
         guard let payload = Self.encode(entry) else { return }
         await familySync.save(key: FamilySyncKey.nativeLog(entry.id), payload: payload)
     }

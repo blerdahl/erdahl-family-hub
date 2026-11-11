@@ -29,6 +29,8 @@ final class AppGraph {
     let familyCloud: FamilyCloud
     let entitlements: EntitlementStore
     let askUsage: AskUsageTracker
+    let onDutyShift: OnDutyShiftStore
+    let formulaSupply: FormulaSupplyStore
 
     init(defaults: UserDefaults = .standard) {
         let eventStore = EKEventStore()
@@ -51,7 +53,9 @@ final class AppGraph {
         milestonePhotos = MilestonePhotoStore(familyCloud: familyCloud)
         jackGrowth = JackGrowthStore(familySync: familySync, familyProfile: familyProfile)
         jackSolids = JackSolidsStore(familySync: familySync, familyProfile: familyProfile)
-        jackNativeLog = JackNativeLogStore(familySync: familySync, familyProfile: familyProfile)
+        onDutyShift = OnDutyShiftStore(familySync: familySync)
+        formulaSupply = FormulaSupplyStore(familySync: familySync)
+        jackNativeLog = JackNativeLogStore(familySync: familySync, familyProfile: familyProfile, onDutyShift: onDutyShift)
         jackVaccines = JackVaccineStore(familySync: familySync, familyProfile: familyProfile)
         jackHealth = JackHealthStore(familySync: familySync, familyProfile: familyProfile)
         jackTeeth = JackTeethStore(familySync: familySync, familyProfile: familyProfile)
@@ -193,6 +197,8 @@ struct RootView: View {
         .environment(graph.familyCloud)
         .environment(graph.entitlements)
         .environment(graph.askUsage)
+        .environment(graph.onDutyShift)
+        .environment(graph.formulaSupply)
         .environmentObject(graph.familySync)
         // Was `.terracotta` — the single biggest source of "red tones"
         // throughout the app (every default-tinted toggle, link, toolbar

@@ -57,6 +57,12 @@ struct NativeLogEntry: Codable, Equatable, Identifiable, Sendable {
     var feed: NativeFeedFields?
     var sleep: NativeSleepFields? = nil
     var diaper: NativeDiaperFields? = nil
+    /// The adult on duty (`OnDutyShiftStore`) when this was logged, filled
+    /// in by `JackNativeLogStore.persist` so every caller gets the same
+    /// default without having to know about shifts itself. Optional only so
+    /// an entry logged before this field existed decodes; nil also just
+    /// means no shift was active, so there's no attribution to show.
+    var loggedBy: String? = nil
 
     static func feed(
         id: String = UUID().uuidString,

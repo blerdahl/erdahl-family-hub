@@ -144,6 +144,15 @@
 		EFG7000000000000000000008 /* JackKidsSectionPlannerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG7000000000000000000007 /* JackKidsSectionPlannerTests.swift */; };
 		EFG8000000000000000000002 /* JackNativeLogModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG8000000000000000000001 /* JackNativeLogModels.swift */; };
 		EFG8000000000000000000004 /* JackNativeLogStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG8000000000000000000003 /* JackNativeLogStore.swift */; };
+		EFCA00000000000000000002 /* OnDutyShiftModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFCA00000000000000000001 /* OnDutyShiftModels.swift */; };
+		EFCB00000000000000000002 /* OnDutyShiftStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFCB00000000000000000001 /* OnDutyShiftStore.swift */; };
+		EFDE00000000000000000002 /* OnDutyShiftViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDE00000000000000000001 /* OnDutyShiftViews.swift */; };
+		EFCD00000000000000000002 /* FormulaSupplyModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFCD00000000000000000001 /* FormulaSupplyModels.swift */; };
+		EFCE00000000000000000002 /* FormulaSupply.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFCE00000000000000000001 /* FormulaSupply.swift */; };
+		EFCF00000000000000000002 /* FormulaSupplyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFCF00000000000000000001 /* FormulaSupplyStore.swift */; };
+		EFDA00000000000000000002 /* FormulaSupplyCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDA00000000000000000001 /* FormulaSupplyCard.swift */; };
+		EFDB00000000000000000002 /* OnDutyShiftTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDB00000000000000000001 /* OnDutyShiftTests.swift */; };
+		EFDC00000000000000000002 /* FormulaSupplyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDC00000000000000000001 /* FormulaSupplyTests.swift */; };
 		EFG9000000000000000000002 /* FeedLogSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG9000000000000000000001 /* FeedLogSection.swift */; };
 		EFGA000000000000000000002 /* SleepLogSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFGA000000000000000000001 /* SleepLogSection.swift */; };
 		EFGB000000000000000000002 /* DiaperLogSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFGB000000000000000000001 /* DiaperLogSection.swift */; };
@@ -338,6 +347,15 @@
 		EFG7000000000000000000007 /* JackKidsSectionPlannerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackKidsSectionPlannerTests.swift; sourceTree = "<group>"; };
 		EFG8000000000000000000001 /* JackNativeLogModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackNativeLogModels.swift; sourceTree = "<group>"; };
 		EFG8000000000000000000003 /* JackNativeLogStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackNativeLogStore.swift; sourceTree = "<group>"; };
+		EFCA00000000000000000001 /* OnDutyShiftModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnDutyShiftModels.swift; sourceTree = "<group>"; };
+		EFCB00000000000000000001 /* OnDutyShiftStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnDutyShiftStore.swift; sourceTree = "<group>"; };
+		EFDE00000000000000000001 /* OnDutyShiftViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnDutyShiftViews.swift; sourceTree = "<group>"; };
+		EFCD00000000000000000001 /* FormulaSupplyModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormulaSupplyModels.swift; sourceTree = "<group>"; };
+		EFCE00000000000000000001 /* FormulaSupply.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormulaSupply.swift; sourceTree = "<group>"; };
+		EFCF00000000000000000001 /* FormulaSupplyStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormulaSupplyStore.swift; sourceTree = "<group>"; };
+		EFDA00000000000000000001 /* FormulaSupplyCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormulaSupplyCard.swift; sourceTree = "<group>"; };
+		EFDB00000000000000000001 /* OnDutyShiftTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnDutyShiftTests.swift; sourceTree = "<group>"; };
+		EFDC00000000000000000001 /* FormulaSupplyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormulaSupplyTests.swift; sourceTree = "<group>"; };
 		EFG9000000000000000000001 /* FeedLogSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedLogSection.swift; sourceTree = "<group>"; };
 		EFGA000000000000000000001 /* SleepLogSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepLogSection.swift; sourceTree = "<group>"; };
 		EFGB000000000000000000001 /* DiaperLogSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaperLogSection.swift; sourceTree = "<group>"; };
@@ -505,6 +523,8 @@
 				EFG6000000000000000000001 /* JackMemoryModels.swift */,
 				EFG7000000000000000000001 /* JackKidsSectionModels.swift */,
 				EFG8000000000000000000001 /* JackNativeLogModels.swift */,
+				EFCA00000000000000000001 /* OnDutyShiftModels.swift */,
+				EFCD00000000000000000001 /* FormulaSupplyModels.swift */,
 				EFH100000000000000000001 /* FamilyProfileModels.swift */,
 				EFHA00000000000000000001 /* HandoffModels.swift */,
 				EFJ1000000000000000000001 /* TonightPlanModels.swift */,
@@ -547,6 +567,9 @@
 				EFG6000000000000000000003 /* JackMemoryStore.swift */,
 				EFG7000000000000000000003 /* JackSectionOrderStore.swift */,
 				EFG8000000000000000000003 /* JackNativeLogStore.swift */,
+				EFCB00000000000000000001 /* OnDutyShiftStore.swift */,
+				EFCE00000000000000000001 /* FormulaSupply.swift */,
+				EFCF00000000000000000001 /* FormulaSupplyStore.swift */,
 				EFH100000000000000000003 /* FamilyProfileStore.swift */,
 				EFE7E728484C6646AD0B6700 /* LiveActivityManager.swift */,
 				EFG4000000000000000000005 /* JackMedicineNotifier.swift */,
@@ -717,6 +740,7 @@
 				EFFA00000000000000000001 /* WeekInReviewView.swift */,
 				EFHA00000000000000000007 /* HandoffView.swift */,
 				EFSD000000000000000000001 /* PDFViewerSheet.swift */,
+				EFDE00000000000000000001 /* OnDutyShiftViews.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -751,6 +775,7 @@
 				EFGA000000000000000000001 /* SleepLogSection.swift */,
 				EFGB000000000000000000001 /* DiaperLogSection.swift */,
 				EFG7000000000000000000005 /* KidsSectionTilesSection.swift */,
+				EFDA00000000000000000001 /* FormulaSupplyCard.swift */,
 			);
 			path = Jack;
 			sourceTree = "<group>";
@@ -821,6 +846,8 @@
 				EFF800000000000000000001 /* JackMonthlyRecapTests.swift */,
 				EFFB00000000000000000001 /* WeeklySummaryTests.swift */,
 				EFG1000000000000000000007 /* JackGrowthTests.swift */,
+				EFDB00000000000000000001 /* OnDutyShiftTests.swift */,
+				EFDC00000000000000000001 /* FormulaSupplyTests.swift */,
 				EFT100000000000000000003 /* WHOGrowthStandardsTests.swift */,
 				EFT200000000000000000003 /* WeeklyPatternsTests.swift */,
 				EFG5000000000000000000007 /* JackTeethTests.swift */,
@@ -1087,6 +1114,13 @@
 				EFG7000000000000000000006 /* KidsSectionTilesSection.swift in Sources */,
 				EFG8000000000000000000002 /* JackNativeLogModels.swift in Sources */,
 				EFG8000000000000000000004 /* JackNativeLogStore.swift in Sources */,
+				EFCA00000000000000000002 /* OnDutyShiftModels.swift in Sources */,
+				EFCB00000000000000000002 /* OnDutyShiftStore.swift in Sources */,
+				EFDE00000000000000000002 /* OnDutyShiftViews.swift in Sources */,
+				EFCD00000000000000000002 /* FormulaSupplyModels.swift in Sources */,
+				EFCE00000000000000000002 /* FormulaSupply.swift in Sources */,
+				EFCF00000000000000000002 /* FormulaSupplyStore.swift in Sources */,
+				EFDA00000000000000000002 /* FormulaSupplyCard.swift in Sources */,
 				EFG9000000000000000000002 /* FeedLogSection.swift in Sources */,
 				EFGA000000000000000000002 /* SleepLogSection.swift in Sources */,
 				EFGB000000000000000000002 /* DiaperLogSection.swift in Sources */,
@@ -1179,6 +1213,8 @@
 				EFF800000000000000000002 /* JackMonthlyRecapTests.swift in Sources */,
 				EFFB00000000000000000002 /* WeeklySummaryTests.swift in Sources */,
 				EFG1000000000000000000008 /* JackGrowthTests.swift in Sources */,
+				EFDB00000000000000000002 /* OnDutyShiftTests.swift in Sources */,
+				EFDC00000000000000000002 /* FormulaSupplyTests.swift in Sources */,
 				EFT100000000000000000004 /* WHOGrowthStandardsTests.swift in Sources */,
 				EFT200000000000000000004 /* WeeklyPatternsTests.swift in Sources */,
 				EFG5000000000000000000008 /* JackTeethTests.swift in Sources */,

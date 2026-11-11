@@ -11,6 +11,7 @@ struct HomeView: View {
     @Environment(WeatherStore.self) private var weather
     @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(EntitlementStore.self) private var entitlements
+    @Environment(OnDutyShiftStore.self) private var onDutyShift
 
     @State private var quickAddText = ""
     @State private var quickAddKind: QuickAddKind = .grocery
@@ -18,6 +19,7 @@ struct HomeView: View {
     @FocusState private var quickAddFocused: Bool
     @State private var selectedWeekDay = Calendar.current.startOfDay(for: Date())
     @State private var showingHandoff = false
+    @State private var showingOnDutyShift = false
     @State private var showPredictionsPaywall = false
     /// Last-known Home snapshot, loaded instantly on open so the glanceable
     /// cards don't sit empty while Reminders/Calendar/Huckleberry reload.
@@ -44,6 +46,7 @@ struct HomeView: View {
                     // Baby status: HearthNowCard's own last-fed/diaper/sleep
                     // readout plus the separate next-feed estimate.
                     VStack(alignment: .leading, spacing: 12) {
+                        onDutyBanner
                         HearthNowCard()
                         if showsHuckleberryNextFeed {
                             if entitlements.isUnlocked(.predictions) {
@@ -102,6 +105,14 @@ struct HomeView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
+                        showingOnDutyShift = true
+                    } label: {
+                        SageToolbarIcon(systemName: "moon.stars.fill")
+                    }
+                    .accessibilityLabel("On-duty shift")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
                         showingHandoff = true
                     } label: {
                         SageToolbarIcon(systemName: "arrow.left.arrow.right.circle")
@@ -111,6 +122,9 @@ struct HomeView: View {
             }
             .sheet(isPresented: $showingHandoff) {
                 HandoffView()
+            }
+            .sheet(isPresented: $showingOnDutyShift) {
+                OnDutyShiftSheet()
             }
             .sheet(isPresented: $showPredictionsPaywall) {
                 PaywallView()
@@ -226,6 +240,17 @@ struct HomeView: View {
         let name = person.name(in: familyProfile.profile?.adults ?? [])
         guard name != "Someone" else { return base }
         return "\(base), \(name)"
+    }
+
+    /// Ticks on its own so the banner disappears within half a minute of
+    /// the shift's `end`, rather than only on the next unrelated re-render.
+    @ViewBuilder
+    private var onDutyBanner: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            if let shift = onDutyShift.activeShift(at: context.date) {
+                OnDutyShiftBanner(shift: shift) { showingOnDutyShift = true }
+            }
+        }
     }
 
     private var identityCard: some View {

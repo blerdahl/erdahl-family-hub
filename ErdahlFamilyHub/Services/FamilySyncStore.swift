@@ -270,6 +270,19 @@ enum FamilySyncKey {
     static func memory(_ memoryID: String) -> String { "memory:\(memoryID)" }
     static func sectionPin(_ kind: String) -> String { "sectionpin:\(kind)" }
     static func nativeLog(_ entryID: String) -> String { "nativelog:\(entryID)" }
+    /// Single family-wide record for whoever's declared themselves on duty
+    /// right now — see `OnDutyShiftStore`.
+    static let onDuty = "onDuty"
+    private static let formulaSupplyPrefix = "formulasupply:"
+    /// Single per-kid record of formula on hand — see `FormulaSupplyStore`.
+    static func formulaSupply(_ kidID: String) -> String { "\(formulaSupplyPrefix)\(kidID)" }
+    /// The kid id a `formulaSupply(_:)` key was built from, or nil for any
+    /// other key — lets `FormulaSupplyStore` recover which kid each synced
+    /// record belongs to without keeping a second mapping of its own.
+    static func formulaSupplyKidID(fromKey key: String) -> String? {
+        guard key.hasPrefix(formulaSupplyPrefix) else { return nil }
+        return String(key.dropFirst(formulaSupplyPrefix.count))
+    }
 }
 
 extension [String: FamilyExtraRecord] {

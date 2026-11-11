@@ -18,6 +18,7 @@ struct JackView: View {
     @Environment(HubSettings.self) private var settings
     @Environment(MilestonePhotoStore.self) private var photos
     @Environment(EntitlementStore.self) private var entitlements
+    @Environment(OnDutyShiftStore.self) private var onDutyShift
 
     @State private var showingHandoff = false
     @State private var showingHuckleberry = false
@@ -29,14 +30,17 @@ struct JackView: View {
     @State private var pendingUndo: QuickLogUndo?
     @State private var editingEntry: TodayEditTarget?
     @State private var showPredictionsPaywall = false
+    @State private var showingOnDutyShift = false
 
     var body: some View {
         NavigationStack {
             List {
                 statusSection
                 headerSection
+                onDutySection
                 heroSection
                 rightNowSection
+                formulaSupplySection
                 todaySection
                 handoffSection
                 growthHealthSection
@@ -71,6 +75,14 @@ struct JackView: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
+                        showingOnDutyShift = true
+                    } label: {
+                        SageToolbarIcon(systemName: "moon.stars.fill")
+                    }
+                    .accessibilityLabel("On-duty shift")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
                         showingHandoff = true
                     } label: {
                         SageToolbarIcon(systemName: "arrow.left.arrow.right.circle")
@@ -80,6 +92,9 @@ struct JackView: View {
             }
             .sheet(isPresented: $showingHandoff) {
                 HandoffView()
+            }
+            .sheet(isPresented: $showingOnDutyShift) {
+                OnDutyShiftSheet()
             }
             .sheet(isPresented: $showingHuckleberry) {
                 huckleberrySheet
@@ -218,6 +233,20 @@ struct JackView: View {
             }
             .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
             .listRowBackground(Color.clear)
+        }
+    }
+
+    /// Whole `Section` appears/disappears with the shift itself (rather than
+    /// a child inside an always-present row) so a `List` never leaves a
+    /// stray empty row behind while nobody's on a declared shift.
+    @ViewBuilder
+    private var onDutySection: some View {
+        if let shift = onDutyShift.activeShift() {
+            Section {
+                OnDutyShiftBanner(shift: shift) { showingOnDutyShift = true }
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 4, trailing: 16))
+                    .listRowBackground(Color.clear)
+            }
         }
     }
 
@@ -406,6 +435,14 @@ struct JackView: View {
             }
         } header: {
             SageSectionHeader("Latest")
+        }
+    }
+
+    private var formulaSupplySection: some View {
+        Section {
+            FormulaSupplyCard()
+                .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
+                .listRowBackground(Color.clear)
         }
     }
 
@@ -845,7 +882,8 @@ struct JackView: View {
             timeLabel: JackSummary.timeLabel(row.start, calendar: jack.calendar),
             symbolName: symbolName(for: row),
             tint: tint(for: row),
-            isEditable: target != nil
+            isEditable: target != nil,
+            authorName: authorName(for: row)
         ) {
             if let target { editingEntry = target }
         }
@@ -886,6 +924,21 @@ struct JackView: View {
 
     private func nativeEntry(id: String) -> NativeLogEntry? {
         nativeLog.entries.first { $0.id == id }
+    }
+
+    /// Who was on duty when this entry was logged (`loggedBy`), as a short
+    /// caption for the row — nil for a Huckleberry-only entry (no native
+    /// match) or one logged while nobody had declared a shift.
+    private func authorName(for row: TodayRowKind) -> String? {
+        let entryID: String
+        switch row {
+        case .feed(let feed): entryID = feed.id
+        case .diaper(let diaper): entryID = diaper.id
+        case .sleep(let sleep): entryID = sleep.id
+        }
+        guard let loggedBy = nativeEntry(id: entryID)?.loggedBy else { return nil }
+        let name = HouseholdPerson(adultID: loggedBy).name(in: familyProfile.profile?.adults ?? [])
+        return name == "Someone" ? nil : name
     }
 
     private func editTarget(for row: TodayRowKind) -> TodayEditTarget? {
@@ -1220,6 +1273,10 @@ private struct TodayTimelineRow: View {
     var symbolName: String
     var tint: Color
     var isEditable: Bool
+    /// Who logged this entry, while a shift was active when it happened —
+    /// shown as a small caption next to the title. Nil most of the time
+    /// (no shift was active, or there's nothing native to attribute).
+    var authorName: String?
     var onTap: () -> Void
 
     var body: some View {
@@ -1241,6 +1298,12 @@ private struct TodayTimelineRow: View {
                     .font(.body.weight(.semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
+                if let authorName {
+                    Text(authorName)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .lineLimit(1)
+                }
                 Spacer()
                 if isEditable {
                     Image(systemName: "chevron.right")

@@ -924,6 +924,8 @@ private struct HubPreviewModifier: ViewModifier {
             .environment(graph.familyCloud)
             .environment(graph.entitlements)
             .environment(graph.askUsage)
+            .environment(graph.onDutyShift)
+            .environment(graph.formulaSupply)
             .environmentObject(graph.familySync)
             .tint(.accentColor)
     }

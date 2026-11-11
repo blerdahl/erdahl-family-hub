@@ -68,6 +68,12 @@ final class HubSettings {
     /// Settings > Mental load toggle for showing the balance card on Home.
     /// Defaults to off — the view stays private to Settings until turned on.
     private(set) var mentalLoadHomeVisible: Bool
+    /// Settings > Kids & Tracking: how many days of formula on hand counts
+    /// as "running low" before `FormulaSupplyCard` nudges Groceries.
+    private(set) var formulaLowStockThresholdDays: Int
+    /// Optional brand name used on the auto-added Groceries reminder
+    /// ("Similac Formula" instead of plain "Formula").
+    private(set) var formulaBrandName: String
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -141,6 +147,12 @@ final class HubSettings {
         }
         huckleberryImportEnabled = defaults.bool(forKey: Key.huckleberryImportEnabled)
         mentalLoadHomeVisible = defaults.bool(forKey: Key.mentalLoadHomeVisible)
+        if defaults.object(forKey: Key.formulaLowStockThresholdDays) == nil {
+            formulaLowStockThresholdDays = FormulaSupply.defaultLowStockThresholdDays
+        } else {
+            formulaLowStockThresholdDays = defaults.integer(forKey: Key.formulaLowStockThresholdDays)
+        }
+        formulaBrandName = defaults.string(forKey: Key.formulaBrandName) ?? ""
     }
 
     func setGroceriesList(id: String, name: String) {
@@ -327,6 +339,16 @@ final class HubSettings {
         defaults.set(enabled, forKey: Key.mentalLoadHomeVisible)
     }
 
+    func setFormulaLowStockThresholdDays(_ days: Int) {
+        formulaLowStockThresholdDays = max(1, days)
+        defaults.set(formulaLowStockThresholdDays, forKey: Key.formulaLowStockThresholdDays)
+    }
+
+    func setFormulaBrandName(_ name: String) {
+        formulaBrandName = name
+        defaults.set(name, forKey: Key.formulaBrandName)
+    }
+
     /// Called once, from `FamilyProfileStore.prepareForLaunch`, before this
     /// toggle has ever been set explicitly. A fresh family starts opted out;
     /// an install that already had a seeded profile starts opted in, so
@@ -358,6 +380,8 @@ final class HubSettings {
         setWeeklySummaryNotificationsEnabled(true)
         setHuckleberryImportEnabled(false)
         setMentalLoadHomeVisible(false)
+        setFormulaLowStockThresholdDays(FormulaSupply.defaultLowStockThresholdDays)
+        setFormulaBrandName("")
     }
 
     private enum Key {
@@ -392,5 +416,7 @@ final class HubSettings {
         static let weeklySummaryNotificationsEnabled = "weeklySummaryNotificationsEnabled"
         static let huckleberryImportEnabled = "huckleberryImportEnabled"
         static let mentalLoadHomeVisible = "mentalLoadHomeVisible"
+        static let formulaLowStockThresholdDays = "formulaLowStockThresholdDays"
+        static let formulaBrandName = "formulaBrandName"
     }
 }
