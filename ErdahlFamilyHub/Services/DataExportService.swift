@@ -265,6 +265,54 @@ enum DataExportService {
         }
     }
 
+    /// Same pediatrician PDF `SettingsKidsTrackingView`'s "Pediatrician
+    /// PDF" row builds, as one call — so the Kids tab's overflow menu and
+    /// the Growth & health screen can offer the same export without a
+    /// report-range picker first (fixed to `period`). Takes plain values
+    /// rather than the stores themselves (same shape as `writePDFSummary`
+    /// below), so this stays a simple, non-isolated function the caller's
+    /// own view code (already reading those stores on the main actor) can
+    /// call directly.
+    static func quickPediatricianPDF(
+        kidID: String,
+        period: PediatricianReportPeriod,
+        kidName: String,
+        kidBirthday: Date?,
+        kidSex: ChildSex?,
+        calendar: Calendar,
+        now: Date,
+        feeds: [JackFeedEvent],
+        diapers: [JackDiaperEvent],
+        usesHuckleberryData: Bool,
+        growthEntries: [GrowthEntry],
+        vaccineDoses: [ExportedVaccineDose],
+        milestoneItems: [ReminderItem],
+        firstKidID: String?
+    ) -> URL? {
+        let visits = MilestoneNote.entries(
+            from: milestoneItems,
+            forKidID: kidID,
+            firstKidID: firstKidID
+        ).filter { $0.kind == .doctor }
+        let (start, end) = period.interval(endingAt: now, calendar: calendar)
+        let unit = PediatricianSummaryBuilder.displayUnit(feeds: feeds, locale: calendar.locale ?? .current)
+        let sourceNote = usesHuckleberryData
+            ? "Feeding and diaper source: BrightDoor logged here, merged with \(kidName)’s Huckleberry account (an unofficial, read-only connection)."
+            : "Feeding and diaper source: logged in BrightDoor only."
+        return writePDFSummary(
+            kidName: kidName,
+            kidBirthday: kidBirthday,
+            kidSex: kidSex,
+            growthEntries: growthEntries.sorted { $0.date < $1.date },
+            vaccineDoses: vaccineDoses,
+            visits: visits,
+            feedingDiaperPeriodLabel: period.title,
+            feedingSummary: PediatricianSummaryBuilder.feedingSummary(feeds: feeds, start: start, end: end, unit: unit),
+            diaperSummary: PediatricianSummaryBuilder.diaperSummary(diapers: diapers, start: start, end: end),
+            feedingDiaperSourceNote: sourceNote
+        )
+    }
+
     /// "W 62nd · L 45th · H 70th" for whichever measurements `entry` has, or
     /// "—" if it has none, `kidBirthday`/`kidSex` is unknown, or the entry
     /// falls outside the WHO table's 0–24 month range.

@@ -62,12 +62,15 @@ struct MilestonesSection: View {
                 Text("Log a weight to see the chart.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                    .listRowBackground(Color.clear)
             } else {
                 weightChart(weightPoints)
                     .frame(height: 180)
+                    .listRowBackground(Color.clear)
                 Text("Pounds")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
+                    .listRowBackground(Color.clear)
             }
             Button {
                 showingAdd = true
@@ -75,10 +78,12 @@ struct MilestonesSection: View {
                 Label("Log a milestone", systemImage: "plus")
             }
             .disabled(reminders.resolvedMilestones?.allowsModifications != true)
+            .listRowBackground(Color.clear)
             if entries.isEmpty && upcomingItems.isEmpty {
                 Text("Nothing logged yet.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                    .listRowBackground(Color.clear)
             } else {
                 ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
                     MilestoneTimelineRow(
@@ -91,6 +96,7 @@ struct MilestonesSection: View {
                         achievedContent(entry)
                     }
                     .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
                     .swipeActions {
                         Button(role: .destructive) {
                             remove(entry)
@@ -110,6 +116,7 @@ struct MilestonesSection: View {
                         upcomingContent(item)
                     }
                     .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
                 }
             }
         }

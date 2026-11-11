@@ -19,9 +19,15 @@ struct JackView: View {
     @Environment(MilestonePhotoStore.self) private var photos
     @Environment(EntitlementStore.self) private var entitlements
     @Environment(OnDutyShiftStore.self) private var onDutyShift
+    @Environment(JackGrowthStore.self) private var growth
+    @Environment(JackMemoryStore.self) private var memories
+    @Environment(JackVaccineStore.self) private var jackVaccines
 
     @State private var showingHandoff = false
     @State private var showingHuckleberry = false
+    @State private var showingFamilyEdit = false
+    @State private var showingPDFPaywall = false
+    @State private var pdfTarget: PDFViewerTarget?
     @State private var showingFeedAmountSheet = false
     @State private var showingFeedEditor = false
     @State private var showingDiaperEditor = false
@@ -71,6 +77,29 @@ struct JackView: View {
                                 systemImage: nightModeIsActive ? "moon.fill" : "moon"
                             )
                         }
+                        Divider()
+                        Button {
+                            exportPediatricianPDF()
+                        } label: {
+                            Label("Export Pediatrician PDF", systemImage: "doc.richtext")
+                        }
+                        Button {
+                            showingHandoff = true
+                        } label: {
+                            Label("Share Summary", systemImage: "square.and.arrow.up")
+                        }
+                        Divider()
+                        Button {
+                            showingFamilyEdit = true
+                        } label: {
+                            Label("Edit \(familyProfile.kidName)", systemImage: "pencil")
+                        }
+                        Button {
+                            showingFamilyEdit = true
+                        } label: {
+                            Label("Add Child", systemImage: "person.badge.plus")
+                        }
+                        Divider()
                         Button {
                             showingHuckleberry = true
                         } label: {
@@ -106,6 +135,19 @@ struct JackView: View {
             }
             .sheet(isPresented: $showingHuckleberry) {
                 huckleberrySheet
+            }
+            .sheet(isPresented: $showingFamilyEdit) {
+                if let profile = familyProfile.profile {
+                    NavigationStack {
+                        FamilyProfileEditView(profile: profile)
+                    }
+                }
+            }
+            .sheet(isPresented: $showingPDFPaywall) {
+                PaywallView()
+            }
+            .fullScreenCover(item: $pdfTarget) { target in
+                PDFViewerSheet(target: target)
             }
             .sheet(isPresented: $showingFeedAmountSheet) {
                 feedAmountSheet
@@ -175,6 +217,37 @@ struct JackView: View {
 
     private func toggleNightMode() {
         settings.setNightModeSetting(nightModeIsActive ? .off : .on)
+    }
+
+    // MARK: - Overflow menu actions
+
+    /// Quick pediatrician PDF export from the "…" menu, fixed to the last
+    /// 30 days of feeding/diaper history (the same default range Settings'
+    /// "Pediatrician PDF" row starts on) so there's no picker to show
+    /// first — a longer-range export is still available from Settings.
+    private func exportPediatricianPDF() {
+        guard entitlements.isUnlocked(.pediatricianPDF) else {
+            showingPDFPaywall = true
+            return
+        }
+        guard let kidID else { return }
+        guard let url = DataExportService.quickPediatricianPDF(
+            kidID: kidID,
+            period: .last30Days,
+            kidName: familyProfile.kidName,
+            kidBirthday: familyProfile.kidBirthday,
+            kidSex: familyProfile.selectedKid?.sex,
+            calendar: jack.calendar,
+            now: jack.clock(),
+            feeds: allFeeds,
+            diapers: allDiapers,
+            usesHuckleberryData: usesHuckleberryData,
+            growthEntries: growth.entries(forKidID: kidID),
+            vaccineDoses: DataExportService.exportedVaccineDoses(from: jackVaccines.records(forKidID: kidID)),
+            milestoneItems: reminders.milestoneItems,
+            firstKidID: familyProfile.profile?.kids.first?.id
+        ) else { return }
+        pdfTarget = PDFViewerTarget(url: url, title: "Pediatrician PDF")
     }
 
     // MARK: - Status
@@ -458,6 +531,12 @@ struct JackView: View {
     // elsewhere in the app (overdue to-dos, etc.); a routine feed tile with
     // nothing wrong read as muddy brown/orange in dark mode and wasn't
     // actually flagging anything, per TestFlight 8001 feedback.
+    //
+    // Exactly two content rows every time (a placeholder space when
+    // there's nothing to say on that row) so Feed/Sleep/Diaper stay the
+    // same height as each other no matter which has more to show — a feed
+    // with both an amount and a "Next ~" prediction used to grow to three
+    // rows while an empty Sleep/Diaper tile sat at one (TestFlight 8301).
     private func feedCard(now: Date) -> some View {
         SageTile(systemImage: "fork.knife", title: "Feed", tint: HubColor.sage, action: {
             showingFeedAmountSheet = true
@@ -467,26 +546,36 @@ struct JackView: View {
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
-                if let detail = feedAmountText(lastFeed) {
-                    Text(detail)
-                        .font(.caption)
-                        .foregroundStyle(HubColor.muted)
-                }
             } else {
                 Text("No feed yet")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(HubColor.muted)
             }
-            if usesHuckleberryData, entitlements.isUnlocked(.predictions), let nextFeed = jack.summary?.nextFeed {
-                Text("Next ~\(nextFeed.timeText)")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
-            }
+            Text(feedDetailLine(lastFeed))
+                .font(.caption)
+                .foregroundStyle(HubColor.muted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
         .simultaneousGesture(
             LongPressGesture(minimumDuration: 0.5).onEnded { _ in showingFeedEditor = true }
         )
         .accessibilityHint("Long press to log a feed manually")
+    }
+
+    /// Combines the bottle/nursing amount and the "Next ~" prediction
+    /// (Huckleberry + predictions only) onto one caption line — a space
+    /// when neither applies — instead of each being its own row.
+    private func feedDetailLine(_ feed: JackFeedEvent?) -> String {
+        guard let feed else { return " " }
+        var parts: [String] = []
+        if let detail = feedAmountText(feed) {
+            parts.append(detail)
+        }
+        if usesHuckleberryData, entitlements.isUnlocked(.predictions), let nextFeed = jack.summary?.nextFeed {
+            parts.append("Next ~\(nextFeed.timeText)")
+        }
+        return parts.isEmpty ? " " : parts.joined(separator: " · ")
     }
 
     @ViewBuilder
@@ -497,26 +586,12 @@ struct JackView: View {
             tint: HubColor.sage,
             action: toggleSleep
         ) {
-            if let activeSleep {
-                Text("Asleep")
-                    .font(.subheadline.weight(.semibold))
-                Text(activeSleep.start, style: .timer)
-                    .font(.title3.weight(.bold))
-                    .monospacedDigit()
-                    .foregroundStyle(HubColor.sage)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            } else if let lastSleepEnd {
-                Text("Awake")
-                    .font(.subheadline.weight(.semibold))
-                Text("Woke \(JackSummary.timeSince(from: lastSleepEnd, to: Date()).lowercased())")
-                    .font(.caption)
-                    .foregroundStyle(HubColor.muted)
-            } else {
-                Text("No sleep yet")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(HubColor.muted)
-            }
+            Text(sleepLine1)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(activeSleep == nil && lastSleepEnd == nil ? HubColor.muted : HubColor.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            sleepLine2
         }
         .simultaneousGesture(
             LongPressGesture(minimumDuration: 0.5).onEnded { _ in showingSleepEditor = true }
@@ -524,41 +599,45 @@ struct JackView: View {
         .accessibilityHint("Long press to log sleep manually")
     }
 
-    /// A real `SageTile` like Feed/Sleep, now that the wet/dirty/both choice
-    /// lives in a `confirmationDialog` instead of growing inline — that
-    /// inline row used to make this tile taller than its neighbors the
-    /// moment it opened (and its three buttons, squeezed into a third of the
-    /// row's width, wrapped their labels to one character per line). A
-    /// dialog keeps every tile's height fixed and gives each choice a full,
-    /// readable button.
+    private var sleepLine1: String {
+        if activeSleep != nil { return "Asleep" }
+        if lastSleepEnd != nil { return "Awake" }
+        return "No sleep yet"
+    }
+
+    @ViewBuilder
+    private var sleepLine2: some View {
+        if let activeSleep {
+            Text(activeSleep.start, style: .timer)
+                .font(.caption.weight(.bold))
+                .monospacedDigit()
+                .foregroundStyle(HubColor.sage)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        } else if let lastSleepEnd {
+            Text("Woke \(JackSummary.timeSince(from: lastSleepEnd, to: Date()).lowercased())")
+                .font(.caption)
+                .foregroundStyle(HubColor.muted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        } else {
+            Text(" ")
+                .font(.caption)
+        }
+    }
+
+    /// `SageDiaperTile` — the same shared component Home's "<Name>" card
+    /// uses — so the wet/dirty/both choice behaves identically on both
+    /// screens: a `confirmationDialog` instead of an inline row that used to
+    /// make this tile taller than its neighbors (TestFlight 8301).
     private func diaperCard(now: Date) -> some View {
-        SageTile(systemImage: "drop.fill", title: "Diaper", tint: HubColor.plum, action: {
-            showingDiaperChoice = true
-        }) {
-            if let lastDiaper {
-                Text(diaperLabel(lastDiaper.kind))
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                Text("Last: \(JackSummary.timeSince(from: lastDiaper.start, to: now))")
-                    .font(.caption)
-                    .foregroundStyle(HubColor.muted)
-            } else {
-                Text("No diaper yet")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(HubColor.muted)
-            }
-        }
-        .simultaneousGesture(
-            LongPressGesture(minimumDuration: 0.5).onEnded { _ in showingDiaperEditor = true }
+        SageDiaperTile(
+            subtitle: lastDiaper.map { diaperLabel($0.kind) } ?? "No diaper yet",
+            detail: lastDiaper.map { "Last: \(JackSummary.timeSince(from: $0.start, to: now))" } ?? " ",
+            showingChoice: $showingDiaperChoice,
+            onChoose: { kind in quickLogDiaper(kind) },
+            onLongPress: { showingDiaperEditor = true }
         )
-        .accessibilityHint("Tap to choose wet, dirty, or both. Long press to log manually.")
-        .confirmationDialog("Log a diaper", isPresented: $showingDiaperChoice, titleVisibility: .visible) {
-            Button("Wet") { quickLogDiaper(.pee) }
-            Button("Dirty") { quickLogDiaper(.poo) }
-            Button("Both") { quickLogDiaper(.both) }
-            Button("Cancel", role: .cancel) {}
-        }
     }
 
     private func diaperLabel(_ kind: JackDiaperKind) -> String {
@@ -858,6 +937,11 @@ struct JackView: View {
         let minutes = Int(seconds / 60)
         let hours = minutes / 60
         let remain = minutes % 60
+        // A real nap under a minute long rounded down to "0m", which read
+        // as if nothing had been logged at all even though it's already
+        // counted above — show "<1m" instead so a short sleep still shows
+        // as *something* happened.
+        if hours == 0 && remain == 0 && seconds > 0 { return "<1m" }
         if hours == 0 { return "\(remain)m" }
         return "\(hours)h \(remain)m"
     }
@@ -1001,8 +1085,8 @@ struct JackView: View {
 
     private var growthHealthSection: some View {
         Section {
-            DisclosureGroup("Growth & health") {
-                navRow(title: "Growth", systemName: "chart.line.uptrend.xyaxis", tint: HubColor.sectionKids) {
+            DisclosureGroup {
+                navRow(title: "Growth", systemName: "chart.line.uptrend.xyaxis", tint: HubColor.sectionKids, subtitle: growthPreviewText) {
                     JackSectionScreen(title: "Growth") { GrowthSection() }
                 }
                 navRow(title: "Teeth", systemName: "mouth.fill", tint: HubColor.ochre) {
@@ -1030,8 +1114,29 @@ struct JackView: View {
                         weeklyTrendsScreen
                     }
                 }
+            } label: {
+                navGroupLabel(title: "Growth & health", systemName: "heart.text.square.fill", tint: HubColor.sectionKids)
             }
+            .tint(HubColor.sectionKids)
+            .listRowBackground(Color.clear)
         }
+    }
+
+    /// Latest logged measurement, so the collapsed "Growth & health" group
+    /// hints at real data instead of just a bare chevron.
+    private var growthPreviewText: String {
+        guard let kidID = familyProfile.selectedKid?.id,
+              let latest = growth.entries(forKidID: kidID).max(by: { $0.date < $1.date }) else {
+            return "No measurements yet"
+        }
+        let dateText = latest.date.formatted(date: .abbreviated, time: .omitted)
+        if let ounces = latest.weightOunces {
+            return "\(GrowthUnits.weightText(ounces: ounces)) on \(dateText)"
+        }
+        if let inches = latest.lengthInches {
+            return "\(GrowthUnits.lengthText(inches: inches)) on \(dateText)"
+        }
+        return "Last logged \(dateText)"
     }
 
     /// Huckleberry only tracks one baby (`familyProfile.huckleberryKidID`),
@@ -1086,26 +1191,70 @@ struct JackView: View {
 
     private var memoriesSection: some View {
         Section {
-            DisclosureGroup("Memories") {
-                navRow(title: "Milestones", systemName: "star.fill", tint: Color("HubHoney")) {
+            DisclosureGroup {
+                navRow(title: "Milestones", systemName: "star.fill", tint: Color("HubHoney"), subtitle: milestonesPreviewText) {
                     JackSectionScreen(title: "Milestones") { MilestonesSection() }
                 }
-                navRow(title: "Memories", systemName: "photo.on.rectangle.angled", tint: HubColor.plum) {
+                navRow(title: "Memories", systemName: "photo.on.rectangle.angled", tint: HubColor.plum, subtitle: memoriesPreviewText) {
                     JackSectionScreen(title: "Memories") { MemoriesSection() }
                 }
                 navRow(title: "Monthly recap", systemName: "gift.fill", tint: Color("HubHoney")) {
                     JackSectionScreen(title: "Monthly recap") { MonthlyRecapSection() }
                 }
+            } label: {
+                navGroupLabel(title: "Memories", systemName: "sparkles", tint: HubColor.plum)
             }
+            .tint(HubColor.plum)
+            .listRowBackground(Color.clear)
         }
+    }
+
+    /// Milestone count + the most recent one, so the collapsed "Memories"
+    /// group hints at real data instead of just a bare chevron.
+    private var milestonesPreviewText: String {
+        guard let kidID = familyProfile.selectedKid?.id else { return "Nothing logged yet" }
+        let entries = MilestoneNote.entries(from: reminders.milestoneItems, forKidID: kidID, firstKidID: familyProfile.profile?.kids.first?.id)
+        guard let latest = entries.max(by: { $0.date < $1.date }) else { return "Nothing logged yet" }
+        let label = entries.count == 1 ? "1 milestone" : "\(entries.count) milestones"
+        let name = latest.value.nilIfBlank ?? latest.kind.title
+        return "\(label) · latest: \(name)"
+    }
+
+    /// Memory count + the most recent title, so the collapsed "Memories"
+    /// group hints at real data instead of just a bare chevron.
+    private var memoriesPreviewText: String {
+        guard let kidID = familyProfile.selectedKid?.id else { return "Nothing logged yet" }
+        let entries = memories.entries(forKidID: kidID)
+        guard let latest = entries.max(by: { $0.date < $1.date }) else { return "Nothing logged yet" }
+        let label = entries.count == 1 ? "1 memory" : "\(entries.count) memories"
+        return "\(label) · latest: \(latest.title)"
     }
 
     // MARK: - Navigation row
 
+    /// Tinted icon + bold title for a `DisclosureGroup`'s own header row
+    /// ("Growth & health" / "Memories") — these used to be plain text with
+    /// no icon, indistinguishable from a system list row (TestFlight
+    /// 8301), unlike every other colorful card on this tab.
+    private func navGroupLabel(title: String, systemName: String, tint: Color) -> some View {
+        HStack(spacing: 12) {
+            SymbolBadge(systemName: systemName, tint: tint, size: 32)
+            Text(title)
+                .font(.body.weight(.bold))
+                .foregroundStyle(HubColor.ink)
+        }
+        .padding(.vertical, 4)
+    }
+
+    /// Tinted card row with an icon and optional data preview — plain
+    /// `NavigationLink` text rows with no `listRowBackground` used to fall
+    /// back to a stark white (or black, in dark mode) system row, the one
+    /// bland patch left on an otherwise colorful tab (TestFlight 8301).
     private func navRow<Destination: View>(
         title: String,
         systemName: String,
         tint: Color,
+        subtitle: String? = nil,
         @ViewBuilder destination: @escaping () -> Destination
     ) -> some View {
         NavigationLink {
@@ -1113,10 +1262,25 @@ struct JackView: View {
         } label: {
             HStack(spacing: 12) {
                 SymbolBadge(systemName: systemName, tint: tint, size: 28)
-                Text(title)
-                    .font(.body.weight(.semibold))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(HubColor.ink)
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(.caption)
+                            .foregroundStyle(HubColor.muted)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.9)
+                    }
+                }
             }
+            .padding(.vertical, 6)
         }
+        .listRowBackground(
+            RoundedRectangle(cornerRadius: SageMetrics.tileRadius, style: .continuous)
+                .fill(tint.opacity(0.1))
+        )
     }
 
     // MARK: - Weekly trend charts (Huckleberry's 7-day dashboard)

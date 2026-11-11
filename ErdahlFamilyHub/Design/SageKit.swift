@@ -20,13 +20,19 @@ enum SageMetrics {
     /// in fully behind the bar). Sized from the bar's own layout: ~19pt
     /// icon + 3pt spacing + ~13pt label line, 8pt vertical padding on each
     /// tab button, 6pt padding on each side of the bar's `HStack`, plus the
-    /// 6pt gap `SageTabBarInset` adds below the bar — about 73pt — with a
-    /// few points of margin. When the inset *does* propagate (the common
-    /// case), this stacks on top of it as extra breathing room rather than
-    /// replacing it; that's an acceptable bit of double gap for the
-    /// guarantee that the last row always clears the bar even when it
-    /// doesn't.
-    static let tabBarClearance: CGFloat = 80
+    /// 6pt gap `SageTabBarInset` adds below the bar — about 73pt — plus the
+    /// Face-ID-device home indicator's own ~34pt safe area that the bar
+    /// floats above (included in the inset when propagation works, but
+    /// still physically overlapping content when it doesn't), with a few
+    /// points of margin. TestFlight 8301 still showed the Kids tab's
+    /// Handoff row and a Home card both scrolling in partly behind the bar
+    /// at the previous 80pt value, so this now covers the home-indicator
+    /// case explicitly rather than just the bar's own height. When the
+    /// inset *does* propagate (the common case), this stacks on top of it
+    /// as extra breathing room rather than replacing it; that's an
+    /// acceptable bit of double gap for the guarantee that the last row
+    /// always clears the bar even when it doesn't.
+    static let tabBarClearance: CGFloat = 112
 }
 
 /// Layered-shadow white/cream card with 24pt corners — the base surface for
@@ -411,13 +417,13 @@ struct SageUndoToast: View {
     }
 }
 
-/// Shared "Diaper" quick-log tile: tap reveals a Wet/Dirty/Both choice row,
-/// long-press opens the full manual editor — the exact pattern Kids'
-/// "Right now" row already used, now shared with Home's "<Name>" card
-/// (interaction #1) so diaper logging behaves identically on both screens.
-/// Not a `SageTile` (which wraps the whole tile in one `Button`): the
-/// revealed choice row has three of its own `Button`s, and nesting those in
-/// another `Button`'s label breaks hit-testing.
+/// Shared "Diaper" quick-log tile for Home's "<Name>" card and Kids' "Right
+/// now" row. Tapping used to reveal an inline Wet/Dirty/Both button row,
+/// which grew this tile to roughly twice its neighbors' height with three
+/// labels squeezed too narrow to read (TestFlight 8301). A
+/// `confirmationDialog` — built on the plain `SageTile` every other quick-log
+/// tile uses — keeps this tile's height identical to Feed/Sleep and gives
+/// each choice a full, readable button.
 struct SageDiaperTile: View {
     var subtitle: String
     var detail: String?
@@ -426,54 +432,29 @@ struct SageDiaperTile: View {
     var onLongPress: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Image(systemName: "drop.fill")
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(HubColor.plum)
-                .frame(width: 34, height: 34)
-                .background(HubColor.plum.opacity(0.18), in: Circle())
-            Text("Diaper")
-                .font(.caption.weight(.bold))
-                .foregroundStyle(HubColor.muted)
+        SageTile(systemImage: "drop.fill", title: "Diaper", tint: HubColor.plum, action: {
+            showingChoice = true
+        }) {
             Text(subtitle)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(HubColor.ink)
-                .lineLimit(1)
+                .lineLimit(2)
                 .minimumScaleFactor(0.8)
             if let detail {
                 Text(detail)
                     .font(.caption)
                     .foregroundStyle(HubColor.muted)
             }
-            if showingChoice {
-                HStack(spacing: 6) {
-                    choiceButton("Wet", .pee)
-                    choiceButton("Dirty", .poo)
-                    choiceButton("Both", .both)
-                }
-                .transition(.opacity)
-            }
-        }
-        .sageTileBackground(tint: HubColor.plum)
-        .frame(minHeight: 44)
-        .contentShape(Rectangle())
-        .onTapGesture {
-            withAnimation(.default) { showingChoice.toggle() }
         }
         .simultaneousGesture(
             LongPressGesture(minimumDuration: 0.5).onEnded { _ in onLongPress() }
         )
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Diaper, \(subtitle)")
         .accessibilityHint("Tap to choose wet, dirty, or both. Long press to log manually.")
-    }
-
-    private func choiceButton(_ title: String, _ kind: JackDiaperKind) -> some View {
-        Button(title) { onChoose(kind) }
-            .font(.caption2.weight(.bold))
-            .buttonStyle(.bordered)
-            .tint(HubColor.plum)
-            .frame(minHeight: 44)
+        .confirmationDialog("Log a diaper", isPresented: $showingChoice, titleVisibility: .visible) {
+            Button("Wet") { onChoose(.pee) }
+            Button("Dirty") { onChoose(.poo) }
+            Button("Both") { onChoose(.both) }
+            Button("Cancel", role: .cancel) {}
+        }
     }
 }
 

@@ -147,7 +147,7 @@ struct AskView: View {
                     .font(.headline.weight(.bold))
                     .foregroundStyle(.white)
                     .frame(width: 36, height: 36)
-                    .background(canSend ? HubColor.terracotta : HubColor.muted.opacity(0.4), in: Circle())
+                    .background(canSend ? HubColor.sectionAsk : HubColor.muted.opacity(0.4), in: Circle())
             }
             .disabled(!canSend)
             .accessibilityLabel("Send")
@@ -290,12 +290,12 @@ private struct AskChips: View {
                     } label: {
                         Text(phrase)
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(HubColor.terracotta)
+                            .foregroundStyle(HubColor.sectionAsk)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 8)
-                            .background(HubColor.terracotta.opacity(0.12), in: Capsule())
+                            .background(HubColor.sectionAsk.opacity(0.12), in: Capsule())
                             .overlay {
-                                Capsule().strokeBorder(HubColor.terracotta.opacity(0.35), lineWidth: 1)
+                                Capsule().strokeBorder(HubColor.sectionAsk.opacity(0.35), lineWidth: 1)
                             }
                     }
                     .buttonStyle(.plain)

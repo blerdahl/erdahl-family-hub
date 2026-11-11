@@ -14,23 +14,11 @@ struct GroceriesView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                SageScreenHeader(selection == .groceries ? groceriesSubtitle : pantrySubtitle)
-                Picker("Section", selection: $selection) {
-                    Text("Groceries").tag(GroceriesSection.groceries)
-                    Text("Pantry").tag(GroceriesSection.pantry)
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, 16)
-                .padding(.top, 4)
-                .padding(.bottom, 4)
-
-                Group {
-                    if selection == .groceries {
-                        GroceryListView()
-                    } else {
-                        PantryView()
-                    }
+            Group {
+                if selection == .groceries {
+                    GroceryListView(selection: $selection, subtitle: groceriesSubtitle)
+                } else {
+                    PantryView(selection: $selection, subtitle: pantrySubtitle)
                 }
             }
             .sageBrandToolbar(title: selection == .groceries ? "Groceries" : "Pantry")
@@ -58,11 +46,42 @@ struct GroceriesView: View {
     }
 }
 
+/// The hero + Groceries/Pantry segmented picker, now a plain row at the top
+/// of each sub-tab's own `List` instead of sitting in a fixed `VStack`
+/// above it — that fixed wrapper, plus Groceries' own category tiles and
+/// progress ring (also fixed), used to leave only a sliver of the screen
+/// for the actual list (TestFlight 8301). Scrolling it away with the rest
+/// of the content gives the list most of the screen back.
+struct GroceriesSectionHeaderBar: View {
+    var subtitle: String
+    @Binding var selection: GroceriesSection
+
+    var body: some View {
+        VStack(spacing: 0) {
+            SageScreenHeader(subtitle)
+            Picker("Section", selection: $selection) {
+                Text("Groceries").tag(GroceriesSection.groceries)
+                Text("Pantry").tag(GroceriesSection.pantry)
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal, 16)
+            .padding(.top, 4)
+            .padding(.bottom, 4)
+        }
+        .listRowInsets(EdgeInsets())
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+    }
+}
+
 private struct GroceryListView: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(HubSettings.self) private var settings
     @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(EntitlementStore.self) private var entitlements
+
+    @Binding var selection: GroceriesSection
+    var subtitle: String
 
     @State private var newItem = ""
     @State private var search = ""
@@ -206,29 +225,21 @@ private struct GroceryListView: View {
     }
 
     private var groceryBrowser: some View {
-        VStack(spacing: 0) {
-            if !categoryTiles.isEmpty {
-                categorySummaryRow
-            }
-            if !incomplete.isEmpty {
-                progressHeader
-            }
-            groceryList
-        }
-        .background(HubBackground())
-        .searchable(text: $search, prompt: "Search")
-        .refreshable { await reminders.refresh() }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 0) {
-                if let pendingUndo {
-                    SageUndoToast(undo: pendingUndo, onUndo: undoToggle)
+        groceryList
+            .background(HubBackground())
+            .searchable(text: $search, prompt: "Search")
+            .refreshable { await reminders.refresh() }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(spacing: 0) {
+                    if let pendingUndo {
+                        SageUndoToast(undo: pendingUndo, onUndo: undoToggle)
+                    }
+                    if canEdit {
+                        addBar
+                    }
                 }
-                if canEdit {
-                    addBar
-                }
+                .animation(.spring(response: 0.32, dampingFraction: 0.86), value: pendingUndo?.id)
             }
-            .animation(.spring(response: 0.32, dampingFraction: 0.86), value: pendingUndo?.id)
-        }
     }
 
     /// Top 3 categories by open-item count, amber/sage/mauve — always
@@ -308,6 +319,19 @@ private struct GroceryListView: View {
 
     private var groceryList: some View {
         List {
+            GroceriesSectionHeaderBar(subtitle: subtitle, selection: $selection)
+            if !categoryTiles.isEmpty {
+                categorySummaryRow
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            }
+            if !incomplete.isEmpty {
+                progressHeader
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            }
             if reminders.resolvedGroceries?.allowsModifications == false {
                 Section {
                     Text("Read-only.")

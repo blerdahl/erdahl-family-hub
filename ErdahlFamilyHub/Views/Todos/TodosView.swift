@@ -89,28 +89,27 @@ struct TodosView: View {
         }
     }
 
+    /// `SageScreenHeader`, the Overdue/Due today/Upcoming tiles, and the
+    /// filter row used to sit in a fixed `VStack` above `todoList`, leaving
+    /// only a sliver of the screen for the actual list (TestFlight 8301).
+    /// They're now the first rows of the list itself so they scroll away
+    /// with everything else; the add field moves to a bottom
+    /// `safeAreaInset` (the same pattern Groceries uses) so adding a to-do
+    /// stays reachable no matter where the list is scrolled.
     private var browser: some View {
-        VStack(spacing: 0) {
-            SageScreenHeader(todosSubtitle)
-            statusSummaryRow
-            if canAdd {
-                addField
-            }
-            filterRow
-            if assigneeFilter == .unassigned || listFilter != .all {
-                activeFilters
-            }
-            todoList
-        }
-        .background(HubBackground())
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            Group {
-                if let pendingUndo {
-                    SageUndoToast(undo: pendingUndo, onUndo: undoToggle)
+        todoList
+            .background(HubBackground())
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(spacing: 0) {
+                    if let pendingUndo {
+                        SageUndoToast(undo: pendingUndo, onUndo: undoToggle)
+                    }
+                    if canAdd {
+                        addField
+                    }
                 }
+                .animation(.spring(response: 0.32, dampingFraction: 0.86), value: pendingUndo?.id)
             }
-            .animation(.spring(response: 0.32, dampingFraction: 0.86), value: pendingUndo?.id)
-        }
     }
 
     // MARK: - Status summary tiles
@@ -232,21 +231,25 @@ struct TodosView: View {
     }
 
     private var addField: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "plus.circle.fill")
-                .font(.title2)
-                .foregroundStyle(HubColor.sectionTodos)
-                .accessibilityHidden(true)
+        HStack(spacing: 12) {
             TextField(addPrompt, text: $newTitle)
+                .textFieldStyle(.plain)
                 .focused($addFocused)
                 .submitLabel(.done)
                 .onSubmit(addQuick)
+            Button(action: addQuick) {
+                Image(systemName: "plus.circle.fill")
+                    .font(.title2)
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(HubColor.sectionTodos)
+            }
+            .disabled(newTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .accessibilityLabel("Add to-do")
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 14)
-        .hubCard(radius: 18)
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
+        .padding(.vertical, 12)
+        .background(.ultraThinMaterial)
+        .overlay(alignment: .top) { Divider() }
     }
 
     private var filterRow: some View {
@@ -341,6 +344,24 @@ struct TodosView: View {
 
     private var todoList: some View {
         List {
+            SageScreenHeader(todosSubtitle)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+            statusSummaryRow
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+            filterRow
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+            if assigneeFilter == .unassigned || listFilter != .all {
+                activeFilters
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            }
             if reminders.resolvedHouse == nil {
                 missingBanner(
                     name: settings.houseListName,

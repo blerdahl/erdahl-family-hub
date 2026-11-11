@@ -37,6 +37,7 @@ struct MemoriesSection: View {
                 Text("Nothing logged yet.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                    .listRowBackground(Color.clear)
             } else {
                 LazyVGrid(columns: columns, spacing: 8) {
                     ForEach(kidEntries) { entry in
@@ -44,12 +45,14 @@ struct MemoriesSection: View {
                     }
                 }
                 .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
+                .listRowBackground(Color.clear)
             }
             Button {
                 showingAdd = true
             } label: {
                 Label("Log a first", systemImage: "plus")
             }
+            .listRowBackground(Color.clear)
         } header: {
             HStack {
                 Text("Firsts & memories")
@@ -85,10 +88,10 @@ struct MemoriesSection: View {
                             .scaledToFill()
                     } else {
                         Rectangle()
-                            .fill(Color.secondary.opacity(0.12))
+                            .fill(HubColor.plum.opacity(0.14))
                         Image(systemName: "star.fill")
                             .font(.system(size: 20))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(HubColor.plum)
                     }
                 }
                 .frame(height: 100)
