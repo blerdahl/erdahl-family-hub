@@ -219,6 +219,12 @@ struct FamilyProfileEditView: View {
                 .buttonStyle(.plain)
             }
             DatePicker("Birthday", selection: kid.birthday, displayedComponents: .date)
+            Picker("Sex", selection: kid.sex) {
+                Text("Not set").tag(ChildSex?.none)
+                ForEach(ChildSex.allCases) { sex in
+                    Text(sex.label).tag(Optional(sex))
+                }
+            }
             HStack {
                 if let thumbnail = photos.thumbnail(for: photoKey) {
                     Image(uiImage: thumbnail)

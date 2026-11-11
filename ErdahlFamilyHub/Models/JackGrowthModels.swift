@@ -105,6 +105,15 @@ enum WHOGrowthMetric: String, CaseIterable, Identifiable, Equatable {
             return entry.headCircumferenceInches.map(GrowthUnits.centimeters(fromInches:))
         }
     }
+
+    /// This metric's counterpart in `WHOGrowthStandards`' precise LMS tables.
+    var whoMetric: WHOGrowthStandards.Metric {
+        switch self {
+        case .weight: .weight
+        case .length: .length
+        case .headCircumference: .headCircumference
+        }
+    }
 }
 
 struct GrowthChartPoint: Identifiable, Equatable {
@@ -263,5 +272,18 @@ extension GrowthEntry {
         let ageMonths = WHOGrowthCurve.ageInMonths(birthdate: birthdate, date: date)
         guard ageMonths <= WHOGrowthCurve.maxAgeMonths else { return nil }
         return GrowthChartPoint(id: id, ageMonths: ageMonths, value: value)
+    }
+
+    /// "62nd percentile", from the exact WHO LMS tables for `metric` and
+    /// `sex`. `nil` if `sex` is unknown, the entry has no value for
+    /// `metric`, or this entry falls outside the WHO table's 0–24 month
+    /// range.
+    func percentileLabel(metric: WHOGrowthMetric, sex: ChildSex?, birthdate: Date) -> String? {
+        guard let sex, let value = metric.tableValue(for: self) else { return nil }
+        let ageMonths = WHOGrowthStandards.ageInMonths(birthdate: birthdate, date: date)
+        guard let percentile = WHOGrowthStandards.percentile(sex: sex, metric: metric.whoMetric, ageMonths: ageMonths, value: value) else {
+            return nil
+        }
+        return WHOGrowthStandards.percentileLabel(percentile)
     }
 }

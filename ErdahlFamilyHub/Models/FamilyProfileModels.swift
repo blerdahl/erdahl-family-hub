@@ -38,10 +38,29 @@ extension Array where Element == FamilyAdultProfile {
     }
 }
 
+/// A kid's sex, for WHO growth percentiles (`WHOGrowthStandards`), which
+/// publishes separate reference tables for boys and girls.
+enum ChildSex: String, Codable, CaseIterable, Identifiable, Hashable, Sendable {
+    case male
+    case female
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .male: "Boy"
+        case .female: "Girl"
+        }
+    }
+}
+
 struct FamilyKidProfile: Codable, Equatable, Identifiable, Sendable {
     var id: String
     var name: String
     var birthday: Date
+    /// Optional only so a profile synced before this field existed decodes;
+    /// `GrowthSection` prompts to set it until it's filled in.
+    var sex: ChildSex? = nil
 
     static func create(name: String, birthday: Date) -> FamilyKidProfile {
         FamilyKidProfile(id: UUID().uuidString, name: name, birthday: birthday)

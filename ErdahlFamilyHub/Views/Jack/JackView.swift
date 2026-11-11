@@ -973,6 +973,9 @@ struct JackView: View {
                         JackSectionScreen(title: "Sleep patterns") { SleepSection() }
                     }
                 }
+                navRow(title: "This week", systemName: "calendar", tint: HubColor.sectionKids) {
+                    JackSectionScreen(title: "This week") { WeeklyPatternsSection() }
+                }
                 if effectiveDashboard != nil {
                     navRow(title: "Weekly trends", systemName: "chart.bar.fill", tint: HubColor.sectionKids) {
                         weeklyTrendsScreen

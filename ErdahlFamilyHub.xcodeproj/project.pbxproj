@@ -115,6 +115,11 @@
 		EFG1000000000000000000004 /* JackGrowthStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG1000000000000000000003 /* JackGrowthStore.swift */; };
 		EFG1000000000000000000006 /* GrowthSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG1000000000000000000005 /* GrowthSection.swift */; };
 		EFG1000000000000000000008 /* JackGrowthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG1000000000000000000007 /* JackGrowthTests.swift */; };
+		EFT100000000000000000002 /* WHOGrowthStandards.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFT100000000000000000001 /* WHOGrowthStandards.swift */; };
+		EFT100000000000000000004 /* WHOGrowthStandardsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFT100000000000000000003 /* WHOGrowthStandardsTests.swift */; };
+		EFT200000000000000000002 /* WeeklyPatterns.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFT200000000000000000001 /* WeeklyPatterns.swift */; };
+		EFT200000000000000000004 /* WeeklyPatternsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFT200000000000000000003 /* WeeklyPatternsTests.swift */; };
+		EFT300000000000000000002 /* WeeklyPatternsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFT300000000000000000001 /* WeeklyPatternsSection.swift */; };
 		EFG2000000000000000000002 /* JackSolidsModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG2000000000000000000001 /* JackSolidsModels.swift */; };
 		EFG2000000000000000000004 /* JackSolidsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG2000000000000000000003 /* JackSolidsStore.swift */; };
 		EFG2000000000000000000006 /* SolidsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG2000000000000000000005 /* SolidsSection.swift */; };
@@ -304,6 +309,11 @@
 		EFG1000000000000000000003 /* JackGrowthStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackGrowthStore.swift; sourceTree = "<group>"; };
 		EFG1000000000000000000005 /* GrowthSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrowthSection.swift; sourceTree = "<group>"; };
 		EFG1000000000000000000007 /* JackGrowthTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackGrowthTests.swift; sourceTree = "<group>"; };
+		EFT100000000000000000001 /* WHOGrowthStandards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WHOGrowthStandards.swift; sourceTree = "<group>"; };
+		EFT100000000000000000003 /* WHOGrowthStandardsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WHOGrowthStandardsTests.swift; sourceTree = "<group>"; };
+		EFT200000000000000000001 /* WeeklyPatterns.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyPatterns.swift; sourceTree = "<group>"; };
+		EFT200000000000000000003 /* WeeklyPatternsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyPatternsTests.swift; sourceTree = "<group>"; };
+		EFT300000000000000000001 /* WeeklyPatternsSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyPatternsSection.swift; sourceTree = "<group>"; };
 		EFG2000000000000000000001 /* JackSolidsModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackSolidsModels.swift; sourceTree = "<group>"; };
 		EFG2000000000000000000003 /* JackSolidsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackSolidsStore.swift; sourceTree = "<group>"; };
 		EFG2000000000000000000005 /* SolidsSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolidsSection.swift; sourceTree = "<group>"; };
@@ -551,6 +561,8 @@
 				EFB00000000000000000001A /* WiFiCredentialStore.swift */,
 				EFB00000000000000000008B /* FamilySyncStore.swift */,
 				EFD7F340B0C86302A559B5E4 /* JackSleepPattern.swift */,
+				EFT100000000000000000001 /* WHOGrowthStandards.swift */,
+				EFT200000000000000000001 /* WeeklyPatterns.swift */,
 				EFF200000000000000000001 /* WeatherStore.swift */,
 				EFF200000000000000000003 /* HomeSnapshotCache.swift */,
 				EFF900000000000000000001 /* WeeklySummary.swift */,
@@ -734,6 +746,7 @@
 				EFG4000000000000000000007 /* HealthSection.swift */,
 				EFG5000000000000000000005 /* TeethSection.swift */,
 				EF7A81A64CBCE64F9D0560ED /* SleepSection.swift */,
+				EFT300000000000000000001 /* WeeklyPatternsSection.swift */,
 				EFG9000000000000000000001 /* FeedLogSection.swift */,
 				EFGA000000000000000000001 /* SleepLogSection.swift */,
 				EFGB000000000000000000001 /* DiaperLogSection.swift */,
@@ -808,6 +821,8 @@
 				EFF800000000000000000001 /* JackMonthlyRecapTests.swift */,
 				EFFB00000000000000000001 /* WeeklySummaryTests.swift */,
 				EFG1000000000000000000007 /* JackGrowthTests.swift */,
+				EFT100000000000000000003 /* WHOGrowthStandardsTests.swift */,
+				EFT200000000000000000003 /* WeeklyPatternsTests.swift */,
 				EFG5000000000000000000007 /* JackTeethTests.swift */,
 				EFG7000000000000000000007 /* JackKidsSectionPlannerTests.swift */,
 				EFH100000000000000000009 /* FamilyProfileTests.swift */,
@@ -1047,6 +1062,9 @@
 				EFG1000000000000000000002 /* JackGrowthModels.swift in Sources */,
 				EFG1000000000000000000004 /* JackGrowthStore.swift in Sources */,
 				EFG1000000000000000000006 /* GrowthSection.swift in Sources */,
+				EFT100000000000000000002 /* WHOGrowthStandards.swift in Sources */,
+				EFT200000000000000000002 /* WeeklyPatterns.swift in Sources */,
+				EFT300000000000000000002 /* WeeklyPatternsSection.swift in Sources */,
 				EFG2000000000000000000002 /* JackSolidsModels.swift in Sources */,
 				EFG2000000000000000000004 /* JackSolidsStore.swift in Sources */,
 				EFG2000000000000000000006 /* SolidsSection.swift in Sources */,
@@ -1161,6 +1179,8 @@
 				EFF800000000000000000002 /* JackMonthlyRecapTests.swift in Sources */,
 				EFFB00000000000000000002 /* WeeklySummaryTests.swift in Sources */,
 				EFG1000000000000000000008 /* JackGrowthTests.swift in Sources */,
+				EFT100000000000000000004 /* WHOGrowthStandardsTests.swift in Sources */,
+				EFT200000000000000000004 /* WeeklyPatternsTests.swift in Sources */,
 				EFG5000000000000000000008 /* JackTeethTests.swift in Sources */,
 				EFG7000000000000000000008 /* JackKidsSectionPlannerTests.swift in Sources */,
 				EFH100000000000000000010 /* FamilyProfileTests.swift in Sources */,

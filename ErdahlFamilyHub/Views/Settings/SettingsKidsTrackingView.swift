@@ -130,6 +130,7 @@ struct SettingsKidsTrackingView: View {
         return DataExportService.writePDFSummary(
             kidName: familyProfileStore.kidName,
             kidBirthday: familyProfileStore.kidBirthday,
+            kidSex: familyProfileStore.selectedKid?.sex,
             growthEntries: jackGrowth.entries(forKidID: kidID).sorted { $0.date < $1.date },
             vaccineDoses: DataExportService.exportedVaccineDoses(from: jackVaccines.records(forKidID: kidID)),
             visits: visits,

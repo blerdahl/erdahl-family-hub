@@ -2,8 +2,9 @@ import Charts
 import SwiftUI
 
 /// Weight, length, and head-circumference entries for Jack, charted against
-/// WHO percentile curves for boys. General guidance only, not medical
-/// advice — see the info button for the full disclaimer.
+/// WHO percentile curves for his sex (set on the family profile). General
+/// guidance only, not medical advice — see the info button for the full
+/// disclaimer.
 struct GrowthSection: View {
     @Environment(JackGrowthStore.self) private var growth
     @Environment(JackStore.self) private var jack
@@ -16,6 +17,8 @@ struct GrowthSection: View {
     private var birthdate: Date { familyProfile.kidBirthday ?? jack.birthdate ?? JackInsightsData.fallbackBirthdate }
 
     private var childName: String { familyProfile.kidName }
+
+    private var sex: ChildSex? { familyProfile.selectedKid?.sex }
 
     /// Only the selected kid's measurements, so switching the Kids tab's
     /// child picker switches this chart and list too.
@@ -44,8 +47,8 @@ struct GrowthSection: View {
                 .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 4, trailing: 16))
                 .listRowBackground(Color.clear)
 
-            if let percentileText = percentileText(for: metric) {
-                Text(percentileText)
+            if let percentileNote = percentileNote(for: metric) {
+                Text(percentileNote)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
             }
@@ -91,7 +94,9 @@ struct GrowthSection: View {
                 Spacer()
                 InfoButton(
                     title: "Growth charts",
-                    message: "General guidance, not medical advice. The shaded curves are the WHO Child Growth Standards for boys, 0–24 months, condensed to five percentiles. Talk to \(childName)’s pediatrician about questions on growth."
+                    message: sex == nil
+                        ? "General guidance, not medical advice. Set \(childName)’s sex in Profile to see the WHO Child Growth Standards reference curves and percentiles. Talk to \(childName)’s pediatrician about questions on growth."
+                        : "General guidance, not medical advice. The shaded curves are the WHO Child Growth Standards for \(sex == .female ? "girls" : "boys"), 0–24 months, condensed to five percentiles. Talk to \(childName)’s pediatrician about questions on growth."
                 )
             }
         }
@@ -99,19 +104,22 @@ struct GrowthSection: View {
 
     @ViewBuilder
     private func chart(for metric: WHOGrowthMetric) -> some View {
-        let table = metric.table
         let points = kidEntries.compactMap { $0.chartPoint(metric: metric, birthdate: birthdate) }
         Chart {
-            ForEach(WHOBoysGrowthTable.percentiles.indices, id: \.self) { index in
-                ForEach(0...24, id: \.self) { month in
-                    LineMark(
-                        x: .value("Age", Double(month)),
-                        y: .value(metric.unitLabel, table[month][index])
-                    )
+            if let sex {
+                ForEach(WHOGrowthStandards.chartPercentiles, id: \.self) { percentile in
+                    ForEach(Array(stride(from: 0.0, through: WHOGrowthStandards.maxAgeMonths, by: 1.0)), id: \.self) { month in
+                        if let value = WHOGrowthStandards.chartValue(sex: sex, metric: metric.whoMetric, ageMonths: month, percentile: percentile) {
+                            LineMark(
+                                x: .value("Age", month),
+                                y: .value(metric.unitLabel, value)
+                            )
+                        }
+                    }
+                    .foregroundStyle(by: .value("Series", percentileLabel(percentile)))
+                    .lineStyle(percentileLineStyle(percentile))
+                    .interpolationMethod(.catmullRom)
                 }
-                .foregroundStyle(by: .value("Series", percentileLabel(WHOBoysGrowthTable.percentiles[index])))
-                .lineStyle(percentileLineStyle(WHOBoysGrowthTable.percentiles[index]))
-                .interpolationMethod(.catmullRom)
             }
 
             ForEach(points) { point in
@@ -127,14 +135,7 @@ struct GrowthSection: View {
             .foregroundStyle(by: .value("Series", childName))
             .interpolationMethod(.catmullRom)
         }
-        .chartForegroundStyleScale([
-            "3rd": Color.secondary.opacity(0.3),
-            "15th": Color.secondary.opacity(0.45),
-            "50th": Color.secondary.opacity(0.85),
-            "85th": Color.secondary.opacity(0.45),
-            "97th": Color.secondary.opacity(0.3),
-            childName: HubColor.sectionKids
-        ])
+        .chartForegroundStyleScale(colorScale)
         .chartLegend(.hidden)
         .chartXScale(domain: 0...WHOGrowthCurve.maxAgeMonths)
         .chartXAxis {
@@ -150,7 +151,18 @@ struct GrowthSection: View {
         .chartYAxis {
             AxisMarks(position: .leading)
         }
-        .accessibilityLabel("\(metric.title) chart with WHO percentile bands for boys, 0 to 24 months")
+        .accessibilityLabel("\(metric.title) chart with WHO percentile bands for \(sex == .female ? "girls" : "boys"), 0 to 24 months")
+    }
+
+    private var colorScale: [String: Color] {
+        var scale: [String: Color] = [childName: HubColor.sectionKids]
+        guard sex != nil else { return scale }
+        scale["3rd"] = Color.secondary.opacity(0.3)
+        scale["15th"] = Color.secondary.opacity(0.45)
+        scale["50th"] = Color.secondary.opacity(0.85)
+        scale["85th"] = Color.secondary.opacity(0.45)
+        scale["97th"] = Color.secondary.opacity(0.3)
+        return scale
     }
 
     private func percentileLabel(_ percentile: Int) -> String {
@@ -172,7 +184,11 @@ struct GrowthSection: View {
 
     private var legend: some View {
         VStack(alignment: .leading, spacing: 4) {
-            legendRow(color: Color.secondary.opacity(0.45), label: "WHO 3rd–97th percentile (boys)")
+            if let sex {
+                legendRow(color: Color.secondary.opacity(0.45), label: "WHO 3rd–97th percentile (\(sex == .female ? "girls" : "boys"))")
+            } else {
+                legendRow(color: Color.secondary.opacity(0.45), label: "Set sex in profile to see WHO percentile curves")
+            }
             legendRow(color: HubColor.sectionKids, label: childName)
         }
         .font(.caption2)
@@ -186,23 +202,21 @@ struct GrowthSection: View {
         }
     }
 
-    private func percentileText(for metric: WHOGrowthMetric) -> String? {
-        guard let latest = kidEntries.last(where: { metric.tableValue(for: $0) != nil }),
-              let value = metric.tableValue(for: latest) else {
-            return nil
+    /// A plain-language percentile sentence for the latest measurement of
+    /// `metric`, or a note explaining why none is shown (no sex on file,
+    /// or the entry falls outside the WHO table's 0–24 month range).
+    private func percentileNote(for metric: WHOGrowthMetric) -> String? {
+        guard let latest = kidEntries.last(where: { metric.tableValue(for: $0) != nil }) else { return nil }
+        guard sex != nil else {
+            return "Set \(childName)’s sex in Profile to see percentiles."
         }
-        let ageMonths = WHOGrowthCurve.ageInMonths(birthdate: birthdate, date: latest.date)
-        guard let rank = WHOGrowthCurve.percentileRank(metric.table, ageMonths: ageMonths, value: value) else {
-            return nil
+        let ageMonths = WHOGrowthStandards.ageInMonths(birthdate: birthdate, date: latest.date)
+        guard ageMonths <= WHOGrowthStandards.maxAgeMonths else {
+            return "WHO growth percentiles cover 0–24 months."
         }
+        guard let label = latest.percentileLabel(metric: metric, sex: sex, birthdate: birthdate) else { return nil }
         let dateText = latest.date.formatted(date: .abbreviated, time: .omitted)
-        return "\(childName) is tracking around the \(Self.ordinal(Int(rank.rounded()))) percentile for \(metric.title.lowercased()) (as of \(dateText))."
-    }
-
-    private static func ordinal(_ value: Int) -> String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .ordinal
-        return formatter.string(from: NSNumber(value: value)) ?? "\(value)th"
+        return "\(childName) is in the \(label) for \(metric.title.lowercased()) (as of \(dateText))."
     }
 
     private func entryRow(_ entry: GrowthEntry) -> some View {
@@ -211,16 +225,13 @@ struct GrowthSection: View {
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(HubColor.sectionKids)
             if let ounces = entry.weightOunces {
-                Text("Weight · \(GrowthUnits.weightText(ounces: ounces))")
-                    .font(.subheadline)
+                measurementRow("Weight · \(GrowthUnits.weightText(ounces: ounces))", percentile: entry.percentileLabel(metric: .weight, sex: sex, birthdate: birthdate))
             }
             if let inches = entry.lengthInches {
-                Text("Length · \(GrowthUnits.lengthText(inches: inches))")
-                    .font(.subheadline)
+                measurementRow("Length · \(GrowthUnits.lengthText(inches: inches))", percentile: entry.percentileLabel(metric: .length, sex: sex, birthdate: birthdate))
             }
             if let head = entry.headCircumferenceInches {
-                Text("Head · \(GrowthUnits.headCircumferenceText(inches: head))")
-                    .font(.subheadline)
+                measurementRow("Head · \(GrowthUnits.headCircumferenceText(inches: head))", percentile: entry.percentileLabel(metric: .headCircumference, sex: sex, birthdate: birthdate))
             }
             if let linkedTitle = linkedVisitTitle(entry) {
                 Text("Linked to \(linkedTitle)")
@@ -234,6 +245,18 @@ struct GrowthSection: View {
             }
         }
         .padding(.vertical, 2)
+    }
+
+    private func measurementRow(_ text: String, percentile: String?) -> some View {
+        HStack(spacing: 6) {
+            Text(text)
+                .font(.subheadline)
+            if let percentile {
+                Text("· \(percentile)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 
     private func linkedVisitTitle(_ entry: GrowthEntry) -> String? {

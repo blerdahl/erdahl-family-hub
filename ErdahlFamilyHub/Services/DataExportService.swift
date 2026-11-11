@@ -115,6 +115,7 @@ enum DataExportService {
     static func writePDFSummary(
         kidName: String,
         kidBirthday: Date?,
+        kidSex: ChildSex?,
         growthEntries: [GrowthEntry],
         vaccineDoses: [ExportedVaccineDose],
         visits: [MilestoneEntry],
@@ -171,20 +172,30 @@ enum DataExportService {
 
             page.sectionHeader("Growth", accent: BrandPDF.sage, context: context)
             page.table(
-                headers: ["Date", "Weight", "Length", "Head"],
+                headers: ["Date", "Weight", "Length", "Head", "WHO percentile"],
                 rows: sortedGrowth.map { entry in
                     [
                         dateFormatter.string(from: entry.date),
                         entry.weightOunces.map { GrowthUnits.weightText(ounces: $0) } ?? "—",
                         entry.lengthInches.map { GrowthUnits.lengthText(inches: $0) } ?? "—",
-                        entry.headCircumferenceInches.map { GrowthUnits.headCircumferenceText(inches: $0) } ?? "—"
+                        entry.headCircumferenceInches.map { GrowthUnits.headCircumferenceText(inches: $0) } ?? "—",
+                        growthPercentileText(entry, kidBirthday: kidBirthday, kidSex: kidSex)
                     ]
                 },
-                colFractions: [0.22, 0.30, 0.26, 0.22],
+                colFractions: [0.16, 0.22, 0.2, 0.17, 0.25],
                 accent: BrandPDF.sage,
                 emptyText: "No growth measurements logged.",
                 context: context
             )
+            if kidSex == nil, !sortedGrowth.isEmpty {
+                page.text(
+                    "Set \(kidName)’s sex in the family profile to see WHO growth percentiles here.",
+                    font: BrandPDF.Font.caption,
+                    color: BrandPDF.slateMuted,
+                    spacing: 8,
+                    context: context
+                )
+            }
 
             page.sectionHeader("Vaccines given", accent: BrandPDF.amber, context: context)
             page.table(
@@ -252,6 +263,24 @@ enum DataExportService {
         } catch {
             return nil
         }
+    }
+
+    /// "W 62nd · L 45th · H 70th" for whichever measurements `entry` has, or
+    /// "—" if it has none, `kidBirthday`/`kidSex` is unknown, or the entry
+    /// falls outside the WHO table's 0–24 month range.
+    private static func growthPercentileText(_ entry: GrowthEntry, kidBirthday: Date?, kidSex: ChildSex?) -> String {
+        guard let kidBirthday, let kidSex else { return "—" }
+        var parts: [String] = []
+        if let label = entry.percentileLabel(metric: .weight, sex: kidSex, birthdate: kidBirthday) {
+            parts.append("W \(label.replacingOccurrences(of: " percentile", with: ""))")
+        }
+        if let label = entry.percentileLabel(metric: .length, sex: kidSex, birthdate: kidBirthday) {
+            parts.append("L \(label.replacingOccurrences(of: " percentile", with: ""))")
+        }
+        if let label = entry.percentileLabel(metric: .headCircumference, sex: kidSex, birthdate: kidBirthday) {
+            parts.append("H \(label.replacingOccurrences(of: " percentile", with: ""))")
+        }
+        return parts.isEmpty ? "—" : parts.joined(separator: " · ")
     }
 
     /// Same counts and caveats `drawFeedingSummary`/`drawDiaperSummary` used
