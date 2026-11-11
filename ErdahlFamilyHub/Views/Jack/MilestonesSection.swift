@@ -14,6 +14,9 @@ struct MilestonesSection: View {
 
     var body: some View {
         Section {
+            if !entries.isEmpty {
+                milestonesSummaryCard
+            }
             milestoneRows
             Color.clear
                 .frame(width: 0, height: 0)
@@ -120,6 +123,36 @@ struct MilestonesSection: View {
                 }
             }
         }
+    }
+
+    /// Count + most recent, so the screen opens with a glanceable summary
+    /// instead of jumping straight to a plain chart/list.
+    private var milestonesSummaryCard: some View {
+        HStack(spacing: 12) {
+            SymbolBadge(systemName: "star.fill", tint: Color("HubHoney"), size: 40)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(milestonesCountLabel)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(HubColor.ink)
+                if let latest = entries.max(by: { $0.date < $1.date }) {
+                    Text("Latest: \(latest.value.nilIfBlank ?? latest.kind.title) · \(ageAtMilestoneLabel(for: latest))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity)
+        .sageCard()
+        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+        .listRowBackground(Color.clear)
+    }
+
+    private var milestonesCountLabel: String {
+        entries.count == 1 ? "1 milestone" : "\(entries.count) milestones"
     }
 
     private func achievedContent(_ entry: MilestoneEntry) -> some View {

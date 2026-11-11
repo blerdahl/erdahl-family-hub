@@ -247,18 +247,19 @@ private struct SageTabBar: View {
                 .foregroundStyle(.white)
                 .frame(width: 44, height: 44)
                 .background(
-                    // Was a terracotta→jordyn gradient — a solid amber
-                    // circle in every mockup, so this drops the second
-                    // (unrelated, reddish) stop entirely rather than just
-                    // swapping terracotta for amber.
+                    // Was an amber circle — TestFlight 8301 called it out
+                    // as not matching the rest of the app; sage is the
+                    // app's one consistent brand accent (and already the
+                    // selected-tab tint right next to this button), so
+                    // this matches it instead of standing apart in orange.
                     LinearGradient(
-                        colors: [HubColor.amber, HubColor.amber.opacity(0.82)],
+                        colors: [HubColor.sage, HubColor.sage.opacity(0.82)],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     ),
                     in: Circle()
                 )
-                .shadow(color: HubColor.amber.opacity(0.35), radius: 8, y: 3)
+                .shadow(color: HubColor.sage.opacity(0.35), radius: 8, y: 3)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Ask")

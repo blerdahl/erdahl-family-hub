@@ -25,11 +25,24 @@ struct FamilyProfileEditView: View {
     /// than waiting on `familyCloud.isSettingUp` to catch up.
     @State private var isInviting = false
     @State private var fallbackShareURL: URL?
+    @State private var pendingFocusKidID: String?
+    @FocusState private var focusedKidID: String?
 
-    init(profile: FamilyProfile) {
+    /// `startsWithNewChild` is for the Kids tab's "Add Child" menu item:
+    /// appends a blank kid up front (same as tapping "Add child" below)
+    /// and focuses its name field, so the sheet opens straight into
+    /// adding rather than requiring a second tap once it's open.
+    init(profile: FamilyProfile, startsWithNewChild: Bool = false) {
         _familyName = State(initialValue: profile.familyName)
         _adults = State(initialValue: profile.adults)
-        _kids = State(initialValue: profile.kids)
+        if startsWithNewChild {
+            let newKid = FamilyKidProfile.create(name: "", birthday: Date())
+            _kids = State(initialValue: profile.kids + [newKid])
+            _pendingFocusKidID = State(initialValue: newKid.id)
+        } else {
+            _kids = State(initialValue: profile.kids)
+            _pendingFocusKidID = State(initialValue: nil)
+        }
     }
 
     var body: some View {
@@ -47,6 +60,12 @@ struct FamilyProfileEditView: View {
         .onChange(of: adults) { _, _ in save() }
         .onChange(of: kids) { _, _ in save() }
         .onChange(of: photoItem) { _, item in loadPickedPhoto(item) }
+        .onAppear {
+            if let pendingFocusKidID {
+                focusedKidID = pendingFocusKidID
+                self.pendingFocusKidID = nil
+            }
+        }
         .sheet(isPresented: $showPaywall) {
             PaywallView()
         }
@@ -209,6 +228,7 @@ struct FamilyProfileEditView: View {
                 }
                 TextField("Name", text: kid.name)
                     .textInputAutocapitalization(.words)
+                    .focused($focusedKidID, equals: kidID)
                 Button {
                     kids.removeAll { $0.id == kidID }
                     photos.removePhoto(for: photoKey)

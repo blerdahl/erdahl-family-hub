@@ -33,6 +33,9 @@ struct MemoriesSection: View {
 
     var body: some View {
         Section {
+            if !kidEntries.isEmpty {
+                memoriesSummaryCard
+            }
             if kidEntries.isEmpty {
                 Text("Nothing logged yet.")
                     .font(.subheadline)
@@ -72,6 +75,51 @@ struct MemoriesSection: View {
         .task {
             await memories.fetchAll()
             await photos.fetchAll()
+        }
+    }
+
+    /// Count + most recent (with its photo if it has one), so the screen
+    /// opens with a glanceable summary instead of jumping straight to the
+    /// grid.
+    private var memoriesSummaryCard: some View {
+        HStack(spacing: 12) {
+            latestMemoryThumbnail
+            VStack(alignment: .leading, spacing: 2) {
+                Text(memoriesCountLabel)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(HubColor.ink)
+                if let latest = kidEntries.max(by: { $0.date < $1.date }) {
+                    Text("Latest: \(latest.title) · \(ageLabel(for: latest))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity)
+        .sageCard()
+        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+        .listRowBackground(Color.clear)
+    }
+
+    private var memoriesCountLabel: String {
+        kidEntries.count == 1 ? "1 memory" : "\(kidEntries.count) memories"
+    }
+
+    @ViewBuilder
+    private var latestMemoryThumbnail: some View {
+        if let latest = kidEntries.max(by: { $0.date < $1.date }),
+           let image = photos.thumbnail(for: JackMemoryPhotoKey.make(for: latest.id)) {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFill()
+                .frame(width: 44, height: 44)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+        } else {
+            SymbolBadge(systemName: "star.fill", tint: HubColor.plum, size: 44)
         }
     }
 

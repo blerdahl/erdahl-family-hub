@@ -102,20 +102,30 @@ private struct GroceryListView: View {
         content
             .infoAlert($infoMessage)
             .toolbar {
+                // This tab already shows its own gear (`.hubSettings()`,
+                // on the parent `GroceriesView`), so a Menu here — rather
+                // than two more standalone toolbar buttons — keeps the
+                // trailing toolbar at 2 visible items; a 3rd+ item gets
+                // collapsed by the system into a plain "…" that renders
+                // blank for custom `SageToolbarIcon` labels (TestFlight
+                // 8301 item 6).
                 if canEdit {
-                    ToolbarItemGroup(placement: .topBarTrailing) {
-                        Button {
-                            showingRecipe = true
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu {
+                            Button {
+                                showingRecipe = true
+                            } label: {
+                                Label("Add from Recipe", systemImage: "fork.knife")
+                            }
+                            Button {
+                                showingStoreMode = true
+                            } label: {
+                                Label("Store Mode", systemImage: "storefront")
+                            }
                         } label: {
-                            SageToolbarIcon(systemName: "fork.knife")
+                            SageToolbarIcon(systemName: "ellipsis.circle")
                         }
-                        .accessibilityLabel("Add from recipe")
-                        Button {
-                            showingStoreMode = true
-                        } label: {
-                            SageToolbarIcon(systemName: "storefront")
-                        }
-                        .accessibilityLabel("Store Mode")
+                        .accessibilityLabel("More")
                     }
                 }
             }

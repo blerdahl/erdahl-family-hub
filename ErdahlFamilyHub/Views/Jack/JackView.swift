@@ -26,6 +26,8 @@ struct JackView: View {
     @State private var showingHandoff = false
     @State private var showingHuckleberry = false
     @State private var showingFamilyEdit = false
+    @State private var familyEditStartsWithNewChild = false
+    @State private var showingSettings = false
     @State private var showingPDFPaywall = false
     @State private var pdfTarget: PDFViewerTarget?
     @State private var showingFeedAmountSheet = false
@@ -65,8 +67,14 @@ struct JackView: View {
             .sageBrandToolbar(title: familyProfile.kidName)
             .hubCanvas()
             .hubReadableWidth()
-            .hubSettings()
+            .hubSettingsSheet(isPresented: $showingSettings)
             .toolbar {
+                // At most 2 visible trailing items (this Menu + the
+                // on-duty button below) — a 3rd+ item gets collapsed by
+                // the system into a plain "…" that renders blank for
+                // custom `SageToolbarIcon` labels (TestFlight 8301 item
+                // 6), so "Settings" and "Hand off" live in here instead
+                // of as their own toolbar buttons.
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button {
@@ -83,18 +91,28 @@ struct JackView: View {
                         } label: {
                             Label("Export Pediatrician PDF", systemImage: "doc.richtext")
                         }
+                        ShareLink(item: todaySummaryText) {
+                            Label("Share Summary", systemImage: "square.and.arrow.up")
+                        }
                         Button {
                             showingHandoff = true
                         } label: {
-                            Label("Share Summary", systemImage: "square.and.arrow.up")
+                            Label("Hand off", systemImage: "arrow.left.arrow.right.circle")
                         }
                         Divider()
                         Button {
+                            showingSettings = true
+                        } label: {
+                            Label("Settings", systemImage: "gearshape")
+                        }
+                        Button {
+                            familyEditStartsWithNewChild = false
                             showingFamilyEdit = true
                         } label: {
                             Label("Edit \(familyProfile.kidName)", systemImage: "pencil")
                         }
                         Button {
+                            familyEditStartsWithNewChild = true
                             showingFamilyEdit = true
                         } label: {
                             Label("Add Child", systemImage: "person.badge.plus")
@@ -118,14 +136,6 @@ struct JackView: View {
                     }
                     .accessibilityLabel("On-duty shift")
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showingHandoff = true
-                    } label: {
-                        SageToolbarIcon(systemName: "arrow.left.arrow.right.circle")
-                    }
-                    .accessibilityLabel("Hand off")
-                }
             }
             .sheet(isPresented: $showingHandoff) {
                 HandoffView()
@@ -139,7 +149,7 @@ struct JackView: View {
             .sheet(isPresented: $showingFamilyEdit) {
                 if let profile = familyProfile.profile {
                     NavigationStack {
-                        FamilyProfileEditView(profile: profile)
+                        FamilyProfileEditView(profile: profile, startsWithNewChild: familyEditStartsWithNewChild)
                     }
                 }
             }
@@ -914,6 +924,24 @@ struct JackView: View {
 
     private var sleepStatText: String {
         "\(sleepTotalValue) sleep"
+    }
+
+    /// Plain-text today's-counts summary for the "…" menu's "Share
+    /// Summary" — distinct from "Hand off," which covers a configurable
+    /// look-back window plus medicine/to-dos for a caregiver taking over.
+    private var todaySummaryText: String {
+        let now = Date()
+        var feedLine = "Feeds: \(todayFeeds.count)"
+        if let amount = todayFeedAmountText { feedLine += " · \(amount)" }
+        if let lastFeed { feedLine += " · last \(JackSummary.timeSince(from: lastFeed.start, to: now).lowercased())" }
+
+        var sleepLine = "Sleep: \(sleepTotalValue)"
+        if let lastSleepEnd { sleepLine += " · last woke \(JackSummary.timeSince(from: lastSleepEnd, to: now).lowercased())" }
+
+        var diaperLine = "Diapers: \(todayDiapers.count)"
+        if let lastDiaper { diaperLine += " · last \(JackSummary.timeSince(from: lastDiaper.start, to: now).lowercased())" }
+
+        return "\(familyProfile.kidName) — today so far\n\(feedLine)\n\(sleepLine)\n\(diaperLine)"
     }
 
     private var todayFeedAmountText: String? {

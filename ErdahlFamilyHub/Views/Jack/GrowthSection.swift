@@ -81,6 +81,10 @@ struct GrowthSection: View {
 
     var body: some View {
         Section {
+            if !kidEntries.isEmpty {
+                growthSummaryCard
+            }
+
             Picker("Measurement", selection: $metric) {
                 ForEach(WHOGrowthMetric.allCases) { metric in
                     Text(metric.title).tag(metric)
@@ -360,6 +364,90 @@ struct GrowthSection: View {
         return "\(childName) is in the \(label) for \(metric.title.lowercased()) (as of \(dateText))."
     }
 
+    /// Latest entry with a value for `metric` — the same "newest entry
+    /// that actually has this measurement" rule `percentileNote` uses, so
+    /// the summary card and the chart's own callout never disagree.
+    private func latestGrowthEntry(for metric: WHOGrowthMetric) -> GrowthEntry? {
+        kidEntries.last(where: { metric.tableValue(for: $0) != nil })
+    }
+
+    private func summaryValueText(_ metric: WHOGrowthMetric) -> String? {
+        guard let entry = latestGrowthEntry(for: metric) else { return nil }
+        switch metric {
+        case .weight: return entry.weightOunces.map(GrowthUnits.weightText(ounces:))
+        case .length: return entry.lengthInches.map(GrowthUnits.lengthText(inches:))
+        case .headCircumference: return entry.headCircumferenceInches.map(GrowthUnits.headCircumferenceText(inches:))
+        }
+    }
+
+    private func summaryIcon(_ metric: WHOGrowthMetric) -> String {
+        switch metric {
+        case .weight: "scalemass.fill"
+        case .length: "ruler.fill"
+        case .headCircumference: "circle.dashed"
+        }
+    }
+
+    private func summaryTint(_ metric: WHOGrowthMetric) -> Color {
+        switch metric {
+        case .weight: HubColor.sectionKids
+        case .length: HubColor.amber
+        case .headCircumference: HubColor.plum
+        }
+    }
+
+    /// Latest weight/length/head-circumference at a glance, with
+    /// percentile chips when a sex is on file — the first thing this
+    /// screen shows, same spirit as every other tab's hero card.
+    private var growthSummaryCard: some View {
+        HStack(alignment: .top, spacing: 10) {
+            ForEach(WHOGrowthMetric.allCases) { metric in
+                growthSummaryStat(metric)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity)
+        .sageCard()
+        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 4, trailing: 16))
+        .listRowBackground(Color.clear)
+    }
+
+    private func growthSummaryStat(_ metric: WHOGrowthMetric) -> some View {
+        let tint = summaryTint(metric)
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Image(systemName: summaryIcon(metric))
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(tint)
+                Text(metric.title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(HubColor.muted)
+            }
+            if let value = summaryValueText(metric) {
+                Text(value)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(HubColor.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                if let percentile = latestGrowthEntry(for: metric)?.percentileLabel(metric: metric, sex: sex, birthdate: birthdate) {
+                    Text(percentile)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(tint)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(tint.opacity(0.14), in: Capsule())
+                }
+            } else {
+                Text("No data")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(HubColor.muted)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private func entryRow(_ entry: GrowthEntry) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(entry.date.formatted(date: .abbreviated, time: .omitted))
@@ -385,7 +473,9 @@ struct GrowthSection: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .padding(.vertical, 2)
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(HubColor.sectionKids.opacity(0.08), in: RoundedRectangle(cornerRadius: SageMetrics.tileRadius, style: .continuous))
     }
 
     private func measurementRow(_ text: String, percentile: String?) -> some View {

@@ -1,10 +1,6 @@
 import SwiftUI
 
 struct SettingsSheetModifier: ViewModifier {
-    @Environment(ReminderStore.self) private var reminders
-    @Environment(CalendarStore.self) private var schedule
-    @Environment(FamilyStore.self) private var family
-    @Environment(JackStore.self) private var jack
     @State private var showSettings = false
 
     func body(content: Content) -> some View {
@@ -19,7 +15,27 @@ struct SettingsSheetModifier: ViewModifier {
                     .accessibilityLabel("Settings")
                 }
             }
-            .sheet(isPresented: $showSettings, onDismiss: {
+            .hubSettingsSheet(isPresented: $showSettings)
+    }
+}
+
+/// The Settings sheet itself (with its on-dismiss store refresh), without
+/// the gear toolbar button `hubSettings()` adds — for a tab that instead
+/// folds "Settings" into its own overflow `Menu` to keep its trailing
+/// toolbar at 2 visible items (a 3rd+ item gets collapsed by the system
+/// into a plain "…" that renders blank for custom `Label` icons like
+/// `SageToolbarIcon`, TestFlight 8301 item 6). The caller owns the
+/// `isPresented` binding and sets it from its own Menu button.
+struct SettingsSheetContentModifier: ViewModifier {
+    @Environment(ReminderStore.self) private var reminders
+    @Environment(CalendarStore.self) private var schedule
+    @Environment(FamilyStore.self) private var family
+    @Environment(JackStore.self) private var jack
+    @Binding var isPresented: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(isPresented: $isPresented, onDismiss: {
                 Task {
                     await reminders.refresh()
                     schedule.reloadAnchor()
@@ -38,6 +54,10 @@ struct SettingsSheetModifier: ViewModifier {
 extension View {
     func hubSettings() -> some View {
         modifier(SettingsSheetModifier())
+    }
+
+    func hubSettingsSheet(isPresented: Binding<Bool>) -> some View {
+        modifier(SettingsSheetContentModifier(isPresented: isPresented))
     }
 }
 

@@ -93,7 +93,12 @@ enum HubColor {
     static let sectionPantry = moss
     static let sectionKids = clay
     static let sectionFamily = plum
-    static let sectionAsk = amber
+    // Was `amber` — TestFlight 8301 flagged the tab bar's Ask button (an
+    // orange sparkle circle) as not matching the rest of the app, which
+    // uses sage as its one consistent brand accent; Ask's send
+    // button/chips/badge all read off this token, so flipping it here
+    // retints the whole Ask sheet to match without touching each call site.
+    static let sectionAsk = sage
     static let sectionSettings = muted
     static let sectionWiFi = dustyBlue
 }

@@ -20,6 +20,7 @@ struct HomeView: View {
     @State private var selectedWeekDay = Calendar.current.startOfDay(for: Date())
     @State private var showingHandoff = false
     @State private var showingOnDutyShift = false
+    @State private var showingSettings = false
     @State private var showPredictionsPaywall = false
     /// Last-known Home snapshot, loaded instantly on open so the glanceable
     /// cards don't sit empty while Reminders/Calendar/Huckleberry reload.
@@ -105,6 +106,12 @@ struct HomeView: View {
             .background(HubBackground())
             .sageBrandToolbar(title: "Home")
             .toolbar {
+                // At most 2 visible trailing items (On-duty + this Menu)
+                // — a 3rd+ item gets collapsed by the system into a
+                // plain "…" that renders blank for custom
+                // `SageToolbarIcon` labels (TestFlight 8301 item 6), so
+                // "Settings" and "Hand off" live in here instead of as
+                // their own toolbar buttons.
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         showingOnDutyShift = true
@@ -114,12 +121,21 @@ struct HomeView: View {
                     .accessibilityLabel("On-duty shift")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showingHandoff = true
+                    Menu {
+                        Button {
+                            showingHandoff = true
+                        } label: {
+                            Label("Hand off", systemImage: "arrow.left.arrow.right.circle")
+                        }
+                        Button {
+                            showingSettings = true
+                        } label: {
+                            Label("Settings", systemImage: "gearshape")
+                        }
                     } label: {
-                        SageToolbarIcon(systemName: "arrow.left.arrow.right.circle")
+                        SageToolbarIcon(systemName: "ellipsis.circle")
                     }
-                    .accessibilityLabel("Hand off")
+                    .accessibilityLabel("More")
                 }
             }
             .sheet(isPresented: $showingHandoff) {
@@ -131,7 +147,7 @@ struct HomeView: View {
             .sheet(isPresented: $showPredictionsPaywall) {
                 PaywallView()
             }
-            .hubSettings()
+            .hubSettingsSheet(isPresented: $showingSettings)
             .refreshable {
                 async let remindersRefresh: Void = reminders.refresh()
                 async let jackRefresh: Void = jack.refreshIfSignedIn()
