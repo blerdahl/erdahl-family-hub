@@ -934,6 +934,18 @@ struct SageTodaySleepSpan: Identifiable {
     let id = UUID()
     var startHour: Double
     var endHour: Double
+
+    /// `endHour`, floored to a sliver past `startHour` so a zero-duration
+    /// (or clock-rounded) nap still draws a visible bar.
+    var xEnd: Double { max(endHour, startHour + 0.05) }
+}
+
+/// One feed or diaper tick on `SageTodayTimelineChart`'s timeline,
+/// precomputed so the chart body is a flat `ForEach` over `Identifiable`
+/// values instead of `Array(_.enumerated())`.
+private struct SageTimelineMark: Identifiable {
+    let id: Int
+    let hour: Double
 }
 
 /// Plain 12a-12a timeline of today's logs — sleep as sage bars spanning
@@ -956,51 +968,80 @@ struct SageTodayTimelineChart: View {
     /// entirely (e.g. no feeds logged yet) instead of the remaining lanes
     /// drifting to fill the gap.
     private static let lanes = ["Diaper", "Feed", "Sleep"]
+    private var hourTicks: [Double] { [0.0, 6.0, 12.0, 18.0, 24.0] }
 
     var body: some View {
         Chart {
-            ForEach(sleepSpans) { span in
-                BarMark(
-                    xStart: .value("Start", span.startHour),
-                    xEnd: .value("End", max(span.endHour, span.startHour + 0.05)),
-                    y: .value("Lane", "Sleep")
-                )
-                .foregroundStyle(sleepColor)
-                .cornerRadius(3)
-            }
-            ForEach(Array(feedHours.enumerated()), id: \.offset) { _, hour in
-                PointMark(
-                    x: .value("Hour", hour),
-                    y: .value("Lane", "Feed")
-                )
-                .foregroundStyle(feedColor)
-                .symbol(.square)
-                .symbolSize(22)
-            }
-            ForEach(Array(diaperHours.enumerated()), id: \.offset) { _, hour in
-                PointMark(
-                    x: .value("Hour", hour),
-                    y: .value("Lane", "Diaper")
-                )
-                .foregroundStyle(diaperColor)
-                .symbolSize(28)
-            }
+            sleepMarks(sleepSpans)
+            feedMarks(Self.timelineMarks(for: feedHours))
+            diaperMarks(Self.timelineMarks(for: diaperHours))
         }
         .chartXScale(domain: 0.0...24.0)
         .chartYScale(domain: Self.lanes)
         .chartXAxis {
-            AxisMarks(values: [0, 6, 12, 18, 24]) { value in
-                if let hour = value.as(Double.self) {
-                    AxisValueLabel(hourLabel(Int(hour)))
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(HubColor.muted)
+            AxisMarks(values: hourTicks) { value in
+                AxisValueLabel {
+                    Text(hourAxisLabel(for: value))
                 }
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(HubColor.muted)
                 AxisGridLine()
                     .foregroundStyle(HubColor.muted.opacity(0.18))
             }
         }
         .chartYAxis(.hidden)
         .accessibilityHidden(true)
+    }
+
+    @ChartContentBuilder
+    private func sleepMarks(_ spans: [SageTodaySleepSpan]) -> some ChartContent {
+        ForEach(spans) { span in
+            BarMark(
+                xStart: .value("Start", span.startHour),
+                xEnd: .value("End", span.xEnd),
+                y: .value("Lane", "Sleep")
+            )
+            .foregroundStyle(sleepColor)
+            .cornerRadius(3)
+        }
+    }
+
+    @ChartContentBuilder
+    private func feedMarks(_ marks: [SageTimelineMark]) -> some ChartContent {
+        ForEach(marks) { mark in
+            PointMark(
+                x: .value("Hour", mark.hour),
+                y: .value("Lane", "Feed")
+            )
+            .foregroundStyle(feedColor)
+            .symbol(.square)
+            .symbolSize(22)
+        }
+    }
+
+    @ChartContentBuilder
+    private func diaperMarks(_ marks: [SageTimelineMark]) -> some ChartContent {
+        ForEach(marks) { mark in
+            PointMark(
+                x: .value("Hour", mark.hour),
+                y: .value("Lane", "Diaper")
+            )
+            .foregroundStyle(diaperColor)
+            .symbolSize(28)
+        }
+    }
+
+    private static func timelineMarks(for hours: [Double]) -> [SageTimelineMark] {
+        var result: [SageTimelineMark] = []
+        for (index, hour) in hours.enumerated() {
+            result.append(SageTimelineMark(id: index, hour: hour))
+        }
+        return result
+    }
+
+    private func hourAxisLabel(for value: AxisValue) -> String {
+        guard let hour = value.as(Double.self) else { return "" }
+        return hourLabel(Int(hour))
     }
 
     private func hourLabel(_ hour: Int) -> String {

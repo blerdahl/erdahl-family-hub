@@ -253,11 +253,11 @@ private struct WeeklyPatternsTrendScreen: View {
     var body: some View {
         List {
             Section("Feeds per day") {
-                trendChart(weeks.map { ($0.weekStart, $0.averageFeedsPerDay) }, color: HubColor.amber)
+                trendChart(Self.trendPoints(weeks, value: { $0.averageFeedsPerDay }), color: HubColor.amber)
                     .frame(height: 140)
             }
             Section("Sleep hours per day") {
-                trendChart(weeks.map { ($0.weekStart, $0.averageSleepHoursPerDay) }, color: HubColor.dustyBlue)
+                trendChart(Self.trendPoints(weeks, value: { $0.averageSleepHoursPerDay }), color: HubColor.dustyBlue)
                     .frame(height: 140)
             }
             SageBottomSpacer()
@@ -268,19 +268,34 @@ private struct WeeklyPatternsTrendScreen: View {
         .hubCanvas()
     }
 
-    private func trendChart(_ points: [(Date, Double)], color: Color) -> some View {
-        Chart {
-            ForEach(Array(points.enumerated()), id: \.offset) { _, point in
-                BarMark(
-                    x: .value("Week of", point.0, unit: .day),
-                    y: .value("Average", point.1)
-                )
-                .foregroundStyle(color)
-                .cornerRadius(4)
-            }
+    /// One bar in `trendChart`, precomputed so the chart body is a flat
+    /// `Chart(points) { ... }` over `Identifiable` values instead of
+    /// `Array((Date, Double)).enumerated()`.
+    private struct TrendPoint: Identifiable {
+        let id: Date
+        let value: Double
+    }
+
+    private static func trendPoints(_ weeks: [WeeklyPatternTrendWeek], value: (WeeklyPatternTrendWeek) -> Double) -> [TrendPoint] {
+        var result: [TrendPoint] = []
+        for week in weeks {
+            result.append(TrendPoint(id: week.weekStart, value: value(week)))
+        }
+        return result
+    }
+
+    private func trendChart(_ points: [TrendPoint], color: Color) -> some View {
+        let tickDates: [Date] = points.map(\.id)
+        return Chart(points) { point in
+            BarMark(
+                x: .value("Week of", point.id, unit: .day),
+                y: .value("Average", point.value)
+            )
+            .foregroundStyle(color)
+            .cornerRadius(4)
         }
         .chartXAxis {
-            AxisMarks(values: points.map { $0.0 }) { _ in
+            AxisMarks(values: tickDates) { _ in
                 AxisValueLabel(format: .dateTime.month(.abbreviated).day())
             }
         }

@@ -102,56 +102,108 @@ struct GrowthSection: View {
         }
     }
 
-    @ViewBuilder
-    private func chart(for metric: WHOGrowthMetric) -> some View {
-        let points = kidEntries.compactMap { $0.chartPoint(metric: metric, birthdate: birthdate) }
-        Chart {
-            if let sex {
-                ForEach(WHOGrowthStandards.chartPercentiles, id: \.self) { percentile in
-                    ForEach(Array(stride(from: 0.0, through: WHOGrowthStandards.maxAgeMonths, by: 1.0)), id: \.self) { month in
-                        if let value = WHOGrowthStandards.chartValue(sex: sex, metric: metric.whoMetric, ageMonths: month, percentile: percentile) {
-                            LineMark(
-                                x: .value("Age", month),
-                                y: .value(metric.unitLabel, value)
-                            )
-                        }
-                    }
-                    .foregroundStyle(by: .value("Series", percentileLabel(percentile)))
-                    .lineStyle(percentileLineStyle(percentile))
-                    .interpolationMethod(.catmullRom)
-                }
-            }
+    /// One sample point on a WHO percentile reference curve, precomputed so
+    /// the chart body is a flat `ForEach` the type checker can handle.
+    private struct GrowthCurvePoint: Identifiable {
+        let id: String
+        let month: Double
+        let value: Double
+        let series: String
+        let isMedian: Bool
+    }
 
-            ForEach(points) { point in
-                LineMark(
-                    x: .value("Age", point.ageMonths),
-                    y: .value(metric.unitLabel, point.value)
-                )
-                PointMark(
-                    x: .value("Age", point.ageMonths),
-                    y: .value(metric.unitLabel, point.value)
-                )
+    /// Plain-loop precomputation of the WHO percentile curves for `metric`,
+    /// one `GrowthCurvePoint` per whole month per percentile. Empty when
+    /// `sex` is `nil` (no reference curves to show).
+    private func curvePoints(sex: ChildSex?, metric: WHOGrowthMetric) -> [GrowthCurvePoint] {
+        guard let sex else { return [] }
+        let maxMonth: Int = Int(WHOGrowthStandards.maxAgeMonths)
+        var result: [GrowthCurvePoint] = []
+        for percentile in WHOGrowthStandards.chartPercentiles {
+            let series: String = percentileLabel(percentile)
+            let isMedian: Bool = percentile == 50
+            for month in 0...maxMonth {
+                let ageMonths: Double = Double(month)
+                guard let value = WHOGrowthStandards.chartValue(sex: sex, metric: metric.whoMetric, ageMonths: ageMonths, percentile: percentile) else {
+                    continue
+                }
+                let id: String = "\(percentile)-\(month)"
+                let point = GrowthCurvePoint(id: id, month: ageMonths, value: value, series: series, isMedian: isMedian)
+                result.append(point)
             }
+        }
+        return result
+    }
+
+    @ChartContentBuilder
+    private func curveMarks(_ points: [GrowthCurvePoint], metric: WHOGrowthMetric) -> some ChartContent {
+        ForEach(points) { point in
+            LineMark(
+                x: .value("Age", point.month),
+                y: .value(metric.unitLabel, point.value),
+                series: .value("Series", point.series)
+            )
+            .foregroundStyle(by: .value("Series", point.series))
+            .lineStyle(percentileLineStyle(isMedian: point.isMedian))
+            .interpolationMethod(.catmullRom)
+        }
+    }
+
+    @ChartContentBuilder
+    private func childMarks(_ points: [GrowthChartPoint], metric: WHOGrowthMetric) -> some ChartContent {
+        ForEach(points) { point in
+            LineMark(
+                x: .value("Age", point.ageMonths),
+                y: .value(metric.unitLabel, point.value),
+                series: .value("Series", childName)
+            )
             .foregroundStyle(by: .value("Series", childName))
             .interpolationMethod(.catmullRom)
+            PointMark(
+                x: .value("Age", point.ageMonths),
+                y: .value(metric.unitLabel, point.value)
+            )
+            .foregroundStyle(by: .value("Series", childName))
+        }
+    }
+
+    private var monthAxisTicks: [Double] { [0.0, 6.0, 12.0, 18.0, 24.0] }
+
+    private func monthAxisLabel(for value: AxisValue) -> String {
+        guard let month = value.as(Double.self) else { return "" }
+        return "\(Int(month))mo"
+    }
+
+    private func monthAxisMarks() -> some AxisContent {
+        AxisMarks(values: monthAxisTicks) { value in
+            AxisGridLine()
+            AxisValueLabel {
+                Text(monthAxisLabel(for: value))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func chart(for metric: WHOGrowthMetric) -> some View {
+        let points: [GrowthChartPoint] = kidEntries.compactMap { $0.chartPoint(metric: metric, birthdate: birthdate) }
+        let curves: [GrowthCurvePoint] = curvePoints(sex: sex, metric: metric)
+        let domain: ClosedRange<Double> = 0...WHOGrowthStandards.maxAgeMonths
+        let genderWord: String = sex == .female ? "girls" : "boys"
+        let accessibilityText: String = "\(metric.title) chart with WHO percentile bands for \(genderWord), 0 to 24 months"
+        Chart {
+            curveMarks(curves, metric: metric)
+            childMarks(points, metric: metric)
         }
         .chartForegroundStyleScale(colorScale)
         .chartLegend(.hidden)
-        .chartXScale(domain: 0...WHOGrowthCurve.maxAgeMonths)
+        .chartXScale(domain: domain)
         .chartXAxis {
-            AxisMarks(values: [0.0, 6.0, 12.0, 18.0, 24.0]) { value in
-                AxisGridLine()
-                AxisValueLabel {
-                    if let month = value.as(Double.self) {
-                        Text("\(Int(month))mo")
-                    }
-                }
-            }
+            monthAxisMarks()
         }
         .chartYAxis {
             AxisMarks(position: .leading)
         }
-        .accessibilityLabel("\(metric.title) chart with WHO percentile bands for \(sex == .female ? "girls" : "boys"), 0 to 24 months")
+        .accessibilityLabel(accessibilityText)
     }
 
     private var colorScale: [String: Color] {
@@ -176,10 +228,11 @@ struct GrowthSection: View {
         }
     }
 
-    private func percentileLineStyle(_ percentile: Int) -> StrokeStyle {
-        percentile == 50
-            ? StrokeStyle(lineWidth: 2)
-            : StrokeStyle(lineWidth: 1, dash: [4, 3])
+    private func percentileLineStyle(isMedian: Bool) -> StrokeStyle {
+        if isMedian {
+            return StrokeStyle(lineWidth: 2)
+        }
+        return StrokeStyle(lineWidth: 1, dash: [4, 3])
     }
 
     private var legend: some View {
