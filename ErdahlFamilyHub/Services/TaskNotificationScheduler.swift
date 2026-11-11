@@ -116,7 +116,12 @@ final class TaskNotificationScheduler {
         let now = Date()
         let adults = familyProfile?.profile?.adults ?? []
         let summary = await WeeklySummary.load(reminders: reminders, schedule: schedule, jack: jack, adults: adults, now: now)
-        let desired = WeeklySummaryPlan.make(summary: summary, now: now).map { [$0] } ?? []
+        let desired = WeeklySummaryPlan.make(
+            summary: summary,
+            now: now,
+            hour: settings.weeklySummaryHour,
+            minute: settings.weeklySummaryMinute
+        ).map { [$0] } ?? []
         await reconcile(desired, owned: Self.isWeeklySummary, center: center)
     }
 

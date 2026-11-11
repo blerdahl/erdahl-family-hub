@@ -26,6 +26,12 @@ struct BrightDoorWidgetSnapshot: Codable, Equatable {
     /// `StartStopSleepIntent` can end the *same* record later rather than
     /// create an orphaned one — see `BrightDoorPendingLogStore`.
     var activeSleepEntryID: String? = nil
+    /// Feeds and completed sleep starting since local midnight, as of
+    /// `updatedAt` — carried for the "How's the baby doing" Siri intent,
+    /// which (like every other read-only intent) only ever reads this
+    /// snapshot rather than touching `JackNativeLogStore`/CloudKit directly.
+    var todayFeedCount: Int = 0
+    var todaySleepSeconds: Double = 0
     var updatedAt: Date
     /// Set by a widget intent right after it logs something, so the widget
     /// can show "Logged 4 oz bottle 6:12 PM" before the app has even seen the

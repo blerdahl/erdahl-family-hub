@@ -23,11 +23,18 @@ struct WeekInReviewView: View {
                 }
             }
             .hubCanvas()
-            .navigationTitle("Week in review")
+            .navigationTitle("Sunday digest")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) {
                     Button("Done") { dismiss() }
+                }
+                if let summary {
+                    ToolbarItem(placement: .confirmationAction) {
+                        ShareLink(item: WeeklySummaryShareText.make(summary, childName: familyProfile.huckleberryKidName)) {
+                            Image(systemName: "square.and.arrow.up")
+                        }
+                    }
                 }
             }
         }
@@ -51,6 +58,10 @@ struct WeekInReviewView: View {
 
             choresCard(summary)
 
+            if summary.groceriesCompletedCount > 0 {
+                groceriesCard(summary)
+            }
+
             if summary.hasJackData {
                 jackCard(summary)
             }
@@ -69,6 +80,22 @@ struct WeekInReviewView: View {
                 ForEach(summary.completedByAdult) { row in
                     personTile(person: HouseholdPerson(adultID: row.id), count: row.count)
                 }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .hubCard()
+    }
+
+    private func groceriesCard(_ summary: WeeklySummaryData) -> some View {
+        HStack(spacing: 12) {
+            SymbolBadge(systemName: "cart.fill", tint: HubColor.sectionGroceries, size: 32)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(summary.groceriesCompletedCount)")
+                    .font(.title3.weight(.bold))
+                Text(summary.groceriesCompletedCount == 1 ? "grocery item checked off" : "grocery items checked off")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
         .padding(16)
@@ -106,6 +133,9 @@ struct WeekInReviewView: View {
                     direction: summary.feedingTrendDirection
                 )
             }
+            if let feedCountText = summary.feedCountText {
+                statLine(symbol: "fork.knife", tint: Color("HubHoney"), text: feedCountText)
+            }
             if let sleepText = summary.sleepTotalText {
                 trendRow(
                     symbol: "moon.zzz.fill",
@@ -114,6 +144,12 @@ struct WeekInReviewView: View {
                     trendText: summary.sleepTrendText,
                     direction: summary.sleepTrendDirection
                 )
+            }
+            if let sleepAverageText = summary.sleepAverageText {
+                statLine(symbol: "moon.zzz.fill", tint: HubColor.dustyBlue, text: sleepAverageText)
+            }
+            if let diaperCountText = summary.diaperCountText {
+                statLine(symbol: "drop.fill", tint: HubColor.plum, text: diaperCountText)
             }
         }
         .padding(16)
@@ -150,20 +186,58 @@ struct WeekInReviewView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func nextWeekCard(_ summary: WeeklySummaryData) -> some View {
+    private func statLine(symbol: String, tint: Color, text: String) -> some View {
         HStack(spacing: 12) {
-            SymbolBadge(systemName: "calendar", tint: HubColor.sectionSchedule, size: 32)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(summary.dueNextWeekCount)")
-                    .font(.title3.weight(.bold))
-                Text("due next week")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            SymbolBadge(systemName: symbol, tint: tint, size: 32)
+            Text(text)
+                .font(.body.weight(.semibold))
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .hubCard()
+    }
+
+    @ViewBuilder
+    private func nextWeekCard(_ summary: WeeklySummaryData) -> some View {
+        if summary.upcomingEvents.isEmpty {
+            HStack(spacing: 12) {
+                SymbolBadge(systemName: "calendar", tint: HubColor.sectionSchedule, size: 32)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(summary.dueNextWeekCount)")
+                        .font(.title3.weight(.bold))
+                    Text("due next week")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .hubCard()
+        } else {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Next week")
+                    .font(.headline)
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(summary.upcomingEvents) { event in
+                        HStack(spacing: 10) {
+                            Text(event.dayLabel)
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 84, alignment: .leading)
+                            Text(event.title)
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                        }
+                    }
+                }
+                if summary.dueNextWeekCount > 0 {
+                    Divider()
+                    Text(summary.dueNextWeekCount == 1 ? "1 due next week" : "\(summary.dueNextWeekCount) due next week")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .hubCard()
+        }
     }
 }
 

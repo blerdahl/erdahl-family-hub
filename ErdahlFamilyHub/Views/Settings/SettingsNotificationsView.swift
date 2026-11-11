@@ -11,6 +11,7 @@ struct SettingsNotificationsView: View {
     @Environment(TaskNotificationScheduler.self) private var notifications
 
     @State private var notificationAuthorization: UNAuthorizationStatus = .notDetermined
+    @State private var showingWeeklyReview = false
 
     var body: some View {
         Form {
@@ -19,6 +20,9 @@ struct SettingsNotificationsView: View {
         .navigationTitle("Notifications")
         .navigationBarTitleDisplayMode(.inline)
         .hubCanvas()
+        .sheet(isPresented: $showingWeeklyReview) {
+            WeekInReviewView()
+        }
         .task {
             notificationAuthorization = await notifications.authorizationStatus()
         }
@@ -32,6 +36,10 @@ struct SettingsNotificationsView: View {
                 DatePicker("Digest time", selection: digestTimeBinding, displayedComponents: .hourAndMinute)
             }
             Toggle("Weekly summary", isOn: weeklySummaryNotificationsBinding)
+            if settings.weeklySummaryNotificationsEnabled {
+                DatePicker("Weekly summary time", selection: weeklySummaryTimeBinding, displayedComponents: .hourAndMinute)
+            }
+            Button("View Sunday digest") { showingWeeklyReview = true }
             notificationStatus
         } header: {
             HStack {
@@ -39,7 +47,7 @@ struct SettingsNotificationsView: View {
                 Spacer()
                 InfoButton(
                     title: "Notifications",
-                    message: "A due time notifies at that time. A date without a time notifies at 9:00 AM. Items that already have an alarm are left alone. The digest lists your overdue and due-today items. Unassigned items with a due date can notify this phone too. The weekly summary notifies every Sunday at 6 PM with the week’s to-dos, your child’s feeding and sleep, and what’s due next week."
+                    message: "A due time notifies at that time. A date without a time notifies at 9:00 AM. Items that already have an alarm are left alone. The digest lists your overdue and due-today items. Unassigned items with a due date can notify this phone too. The weekly summary — the Sunday digest — notifies every Sunday with the week’s to-dos, groceries, your child’s feeding and sleep, and what’s coming up next week; the time defaults to 6 PM and can be changed above."
                 )
             }
         }
@@ -96,6 +104,24 @@ struct SettingsNotificationsView: View {
                 let parts = Calendar.current.dateComponents([.hour, .minute], from: newValue)
                 settings.setDigestTime(hour: parts.hour ?? 18, minute: parts.minute ?? 0)
                 Task { await notifications.reschedule(reminders: reminders, settings: settings) }
+            }
+        )
+    }
+
+    private var weeklySummaryTimeBinding: Binding<Date> {
+        Binding(
+            get: {
+                var parts = DateComponents()
+                parts.hour = settings.weeklySummaryHour
+                parts.minute = settings.weeklySummaryMinute
+                return Calendar.current.date(from: parts) ?? Date()
+            },
+            set: { newValue in
+                let parts = Calendar.current.dateComponents([.hour, .minute], from: newValue)
+                settings.setWeeklySummaryTime(hour: parts.hour ?? 18, minute: parts.minute ?? 0)
+                Task {
+                    await notifications.rescheduleWeeklySummary(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
+                }
             }
         )
     }

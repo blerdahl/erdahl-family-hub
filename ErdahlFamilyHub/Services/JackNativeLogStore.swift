@@ -250,15 +250,23 @@ final class JackNativeLogStore {
             let kidEntries = currentEntries.filter { $0.kidID == kid.id }
             let activeSleep = kidEntries.activeSleep(forKidID: kid.id)
 
-            let lastFeed: JackFeedEvent?
-            let lastDiaper: JackDiaperEvent?
+            let feedsSource: [JackFeedEvent]
+            let diapersSource: [JackDiaperEvent]
             if let merged = huckleberryFeedDiaperProvider?(kid.id) {
-                lastFeed = merged.feeds.max { $0.start < $1.start }
-                lastDiaper = merged.diapers.max { $0.start < $1.start }
+                feedsSource = merged.feeds
+                diapersSource = merged.diapers
             } else {
-                lastFeed = kidEntries.feedEvents(forKidID: kid.id).max { $0.start < $1.start }
-                lastDiaper = kidEntries.diaperEvents(forKidID: kid.id).max { $0.start < $1.start }
+                feedsSource = kidEntries.feedEvents(forKidID: kid.id)
+                diapersSource = kidEntries.diaperEvents(forKidID: kid.id)
             }
+            let lastFeed = feedsSource.max { $0.start < $1.start }
+            let lastDiaper = diapersSource.max { $0.start < $1.start }
+            // Native-only, like `activeSleep` above — there's no merged
+            // sleep provider for the Huckleberry kid here, only feeds/diapers.
+            let todaySleepSeconds = kidEntries.sleepEvents(forKidID: kid.id)
+                .filter { Calendar.current.isDateInToday($0.start) }
+                .reduce(0.0) { $0 + $1.durationSeconds }
+            let todayFeedCount = feedsSource.filter { Calendar.current.isDateInToday($0.start) }.count
 
             let snapshot = BrightDoorWidgetSnapshot(
                 childName: displayName(forKidID: kid.id),
@@ -274,6 +282,8 @@ final class JackNativeLogStore {
                 lastDiaperKind: lastDiaper?.kind.title,
                 sleepStartedAt: activeSleep?.start,
                 activeSleepEntryID: activeSleep?.id,
+                todayFeedCount: todayFeedCount,
+                todaySleepSeconds: todaySleepSeconds,
                 updatedAt: Date()
             )
             BrightDoorWidgetStore.write(snapshot, forChildID: kid.id)

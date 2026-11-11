@@ -80,6 +80,8 @@ struct HomeView: View {
                         }
                     }
 
+                    sundayDigestCard
+
                     // Household meta/reflective stats, lowest urgency.
                     VStack(alignment: .leading, spacing: 12) {
                         if !statTiles.isEmpty {
@@ -866,6 +868,35 @@ struct HomeView: View {
                 }
             }
         }
+    }
+
+    // MARK: - Sunday digest
+
+    /// A quiet row every day, promoted to a slightly bigger callout on
+    /// Sunday itself (when the notification also fires) so it's easy to
+    /// find right when it's most relevant, without taking over Home the
+    /// rest of the week.
+    private var sundayDigestCard: some View {
+        Button {
+            navigation.showWeeklyReview = true
+        } label: {
+            HubSectionCard(icon: "sparkles.rectangle.stack.fill", title: "Sunday digest", tint: HubColor.sectionFamily) {
+                HStack(spacing: 12) {
+                    Text(isSunday ? "This week, wrapped — ready to read" : "See last week's recap and what's next")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var isSunday: Bool {
+        Calendar.current.component(.weekday, from: Date()) == 1
     }
 }
 

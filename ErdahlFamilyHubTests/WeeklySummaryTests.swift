@@ -178,6 +178,61 @@ final class WeeklySummaryTests: XCTestCase {
         XCTAssertTrue(alert?.body.contains("5 due next week") ?? false)
     }
 
+    func testGroceriesCompletedCountOnlyCountsItemsCompletedWithinThePastWeek() {
+        let pastWeek = WeeklySummaryPeriod.pastWeek(endingAt: now, calendar: calendar)
+        let nextWeek = WeeklySummaryPeriod.nextWeek(after: now, calendar: calendar)
+
+        let groceries = [
+            todo(id: "g1", assignee: nil, isCompleted: true, completionDate: chicago(2026, 10, 29, 9, 0)),
+            todo(id: "g2", assignee: nil, isCompleted: true, completionDate: chicago(2026, 10, 20, 9, 0)), // too old
+            todo(id: "g3", assignee: nil, isCompleted: false, completionDate: nil) // not done
+        ]
+
+        let summary = WeeklySummary.make(
+            todos: [],
+            groceryItems: groceries,
+            pastWeek: pastWeek,
+            nextWeek: nextWeek,
+            nextWeekEventCount: 0,
+            currentLog: nil,
+            priorLog: nil,
+            calendar: calendar,
+            adults: []
+        )
+
+        XCTAssertEqual(summary.groceriesCompletedCount, 1)
+    }
+
+    func testFeedAndDiaperCountTextsReflectTheCurrentWeekLog() {
+        let pastWeek = WeeklySummaryPeriod.pastWeek(endingAt: now, calendar: calendar)
+        let nextWeek = WeeklySummaryPeriod.nextWeek(after: now, calendar: calendar)
+
+        let current = HuckleberryDecodedLog(
+            feeds: [
+                feed("1", at: chicago(2026, 10, 27, 8, 0), amount: 4, units: "oz"),
+                feed("2", at: chicago(2026, 10, 28, 8, 0), amount: 4, units: "oz")
+            ],
+            diapers: [JackDiaperEvent(id: "d1", start: chicago(2026, 10, 28, 9, 0), kind: .pee)],
+            pumps: [],
+            sleeps: [],
+            skippedRecords: 0
+        )
+
+        let summary = WeeklySummary.make(
+            todos: [],
+            pastWeek: pastWeek,
+            nextWeek: nextWeek,
+            nextWeekEventCount: 0,
+            currentLog: current,
+            priorLog: nil,
+            calendar: calendar,
+            adults: []
+        )
+
+        XCTAssertEqual(summary.feedCountText, "2 feeds this week")
+        XCTAssertEqual(summary.diaperCountText, "1 diaper this week")
+    }
+
     private func todo(
         id: String,
         assignee: HouseholdPerson?,

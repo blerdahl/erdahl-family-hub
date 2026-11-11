@@ -928,62 +928,87 @@ extension ButtonStyle where Self == SageSecondaryButtonStyle {
     static var sageSecondary: SageSecondaryButtonStyle { SageSecondaryButtonStyle() }
 }
 
-/// One point in a `SageTodayAreaChart` series. `value` is expected to
-/// already be normalized (0...1) by the caller, since the chart layers
-/// several differently-scaled series (counts, minutes) purely for shape,
-/// not as a precise analytics readout — the exact numbers already live in
-/// the stat pills shown alongside it.
-struct SageTodayChartPoint: Identifiable {
+/// A completed sleep's span for `SageTodayTimelineChart`, already clamped to
+/// today (0...24 hours since local midnight) by the caller.
+struct SageTodaySleepSpan: Identifiable {
     let id = UUID()
-    var hour: Int
-    var series: String
-    var value: Double
+    var startHour: Double
+    var endHour: Double
 }
 
-/// Smooth layered area chart (amber/sage/mauve) summarizing today's logs by
-/// hour, used under the Kids "Today" stat pills. Purely decorative/shape —
-/// see `SageTodayChartPoint`.
-struct SageTodayAreaChart: View {
-    var points: [SageTodayChartPoint]
-    var seriesColors: [String: Color]
+/// Plain 12a-12a timeline of today's logs — sleep as sage bars spanning
+/// their real duration, feeds as short amber tick marks, diapers as small
+/// mauve dots — replacing a smoothed, per-series-normalized area chart that
+/// could draw a single tall spike for one data point in an otherwise empty
+/// hour (TestFlight 8001: "graph is all messed up"). Every mark's position
+/// and the sleep bars' widths come directly from real hour-of-day values, so
+/// nothing here is normalized/exaggerated relative to the rest of the day.
+struct SageTodayTimelineChart: View {
+    var sleepSpans: [SageTodaySleepSpan]
+    var feedHours: [Double]
+    var diaperHours: [Double]
+    var sleepColor: Color
+    var feedColor: Color
+    var diaperColor: Color
+
+    /// Three fixed swimlanes, named rather than numeric, so Charts always
+    /// reserves all three rows even on a day missing one kind of entry
+    /// entirely (e.g. no feeds logged yet) instead of the remaining lanes
+    /// drifting to fill the gap.
+    private static let lanes = ["Diaper", "Feed", "Sleep"]
 
     var body: some View {
-        Chart(points) { point in
-            AreaMark(
-                x: .value("Hour", point.hour),
-                y: .value("Level", point.value)
-            )
-            .interpolationMethod(.catmullRom)
-            .foregroundStyle(by: .value("Series", point.series))
-            .opacity(0.55)
+        Chart {
+            ForEach(sleepSpans) { span in
+                BarMark(
+                    xStart: .value("Start", span.startHour),
+                    xEnd: .value("End", max(span.endHour, span.startHour + 0.05)),
+                    y: .value("Lane", "Sleep")
+                )
+                .foregroundStyle(sleepColor)
+                .cornerRadius(3)
+            }
+            ForEach(Array(feedHours.enumerated()), id: \.offset) { _, hour in
+                PointMark(
+                    x: .value("Hour", hour),
+                    y: .value("Lane", "Feed")
+                )
+                .foregroundStyle(feedColor)
+                .symbol(.square)
+                .symbolSize(22)
+            }
+            ForEach(Array(diaperHours.enumerated()), id: \.offset) { _, hour in
+                PointMark(
+                    x: .value("Hour", hour),
+                    y: .value("Lane", "Diaper")
+                )
+                .foregroundStyle(diaperColor)
+                .symbolSize(28)
+            }
         }
-        .chartForegroundStyleScale(domain: seriesNames, range: seriesNames.map { seriesColors[$0] ?? HubColor.sage })
-        .chartLegend(.hidden)
+        .chartXScale(domain: 0.0...24.0)
+        .chartYScale(domain: Self.lanes)
         .chartXAxis {
-            AxisMarks(values: [0, 6, 12, 18, 23]) { value in
-                if let hour = value.as(Int.self) {
-                    AxisValueLabel(hourLabel(hour))
+            AxisMarks(values: [0, 6, 12, 18, 24]) { value in
+                if let hour = value.as(Double.self) {
+                    AxisValueLabel(hourLabel(Int(hour)))
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(HubColor.muted)
                 }
+                AxisGridLine()
+                    .foregroundStyle(HubColor.muted.opacity(0.18))
             }
         }
         .chartYAxis(.hidden)
-        .chartYScale(domain: 0.0...1.0)
         .accessibilityHidden(true)
     }
 
-    /// Stable series order for the color scale (Charts wants parallel
-    /// domain/range arrays, not a dictionary).
-    private var seriesNames: [String] { seriesColors.keys.sorted() }
-
     private func hourLabel(_ hour: Int) -> String {
         switch hour {
-        case 0: return "12a"
+        case 0, 24: return "12a"
         case 6: return "6a"
         case 12: return "12p"
         case 18: return "6p"
-        case 23: return "11p"
         default: return "\(hour)"
         }
     }

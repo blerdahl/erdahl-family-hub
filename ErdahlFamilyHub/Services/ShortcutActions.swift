@@ -126,6 +126,121 @@ enum ShortcutActions {
         return JackLastFeedSpeech.message(record: JackLastFeedStore.load(), now: now)
     }
 
+    /// Spoken status for "How's the baby doing" — today's feed count/last
+    /// feed, today's sleep total, last diaper, and who's on duty. Reads the
+    /// same per-kid widget snapshot `lastFeedMessage` does, plus a fresh
+    /// on-duty read (same locally-cached-first `FamilySyncStore` pattern as
+    /// `currentAdults()`) — never touches `JackNativeLogStore`/CloudKit
+    /// directly, so it answers instantly even right after a cold Siri launch.
+    static func babyStatusMessage(childID: String? = nil, now: Date = Date()) -> String {
+        guard let snapshot = resolvedSnapshot(childID: childID) else {
+            return "Open BrightDoor once so it can read the baby's status."
+        }
+        let name = snapshot.childName.nilIfBlank ?? "Your child"
+        var parts: [String] = []
+
+        if snapshot.todayFeedCount > 0, let lastFeedAt = snapshot.lastFeedAt {
+            let count = snapshot.todayFeedCount
+            parts.append("\(count) feed\(count == 1 ? "" : "s") today, last \(spokenAgo(JackSummary.timeSince(from: lastFeedAt, to: now)))")
+        } else {
+            parts.append("no feeds logged today")
+        }
+
+        if snapshot.todaySleepSeconds > 0 {
+            parts.append("\(spokenDuration(snapshot.todaySleepSeconds)) of sleep today")
+        }
+
+        if let lastDiaperAt = snapshot.lastDiaperAt {
+            let when = spokenAgo(JackSummary.timeSince(from: lastDiaperAt, to: now))
+            if let kind = snapshot.lastDiaperKind?.nilIfBlank {
+                parts.append("last diaper was \(kind.lowercased()) \(when)")
+            } else {
+                parts.append("last diaper \(when)")
+            }
+        }
+
+        if let onDutyName = currentOnDutyPersonName(at: now) {
+            parts.append("\(onDutyName) is on duty")
+        }
+
+        return "\(name): \(parts.joined(separator: ". "))."
+    }
+
+    /// Spoken grocery list summary for "What's on the grocery list" — count
+    /// plus the first few titles, from the same Groceries `EKCalendar`
+    /// `addGrocery` writes to. Read-only, so unlike `addGrocery` this never
+    /// requests access mid-answer — if Reminders access isn't already
+    /// granted, it just says so.
+    static func groceryListMessage() async -> String {
+        let status = EKEventStore.authorizationStatus(for: .reminder)
+        guard AccessMapping.reminders(status) == .granted else {
+            return "Open BrightDoor and allow Reminders access, then ask again."
+        }
+        let eventStore = EKEventStore()
+        let settings = HubSettings()
+        guard let list = calendar(id: settings.groceriesListID, name: settings.groceriesListName, eventStore: eventStore) else {
+            return "Can’t find a Reminders list named “\(settings.groceriesListName)”."
+        }
+        let adults = currentAdults()
+        let fetched = await fetchReminders(in: list, eventStore: eventStore)
+        let open = fetched
+            .map { ReminderStore.item(from: $0, calendar: list, bucket: .groceries, adults: adults) }
+            .filter { !$0.isCompleted }
+            .sortedForShopping()
+        guard !open.isEmpty else {
+            return "The grocery list is empty."
+        }
+        let shown = open.prefix(5)
+        var sentence = "\(open.count) item\(open.count == 1 ? "" : "s") on the grocery list: "
+        sentence += shown.map(\.displayTitle).joined(separator: ", ")
+        if open.count > shown.count {
+            sentence += ", and \(open.count - shown.count) more"
+        }
+        sentence += "."
+        return sentence
+    }
+
+    private static func resolvedSnapshot(childID: String?) -> BrightDoorWidgetSnapshot? {
+        if let childID {
+            return BrightDoorWidgetStore.readExact(childID: childID)
+        }
+        if let defaultID = BrightDoorWidgetStore.defaultChildID() {
+            return BrightDoorWidgetStore.readExact(childID: defaultID)
+        }
+        return BrightDoorWidgetStore.read(childID: nil)
+    }
+
+    private static func currentOnDutyPersonName(at date: Date) -> String? {
+        let cloud = FamilyCloud()
+        let sync = FamilySyncStore(familyCloud: cloud)
+        guard let shift = OnDutyShiftStore(familySync: sync).activeShift(at: date) else { return nil }
+        let adults = FamilyProfileStore(familySync: sync, familyCloud: cloud).profile?.adults ?? []
+        let name = HouseholdPerson(adultID: shift.personID).name(in: adults)
+        return name == "Someone" ? nil : name
+    }
+
+    /// Lowercases the two non-"ago"-suffixed `JackSummary.timeSince` outputs
+    /// ("Just now", "Yesterday") so they read naturally mid-sentence — same
+    /// fix-up `JackLastFeedSpeech.spoken` applies for the last-feed answer.
+    private static func spokenAgo(_ ago: String) -> String {
+        if ago == "Just now" { return "just now" }
+        if ago == "Yesterday" { return "yesterday" }
+        return ago
+    }
+
+    private static func spokenDuration(_ seconds: Double) -> String {
+        let totalMinutes = Int((seconds / 60).rounded())
+        let hours = totalMinutes / 60
+        let minutes = totalMinutes % 60
+        if hours == 0 {
+            return minutes == 1 ? "1 minute" : "\(minutes) minutes"
+        }
+        let hourPart = hours == 1 ? "1 hour" : "\(hours) hours"
+        guard minutes > 0 else { return hourPart }
+        let minutePart = minutes == 1 ? "1 minute" : "\(minutes) minutes"
+        return "\(hourPart) \(minutePart)"
+    }
+
     private static func spokenOverdue(_ items: [ReminderItem], onlyMine: Bool, person: HouseholdPerson?, adults: [FamilyAdultProfile]) -> String {
         if items.isEmpty {
             if onlyMine, let person {

@@ -58,6 +58,7 @@ struct RootTabView: View {
         .onChange(of: reminders.revision) { _, _ in
             Task {
                 await notifications.reschedule(reminders: reminders, settings: settings)
+                await notifications.rescheduleWeeklySummary(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
             }
         }
         .onChange(of: scenePhase) { _, phase in

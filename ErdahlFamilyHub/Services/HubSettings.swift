@@ -59,6 +59,8 @@ final class HubSettings {
     private(set) var digestHour: Int
     private(set) var digestMinute: Int
     private(set) var weeklySummaryNotificationsEnabled: Bool
+    private(set) var weeklySummaryHour: Int
+    private(set) var weeklySummaryMinute: Int
     /// Settings > Integrations toggle for importing Huckleberry history into
     /// Jack's native log. Defaults to off and is seeded once, in
     /// `FamilyProfileStore.prepareForLaunch`, to on for an install that
@@ -145,6 +147,8 @@ final class HubSettings {
         } else {
             weeklySummaryNotificationsEnabled = defaults.bool(forKey: Key.weeklySummaryNotificationsEnabled)
         }
+        weeklySummaryHour = defaults.object(forKey: Key.weeklySummaryHour) as? Int ?? WeeklySummaryPlan.hour
+        weeklySummaryMinute = defaults.object(forKey: Key.weeklySummaryMinute) as? Int ?? WeeklySummaryPlan.minute
         huckleberryImportEnabled = defaults.bool(forKey: Key.huckleberryImportEnabled)
         mentalLoadHomeVisible = defaults.bool(forKey: Key.mentalLoadHomeVisible)
         if defaults.object(forKey: Key.formulaLowStockThresholdDays) == nil {
@@ -329,6 +333,13 @@ final class HubSettings {
         defaults.set(enabled, forKey: Key.weeklySummaryNotificationsEnabled)
     }
 
+    func setWeeklySummaryTime(hour: Int, minute: Int) {
+        weeklySummaryHour = min(max(hour, 0), 23)
+        weeklySummaryMinute = min(max(minute, 0), 59)
+        defaults.set(weeklySummaryHour, forKey: Key.weeklySummaryHour)
+        defaults.set(weeklySummaryMinute, forKey: Key.weeklySummaryMinute)
+    }
+
     func setHuckleberryImportEnabled(_ enabled: Bool) {
         huckleberryImportEnabled = enabled
         defaults.set(enabled, forKey: Key.huckleberryImportEnabled)
@@ -378,6 +389,7 @@ final class HubSettings {
         setDigestNotificationsEnabled(true)
         setDigestTime(hour: 18, minute: 0)
         setWeeklySummaryNotificationsEnabled(true)
+        setWeeklySummaryTime(hour: WeeklySummaryPlan.hour, minute: WeeklySummaryPlan.minute)
         setHuckleberryImportEnabled(false)
         setMentalLoadHomeVisible(false)
         setFormulaLowStockThresholdDays(FormulaSupply.defaultLowStockThresholdDays)
@@ -414,6 +426,8 @@ final class HubSettings {
         static let digestHour = "digestHour"
         static let digestMinute = "digestMinute"
         static let weeklySummaryNotificationsEnabled = "weeklySummaryNotificationsEnabled"
+        static let weeklySummaryHour = "weeklySummaryHour"
+        static let weeklySummaryMinute = "weeklySummaryMinute"
         static let huckleberryImportEnabled = "huckleberryImportEnabled"
         static let mentalLoadHomeVisible = "mentalLoadHomeVisible"
         static let formulaLowStockThresholdDays = "formulaLowStockThresholdDays"

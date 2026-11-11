@@ -86,6 +86,7 @@
 		EFE000000000000000000008 /* JackLastFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE000000000000000000007 /* JackLastFeed.swift */; };
 		EFE00000000000000000000A /* ShortcutActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE000000000000000000009 /* ShortcutActions.swift */; };
 		EFE00000000000000000000C /* HubShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE00000000000000000000B /* HubShortcuts.swift */; };
+		EFE000000000000000000015 /* BabyStatusIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE000000000000000000014 /* BabyStatusIntents.swift */; };
 		EFE00000000000000000000E /* ChoresView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE00000000000000000000D /* ChoresView.swift */; };
 		EFE000000000000000000010 /* MilestonesSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE00000000000000000000F /* MilestonesSection.swift */; };
 		EFE000000000000000000012 /* HouseholdFeatureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE000000000000000000011 /* HouseholdFeatureTests.swift */; };
@@ -306,6 +307,7 @@
 		EFE000000000000000000007 /* JackLastFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackLastFeed.swift; sourceTree = "<group>"; };
 		EFE000000000000000000009 /* ShortcutActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutActions.swift; sourceTree = "<group>"; };
 		EFE00000000000000000000B /* HubShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HubShortcuts.swift; sourceTree = "<group>"; };
+		EFE000000000000000000014 /* BabyStatusIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BabyStatusIntents.swift; sourceTree = "<group>"; };
 		EFE00000000000000000000D /* ChoresView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChoresView.swift; sourceTree = "<group>"; };
 		EFE00000000000000000000F /* MilestonesSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MilestonesSection.swift; sourceTree = "<group>"; };
 		EFE000000000000000000011 /* HouseholdFeatureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HouseholdFeatureTests.swift; sourceTree = "<group>"; };
@@ -497,6 +499,7 @@
 			isa = PBXGroup;
 			children = (
 				EFE00000000000000000000B /* HubShortcuts.swift */,
+				EFE000000000000000000014 /* BabyStatusIntents.swift */,
 			);
 			path = Intents;
 			sourceTree = "<group>";
@@ -1061,6 +1064,7 @@
 				EFE000000000000000000008 /* JackLastFeed.swift in Sources */,
 				EFE00000000000000000000A /* ShortcutActions.swift in Sources */,
 				EFE00000000000000000000C /* HubShortcuts.swift in Sources */,
+				EFE000000000000000000015 /* BabyStatusIntents.swift in Sources */,
 				EFE00000000000000000000E /* ChoresView.swift in Sources */,
 				EFE000000000000000000010 /* MilestonesSection.swift in Sources */,
 				EFF100000000000000000002 /* PantryTag.swift in Sources */,

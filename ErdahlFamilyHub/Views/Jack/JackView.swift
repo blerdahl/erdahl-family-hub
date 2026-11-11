@@ -48,6 +48,14 @@ struct JackView: View {
                 SageBottomSpacer()
             }
             .listStyle(.plain)
+            // Other Sage tabs use `.insetGrouped`, which gives the first
+            // row free breathing room under the nav bar; Kids needs
+            // `.plain` for its full-bleed hero/hills header, so without
+            // this the hills card sat flush against the bar and looked
+            // clipped the moment the list scrolled even slightly
+            // (TestFlight 8001). `.scrollContent` keeps the bar itself
+            // untouched — only the list's own content shifts down.
+            .contentMargins(.top, 12, for: .scrollContent)
             .sageBrandToolbar(title: familyProfile.kidName)
             .hubCanvas()
             .hubReadableWidth()
@@ -446,8 +454,12 @@ struct JackView: View {
         }
     }
 
+    // Sage, not amber — amber is reserved for a "needs attention" state
+    // elsewhere in the app (overdue to-dos, etc.); a routine feed tile with
+    // nothing wrong read as muddy brown/orange in dark mode and wasn't
+    // actually flagging anything, per TestFlight 8001 feedback.
     private func feedCard(now: Date) -> some View {
-        SageTile(systemImage: "fork.knife", title: "Feed", tint: HubColor.amber, action: {
+        SageTile(systemImage: "fork.knife", title: "Feed", tint: HubColor.sage, action: {
             showingFeedAmountSheet = true
         }) {
             if let lastFeed {
@@ -512,21 +524,17 @@ struct JackView: View {
         .accessibilityHint("Long press to log sleep manually")
     }
 
-    /// Not a `SageTile` (which wraps a `Button`): this tile toggles the
-    /// inline wet/dirty/both choice row, which itself has three `Button`s —
-    /// nesting those inside another `Button`'s label breaks hit-testing, so
-    /// this keeps the plain-VStack-plus-`onTapGesture` shape the diaper
-    /// card has always used.
+    /// A real `SageTile` like Feed/Sleep, now that the wet/dirty/both choice
+    /// lives in a `confirmationDialog` instead of growing inline — that
+    /// inline row used to make this tile taller than its neighbors the
+    /// moment it opened (and its three buttons, squeezed into a third of the
+    /// row's width, wrapped their labels to one character per line). A
+    /// dialog keeps every tile's height fixed and gives each choice a full,
+    /// readable button.
     private func diaperCard(now: Date) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Image(systemName: "drop.fill")
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(HubColor.plum)
-                .frame(width: 34, height: 34)
-                .background(HubColor.plum.opacity(0.18), in: Circle())
-            Text("Diaper")
-                .font(.caption.weight(.bold))
-                .foregroundStyle(HubColor.muted)
+        SageTile(systemImage: "drop.fill", title: "Diaper", tint: HubColor.plum, action: {
+            showingDiaperChoice = true
+        }) {
             if let lastDiaper {
                 Text(diaperLabel(lastDiaper.kind))
                     .font(.subheadline.weight(.semibold))
@@ -540,31 +548,17 @@ struct JackView: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(HubColor.muted)
             }
-            if showingDiaperChoice {
-                HStack(spacing: 6) {
-                    diaperChoiceButton("Wet", .pee)
-                    diaperChoiceButton("Dirty", .poo)
-                    diaperChoiceButton("Both", .both)
-                }
-                .transition(.opacity)
-            }
-        }
-        .sageTileBackground(tint: HubColor.plum)
-        .contentShape(Rectangle())
-        .onTapGesture {
-            withAnimation(.default) { showingDiaperChoice.toggle() }
         }
         .simultaneousGesture(
             LongPressGesture(minimumDuration: 0.5).onEnded { _ in showingDiaperEditor = true }
         )
         .accessibilityHint("Tap to choose wet, dirty, or both. Long press to log manually.")
-    }
-
-    private func diaperChoiceButton(_ title: String, _ kind: JackDiaperKind) -> some View {
-        Button(title) { quickLogDiaper(kind) }
-            .font(.caption2.weight(.bold))
-            .buttonStyle(.bordered)
-            .tint(HubColor.plum)
+        .confirmationDialog("Log a diaper", isPresented: $showingDiaperChoice, titleVisibility: .visible) {
+            Button("Wet") { quickLogDiaper(.pee) }
+            Button("Dirty") { quickLogDiaper(.poo) }
+            Button("Both") { quickLogDiaper(.both) }
+            Button("Cancel", role: .cancel) {}
+        }
     }
 
     private func diaperLabel(_ kind: JackDiaperKind) -> String {
@@ -745,6 +739,12 @@ struct JackView: View {
                 }
                 .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                 .listRowSeparator(.hidden)
+                // Every other row in this list clears its background so the
+                // Sage canvas shows through; this `ForEach` was the one
+                // place that didn't, so the timeline rows fell back to the
+                // system row color — solid black in dark mode (TestFlight
+                // 8001: "list switches to a plain black background").
+                .listRowBackground(Color.clear)
             }
         } header: {
             SageSectionHeader("Today so far")
@@ -764,9 +764,13 @@ struct JackView: View {
                     .frame(maxWidth: .infinity, minHeight: 70, alignment: .center)
                     .multilineTextAlignment(.center)
             } else {
-                SageTodayAreaChart(
-                    points: todayChartPoints,
-                    seriesColors: ["Feed": HubColor.amber, "Sleep": HubColor.sage, "Diaper": HubColor.plum]
+                SageTodayTimelineChart(
+                    sleepSpans: todaySleepSpans,
+                    feedHours: todayFeedHours,
+                    diaperHours: todayDiaperHours,
+                    sleepColor: HubColor.sage,
+                    feedColor: HubColor.amber,
+                    diaperColor: HubColor.plum
                 )
                 .frame(height: 70)
             }
@@ -783,43 +787,35 @@ struct JackView: View {
         .listRowBackground(Color.clear)
     }
 
-    /// 24 hourly buckets per series (feed/sleep/diaper), each normalized to
-    /// its own daily max — the chart is a shape, not a precise readout (the
-    /// exact counts are in the stat pills above it).
-    private var todayChartPoints: [SageTodayChartPoint] {
-        let feedCounts = hourlyBuckets(todayFeeds.map(\.start))
-        let diaperCounts = hourlyBuckets(todayDiapers.map(\.start))
-        let sleepMinutes = hourlySleepMinutes(todaySleeps)
-        let feedMax = max(feedCounts.max() ?? 0, 1)
-        let diaperMax = max(diaperCounts.max() ?? 0, 1)
-        let sleepMax = max(sleepMinutes.max() ?? 0, 1)
-        var points: [SageTodayChartPoint] = []
-        for hour in 0..<24 {
-            points.append(SageTodayChartPoint(hour: hour, series: "Feed", value: feedCounts[hour] / feedMax))
-            points.append(SageTodayChartPoint(hour: hour, series: "Sleep", value: sleepMinutes[hour] / sleepMax))
-            points.append(SageTodayChartPoint(hour: hour, series: "Diaper", value: diaperCounts[hour] / diaperMax))
+    /// Today's sleeps as real hour-of-day spans (0...24 since local
+    /// midnight), clamped to today so a nap that started yesterday or is
+    /// still running past midnight never draws outside the chart.
+    private var todaySleepSpans: [SageTodaySleepSpan] {
+        let dayStart = jack.calendar.startOfDay(for: Date())
+        guard let dayEnd = jack.calendar.date(byAdding: .day, value: 1, to: dayStart) else { return [] }
+        return todaySleeps.compactMap { sleep in
+            let start = max(sleep.start, dayStart)
+            let end = min(sleep.end, dayEnd)
+            guard end > start else { return nil }
+            return SageTodaySleepSpan(
+                startHour: hourOfDay(start, dayStart: dayStart),
+                endHour: hourOfDay(end, dayStart: dayStart)
+            )
         }
-        return points
     }
 
-    private func hourlyBuckets(_ dates: [Date]) -> [Double] {
-        var buckets = [Double](repeating: 0, count: 24)
-        for date in dates {
-            let hour = jack.calendar.component(.hour, from: date)
-            guard buckets.indices.contains(hour) else { continue }
-            buckets[hour] += 1
-        }
-        return buckets
+    private var todayFeedHours: [Double] {
+        let dayStart = jack.calendar.startOfDay(for: Date())
+        return todayFeeds.map { hourOfDay($0.start, dayStart: dayStart) }
     }
 
-    private func hourlySleepMinutes(_ sleeps: [JackSleepEvent]) -> [Double] {
-        var buckets = [Double](repeating: 0, count: 24)
-        for sleep in sleeps {
-            let hour = jack.calendar.component(.hour, from: sleep.start)
-            guard buckets.indices.contains(hour) else { continue }
-            buckets[hour] += sleep.durationSeconds / 60
-        }
-        return buckets
+    private var todayDiaperHours: [Double] {
+        let dayStart = jack.calendar.startOfDay(for: Date())
+        return todayDiapers.map { hourOfDay($0.start, dayStart: dayStart) }
+    }
+
+    private func hourOfDay(_ date: Date, dayStart: Date) -> Double {
+        min(max(date.timeIntervalSince(dayStart) / 3600, 0), 24)
     }
 
     private var feedsStatText: String {
