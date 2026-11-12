@@ -364,13 +364,21 @@ final class FamilyCloud: HubErrorReporting {
     /// finding (and copying in) another family's old data: there's nothing
     /// left there to find once an existing install like Ben and Jordyn's
     /// has migrated.
+    @ObservationIgnored private var attemptedPublicMigrationThisLaunch = false
+
     func migratePublicRecordsIfNeeded() async {
         guard !hasMigratedPublicRecords, !isParticipant, !isMigratingPublicRecords else { return }
+        // Once per launch: the 60-second foreground poll (8801) calls this
+        // through `FamilySyncStore.fetchAll()`, and a migration that keeps
+        // failing shouldn't re-query the public database and re-raise its
+        // error every minute.
+        guard !attemptedPublicMigrationThisLaunch else { return }
         guard let publicDatabase = EFHCloudKit.publicDatabase else { return }
         isMigratingPublicRecords = true
         defer { isMigratingPublicRecords = false }
 
         guard await ensureZoneReady(), let zoneID, let privateDatabase = database else { return }
+        attemptedPublicMigrationThisLaunch = true
         do {
             for recordType in Self.migratedRecordTypes {
                 try await copyRecords(ofType: recordType, from: publicDatabase, to: privateDatabase, zoneID: zoneID)

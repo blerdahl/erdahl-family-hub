@@ -62,6 +62,12 @@ final class FamilySyncStore: ObservableObject, HubErrorReporting {
 
     @Published private(set) var records: [String: FamilyExtraRecord] = [:]
     @Published var errorMessage: String?
+    /// True while `fetchAll()` is running. Foreground catch-up, Reminders
+    /// reloads, and the 60-second foreground poll (8801) can all ask for a
+    /// fetch at once; overlapping fetches raced on `zoneChangeToken` and
+    /// re-ran the public-record migration in parallel, so a second caller
+    /// now just skips while one is in flight.
+    private var isFetching = false
 
     private let familyCloud: FamilyCloud
     private let defaults: UserDefaults
@@ -160,6 +166,9 @@ final class FamilySyncStore: ObservableObject, HubErrorReporting {
     /// finishes, also pulls everything from there the same way, so an
     /// existing install keeps seeing both sides while it catches up.
     func fetchAll() async {
+        guard !isFetching else { return }
+        isFetching = true
+        defer { isFetching = false }
         await familyCloud.migratePublicRecordsIfNeeded()
 
         if await familyCloud.ensureZoneReady(), let changes = await familyCloud.fetchZoneChanges(since: zoneChangeToken) {
