@@ -57,6 +57,43 @@ struct BrightDoorWidgetSnapshot: Codable, Equatable {
     var groceryUpdatedAt: Date? = nil
 }
 
+extension BrightDoorWidgetSnapshot {
+    /// Custom decode (declared in an extension so the synthesized
+    /// memberwise initializer other call sites rely on stays intact) for
+    /// just one reason: `todayDiaperCount` is non-optional with a default
+    /// value, but Swift's synthesized `Decodable` ignores that default and
+    /// requires the key to be present. A snapshot written by build 8701 (or
+    /// earlier), before this field existed, has no such key — decoding it
+    /// would otherwise throw and the whole app-group snapshot dictionary
+    /// would fail to decode. Falls back to `0`, same as the property's
+    /// declared default, instead of losing every other field on that
+    /// snapshot.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        childName = try container.decode(String.self, forKey: .childName)
+        childID = try container.decodeIfPresent(String.self, forKey: .childID)
+        lastFeedAt = try container.decodeIfPresent(Date.self, forKey: .lastFeedAt)
+        lastFeedAmountText = try container.decodeIfPresent(String.self, forKey: .lastFeedAmountText)
+        lastFeedKindRaw = try container.decodeIfPresent(String.self, forKey: .lastFeedKindRaw)
+        lastFeedBottleAmount = try container.decodeIfPresent(Double.self, forKey: .lastFeedBottleAmount)
+        lastFeedBottleUnitRaw = try container.decodeIfPresent(String.self, forKey: .lastFeedBottleUnitRaw)
+        lastFeedLeftSeconds = try container.decodeIfPresent(Double.self, forKey: .lastFeedLeftSeconds)
+        lastFeedRightSeconds = try container.decodeIfPresent(Double.self, forKey: .lastFeedRightSeconds)
+        lastDiaperAt = try container.decodeIfPresent(Date.self, forKey: .lastDiaperAt)
+        lastDiaperKind = try container.decodeIfPresent(String.self, forKey: .lastDiaperKind)
+        sleepStartedAt = try container.decodeIfPresent(Date.self, forKey: .sleepStartedAt)
+        lastSleepEndAt = try container.decodeIfPresent(Date.self, forKey: .lastSleepEndAt)
+        activeSleepEntryID = try container.decodeIfPresent(String.self, forKey: .activeSleepEntryID)
+        todayFeedCount = try container.decodeIfPresent(Int.self, forKey: .todayFeedCount) ?? 0
+        todayDiaperCount = try container.decodeIfPresent(Int.self, forKey: .todayDiaperCount) ?? 0
+        todaySleepSeconds = try container.decodeIfPresent(Double.self, forKey: .todaySleepSeconds) ?? 0
+        updatedAt = try container.decode(Date.self, forKey: .updatedAt)
+        confirmationText = try container.decodeIfPresent(String.self, forKey: .confirmationText)
+        groceryRemainingCount = try container.decodeIfPresent(Int.self, forKey: .groceryRemainingCount)
+        groceryUpdatedAt = try container.decodeIfPresent(Date.self, forKey: .groceryUpdatedAt)
+    }
+}
+
 /// A family kid, just enough to populate a widget's child-configuration
 /// picker and label a snapshot — see `ChildEntity` (`BrightDoorChildEntity.swift`).
 struct BrightDoorChildSummary: Codable, Equatable, Identifiable {

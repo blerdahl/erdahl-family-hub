@@ -45,14 +45,29 @@ enum JackEventMerge {
     /// for display (dashboards, charts, insights, widgets).
     static func dedupedAcrossDevices(_ entries: [NativeLogEntry]) -> [NativeLogEntry] {
         var kept: [NativeLogEntry] = []
+        kept.reserveCapacity(entries.count)
         for entry in entries.sorted(by: { $0.start < $1.start }) {
-            let isDuplicate = kept.contains { existing in
-                existing.kidID == entry.kidID
+            // `kept` is in ascending start order, so only its tail can be
+            // inside the duplicate window. Walking back from the end and
+            // stopping at the first entry outside the window keeps this
+            // linear instead of rescanning a kid's whole history for every
+            // entry (8801 ran this O(n²) on every render).
+            var isDuplicate = false
+            var index = kept.count - 1
+            while index >= 0 {
+                let existing = kept[index]
+                if entry.start.timeIntervalSince(existing.start) > duplicateWindow {
+                    break
+                }
+                if existing.kidID == entry.kidID
                     && existing.kind == entry.kind
                     && existing.id != entry.id
                     && loggedByDiffers(existing, entry)
-                    && abs(existing.start.timeIntervalSince(entry.start)) <= duplicateWindow
-                    && sameNativeDetails(existing, entry)
+                    && sameNativeDetails(existing, entry) {
+                    isDuplicate = true
+                    break
+                }
+                index -= 1
             }
             if !isDuplicate {
                 kept.append(entry)

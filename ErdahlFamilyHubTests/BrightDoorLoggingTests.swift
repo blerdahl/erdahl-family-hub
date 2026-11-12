@@ -134,6 +134,23 @@ final class BrightDoorLoggingTests: XCTestCase {
         XCTAssertFalse(message.localizedCaseInsensitiveContains("log a feed"))
     }
 
+    /// `todayDiaperCount` was added after build 8701 shipped; a snapshot an
+    /// older build wrote to the app group has no such key. Without the
+    /// custom `init(from:)` in `BrightDoorWidgetShared.swift`, Swift's
+    /// synthesized `Decodable` would throw on the missing key despite the
+    /// property's `= 0` default, and the whole snapshot — every other
+    /// field included — would fail to decode.
+    func testDecodingSnapshotMissingTodayDiaperCountDefaultsToZero() throws {
+        let json = """
+        {"childName":"Ada","childID":"kid-Ada","updatedAt":\(now.timeIntervalSinceReferenceDate),"todayFeedCount":2}
+        """
+        let snapshot = try JSONDecoder().decode(BrightDoorWidgetSnapshot.self, from: Data(json.utf8))
+        XCTAssertEqual(snapshot.childName, "Ada")
+        XCTAssertEqual(snapshot.todayFeedCount, 2)
+        XCTAssertEqual(snapshot.todayDiaperCount, 0)
+        XCTAssertNil(snapshot.groceryRemainingCount)
+    }
+
     private func emptySnapshot(name: String) -> BrightDoorWidgetSnapshot {
         BrightDoorWidgetSnapshot(childName: name, childID: "kid-\(name)", updatedAt: now)
     }
