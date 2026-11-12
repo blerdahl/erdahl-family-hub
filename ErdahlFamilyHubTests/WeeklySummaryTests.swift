@@ -253,7 +253,8 @@ final class WeeklySummaryTests: XCTestCase {
             listName: "Erdahl House To Do’s",
             bucket: .house,
             hasAlarm: false,
-            choreFrequency: nil
+            choreFrequency: nil,
+            assignee: assignee
         )
     }
 

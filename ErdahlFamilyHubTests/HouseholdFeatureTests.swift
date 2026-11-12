@@ -64,7 +64,7 @@ final class AisleTagTests: XCTestCase {
         XCTAssertEqual(rewritten, "For: soup\nAisle: Produce\nAssigned: seeded-adult-jordyn")
         XCTAssertEqual(AisleTag.aisle(in: rewritten), .produce)
         XCTAssertEqual(AssigneeTag.person(in: rewritten, adults: FamilyProfile.seededForExistingInstall.adults), .seededJordyn)
-        XCTAssertEqual(AisleTag.body(in: rewritten), "For: soup")
+        XCTAssertEqual(AssigneeTag.body(in: AisleTag.body(in: rewritten)), "For: soup")
     }
 
     func testClearingTheAisleRemovesOnlyThatLine() {
