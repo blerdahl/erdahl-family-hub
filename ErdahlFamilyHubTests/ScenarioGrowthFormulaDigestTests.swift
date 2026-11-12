@@ -197,7 +197,7 @@ final class ScenarioGrowthFormulaDigestTests: XCTestCase {
                 completionDate: day, createdAt: .distantPast, listID: "house", listName: "House",
                 bucket: .house, hasAlarm: false, choreFrequency: nil, assignee: assignee
             ))
-            if pastWeek.contains(day) {
+            if pastWeek.containsHalfOpen(day) {
                 if assignee == .seededBen { expectedBenCount += 1 } else { expectedJordynCount += 1 }
             }
         }
@@ -209,8 +209,8 @@ final class ScenarioGrowthFormulaDigestTests: XCTestCase {
 
         XCTAssertEqual(summary.completedByAdult.first { $0.id == FamilyProfile.seededBenAdultID }?.count, expectedBenCount)
         XCTAssertEqual(summary.completedByAdult.first { $0.id == FamilyProfile.seededJordynAdultID }?.count, expectedJordynCount)
-        XCTAssertFalse(pastWeek.contains(pastWeek.end), "pastWeek.end itself must be excluded (half-open interval)")
-        XCTAssertTrue(pastWeek.contains(pastWeek.start), "pastWeek.start itself must be included (half-open interval)")
+        XCTAssertFalse(pastWeek.containsHalfOpen(pastWeek.end), "pastWeek.end itself must be excluded (half-open interval)")
+        XCTAssertTrue(pastWeek.containsHalfOpen(pastWeek.start), "pastWeek.start itself must be included (half-open interval)")
     }
 
     // MARK: - 4 (remainder). Empty and huge datasets for the digest
