@@ -1267,6 +1267,67 @@ def _jwt_roundtrip(pem_text: str) -> str:
         return token
 
 
+def report_store_setup() -> None:
+    """Read-only report of the App Store Connect setup Premium and push need.
+
+    Only GET requests. It never creates, edits, or deletes anything, and a
+    failure here only prints a note (the TestFlight step marks it
+    ignore_failure).
+    """
+    path, env = key_path_from_env()
+    token = make_jwt(path, env["key_id"], env["issuer"])
+    query = urllib.parse.urlencode({"filter[bundleId]": BUNDLE_ID, "limit": "5"})
+    status, payload = request("GET", f"{API_ROOT}/v1/apps?{query}", token)
+    apps = payload.get("data") if isinstance(payload, dict) else None
+    if status != 200 or not apps:
+        print(f"Could not read the app record. {error_summary(status, payload)}")
+        return
+    app_id = apps[0].get("id", "")
+    print(f"App record: {APP_STORE_NAME} ({BUNDLE_ID}), id {app_id}")
+    status, payload = request("GET", f"{API_ROOT}/v1/apps/{app_id}/subscriptionGroups?limit=50", token)
+    groups = payload.get("data") if isinstance(payload, dict) else None
+    if status != 200:
+        print(f"Could not read subscription groups. {error_summary(status, payload)}")
+        groups = []
+    if not groups:
+        print("Subscription groups: none yet.")
+    for group in groups or []:
+        name = (group.get("attributes") or {}).get("referenceName", "")
+        print(f"Subscription group: {name} ({group.get('id', '')})")
+        gid = group.get("id", "")
+        status, subs_payload = request("GET", f"{API_ROOT}/v1/subscriptionGroups/{gid}/subscriptions?limit=50", token)
+        subs = subs_payload.get("data") if isinstance(subs_payload, dict) else None
+        for sub in subs or []:
+            attrs = sub.get("attributes") or {}
+            print(
+                "  Product {pid}: state {state}, period {period}, name {name}".format(
+                    pid=attrs.get("productId", ""),
+                    state=attrs.get("state", ""),
+                    period=attrs.get("subscriptionPeriod", ""),
+                    name=attrs.get("name", ""),
+                )
+            )
+            sid = sub.get("id", "")
+            status, offers = request("GET", f"{API_ROOT}/v1/subscriptions/{sid}/introductoryOffers?limit=20", token)
+            for offer in (offers.get("data") if isinstance(offers, dict) else None) or []:
+                oattrs = offer.get("attributes") or {}
+                print(f"    Intro offer: {oattrs.get('offerMode', '')} for {oattrs.get('duration', '')}")
+    for identifier in (BUNDLE_ID, WIDGET_BUNDLE_ID):
+        query = urllib.parse.urlencode({"filter[identifier]": identifier, "limit": "5"})
+        status, payload = request("GET", f"{API_ROOT}/v1/bundleIds?{query}", token)
+        data = payload.get("data") if isinstance(payload, dict) else None
+        if status != 200 or not data:
+            print(f"Bundle ID {identifier}: not found. {error_summary(status, payload)}")
+            continue
+        rid = data[0].get("id", "")
+        status, caps = request("GET", f"{API_ROOT}/v1/bundleIds/{rid}/bundleIdCapabilities", token)
+        names = sorted(
+            str((c.get("attributes") or {}).get("capabilityType", ""))
+            for c in ((caps.get("data") if isinstance(caps, dict) else None) or [])
+        )
+        print(f"Bundle ID {identifier} capabilities: {', '.join(names) or 'none'}")
+
+
 def main() -> None:
     if any("BEGIN" in arg or "PRIVATE" in arg for arg in sys.argv):
         die("Refusing to read key material from the command line.")
@@ -1277,11 +1338,12 @@ def main() -> None:
         "register-bundle-id": register_bundle_id,
         "revoke-distribution-certs": revoke_distribution_certs,
         "prepare-app-store-signing": prepare_app_store_signing,
+        "report-store-setup": report_store_setup,
     }
     if command not in commands:
         die(
             "Usage: asc_api.py self-test | write-key | register-bundle-id | "
-            "revoke-distribution-certs | prepare-app-store-signing"
+            "revoke-distribution-certs | prepare-app-store-signing | report-store-setup"
         )
     commands[command]()
 

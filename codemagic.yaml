@@ -49,12 +49,18 @@ workflows:
         script: bash scripts/testflight_codemagic.sh write-key
       - name: Register the bundle ID
         script: bash scripts/testflight_codemagic.sh register-bundle-id
+      - name: Read App Store Connect subscription and capability setup (read-only)
+        script: bash scripts/testflight_codemagic.sh report-store-setup
+        ignore_failure: true
       - name: Revoke leftover distribution certificates
         script: bash scripts/testflight_codemagic.sh revoke-distribution-certs
       - name: Create the App Store certificate and profile
         script: bash scripts/testflight_codemagic.sh prepare-signing
       - name: Resolve Swift packages
         script: bash scripts/testflight_codemagic.sh resolve-packages
+      - name: Run unit tests (informational, does not block upload)
+        script: bash scripts/testflight_codemagic.sh unit-tests
+        ignore_failure: true
       - name: Archive the release build
         script: bash scripts/testflight_codemagic.sh archive
       - name: Export the IPA
@@ -63,6 +69,7 @@ workflows:
         script: bash scripts/testflight_codemagic.sh upload
     artifacts:
       - build/export/*.ipa
+      - build/tests/unit-tests.log
     publishing:
       scripts:
         - name: Remove the API key and signing keychain

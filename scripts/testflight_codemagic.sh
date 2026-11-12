@@ -28,7 +28,7 @@ LAST_TESTFLIGHT_BUILD=6701
 BUILD_NUMBER_OFFSET=7000
 
 usage() {
-  echo "Usage: testflight_codemagic.sh check-secrets | verify-xcode | prepare-key-dir | write-key | register-bundle-id | revoke-distribution-certs | prepare-signing | resolve-packages | archive | export-ipa | upload | cleanup | print-build-number" >&2
+  echo "Usage: testflight_codemagic.sh check-secrets | verify-xcode | prepare-key-dir | write-key | register-bundle-id | revoke-distribution-certs | prepare-signing | resolve-packages | archive | export-ipa | upload | cleanup | report-store-setup | unit-tests | print-build-number" >&2
   exit 1
 }
 
@@ -367,6 +367,45 @@ cleanup() {
   exit 0
 }
 
+# Read-only. Prints the subscription products, intro offers, and bundle ID
+# capabilities App Store Connect has, so Premium and push setup can be
+# checked without opening the website. Only GET requests.
+report_store_setup() {
+  drop_private_key
+  require_key_dir
+  python3 "$ASC_PY" report-store-setup
+}
+
+# Informational unit-test run on a simulator, without code signing. The
+# Codemagic step is ignore_failure, so a test failure is reported but does
+# not stop the TestFlight upload.
+unit_tests() {
+  drop_private_key
+  require_build_dir
+  cd "$ROOT"
+  local sim
+  sim="$(xcrun simctl list devices available | grep -E '^\s+iPhone' | head -1 | sed -E 's/^ +//; s/ \(.*$//')"
+  if [ -z "$sim" ]; then
+    echo "No available iPhone simulator on this machine." >&2
+    exit 1
+  fi
+  echo "Running unit tests on $sim."
+  mkdir -p "$CM_BUILD_DIR/build/tests"
+  local log="$CM_BUILD_DIR/build/tests/unit-tests.log"
+  local rc=0
+  xcodebuild test \
+    -project ErdahlFamilyHub.xcodeproj \
+    -scheme ErdahlFamilyHub \
+    -destination "platform=iOS Simulator,name=$sim" \
+    -only-testing:ErdahlFamilyHubTests \
+    -resultBundlePath "$CM_BUILD_DIR/build/tests/UnitTests.xcresult" \
+    CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+    > "$log" 2>&1 || rc=$?
+  grep -E "Test Case .*failed|error:|Executed [0-9]+ test|TEST (SUCCEEDED|FAILED)|BUILD FAILED" "$log" | tail -200 || true
+  echo "xcodebuild test exit code: $rc"
+  return "$rc"
+}
+
 command="${1:-}"
 case "$command" in
   check-secrets) check_secrets ;;
@@ -381,6 +420,8 @@ case "$command" in
   export-ipa) export_ipa ;;
   upload) upload ;;
   cleanup) cleanup ;;
+  report-store-setup) report_store_setup ;;
+  unit-tests) unit_tests ;;
   print-build-number)
     compute_build_number
     echo "$build_number"
