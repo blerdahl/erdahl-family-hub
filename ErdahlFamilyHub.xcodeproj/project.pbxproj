@@ -224,6 +224,11 @@
 		EFSB000000000000000000002 /* PantryRestockSuggestionsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSB000000000000000000001 /* PantryRestockSuggestionsTests.swift */; };
 		EFSC000000000000000000002 /* EventQuickEntryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSC000000000000000000001 /* EventQuickEntryTests.swift */; };
 		EFSD000000000000000000002 /* PDFViewerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSD000000000000000000001 /* PDFViewerSheet.swift */; };
+		EFSE000000000000000000002 /* ScenarioLoggingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSE000000000000000000001 /* ScenarioLoggingTests.swift */; };
+		EFSF000000000000000000002 /* ScenarioListsScheduleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSF000000000000000000001 /* ScenarioListsScheduleTests.swift */; };
+		EFSG000000000000000000002 /* ScenarioGrowthFormulaDigestTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSG000000000000000000001 /* ScenarioGrowthFormulaDigestTests.swift */; };
+		EFSH000000000000000000002 /* ScenarioWidgetsSettingsPremiumTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSH000000000000000000001 /* ScenarioWidgetsSettingsPremiumTests.swift */; };
+		EFSI000000000000000000002 /* ScenarioSyncThemeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSI000000000000000000001 /* ScenarioSyncThemeTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -440,6 +445,11 @@
 		EFSA000000000000000000001 /* GrocerySuggestionEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrocerySuggestionEngineTests.swift; sourceTree = "<group>"; };
 		EFSB000000000000000000001 /* PantryRestockSuggestionsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantryRestockSuggestionsTests.swift; sourceTree = "<group>"; };
 		EFSC000000000000000000001 /* EventQuickEntryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventQuickEntryTests.swift; sourceTree = "<group>"; };
+		EFSE000000000000000000001 /* ScenarioLoggingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScenarioLoggingTests.swift; sourceTree = "<group>"; };
+		EFSF000000000000000000001 /* ScenarioListsScheduleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScenarioListsScheduleTests.swift; sourceTree = "<group>"; };
+		EFSG000000000000000000001 /* ScenarioGrowthFormulaDigestTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScenarioGrowthFormulaDigestTests.swift; sourceTree = "<group>"; };
+		EFSH000000000000000000001 /* ScenarioWidgetsSettingsPremiumTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScenarioWidgetsSettingsPremiumTests.swift; sourceTree = "<group>"; };
+		EFSI000000000000000000001 /* ScenarioSyncThemeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScenarioSyncThemeTests.swift; sourceTree = "<group>"; };
 		EFSD000000000000000000001 /* PDFViewerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFViewerSheet.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -871,6 +881,11 @@
 				EFSA000000000000000000001 /* GrocerySuggestionEngineTests.swift */,
 				EFSB000000000000000000001 /* PantryRestockSuggestionsTests.swift */,
 				EFSC000000000000000000001 /* EventQuickEntryTests.swift */,
+				EFSE000000000000000000001 /* ScenarioLoggingTests.swift */,
+				EFSF000000000000000000001 /* ScenarioListsScheduleTests.swift */,
+				EFSG000000000000000000001 /* ScenarioGrowthFormulaDigestTests.swift */,
+				EFSH000000000000000000001 /* ScenarioWidgetsSettingsPremiumTests.swift */,
+				EFSI000000000000000000001 /* ScenarioSyncThemeTests.swift */,
 			);
 			path = ErdahlFamilyHubTests;
 			sourceTree = "<group>";
@@ -1241,6 +1256,11 @@
 				EFSA000000000000000000002 /* GrocerySuggestionEngineTests.swift in Sources */,
 				EFSB000000000000000000002 /* PantryRestockSuggestionsTests.swift in Sources */,
 				EFSC000000000000000000002 /* EventQuickEntryTests.swift in Sources */,
+				EFSE000000000000000000002 /* ScenarioLoggingTests.swift in Sources */,
+				EFSF000000000000000000002 /* ScenarioListsScheduleTests.swift in Sources */,
+				EFSG000000000000000000002 /* ScenarioGrowthFormulaDigestTests.swift in Sources */,
+				EFSH000000000000000000002 /* ScenarioWidgetsSettingsPremiumTests.swift in Sources */,
+				EFSI000000000000000000002 /* ScenarioSyncThemeTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
