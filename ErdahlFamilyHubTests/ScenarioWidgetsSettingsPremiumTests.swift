@@ -203,6 +203,7 @@ final class ScenarioWidgetsSettingsPremiumTests: XCTestCase {
 
     // MARK: - 13. Premium entitlements
 
+    @MainActor
     func testResolvedUnlockFullTruthTableAcrossAllEightCombinations() {
         for isPremium in [true, false] {
             for debugForceFreeTier in [true, false] {
@@ -221,6 +222,7 @@ final class ScenarioWidgetsSettingsPremiumTests: XCTestCase {
     /// Every `Entitlements.Feature` is gated by the exact same
     /// `resolvedUnlock` precedence — there is no per-feature override, so
     /// `debugForceFreeTier` must beat every other input for every feature.
+    @MainActor
     func testEveryFeatureIsGatedByTheSameResolvedUnlockPrecedenceAcrossTheTruthTable() {
         for feature in Entitlements.Feature.allCases {
             XCTAssertFalse(feature.title.isEmpty, "feature=\(feature)")
