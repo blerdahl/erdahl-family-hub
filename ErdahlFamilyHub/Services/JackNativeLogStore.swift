@@ -263,10 +263,19 @@ final class JackNativeLogStore {
             let lastDiaper = diapersSource.max { $0.start < $1.start }
             // Native-only, like `activeSleep` above — there's no merged
             // sleep provider for the Huckleberry kid here, only feeds/diapers.
-            let todaySleepSeconds = kidEntries.sleepEvents(forKidID: kid.id)
+            let sleepEvents = kidEntries.sleepEvents(forKidID: kid.id)
+            let lastSleepEnd = sleepEvents.max { $0.end < $1.end }?.end
+            let todaySleepSeconds = sleepEvents
                 .filter { Calendar.current.isDateInToday($0.start) }
                 .reduce(0.0) { $0 + $1.durationSeconds }
             let todayFeedCount = feedsSource.filter { Calendar.current.isDateInToday($0.start) }.count
+            let todayDiaperCount = diapersSource.filter { Calendar.current.isDateInToday($0.start) }.count
+            // Carried forward rather than recomputed here: groceries aren't
+            // scoped to a kid, so only `ReminderStore` (via
+            // `BrightDoorWidgetStore.writeGroceryRemainingCount`) ever sets
+            // these — this rebuild would otherwise wipe them back to nil
+            // every time a feed/diaper/sleep is logged.
+            let existingSnapshot = BrightDoorWidgetStore.readExact(childID: kid.id)
 
             let snapshot = BrightDoorWidgetSnapshot(
                 childName: displayName(forKidID: kid.id),
@@ -281,10 +290,14 @@ final class JackNativeLogStore {
                 lastDiaperAt: lastDiaper?.start,
                 lastDiaperKind: lastDiaper?.kind.title,
                 sleepStartedAt: activeSleep?.start,
+                lastSleepEndAt: lastSleepEnd,
                 activeSleepEntryID: activeSleep?.id,
                 todayFeedCount: todayFeedCount,
+                todayDiaperCount: todayDiaperCount,
                 todaySleepSeconds: todaySleepSeconds,
-                updatedAt: Date()
+                updatedAt: Date(),
+                groceryRemainingCount: existingSnapshot?.groceryRemainingCount,
+                groceryUpdatedAt: existingSnapshot?.groceryUpdatedAt
             )
             BrightDoorWidgetStore.write(snapshot, forChildID: kid.id)
         }

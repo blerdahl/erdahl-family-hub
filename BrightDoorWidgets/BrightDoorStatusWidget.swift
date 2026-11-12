@@ -1,14 +1,33 @@
 import AppIntents
 import SwiftUI
+import UIKit
 import WidgetKit
 
 /// Hearth palette for the widget extension, in plain `Color` literals rather
 /// than asset-catalog names: the extension has no `Assets.xcassets` of its
-/// own, and this keeps it that way.
+/// own, and this keeps it that way. Each token is light/dark adaptive via
+/// `Color(light:dark:)` below, since `containerBackground` otherwise always
+/// painted the light-mode cream even in system dark mode.
 enum BrightDoorHearthPalette {
-    static let cream = Color(red: 0.97, green: 0.94, blue: 0.88)
-    static let terracotta = Color(red: 0.73, green: 0.38, blue: 0.27)
-    static let sage = Color(red: 0.58, green: 0.64, blue: 0.52)
+    static let cream = Color(light: Color(red: 0.97, green: 0.94, blue: 0.88), dark: Color(red: 0.12, green: 0.11, blue: 0.11))
+    static let terracotta = Color(light: Color(red: 0.73, green: 0.38, blue: 0.27), dark: Color(red: 0.85, green: 0.52, blue: 0.40))
+    static let sage = Color(light: Color(red: 0.58, green: 0.64, blue: 0.52), dark: Color(red: 0.69, green: 0.75, blue: 0.63))
+    /// Body/caption text — slate in light mode, warm cream in dark, same
+    /// pairing `HubColor.ink` uses in the app target.
+    static let ink = Color(light: Color(red: 0.24, green: 0.29, blue: 0.32), dark: Color(red: 0.92, green: 0.89, blue: 0.84))
+    /// "Needs attention" accent — grocery counts, low-stock style callouts.
+    static let amber = Color(light: Color(red: 0.87, green: 0.61, blue: 0.30), dark: Color(red: 0.93, green: 0.70, blue: 0.42))
+}
+
+private extension Color {
+    /// A `Color` that resolves to `light` or `dark` based on the system
+    /// appearance, without needing an asset-catalog color — the widget
+    /// extension has none of its own (see `BrightDoorHearthPalette` above).
+    init(light: Color, dark: Color) {
+        self = Color(UIColor { traits in
+            traits.userInterfaceStyle == .dark ? UIColor(dark) : UIColor(light)
+        })
+    }
 }
 
 struct BrightDoorStatusEntry: TimelineEntry {
@@ -57,7 +76,7 @@ struct BrightDoorStatusWidget: Widget {
         }
         .configurationDisplayName("BrightDoor")
         .description("Time since the last feed, diaper, and sleep.")
-        .supportedFamilies([.accessoryCircular, .accessoryRectangular, .accessoryInline, .systemSmall])
+        .supportedFamilies([.accessoryCircular, .accessoryRectangular, .accessoryInline, .systemSmall, .systemMedium])
     }
 }
 
@@ -82,6 +101,8 @@ struct BrightDoorStatusView: View {
             rectangularView
         case .accessoryInline:
             inlineView
+        case .systemMedium:
+            mediumView
         default:
             smallView
         }
@@ -122,6 +143,82 @@ struct BrightDoorStatusView: View {
             feedLine
             diaperLine
         }
+    }
+
+    /// Denser layout than `smallView`: the same feed/diaper/sleep lines on
+    /// the leading side, plus a "Today" column of counts that doesn't fit
+    /// in the small size.
+    private var mediumView: some View {
+        HStack(alignment: .top, spacing: 16) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(entry.snapshot.childName)
+                    .font(.headline)
+                    .fontDesign(.serif)
+                    .foregroundStyle(BrightDoorHearthPalette.terracotta)
+                feedLine
+                diaperLine
+                sleepStatusLine
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Divider()
+            todayCountsColumn
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Unlike `sleepLine`'s running timer, this names the absolute time the
+    /// current state started — denser, and reads better next to the
+    /// "Today" counts column than a ticking duration would.
+    @ViewBuilder
+    private var sleepStatusLine: some View {
+        HStack(spacing: 4) {
+            Image(systemName: entry.snapshot.sleepStartedAt == nil ? "sun.max.fill" : "moon.zzz.fill")
+                .foregroundStyle(BrightDoorHearthPalette.sage)
+            if let startedAt = entry.snapshot.sleepStartedAt {
+                Text("Asleep since \(Text(startedAt, style: .time))")
+            } else if let endedAt = entry.snapshot.lastSleepEndAt {
+                Text("Awake since \(Text(endedAt, style: .time))")
+            } else {
+                Text("Awake")
+            }
+        }
+        .font(.caption)
+    }
+
+    private var todayCountsColumn: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Today")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(BrightDoorHearthPalette.ink)
+            countRow(systemImage: "fork.knife", value: entry.snapshot.todayFeedCount, label: "feeds")
+            countRow(systemImage: "drop.fill", value: entry.snapshot.todayDiaperCount, label: "diapers")
+            if entry.snapshot.todaySleepSeconds > 0 {
+                Text("\(Self.sleepDurationText(entry.snapshot.todaySleepSeconds)) sleep")
+                    .font(.caption2)
+                    .foregroundStyle(BrightDoorHearthPalette.ink.opacity(0.75))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func countRow(systemImage: String, value: Int, label: String) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: systemImage)
+                .foregroundStyle(BrightDoorHearthPalette.sage)
+            Text("\(value) \(label)")
+        }
+        .font(.caption2)
+        .foregroundStyle(BrightDoorHearthPalette.ink)
+    }
+
+    private static func sleepDurationText(_ seconds: Double) -> String {
+        let totalMinutes = Int(seconds / 60)
+        let hours = totalMinutes / 60
+        let minutes = totalMinutes % 60
+        if hours > 0 {
+            return minutes > 0 ? "\(hours)h \(minutes)m" : "\(hours)h"
+        }
+        return "\(minutes)m"
     }
 
     private var smallView: some View {

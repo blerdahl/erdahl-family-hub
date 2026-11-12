@@ -235,7 +235,10 @@ final class FamilyCloud: HubErrorReporting {
     /// as a participant and remembers the shared zone so `database` and
     /// `zoneID` route through `sharedCloudDatabase` from then on.
     func acceptShare(metadata: CKShare.Metadata) async {
-        guard let container else { return }
+        guard let container else {
+            errorMessage = "Couldn't join the family share — try opening the invite again."
+            return
+        }
         let operation = CKAcceptSharesOperation(shareMetadatas: [metadata])
         // `rootRecordID` is only valid for a share of a single record tree and
         // traps for a zone-wide share; the share's own `recordID.zoneID` is
@@ -243,7 +246,10 @@ final class FamilyCloud: HubErrorReporting {
         let zoneID = metadata.share.recordID.zoneID
         let result = await Self.runAcceptShares(operation, in: container)
         if case .failure(let error) = result {
-            report(error)
+            // Leads with a clear, actionable message — `report(error)`
+            // alone surfaces only the raw CKError description, which told
+            // a partner nothing about what to do next.
+            errorMessage = "Couldn't join the family share — try opening the invite again.\n\n" + ShareError.message(for: error)
         } else {
             isParticipant = true
             participantZoneID = zoneID
@@ -381,12 +387,54 @@ final class FamilyCloud: HubErrorReporting {
         for (_, result) in matches {
             guard case .success(let record) = result else { continue }
             let copyID = CKRecord.ID(recordName: record.recordID.recordName, zoneID: zoneID)
-            let copy = CKRecord(recordType: record.recordType, recordID: copyID)
-            for key in record.allKeys() {
-                copy[key] = record[key]
+            // A record with this id can already be sitting in the private
+            // zone if an earlier run copied it but then failed (and, before
+            // `deleteRecordRetrying`, silently gave up) deleting the public
+            // original — that left `hasMigratedPublicRecords` unset, so a
+            // later run would otherwise copy the same record again. Skip
+            // the copy in that case; still try to finish cleaning up the
+            // public original below.
+            if await recordExists(copyID, in: destination) == false {
+                let copy = CKRecord(recordType: record.recordType, recordID: copyID)
+                for key in record.allKeys() {
+                    copy[key] = record[key]
+                }
+                _ = try await destination.save(copy)
             }
-            _ = try await destination.save(copy)
-            try? await source.deleteRecord(withID: record.recordID)
+            await deleteRecordRetrying(record.recordID, from: source)
+        }
+    }
+
+    /// Whether `id` already exists in `database` — `record(for:)` throws
+    /// `CKError.unknownItem` (among other errors) when it doesn't, so any
+    /// failure is treated as "doesn't exist" and falls through to copying,
+    /// same as before this check existed.
+    private func recordExists(_ id: CKRecord.ID, in database: CKDatabase) async -> Bool {
+        do {
+            _ = try await database.record(for: id)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// Deletes the public original once it's safely copied (or already was,
+    /// per `recordExists` above). Retries once instead of the previous
+    /// `try?`, which swallowed the failure outright and let the source
+    /// record linger for `migratePublicRecordsIfNeeded` to find — and
+    /// potentially re-copy — on a later run. A failure that survives the
+    /// retry is reported through `errorMessage` rather than discarded, but
+    /// doesn't stop the migration from moving on to the next record.
+    private func deleteRecordRetrying(_ id: CKRecord.ID, from source: CKDatabase) async {
+        for attempt in 1...2 {
+            do {
+                try await source.deleteRecord(withID: id)
+                return
+            } catch {
+                if attempt == 2 {
+                    report(error)
+                }
+            }
         }
     }
 
@@ -491,5 +539,64 @@ final class FamilyCloud: HubErrorReporting {
         static let isParticipant = "familyCloud.isParticipant"
         static let participantZoneOwnerName = "familyCloud.participantZoneOwnerName"
         static let hasMigratedPublicRecords = "familyCloud.hasMigratedPublicRecords"
+        static let hasCreatedPrivateSubscription = "familyCloud.hasCreatedPrivateSubscription"
+        static let hasCreatedSharedSubscription = "familyCloud.hasCreatedSharedSubscription"
+    }
+
+    // MARK: - CloudKit push (see `FeatureFlags.cloudKitPushEnabled`)
+
+    private var hasCreatedPrivateSubscription: Bool {
+        get { defaults.bool(forKey: Key.hasCreatedPrivateSubscription) }
+        set { defaults.set(newValue, forKey: Key.hasCreatedPrivateSubscription) }
+    }
+
+    private var hasCreatedSharedSubscription: Bool {
+        get { defaults.bool(forKey: Key.hasCreatedSharedSubscription) }
+        set { defaults.set(newValue, forKey: Key.hasCreatedSharedSubscription) }
+    }
+
+    /// Creates a silent `CKDatabaseSubscription` (no alert, just a
+    /// background-fetch wake-up) on whichever database this device reads
+    /// the family zone through — the owner's private database, or a
+    /// participant's shared database — once per device, tracked the same
+    /// sticky-per-device way as `hasMigratedPublicRecords`/`isParticipant`
+    /// above. No-ops entirely while `FeatureFlags.cloudKitPushEnabled` is
+    /// `false`, which it is until Ben turns on the Push Notifications
+    /// capability (see that flag's doc comment for the full checklist).
+    /// Called from `FamilyCloudAppDelegate` right after this device
+    /// registers for remote notifications.
+    func ensureCloudKitSubscriptions() async {
+        guard FeatureFlags.cloudKitPushEnabled, let container else { return }
+        if isParticipant {
+            guard !hasCreatedSharedSubscription else { return }
+            if await saveDatabaseSubscription(id: "familyhub-shared", in: container.sharedCloudDatabase) {
+                hasCreatedSharedSubscription = true
+            }
+        } else {
+            guard !hasCreatedPrivateSubscription else { return }
+            if await saveDatabaseSubscription(id: "familyhub-private", in: container.privateCloudDatabase) {
+                hasCreatedPrivateSubscription = true
+            }
+        }
+    }
+
+    private func saveDatabaseSubscription(id: String, in database: CKDatabase) async -> Bool {
+        let subscription = CKDatabaseSubscription(subscriptionID: id)
+        let notificationInfo = CKSubscription.NotificationInfo()
+        notificationInfo.shouldSendContentAvailable = true
+        subscription.notificationInfo = notificationInfo
+        do {
+            _ = try await database.save(subscription)
+            return true
+        } catch let error as CKError where error.code == .serverRejectedRequest {
+            // Already exists from an earlier run that saved the
+            // subscription but crashed/was killed before the local flag
+            // above got set — treat that as success rather than retrying
+            // forever.
+            return true
+        } catch {
+            report(error)
+            return false
+        }
     }
 }

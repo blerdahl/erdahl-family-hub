@@ -34,6 +34,7 @@ struct WeekInReviewView: View {
                         ShareLink(item: WeeklySummaryShareText.make(summary, childName: familyProfile.huckleberryKidName)) {
                             Image(systemName: "square.and.arrow.up")
                         }
+                        .accessibilityLabel("Share weekly summary")
                     }
                 }
             }

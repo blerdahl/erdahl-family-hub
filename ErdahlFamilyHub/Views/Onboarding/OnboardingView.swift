@@ -152,6 +152,7 @@ struct OnboardingView: View {
                                     .foregroundStyle(.secondary)
                             }
                             .buttonStyle(.plain)
+                            .accessibilityLabel("Remove \(kid.name)")
                         }
                     }
                     DatePicker("Birthday", selection: $kid.birthday, displayedComponents: .date)

@@ -10,11 +10,16 @@ struct RootTabView: View {
     @Environment(JackStore.self) private var jack
     @Environment(JackNativeLogStore.self) private var jackNativeLog
     @Environment(MilestonePhotoStore.self) private var milestonePhotos
+    @Environment(FamilyCloud.self) private var familyCloud
+    @EnvironmentObject private var familySync: FamilySyncStore
     @Environment(HubSettings.self) private var settings
     @Environment(HubNavigation.self) private var navigation
     @Environment(TaskNotificationScheduler.self) private var notifications
     @Environment(\.scenePhase) private var scenePhase
     @State private var showingAsk = false
+    /// Foreground fallback for `FeatureFlags.cloudKitPushEnabled` being
+    /// off — see `startForegroundSyncPollingIfNeeded()`.
+    @State private var foregroundPollTask: Task<Void, Never>?
 
     var body: some View {
         @Bindable var hub = navigation
@@ -54,6 +59,7 @@ struct RootTabView: View {
             notifications.scheduleAppRefresh()
             await notifications.reschedule(reminders: reminders, settings: settings)
             await notifications.rescheduleWeeklySummary(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
+            startForegroundSyncPollingIfNeeded()
         }
         .onChange(of: reminders.revision) { _, _ in
             Task {
@@ -79,6 +85,7 @@ struct RootTabView: View {
                     notifications.scheduleAppRefresh()
                     await notifications.rescheduleWeeklySummary(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
                 }
+                startForegroundSyncPollingIfNeeded()
             case .background:
                 // Lock Screen widgets read the app-group snapshot directly;
                 // make sure it reflects whatever this session last touched
@@ -89,6 +96,8 @@ struct RootTabView: View {
                     await jackNativeLog.drainPendingWidgetLogs()
                     jackNativeLog.refreshWidgetSnapshots()
                 }
+                foregroundPollTask?.cancel()
+                foregroundPollTask = nil
             default:
                 break
             }
@@ -137,6 +146,7 @@ struct RootTabView: View {
 
     private var activeError: String? {
         reminders.errorMessage ?? schedule.errorMessage ?? family.errorMessage ?? wifi.errorMessage ?? milestonePhotos.errorMessage
+            ?? familyCloud.errorMessage ?? familySync.errorMessage
     }
 
     private var errorPresented: Binding<Bool> {
@@ -144,6 +154,24 @@ struct RootTabView: View {
             get: { activeError != nil },
             set: { if !$0 { clearError() } }
         )
+    }
+
+    /// Fallback for the "no silent push" gap called out where `.active`
+    /// catches up above: while `FeatureFlags.cloudKitPushEnabled` is off,
+    /// nothing tells this device a partner changed the family zone until
+    /// the app backgrounds and re-foregrounds. Polling `familySync` every
+    /// 60 seconds while the app stays open closes most of that gap cheaply
+    /// — one loop, cancelled the instant the scene backgrounds (see the
+    /// `.background` case above), never left running twice over.
+    private func startForegroundSyncPollingIfNeeded() {
+        guard !FeatureFlags.cloudKitPushEnabled, foregroundPollTask == nil else { return }
+        foregroundPollTask = Task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60))
+                guard !Task.isCancelled else { return }
+                await familySync.fetchAll()
+            }
+        }
     }
 
     private func clearError() {
@@ -155,8 +183,12 @@ struct RootTabView: View {
             family.errorMessage = nil
         } else if wifi.errorMessage != nil {
             wifi.errorMessage = nil
-        } else {
+        } else if milestonePhotos.errorMessage != nil {
             milestonePhotos.errorMessage = nil
+        } else if familyCloud.errorMessage != nil {
+            familyCloud.errorMessage = nil
+        } else {
+            familySync.errorMessage = nil
         }
     }
 }

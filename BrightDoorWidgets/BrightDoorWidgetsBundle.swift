@@ -10,5 +10,6 @@ struct BrightDoorWidgetsBundle: WidgetBundle {
         BrightDoorFeedWidget()
         BrightDoorDiaperWidget()
         BrightDoorQuickLogWidget()
+        BrightDoorGroceryWidget()
     }
 }

@@ -14,11 +14,21 @@ struct PaywallView: View {
     @Environment(EntitlementStore.self) private var entitlements
 
     @State private var showManageSubscriptions = false
+    /// Whether the signed-in Apple ID is actually eligible for the yearly
+    /// plan's introductory offer — `false` (no trial copy shown) until the
+    /// async StoreKit check below resolves, since showing "free trial" to a
+    /// resubscriber who no longer qualifies is misleading and a plausible
+    /// App Store review flag.
+    @State private var isEligibleForFreeTrial = false
 
     var body: some View {
         NavigationStack {
             SubscriptionStoreView(productIDs: Entitlements.productIDs) {
-                PaywallMarketingContent(yearlyPriceText: yearlyPriceText, monthlyPriceText: monthlyPriceText)
+                PaywallMarketingContent(
+                    yearlyPriceText: yearlyPriceText,
+                    monthlyPriceText: monthlyPriceText,
+                    showsFreeTrial: isEligibleForFreeTrial
+                )
             }
             .subscriptionStoreControlStyle(.prominentPicker)
             .storeButton(.visible, for: .restorePurchases)
@@ -38,6 +48,7 @@ struct PaywallView: View {
         }
         .task {
             await entitlements.loadProducts()
+            isEligibleForFreeTrial = await Self.isEligibleForIntroOffer(yearlyProduct)
         }
     }
 
@@ -47,6 +58,17 @@ struct PaywallView: View {
 
     private var monthlyProduct: Product? {
         entitlements.products.first { $0.id == Entitlements.monthlyProductID }
+    }
+
+    /// `true` only when `product` both carries an introductory offer (per
+    /// `Products.storekit`, the 2-week free trial on each plan) and the
+    /// current Apple ID hasn't already used it — the one signal StoreKit
+    /// exposes for "already used this subscription group's trial".
+    private static func isEligibleForIntroOffer(_ product: Product?) async -> Bool {
+        guard let subscription = product?.subscription, subscription.introductoryOffer != nil else {
+            return false
+        }
+        return await subscription.isEligibleForIntroOffer
     }
 
     private var yearlyPriceText: String {
@@ -61,6 +83,7 @@ struct PaywallView: View {
 private struct PaywallMarketingContent: View {
     var yearlyPriceText: String
     var monthlyPriceText: String
+    var showsFreeTrial: Bool
 
     private let freeItems = [
         "All logging — feeds, diapers, sleep, and more",
@@ -83,10 +106,12 @@ private struct PaywallMarketingContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Start your 14-day free trial")
+                Text(showsFreeTrial ? "Start your 14-day free trial" : "BrightDoor Premium")
                     .font(.title3.weight(.bold))
                     .fontDesign(.serif)
-                Text("Free for 14 days, then \(yearlyPriceText). Cancel anytime. If you don't subscribe, BrightDoor stays free.")
+                Text(showsFreeTrial
+                    ? "Free for 14 days, then \(yearlyPriceText). Cancel anytime. If you don't subscribe, BrightDoor stays free."
+                    : "\(yearlyPriceText). Cancel anytime. If you don't subscribe, BrightDoor stays free.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

@@ -130,6 +130,7 @@
 		EFG4000000000000000000002 /* JackHealthModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG4000000000000000000001 /* JackHealthModels.swift */; };
 		EFG4000000000000000000004 /* JackHealthStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG4000000000000000000003 /* JackHealthStore.swift */; };
 		EFG4000000000000000000006 /* JackMedicineNotifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG4000000000000000000005 /* JackMedicineNotifier.swift */; };
+		EFACE0000000000000000002 /* FeatureFlags.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFACE0000000000000000001 /* FeatureFlags.swift */; };
 		EFG4000000000000000000008 /* HealthSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG4000000000000000000007 /* HealthSection.swift */; };
 		EFG5000000000000000000002 /* JackTeethModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG5000000000000000000001 /* JackTeethModels.swift */; };
 		EFG5000000000000000000004 /* JackTeethStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG5000000000000000000003 /* JackTeethStore.swift */; };
@@ -208,6 +209,7 @@
 		EFW8000000000000000000002 /* BrightDoorLoggingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFW8000000000000000000001 /* BrightDoorLoggingTests.swift */; };
 		EFW3000000000000000000002 /* BrightDoorActionWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFW3000000000000000000001 /* BrightDoorActionWidgets.swift */; };
 		EFW4000000000000000000002 /* BrightDoorQuickLogWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFW4000000000000000000001 /* BrightDoorQuickLogWidget.swift */; };
+		EFACE0000000000000000004 /* BrightDoorGroceryWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFACE0000000000000000003 /* BrightDoorGroceryWidget.swift */; };
 		EFW5000000000000000000001 /* LiveActivityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE7E728484C6646AD0B6700 /* LiveActivityManager.swift */; };
 		EFS1000000000000000000002 /* NightModeSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFS1000000000000000000001 /* NightModeSchedule.swift */; };
 		EFS2000000000000000000002 /* GroceryPurchaseHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFS2000000000000000000001 /* GroceryPurchaseHistory.swift */; };
@@ -334,6 +336,7 @@
 		EFG4000000000000000000001 /* JackHealthModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackHealthModels.swift; sourceTree = "<group>"; };
 		EFG4000000000000000000003 /* JackHealthStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackHealthStore.swift; sourceTree = "<group>"; };
 		EFG4000000000000000000005 /* JackMedicineNotifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackMedicineNotifier.swift; sourceTree = "<group>"; };
+		EFACE0000000000000000001 /* FeatureFlags.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeatureFlags.swift; sourceTree = "<group>"; };
 		EFG4000000000000000000007 /* HealthSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthSection.swift; sourceTree = "<group>"; };
 		EFG5000000000000000000001 /* JackTeethModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackTeethModels.swift; sourceTree = "<group>"; };
 		EFG5000000000000000000003 /* JackTeethStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackTeethStore.swift; sourceTree = "<group>"; };
@@ -422,6 +425,7 @@
 		EFW8000000000000000000001 /* BrightDoorLoggingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorLoggingTests.swift; sourceTree = "<group>"; };
 		EFW3000000000000000000001 /* BrightDoorActionWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorActionWidgets.swift; sourceTree = "<group>"; };
 		EFW4000000000000000000001 /* BrightDoorQuickLogWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorQuickLogWidget.swift; sourceTree = "<group>"; };
+		EFACE0000000000000000003 /* BrightDoorGroceryWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorGroceryWidget.swift; sourceTree = "<group>"; };
 		EFW6000000000000000000001 /* BrightDoorChildEntity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorChildEntity.swift; sourceTree = "<group>"; };
 		EFW7000000000000000000001 /* BrightDoorChildConfigurationIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorChildConfigurationIntent.swift; sourceTree = "<group>"; };
 		EFS1000000000000000000001 /* NightModeSchedule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NightModeSchedule.swift; sourceTree = "<group>"; };
@@ -576,6 +580,7 @@
 				EFH100000000000000000003 /* FamilyProfileStore.swift */,
 				EFE7E728484C6646AD0B6700 /* LiveActivityManager.swift */,
 				EFG4000000000000000000005 /* JackMedicineNotifier.swift */,
+				EFACE0000000000000000001 /* FeatureFlags.swift */,
 				EFF600000000000000000001 /* JackMonthlyRecap.swift */,
 				EFD000000000000000000007 /* RecipeJSONLD.swift */,
 				EFD000000000000000000009 /* RecipePageClient.swift */,
@@ -831,6 +836,7 @@
 				EF1DC3D552B572C1480B1801 /* BrightDoorLiveActivityWidget.swift */,
 				EFW3000000000000000000001 /* BrightDoorActionWidgets.swift */,
 				EFW4000000000000000000001 /* BrightDoorQuickLogWidget.swift */,
+				EFACE0000000000000000003 /* BrightDoorGroceryWidget.swift */,
 				EFW7000000000000000000001 /* BrightDoorChildConfigurationIntent.swift */,
 				EF5FF42475CA4E1B2BD12A76 /* Info.plist */,
 			);
@@ -1105,6 +1111,7 @@
 				EFG4000000000000000000002 /* JackHealthModels.swift in Sources */,
 				EFG4000000000000000000004 /* JackHealthStore.swift in Sources */,
 				EFG4000000000000000000006 /* JackMedicineNotifier.swift in Sources */,
+				EFACE0000000000000000002 /* FeatureFlags.swift in Sources */,
 				EFG4000000000000000000008 /* HealthSection.swift in Sources */,
 				EFG5000000000000000000002 /* JackTeethModels.swift in Sources */,
 				EFG5000000000000000000004 /* JackTeethStore.swift in Sources */,
@@ -1198,6 +1205,7 @@
 				EFW2000000000000000000002 /* BrightDoorQuickLogIntents.swift in Sources */,
 				EFW3000000000000000000002 /* BrightDoorActionWidgets.swift in Sources */,
 				EFW4000000000000000000002 /* BrightDoorQuickLogWidget.swift in Sources */,
+				EFACE0000000000000000004 /* BrightDoorGroceryWidget.swift in Sources */,
 				EFW5000000000000000000001 /* LiveActivityManager.swift in Sources */,
 				EFW6000000000000000000003 /* BrightDoorChildEntity.swift in Sources */,
 				EFW7000000000000000000002 /* BrightDoorChildConfigurationIntent.swift in Sources */,

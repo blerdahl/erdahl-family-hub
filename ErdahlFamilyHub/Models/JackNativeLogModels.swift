@@ -131,23 +131,33 @@ extension NativeLogEntry {
 }
 
 extension [NativeLogEntry] {
+    /// `kidID`'s entries with cross-device duplicates collapsed — see
+    /// `JackEventMerge.dedupedAcrossDevices`. Every accessor below reads
+    /// through this, so a feed/diaper/sleep both parents logged by hand on
+    /// their own phones within the same couple of minutes shows once
+    /// everywhere merged native events are displayed, without ever
+    /// deleting either underlying record.
+    private func dedupedEntries(forKidID kidID: String) -> [NativeLogEntry] {
+        JackEventMerge.dedupedAcrossDevices(filter { $0.kidID == kidID })
+    }
+
     /// Feed events for `kidID`, converted for merging with Huckleberry's.
     func feedEvents(forKidID kidID: String) -> [JackFeedEvent] {
-        filter { $0.kidID == kidID }.compactMap(\.asJackFeedEvent)
+        dedupedEntries(forKidID: kidID).compactMap(\.asJackFeedEvent)
     }
 
     /// Completed sleep events for `kidID`, converted for merging with Huckleberry's.
     func sleepEvents(forKidID kidID: String) -> [JackSleepEvent] {
-        filter { $0.kidID == kidID }.compactMap(\.asJackSleepEvent)
+        dedupedEntries(forKidID: kidID).compactMap(\.asJackSleepEvent)
     }
 
     /// Diaper events for `kidID`, converted for merging with Huckleberry's.
     func diaperEvents(forKidID kidID: String) -> [JackDiaperEvent] {
-        filter { $0.kidID == kidID }.compactMap(\.asJackDiaperEvent)
+        dedupedEntries(forKidID: kidID).compactMap(\.asJackDiaperEvent)
     }
 
     /// The most recent sleep for `kidID` that hasn't been stopped yet, if any.
     func activeSleep(forKidID kidID: String) -> NativeLogEntry? {
-        last { $0.kidID == kidID && $0.kind == .sleep && $0.sleep?.end == nil }
+        dedupedEntries(forKidID: kidID).last { $0.kind == .sleep && $0.sleep?.end == nil }
     }
 }

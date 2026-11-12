@@ -24,6 +24,7 @@ struct JackPhotoControl: View {
             thumbnail
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(photos.hasPhoto(for: photoKey) ? "Change photo" : "Add photo")
         .confirmationDialog("Photo", isPresented: $showingSourceChoice) {
             Button("Choose Photo") { showingPhotosPicker = true }
             if UIImagePickerController.isSourceTypeAvailable(.camera) {

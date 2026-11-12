@@ -672,6 +672,7 @@ final class ReminderStore: HubErrorReporting {
                 pantryItems = []
                 hasLoaded = true
                 revision += 1
+                BrightDoorWidgetStore.writeGroceryRemainingCount(incompleteGroceryCount)
             }
             isLoading = false
             return
@@ -765,6 +766,11 @@ final class ReminderStore: HubErrorReporting {
         isLoading = false
         hasLoaded = true
         revision += 1
+        // Every mutate(_:) (complete/add/delete/rename) routes through
+        // refresh() -> performReload(), so this one spot after the reload
+        // covers "whenever groceries refresh or mutate" without a separate
+        // hook at each call site.
+        BrightDoorWidgetStore.writeGroceryRemainingCount(incompleteGroceryCount)
     }
 
     private func fetchReminders(in calendar: EKCalendar) async -> [EKReminder] {

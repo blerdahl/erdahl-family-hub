@@ -22,6 +22,11 @@ struct BrightDoorWidgetSnapshot: Codable, Equatable {
     var lastDiaperAt: Date? = nil
     var lastDiaperKind: String? = nil
     var sleepStartedAt: Date? = nil
+    /// When the most recent *completed* sleep ended — nil while nothing has
+    /// ever been logged. Lets the denser `.systemMedium` status layout show
+    /// "Awake since 2:14 PM" when nothing is currently running, the same way
+    /// `sleepStartedAt` lets it show "Asleep since …" while one is.
+    var lastSleepEndAt: Date? = nil
     /// The `NativeLogEntry.id` of the in-progress sleep, if any. Carried so
     /// `StartStopSleepIntent` can end the *same* record later rather than
     /// create an orphaned one — see `BrightDoorPendingLogStore`.
@@ -31,6 +36,7 @@ struct BrightDoorWidgetSnapshot: Codable, Equatable {
     /// which (like every other read-only intent) only ever reads this
     /// snapshot rather than touching `JackNativeLogStore`/CloudKit directly.
     var todayFeedCount: Int = 0
+    var todayDiaperCount: Int = 0
     var todaySleepSeconds: Double = 0
     var updatedAt: Date
     /// Set by a widget intent right after it logs something, so the widget
@@ -39,6 +45,16 @@ struct BrightDoorWidgetSnapshot: Codable, Equatable {
     /// so the confirmation clears itself the next time the app rebuilds the
     /// snapshot from the real, synced data.
     var confirmationText: String? = nil
+    /// Completed `ReminderStore.incompleteGroceryCount` is written here on
+    /// every grocery refresh/mutate, duplicated onto every kid's snapshot
+    /// since it isn't scoped to a particular kid — the Groceries widget
+    /// just reads whichever snapshot `BrightDoorWidgetStore.read(childID:)`
+    /// resolves, the same fallback every other widget kind already uses.
+    /// Optional (decodes via `decodeIfPresent` like every other optional
+    /// field here) so a snapshot written before this field existed still
+    /// decodes; `nil` means "not known yet", not "zero".
+    var groceryRemainingCount: Int? = nil
+    var groceryUpdatedAt: Date? = nil
 }
 
 /// A family kid, just enough to populate a widget's child-configuration
@@ -119,6 +135,32 @@ enum BrightDoorWidgetStore {
         UserDefaults(suiteName: appGroupID)?.string(forKey: defaultChildIDKey)
     }
 
+    /// Stamps every kid's snapshot with the current incomplete grocery
+    /// count, reloading just the Groceries widget's timeline — and only
+    /// when the count actually changed, so a foreground refresh that found
+    /// nothing new doesn't spend part of the daily reload budget on a
+    /// widget with nothing new to show.
+    static func writeGroceryRemainingCount(_ count: Int) {
+        guard let defaults = UserDefaults(suiteName: appGroupID) else { return }
+        var all = readAll(from: defaults)
+        guard !all.isEmpty, all.values.first?.groceryRemainingCount != count else { return }
+        let now = Date()
+        for key in all.keys {
+            all[key]?.groceryRemainingCount = count
+            all[key]?.groceryUpdatedAt = now
+        }
+        guard let data = try? JSONEncoder().encode(all) else { return }
+        defaults.set(data, forKey: snapshotsKey)
+        BrightDoorWidgetReload.reload([.groceries])
+    }
+
+    /// The household grocery count, independent of any one kid — `nil`
+    /// means no snapshot has ever carried one yet (fresh install, or a
+    /// device that hasn't foregrounded the app since this field shipped).
+    static func readGroceryRemainingCount() -> Int? {
+        read(childID: nil)?.groceryRemainingCount
+    }
+
     private static func readAll(from defaults: UserDefaults) -> [String: BrightDoorWidgetSnapshot] {
         guard let data = defaults.data(forKey: snapshotsKey) else { return [:] }
         return (try? JSONDecoder().decode([String: BrightDoorWidgetSnapshot].self, from: data)) ?? [:]
@@ -134,6 +176,7 @@ enum BrightDoorWidgetKind: String, CaseIterable {
     case feed = "BrightDoorFeedWidget"
     case diaper = "BrightDoorDiaperWidget"
     case quickLog = "BrightDoorQuickLogWidget"
+    case groceries = "BrightDoorGroceryWidget"
 }
 
 /// Centralizes every `WidgetCenter` reload call so a widget `AppIntent`
@@ -211,6 +254,12 @@ enum BrightDoorDeepLink {
         url(host: "diaper", childID: childID)
     }
 
+    /// Not kid-scoped, unlike `kidsURL`/`diaperPickerURL` — groceries are
+    /// shared across the whole family rather than any one kid.
+    static func groceriesURL() -> URL? {
+        url(host: "groceries", childID: nil)
+    }
+
     private static func url(host: String, childID: String?) -> URL? {
         var components = URLComponents()
         components.scheme = scheme
@@ -231,6 +280,12 @@ enum BrightDoorDeepLink {
     /// inner optional is the requested child id, if any.
     static func parseDiaperPicker(_ url: URL) -> String?? {
         parse(url, host: "diaper")
+    }
+
+    /// `true` when `url` is a BrightDoor groceries link — unlike the other
+    /// `parse*` helpers there's no child id to return, just whether it matched.
+    static func parseGroceries(_ url: URL) -> Bool {
+        parse(url, host: "groceries") != nil
     }
 
     private static func parse(_ url: URL, host: String) -> String?? {

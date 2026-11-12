@@ -205,6 +205,7 @@ struct FamilyProfileEditView: View {
                         .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Remove \(adult.wrappedValue.name)")
             }
             FamilyColorPicker(selection: adult.color)
         }
@@ -237,6 +238,7 @@ struct FamilyProfileEditView: View {
                         .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Remove \(kid.wrappedValue.name)")
             }
             DatePicker("Birthday", selection: kid.birthday, displayedComponents: .date)
             Picker("Sex", selection: kid.sex) {

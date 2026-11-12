@@ -1,11 +1,18 @@
 import CloudKit
 import UIKit
+import WidgetKit
 
-/// Minimal `UIApplicationDelegate` whose only job is to catch a CloudKit
+/// Minimal `UIApplicationDelegate` whose main job is to catch a CloudKit
 /// share invite accepted outside the app (Messages, Mail, the system share
 /// sheet) and hand it to `FamilyCloud`. `familyCloud` is wired up from
 /// `ErdahlFamilyHubApp.init()` once the app's `AppGraph` exists, since this
 /// adaptor is constructed by SwiftUI before that.
+///
+/// Also owns the `FeatureFlags.cloudKitPushEnabled`-gated remote-notification
+/// registration and silent-push handling — see that flag's doc comment for
+/// what turning it on for real requires. While it's `false` (today), none of
+/// `didFinishLaunchingWithOptions`, `didRegisterForRemoteNotificationsWithDeviceToken`,
+/// or `didReceiveRemoteNotification` do anything beyond their guard clause.
 final class FamilyCloudAppDelegate: NSObject, UIApplicationDelegate {
     /// Set from `ErdahlFamilyHubApp.init()`. Static so the App's init never
     /// has to read the `@UIApplicationDelegateAdaptor` wrapper, which traps
@@ -16,7 +23,18 @@ final class FamilyCloudAppDelegate: NSObject, UIApplicationDelegate {
     /// decides onboarding — see `FamilyProfileStore.handleShareAccepted`.
     @MainActor static var sharedFamilyProfile: FamilyProfileStore?
     @MainActor static var sharedSettings: HubSettings?
+    /// Set alongside the others, so a silent push landing in
+    /// `didReceiveRemoteNotification` can refresh the same stores a
+    /// foreground catch-up does — see `RootTabView`'s `scenePhase` handling.
+    @MainActor static var sharedJackNativeLog: JackNativeLogStore?
     @MainActor var familyCloud: FamilyCloud? { Self.sharedFamilyCloud }
+
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        if FeatureFlags.cloudKitPushEnabled {
+            application.registerForRemoteNotifications()
+        }
+        return true
+    }
 
     func application(_ application: UIApplication, userDidAcceptCloudKitShareWith cloudKitShareMetadata: CKShare.Metadata) {
         Task { @MainActor in
@@ -28,6 +46,50 @@ final class FamilyCloudAppDelegate: NSObject, UIApplicationDelegate {
             // onboarding (or a local onboarding-only profile) the instant
             // the invite is accepted, never the other way around.
             await familyProfile.handleShareAccepted(settings: settings)
+        }
+    }
+
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        guard FeatureFlags.cloudKitPushEnabled else { return }
+        Task { @MainActor in
+            await Self.sharedFamilyCloud?.ensureCloudKitSubscriptions()
+        }
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        guard FeatureFlags.cloudKitPushEnabled else { return }
+        Task { @MainActor in
+            Self.sharedFamilyCloud?.report(error)
+        }
+    }
+
+    /// A silent CloudKit push landing while the app is backgrounded (or,
+    /// per iOS, sometimes foregrounded): re-pulls the family zone and
+    /// reloads every widget, the same work `RootTabView`'s foreground
+    /// catch-up and 60-second polling fallback already do — this just lets
+    /// it happen immediately instead of waiting for either of those.
+    func application(
+        _ application: UIApplication,
+        didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+        fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
+    ) {
+        guard FeatureFlags.cloudKitPushEnabled else {
+            completionHandler(.noData)
+            return
+        }
+        guard CKNotification(fromRemoteNotificationDictionary: userInfo) != nil else {
+            completionHandler(.noData)
+            return
+        }
+        Task { @MainActor in
+            guard let jackNativeLog = Self.sharedJackNativeLog else {
+                completionHandler(.noData)
+                return
+            }
+            await jackNativeLog.fetchAll()
+            jackNativeLog.refreshWidgetSnapshots()
+            WidgetCenter.shared.reloadAllTimelines()
+            completionHandler(.newData)
         }
     }
 }

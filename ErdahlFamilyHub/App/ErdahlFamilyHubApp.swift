@@ -125,6 +125,7 @@ struct ErdahlFamilyHubApp: App {
         FamilyCloudAppDelegate.sharedFamilyCloud = graph.familyCloud
         FamilyCloudAppDelegate.sharedFamilyProfile = graph.familyProfile
         FamilyCloudAppDelegate.sharedSettings = graph.settings
+        FamilyCloudAppDelegate.sharedJackNativeLog = graph.jackNativeLog
         graph.notifications.start(
             reminders: graph.reminders,
             settings: graph.settings,
@@ -158,6 +159,8 @@ struct RootView: View {
                 selectKid(requested, in: graph)
                 graph.navigation.tab = .kids
                 graph.navigation.openDiaperPicker = true
+            } else if BrightDoorDeepLink.parseGroceries(url) {
+                graph.navigation.tab = .groceries
             }
         }
         // Must sit ABOVE the .environment modifiers so OnboardingView
