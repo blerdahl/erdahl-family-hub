@@ -635,7 +635,11 @@ final class BrandPDFCanvas {
             build(probe, rendererContext)
             measuredPages = probe.pageNumber
         }
-        return renderer.pdfData { rendererContext in
+        // A fresh renderer for the real pass: reusing the measuring
+        // renderer for a second `pdfData` call is not something UIKit
+        // documents as supported, and the scenario tests saw empty output.
+        let finalRenderer = UIGraphicsPDFRenderer(bounds: pageRect)
+        return finalRenderer.pdfData { rendererContext in
             let canvas = BrandPDFCanvas(pageRect: pageRect, margin: margin, documentTitle: documentTitle, childName: childName, generatedText: generatedText, accent: accent, totalPages: measuredPages)
             canvas.beginPage(context: rendererContext, chrome: firstPageChrome)
             build(canvas, rendererContext)

@@ -369,8 +369,8 @@ struct JackSummary: Equatable, Sendable {
     }
 
     static func sleepTitle(_ sleep: JackSleepEvent) -> String {
+        if sleep.durationSeconds < 60 { return "Slept · under 1 min" }
         let minutes = Int((sleep.durationSeconds / 60).rounded())
-        if minutes < 1 { return "Slept · under 1 min" }
         if minutes < 60 { return "Slept · \(minutes) min" }
         let hours = minutes / 60
         let remain = minutes % 60
@@ -476,8 +476,8 @@ struct JackSummary: Equatable, Sendable {
         guard left != nil || right != nil else { return nil }
         let total = (left ?? 0) + (right ?? 0)
         guard total > 0, total.isFinite else { return nil }
+        if total < 60 { return "under 1 min" }
         let minutes = Int((total / 60).rounded())
-        if minutes < 1 { return "under 1 min" }
         if minutes == 1 { return "1 min" }
         return "\(minutes) min"
     }

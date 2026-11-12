@@ -38,6 +38,16 @@ struct WeeklySummaryData: Equatable {
     var todosCompletedTotal: Int { completedByAdult.reduce(0) { $0 + $1.count } }
 }
 
+/// `DateInterval.contains(_:)` is closed at both ends, so a date exactly at
+/// `end` matches both this interval and whatever adjacent interval starts
+/// there (`pastWeek.end == nextWeek.start`). Weeks are meant to be half-open
+/// (`[start, end)`) so a boundary instant belongs to exactly one week.
+extension DateInterval {
+    func containsHalfOpen(_ date: Date) -> Bool {
+        date >= start && date < end
+    }
+}
+
 /// The trailing week ending today, and the week after today. The notification
 /// always fires Sunday evening, so "this week" reads as the 7 days just lived
 /// rather than a calendar week that depends on the locale's first weekday.
@@ -77,7 +87,7 @@ enum WeeklySummary {
     ) -> WeeklySummaryData {
         let completed = todos.filter { item in
             guard item.isCompleted, let date = item.completionDate else { return false }
-            return pastWeek.contains(date)
+            return pastWeek.containsHalfOpen(date)
         }
         let completedByAdult = adults.map { adult in
             AdultCompletionCount(
@@ -89,12 +99,12 @@ enum WeeklySummary {
 
         let dueNextWeekTodos = todos.filter { item in
             guard !item.isCompleted, let due = item.dueDate else { return false }
-            return nextWeek.contains(due)
+            return nextWeek.containsHalfOpen(due)
         }.count
 
         let groceriesCompletedCount = groceryItems.filter { item in
             guard item.isCompleted, let date = item.completionDate else { return false }
-            return pastWeek.contains(date)
+            return pastWeek.containsHalfOpen(date)
         }.count
 
         let feeding = feedingSummary(current: currentLog, prior: priorLog)

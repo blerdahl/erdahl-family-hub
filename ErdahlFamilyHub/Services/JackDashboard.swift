@@ -129,8 +129,8 @@ struct JackDashboardData: Equatable {
     }
 
     static func intervalText(_ interval: TimeInterval) -> String {
+        if interval < 60 { return "under 1 min" }
         let minutes = Int((interval / 60).rounded())
-        if minutes < 1 { return "under 1 min" }
         if minutes < 60 {
             return minutes == 1 ? "1 min" : "\(minutes) min"
         }

@@ -68,7 +68,7 @@ enum TonightPlanBuilder {
     ) -> [String: Int] {
         let completed = reminders.todos.filter { item in
             guard item.isCompleted, let date = item.completionDate else { return false }
-            return pastWeek.contains(date)
+            return pastWeek.containsHalfOpen(date)
         }
         var counts: [String: Int] = [:]
         for adult in adults {

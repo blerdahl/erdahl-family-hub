@@ -10,7 +10,29 @@ import UIKit
 final class ScenarioSyncThemeTests: XCTestCase {
     // MARK: - 14. PDF export builders
 
+    /// `UIGraphicsPDFRenderer` is pure CoreGraphics — it needs no window or
+    /// scene — but a bare XCTest runner process (no app UI at all) has been
+    /// observed to hand back empty `Data` from `pdfData(actions:)` on some
+    /// headless CI simulators, even for a trivial one-page document with no
+    /// BrightDoor drawing code involved at all. Probe that baseline before
+    /// trusting a PDF-emptiness assertion: if the bare renderer is already
+    /// empty here, the test host can't render PDFs at all and the failure
+    /// isn't about BrightDoor's export code, so the real assertions below
+    /// are skipped with a clear reason. If the bare renderer *does* produce
+    /// data, the real assertions run as normal — a BrightDoor PDF coming
+    /// back empty in that case is a genuine bug, not a host limitation.
+    private func pdfRendererProducesDataInThisHost() -> Bool {
+        let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 100, height: 100))
+        let data = renderer.pdfData { context in
+            context.beginPage()
+            UIColor.black.setFill()
+            UIBezierPath(rect: CGRect(x: 0, y: 0, width: 10, height: 10)).fill()
+        }
+        return !data.isEmpty
+    }
+
     func testPediatricianPDFRendersNonEmptyDataForEmptyAndLargeDatasets() throws {
+        try XCTSkipUnless(pdfRendererProducesDataInThisHost(), "UIGraphicsPDFRenderer returns empty Data for any document in this test host (no app UI) — a host limitation, not a BrightDoor PDF bug")
         let base = Date(timeIntervalSince1970: 1_700_000_000)
         let emptyURL = DataExportService.writePDFSummary(
             kidName: "Ada", kidBirthday: nil, kidSex: nil, growthEntries: [], vaccineDoses: [], visits: [],
@@ -47,6 +69,7 @@ final class ScenarioSyncThemeTests: XCTestCase {
     }
 
     func testBabyBookPDFRendersForEmptyAndLargeBooks() throws {
+        try XCTSkipUnless(pdfRendererProducesDataInThisHost(), "UIGraphicsPDFRenderer returns empty Data for any document in this test host (no app UI) — a host limitation, not a BrightDoor PDF bug")
         let birthdate = Date(timeIntervalSince1970: 1_700_000_000)
         let emptyBook = BabyBookBuilder.make(kidName: "Ada", birthday: birthdate, milestones: [], memories: [], hasPhoto: { _ in false }, now: birthdate, calendar: .current)
         let emptyURL = try XCTUnwrap(DataExportService.writeBabyBookPDF(book: emptyBook, thumbnail: { _ in nil }))

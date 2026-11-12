@@ -78,7 +78,10 @@ final class ScenarioListsScheduleTests: XCTestCase {
                     XCTAssertEqual(ChoreTag.alternates(in: notes), alternates, scenario)
                     XCTAssertEqual(ChoreTag.rotatedFrom(in: notes), rotatedFrom, scenario)
                     XCTAssertEqual(AssigneeTag.person(in: notes, adults: adults), assignee, scenario)
-                    XCTAssertEqual(ChoreTag.body(in: notes), "Weekly chore", scenario)
+                    // ChoreTag.body only strips chore-id/rotate/rotated-from lines; every
+                    // call site (ReminderNotes.displayBody, ReminderStore) strips the
+                    // Assigned: line with AssigneeTag.body first, so match that order here.
+                    XCTAssertEqual(ChoreTag.body(in: AssigneeTag.body(in: notes)), "Weekly chore", scenario)
                 }
             }
         }
@@ -109,6 +112,12 @@ final class ScenarioListsScheduleTests: XCTestCase {
         }
     }
 
+    /// `startDayOffset` walks the week starting 2026-10-25, which crosses the
+    /// America/Chicago fall-back DST transition on 2026-11-01: that calendar
+    /// day is 25 wall-clock hours long, so elapsed `TimeInterval` is the wrong
+    /// yardstick for "at most N days later". Compare calendar day counts
+    /// instead, matching how `ChoreSchedule.nextDate` itself does its date
+    /// math (`calendar.date(byAdding: .day, ...)`, not a fixed-seconds add).
     func testChoreScheduleNextDateMatrixAcrossEveryStartingWeekdayAndTargetWeekdayAndFrequency() {
         for startDayOffset in 0..<7 {
             guard let dayStart = calendar.date(byAdding: .day, value: startDayOffset, to: chicago(2026, 10, 25, 12, 0)) else { continue }
@@ -117,11 +126,13 @@ final class ScenarioListsScheduleTests: XCTestCase {
                 let scenario = "startDayOffset=\(startDayOffset) targetWeekday=\(targetWeekday)"
                 XCTAssertGreaterThan(next, dayStart, scenario)
                 XCTAssertEqual(calendar.component(.weekday, from: next), targetWeekday, scenario)
-                XCTAssertLessThanOrEqual(next.timeIntervalSince(dayStart), 7 * 86400 + 1, scenario)
+                let dayCount = calendar.dateComponents([.day], from: calendar.startOfDay(for: dayStart), to: calendar.startOfDay(for: next)).day ?? Int.max
+                XCTAssertLessThanOrEqual(dayCount, 7, scenario)
             }
             let daily = ChoreSchedule.nextDate(after: dayStart, frequency: .daily, calendar: calendar)
             XCTAssertGreaterThan(daily, dayStart, "daily from startDayOffset=\(startDayOffset)")
-            XCTAssertLessThanOrEqual(daily.timeIntervalSince(dayStart), 86400 + 1, "daily from startDayOffset=\(startDayOffset)")
+            let dailyDayCount = calendar.dateComponents([.day], from: calendar.startOfDay(for: dayStart), to: calendar.startOfDay(for: daily)).day ?? Int.max
+            XCTAssertEqual(dailyDayCount, 1, "daily from startDayOffset=\(startDayOffset)")
         }
     }
 
@@ -180,18 +191,27 @@ final class ScenarioListsScheduleTests: XCTestCase {
         }
     }
 
+    /// `isBirthday` is true when either the `isBirthdayCalendar` flag is set
+    /// OR the title itself normalizes to exactly "birthdays"/"birthday" (see
+    /// `ScheduleCalendarPolicy.isBirthday`'s doc comment) — a title of
+    /// "Birthdays" is a birthday calendar by name even when the flag is
+    /// false, so the expectation has to account for the title too, not just
+    /// the flag.
     func testScheduleCalendarPolicyIncludeByDefaultIsConsistentWithItsOwnBirthdayAndHolidayChecksAcrossManyTitles() {
         let titles = ["Ben", "US Holidays", "Canada Holidays", "Birthdays", "Named Birthdays List", "Family Holidays"]
         for title in titles {
+            let normalizedTitle = ScheduleCalendarPolicy.normalizedTitle(title)
+            let titleSaysBirthday = normalizedTitle == "birthdays" || normalizedTitle == "birthday"
             for birthday in [true, false] {
                 for writable in [true, false] {
                     let snapshot = ScheduleCalendarSnapshot(id: "x", title: title, isBirthdayCalendar: birthday, allowsModifications: writable)
                     let included = ScheduleCalendarPolicy.includeByDefault(snapshot)
                     let isHoliday = ScheduleCalendarPolicy.isReadOnlyHoliday(snapshot)
                     let isBirthdayCalendar = ScheduleCalendarPolicy.isBirthday(snapshot)
+                    let expectedBirthday = birthday || titleSaysBirthday
                     let scenario = "title=\(title) birthday=\(birthday) writable=\(writable)"
-                    XCTAssertEqual(isBirthdayCalendar, birthday, scenario)
-                    XCTAssertEqual(included, !(birthday || isHoliday), scenario)
+                    XCTAssertEqual(isBirthdayCalendar, expectedBirthday, scenario)
+                    XCTAssertEqual(included, !(expectedBirthday || isHoliday), scenario)
                 }
             }
         }
