@@ -20,36 +20,52 @@ enum HearthPalette {
         }
     }
 
-    /// Cream paper / espresso.
-    static let canvas = dynamic(light: 0xF7F1E8, dark: 0x1E1A17)
-    /// Slightly lighter paper for cards / warm dark brown.
-    static let card = dynamic(light: 0xFFFBF5, dark: 0x2A2420)
-    static let terracotta = dynamic(light: 0xC8553D, dark: 0xE07A62)
-    static let sage = dynamic(light: 0x7A9E7E, dark: 0x9CBFA0)
-    static let ink = dynamic(light: 0x2B2622, dark: 0xF2EBE1)
-    // Dark variant bumped from 0xB8AC9F — readable against the card/tile
-    // surfaces it sits on in isolation, but TestFlight dark-mode feedback
-    // called out the date line, weather H/L, and section labels as too
-    // faint against the darker canvas/hero gradients the token also has to
-    // work on; this brighter tan keeps it reading as "muted" rather than
-    // "ink" while clearing those surfaces too.
-    static let muted = dynamic(light: 0x6E6359, dark: 0xCDC2B4)
+    /// Cream paper / deep warm charcoal (a soft green-brown, not a cool
+    /// near-black) — TestFlight dark-mode feedback (8401) called the old
+    /// near-black/espresso dark canvas too harsh for a late-night feed; this
+    /// keeps the same warm family as the light paper instead of going cold.
+    static let canvas = dynamic(light: 0xF7F1E8, dark: 0x1C1F1B)
+    /// Slightly lighter paper for cards / one step up from `canvas` so a
+    /// card still reads as a distinct surface without a hard edge.
+    static let card = dynamic(light: 0xFFFBF5, dark: 0x262A25)
+    static let terracotta = dynamic(light: 0xC8553D, dark: 0xAF6B5B)
+    static let sage = dynamic(light: 0x7A9E7E, dark: 0x7E9580)
+    // Off-white cream rather than stark white — stays legible without the
+    // glare of pure white text on the deep charcoal canvas.
+    static let ink = dynamic(light: 0x2B2622, dark: 0xECE8E1)
+    // Warm gray, dimmed alongside the rest of the night palette (was a
+    // brighter tan, 0xCDC2B4) — still clears ~4.5:1 against both `canvas`
+    // and `card` at this charcoal's darker luminance, so it reads as
+    // "muted" again instead of needing to compensate for a lighter
+    // background that no longer exists.
+    static let muted = dynamic(light: 0x6E6359, dark: 0xA8A398)
     /// Hearth accent set: warm, muted tones for tinting feature areas (see
     /// `HubColor`'s `section*` tokens) so each part of the app reads as part
     /// of the same cream/terracotta/sage world instead of mixing in system
     /// blue/green/purple/etc.
-    static let ochre = dynamic(light: 0xC9A04A, dark: 0xDDB869)
-    static let dustyBlue = dynamic(light: 0x6F8FA6, dark: 0x93B0C4)
-    static let plum = dynamic(light: 0x8C6A7E, dark: 0xB391A5)
-    static let clay = dynamic(light: 0xB9786A, dark: 0xD39A8C)
-    static let moss = dynamic(light: 0x8A8F5A, dark: 0xADB27C)
-    /// Thread color for the stitched card edge.
+    ///
+    /// Every dark variant below is ~20-25% dimmer/less saturated than a
+    /// plain hue-preserving dark mode would give (Ben's "muted accents at
+    /// night" pass) — full-strength light-mode hues read as neon against
+    /// the deep charcoal canvas. Used bare (icons, chart marks) they still
+    /// clear ~4:1-5:1 against `canvas`/`card`; as *text* every call site
+    /// already goes through `readableOnLight`/`deepened`, which brighten or
+    /// darken further and land comfortably past 4.5:1 — see those helpers.
+    static let ochre = dynamic(light: 0xC9A04A, dark: 0xAC945F)
+    static let dustyBlue = dynamic(light: 0x6F8FA6, dark: 0x788C99)
+    static let plum = dynamic(light: 0x8C6A7E, dark: 0x8C7582)
+    static let clay = dynamic(light: 0xB9786A, dark: 0xA57F76)
+    static let moss = dynamic(light: 0x8A8F5A, dark: 0x888B67)
+    /// Thread color for the stitched card edge. Near-invisible in dark mode
+    /// — a heavy dashed outline was exactly the "busy at night" look Ben's
+    /// dark-mode pass wants gone; cards separate by the canvas/card tone
+    /// step instead (see `HearthCardModifier`'s shadow, also near-zero).
     static let stitch = UIColor { trait in
-        trait.userInterfaceStyle == .dark ? rgb(0xE07A62, alpha: 0.35) : rgb(0xC8553D, alpha: 0.28)
+        trait.userInterfaceStyle == .dark ? rgb(0xAF6B5B, alpha: 0.08) : rgb(0xC8553D, alpha: 0.28)
     }
     /// Warm amber accent for the Nordic Sage redesign (countdown rings,
     /// "Feed" tiles, hero highlights) — see `SageKit.swift`.
-    static let amber = dynamic(light: 0xDE9B4C, dark: 0xE8B06E)
+    static let amber = dynamic(light: 0xDE9B4C, dark: 0xB59064)
     /// Deeper sage pair for `SageHeroCard`'s gradient. Plain `sage` is
     /// light enough that the card's white headline/chip text read as
     /// low-contrast white-on-white; this pair stays recognizably sage
@@ -189,7 +205,12 @@ struct HearthCardModifier: ViewModifier {
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
-            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.30 : 0.05), radius: 8, y: 3)
+            // A black drop shadow on an already-dark charcoal card reads as
+            // mud, not depth — cards separate by the canvas/card tone step
+            // alone at night (Ben's "no heavy borders/shadows in dark mode"
+            // pass), so this drops to near-zero instead of the old 0.30
+            // (heavier than light mode's own 0.05).
+            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.03 : 0.05), radius: 8, y: 3)
     }
 }
 
@@ -613,8 +634,9 @@ struct HubCardModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background(HubColor.card, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            // See `HearthCardModifier` — same near-zero-in-dark reasoning.
             .shadow(
-                color: Color.black.opacity(colorScheme == .dark ? 0.32 : 0.07),
+                color: Color.black.opacity(colorScheme == .dark ? 0.03 : 0.07),
                 radius: 12,
                 y: 5
             )

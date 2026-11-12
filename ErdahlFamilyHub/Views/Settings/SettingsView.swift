@@ -17,6 +17,7 @@ struct SettingsView: View {
     @Environment(EntitlementStore.self) private var entitlements
     @Environment(MilestonePhotoStore.self) private var milestonePhotos
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var showPaywall = false
     @State private var showManageSubscriptions = false
@@ -195,7 +196,7 @@ struct SettingsView: View {
                     .padding(16)
                     .background(
                         LinearGradient(
-                            colors: [HubColor.amber, HubColor.amber.opacity(0.78)],
+                            colors: [premiumCardAmber, premiumCardAmber.opacity(0.78)],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         ),
@@ -219,6 +220,14 @@ struct SettingsView: View {
         } header: {
             SageSectionHeader("Premium")
         }
+    }
+
+    // Dark mode only — see `SagePrimaryButtonStyle`'s doc comment in
+    // `SageKit.swift`: the muted dark-mode amber token is too light for
+    // the card's white "Upgrade" text to clear ~4.5:1 at full strength.
+    // Light mode's gradient is untouched.
+    private var premiumCardAmber: Color {
+        colorScheme == .dark ? HubColor.amber.deepened(by: 0.2, scheme: .dark) : HubColor.amber
     }
 
     /// Only ever shown when `unlocksEverythingForTesting` is true (sandbox

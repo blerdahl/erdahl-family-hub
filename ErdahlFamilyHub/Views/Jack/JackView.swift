@@ -81,7 +81,7 @@ struct JackView: View {
                             toggleNightMode()
                         } label: {
                             Label(
-                                nightModeIsActive ? "Turn Off Night Mode" : "Turn On Night Mode",
+                                nightModeIsActive ? "Turn Off 3 AM Mode" : "Turn On 3 AM Mode",
                                 systemImage: nightModeIsActive ? "moon.fill" : "moon"
                             )
                         }

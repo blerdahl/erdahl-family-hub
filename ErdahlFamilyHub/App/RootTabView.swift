@@ -199,6 +199,7 @@ private struct SageTabBarInset: ViewModifier {
 /// Ask (sparkle) button docked at its trailing end instead of floating
 /// separately over tab content.
 private struct SageTabBar: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Binding var selection: HubTab
     var groceryBadge: Int
     var todosBadge: Int
@@ -228,10 +229,13 @@ private struct SageTabBar: View {
         .padding(6)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
         .overlay {
+            // No heavy border at night (item 2) — the frosted material
+            // already separates the bar from whatever's scrolled underneath
+            // it on the dark canvas without a bright white hairline.
             RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
+                .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.04 : 0.18), lineWidth: 1)
         }
-        .shadow(color: Color.black.opacity(0.16), radius: 16, y: 6)
+        .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.04 : 0.16), radius: 16, y: 6)
         .padding(.horizontal, 14)
     }
 
@@ -281,7 +285,9 @@ private struct SageTabBar: View {
                             .foregroundStyle(.white)
                             .padding(.horizontal, 4)
                             .padding(.vertical, 1)
-                            .background(HubColor.terracotta, in: Capsule())
+                            // Dark mode only — see `SagePrimaryButtonStyle`'s
+                            // doc comment in `SageKit.swift`.
+                            .background(colorScheme == .dark ? HubColor.terracotta.deepened(by: 0.2, scheme: .dark) : HubColor.terracotta, in: Capsule())
                             .offset(x: 11, y: -6)
                     }
                 }

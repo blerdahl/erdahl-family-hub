@@ -235,11 +235,14 @@ struct RootView: View {
     }
 }
 
-/// Dims the whole app and shifts it toward red when Night mode is active —
-/// easier on the eyes (and on melatonin) for a 3 AM feed than the normal
-/// palette. Driven by `HubSettings.nightModeSetting` and its configured
-/// hour window (`SettingsAppearanceHomeView`); the hour check re-runs every
-/// minute so an auto window turns on and off without reopening the app.
+/// Dims the whole app to an extra-dim red-amber palette when "3 AM mode"
+/// (`HubSettings.nightModeSetting`, labeled "3 AM mode" in Settings and the
+/// Kids ⋯ menu) is active — easier on the eyes, and on melatonin, for a
+/// real night feed than the normal palette, red/amber light being the
+/// least likely to suppress it. Off by default; driven by the configured
+/// Auto hour window (`SettingsAppearanceHomeView`) when set to Auto. The
+/// hour check re-runs every minute so an Auto window turns on and off
+/// without reopening the app.
 private struct NightModeHost<Content: View>: View {
     @Environment(HubSettings.self) private var settings
     @State private var now = Date()
@@ -249,9 +252,9 @@ private struct NightModeHost<Content: View>: View {
 
     var body: some View {
         content()
-            .colorMultiply(isNightModeActive ? Color(red: 1, green: 0.56, blue: 0.5) : .white)
-            .saturation(isNightModeActive ? 0.4 : 1)
-            .brightness(isNightModeActive ? -0.2 : 0)
+            .colorMultiply(isNightModeActive ? Color(red: 1, green: 0.48, blue: 0.4) : .white)
+            .saturation(isNightModeActive ? 0.32 : 1)
+            .brightness(isNightModeActive ? -0.3 : 0)
             .preferredColorScheme(isNightModeActive ? .dark : settings.appearanceMode.colorScheme)
             .animation(.easeInOut(duration: 0.4), value: isNightModeActive)
             .onReceive(minuteTick) { now = $0 }

@@ -14,6 +14,7 @@ struct AskQuickLogBar: View {
     @Environment(JackNativeLogStore.self) private var nativeLog
     @Environment(JackStore.self) private var jack
     @Environment(FamilyProfileStore.self) private var familyProfile
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var showingFeedAmountSheet = false
     @State private var showingFeedSheet = false
@@ -130,7 +131,8 @@ struct AskQuickLogBar: View {
         .padding(.vertical, 10)
         .padding(.horizontal, 10)
         .frame(maxWidth: .infinity)
-        .background(HubColor.sage, in: Capsule())
+        // Dark mode only — see `AskQuickLogButtonStyle`'s doc comment.
+        .background(colorScheme == .dark ? HubColor.sage.deepened(by: 0.2, scheme: .dark) : HubColor.sage, in: Capsule())
     }
 
     private func sleepButton(_ kid: FamilyKidProfile) -> some View {
@@ -245,6 +247,7 @@ struct AskQuickLogBar: View {
 /// outline chips — this bar is meant for one-handed use at 3am, so its
 /// targets stay large and unambiguous rather than blending into the chips.
 private struct AskQuickLogButtonStyle: ButtonStyle {
+    @Environment(\.colorScheme) private var colorScheme
     var tint: Color
 
     func makeBody(configuration: Configuration) -> some View {
@@ -253,8 +256,15 @@ private struct AskQuickLogButtonStyle: ButtonStyle {
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, minHeight: 28)
             .padding(.vertical, 10)
-            .background(tint, in: Capsule())
+            .background(fill, in: Capsule())
             .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+
+    // Dark mode only — see `SagePrimaryButtonStyle`'s doc comment for why
+    // a raw dark-mode accent needs `deepened` under white text. Light
+    // mode's fill is untouched.
+    private var fill: Color {
+        colorScheme == .dark ? tint.deepened(by: 0.2, scheme: .dark) : tint
     }
 }
 

@@ -43,7 +43,7 @@ struct SettingsAppearanceHomeView: View {
 
     private var nightModeSection: some View {
         Section {
-            Picker("Night mode", selection: nightModeSettingBinding) {
+            Picker("3 AM mode", selection: nightModeSettingBinding) {
                 ForEach(NightModeSetting.allCases) { mode in
                     Text(mode.title).tag(mode)
                 }
@@ -62,11 +62,11 @@ struct SettingsAppearanceHomeView: View {
             }
         } header: {
             HStack {
-                SageSectionHeader("Night Mode")
+                SageSectionHeader("3 AM Mode")
                 Spacer()
                 InfoButton(
-                    title: "Night Mode",
-                    message: "Dims the app and shifts it toward red for late-night feeds — easier on the eyes than the normal palette. Auto follows the hours below, which can span overnight (10 PM to 7 AM, for example). Always On and Always Off override the schedule until you change it back."
+                    title: "3 AM Mode",
+                    message: "Dims the app to an extra-low-brightness red-amber palette for late-night feeds — easier on the eyes (and on melatonin) than the normal palette. Off by default. Auto follows the hours below, which can span overnight (10 PM to 6 AM, for example). Always On and Always Off override the schedule until you change it back."
                 )
             }
         }

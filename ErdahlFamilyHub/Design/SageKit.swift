@@ -54,8 +54,12 @@ struct SageCardModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background(fill, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.35 : 0.05), radius: 2, y: 1)
-            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.28 : 0.08), radius: 16, y: 8)
+            // Near-zero in dark mode — see `HearthCardModifier`'s doc
+            // comment; a black shadow on the dark charcoal canvas just
+            // reads as a smudge, so cards separate by the canvas/card tone
+            // step alone at night instead.
+            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.02 : 0.05), radius: 2, y: 1)
+            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.02 : 0.08), radius: 16, y: 8)
     }
 }
 
@@ -255,21 +259,26 @@ struct SageTileBackgroundModifier: ViewModifier {
             // `maxHeight` pins this to the same outer height as every other
             // `SageTile` regardless of content — see `SageMetrics.tileHeight`.
             .frame(maxWidth: .infinity, minHeight: SageMetrics.tileHeight, maxHeight: SageMetrics.tileHeight, alignment: .topLeading)
-            .background(tint.opacity(fillOpacity), in: RoundedRectangle(cornerRadius: SageMetrics.tileRadius, style: .continuous))
+            .background(fill, in: RoundedRectangle(cornerRadius: SageMetrics.tileRadius, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: SageMetrics.tileRadius, style: .continuous)
                     .strokeBorder(tint.opacity(strokeOpacity), lineWidth: 1)
             }
     }
 
-    // A 12%/18% wash read fine against the light paper card but nearly
-    // disappeared into the dark card (TestFlight dark-mode feedback: the
-    // Feed/Sleep/Diaper tiles read as "dark-on-dark") — the tile's own
-    // card-dark background and a 12% tint wash are too close in luminance
-    // to tell apart. Roughly double both in dark mode so the tint still
-    // reads as "this tile's color" instead of flattening into the card.
-    private var fillOpacity: Double { colorScheme == .dark ? 0.24 : 0.12 }
-    private var strokeOpacity: Double { colorScheme == .dark ? 0.34 : 0.18 }
+    // Night-mode design pass (item 6, "one hero per screen"): below the
+    // one colored hero card, every tile/card goes neutral so color reads as
+    // a deliberate accent rather than everything competing for attention —
+    // the tinted wash becomes the plain neutral `HubColor.card` surface
+    // instead (still a visible step up from `HubColor.canvas` behind it),
+    // and the icon inside each tile (`SageTile`'s own circle) is the only
+    // thing that stays tinted. Light mode is untouched — still the 12%/18%
+    // wash from the original Nordic Sage mockups.
+    private var fill: Color {
+        colorScheme == .dark ? HubColor.card : tint.opacity(fillOpacity)
+    }
+    private var fillOpacity: Double { 0.12 }
+    private var strokeOpacity: Double { colorScheme == .dark ? 0 : 0.18 }
 }
 
 extension View {
@@ -281,6 +290,7 @@ extension View {
 /// One tinted quick-log tile — "Feed" / "Diaper" / "Sleep" on Kids, and
 /// anywhere else a tappable icon+title+subtitle tile fits the Sage grid.
 struct SageTile<Content: View>: View {
+    @Environment(\.colorScheme) private var colorScheme
     var systemImage: String
     var title: String
     var tint: Color
@@ -294,7 +304,11 @@ struct SageTile<Content: View>: View {
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(tint)
                     .frame(width: 34, height: 34)
-                    .background(tint.opacity(0.18), in: Circle())
+                    // Icon keeps its tint even at night (item 6 — color
+                    // meaning can stay, just muted) — a touch fainter wash
+                    // than light mode's since the neutral card behind it
+                    // (`SageTileBackgroundModifier`) is darker than paper.
+                    .background(tint.opacity(colorScheme == .dark ? 0.14 : 0.18), in: Circle())
                 Text(title)
                     .font(.caption.weight(.bold))
                     .foregroundStyle(HubColor.muted)
@@ -716,11 +730,84 @@ struct SageSunMark: View {
     }
 }
 
+/// Night counterpart to `SageSunMark` — a soft cream moon with a crescent
+/// bite and a faint glow halo, for every screen that uses the hills/sun
+/// motif once it's dark out (item 5 of Ben's night-mode pass). The "bite"
+/// is a `HubColor.canvas`-colored circle offset over the moon disc rather
+/// than a path-based crescent, since every place this appears
+/// (`SageHillsHeader`) sits directly on the plain canvas with nothing else
+/// behind it, so the two colors always line up.
+struct SageMoonMark: View {
+    var size: CGFloat = 34
+    private static let moonCream = Color(red: 0xEC / 255, green: 0xE8 / 255, blue: 0xE1 / 255)
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(
+                    RadialGradient(
+                        colors: [Self.moonCream.opacity(0.3), Self.moonCream.opacity(0)],
+                        center: .center,
+                        startRadius: size * 0.15,
+                        endRadius: size * 0.95
+                    )
+                )
+                .frame(width: size * 1.9, height: size * 1.9)
+            Circle()
+                .fill(Self.moonCream)
+                .overlay(alignment: .center) {
+                    Circle()
+                        .fill(HubColor.canvas)
+                        .frame(width: size * 0.8, height: size * 0.8)
+                        .offset(x: size * 0.28, y: -size * 0.12)
+                }
+                .clipShape(Circle())
+                .frame(width: size, height: size)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// A handful of small night-sky stars for `SageHillsHeader`'s dark
+/// appearance — fixed fractional positions so they read as a scattered
+/// sky rather than a pattern, kept away from the moon's top-trailing spot.
+private struct SageStarsOverlay: View {
+    private struct Star {
+        let x: CGFloat
+        let y: CGFloat
+        let size: CGFloat
+        let opacity: Double
+    }
+
+    private static let stars: [Star] = [
+        Star(x: 0.08, y: 0.18, size: 3, opacity: 0.8),
+        Star(x: 0.22, y: 0.40, size: 2, opacity: 0.55),
+        Star(x: 0.40, y: 0.14, size: 2.5, opacity: 0.7),
+        Star(x: 0.58, y: 0.30, size: 2, opacity: 0.5),
+        Star(x: 0.78, y: 0.16, size: 2.5, opacity: 0.65),
+    ]
+
+    var body: some View {
+        GeometryReader { proxy in
+            ForEach(Array(Self.stars.enumerated()), id: \.offset) { _, star in
+                Circle()
+                    .fill(Color.white.opacity(star.opacity))
+                    .frame(width: star.size, height: star.size)
+                    .position(x: proxy.size.width * star.x, y: proxy.size.height * star.y)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 /// Soft hills + dashed sun motif echoing the app icon, used as a subtle
 /// background behind screen headers. `showsSun` and `opacity` let lighter
 /// headers (Groceries, Schedule, Settings) reuse the same shape at a lower
-/// weight than the full Kids header.
+/// weight than the full Kids header. In dark mode the sun becomes a moon,
+/// the hills dim down, and a few stars appear — see `SageMoonMark`/
+/// `SageStarsOverlay`.
 struct SageHillsHeader: View {
+    @Environment(\.colorScheme) private var colorScheme
     var height: CGFloat = 150
     var showsSun: Bool = true
     var opacity: Double = 1
@@ -742,14 +829,27 @@ struct SageHillsHeader: View {
                         .fill(HubColor.plum.opacity(0.24))
                 }
                 .frame(width: proxy.size.width, height: proxy.size.height)
+                // Dimmer hills at night (item 5) — the daytime palette at
+                // full strength read too lively for a 3 AM feed.
+                .opacity(colorScheme == .dark ? 0.55 : 1)
+                if colorScheme == .dark {
+                    SageStarsOverlay()
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                }
             }
             if showsSun {
                 // Sits in the open sky at the top-trailing corner, above
                 // the hill crests; headers keep their own text/controls
                 // outside this band so nothing collides with it.
-                SageSunMark(size: min(52, height * 0.34))
-                    .padding(.top, 12)
-                    .padding(.trailing, 28)
+                Group {
+                    if colorScheme == .dark {
+                        SageMoonMark(size: min(52, height * 0.34))
+                    } else {
+                        SageSunMark(size: min(52, height * 0.34))
+                    }
+                }
+                .padding(.top, 12)
+                .padding(.trailing, 28)
             }
         }
         .frame(height: height)
@@ -959,6 +1059,8 @@ struct SageKidAvatar: View {
 
 /// Primary pill button — sage fill, white label.
 struct SagePrimaryButtonStyle: ButtonStyle {
+    @Environment(\.colorScheme) private var colorScheme
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.subheadline.weight(.bold))
@@ -966,23 +1068,41 @@ struct SagePrimaryButtonStyle: ButtonStyle {
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity)
-            .background(HubColor.sage, in: Capsule())
+            .background(fill, in: Capsule())
             .opacity(configuration.isPressed ? 0.85 : 1)
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
+    }
+
+    // Dark mode only — the muted dark-mode sage token is too light for a
+    // white label to clear ~4.5:1 at full strength; `deepened` (the same
+    // helper `SageSummaryTile`/the diaper sheet use for their own
+    // white-on-tint fills) darkens just the fill, not the label. Light
+    // mode's fill is untouched.
+    private var fill: Color {
+        colorScheme == .dark ? HubColor.sage.deepened(by: 0.2, scheme: .dark) : HubColor.sage
     }
 }
 
 /// Secondary pill button — tinted sage outline on a sage wash.
 struct SageSecondaryButtonStyle: ButtonStyle {
+    @Environment(\.colorScheme) private var colorScheme
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.subheadline.weight(.bold))
-            .foregroundStyle(HubColor.sage)
+            .foregroundStyle(textColor)
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity)
             .background(HubColor.sage.opacity(0.12), in: Capsule())
             .opacity(configuration.isPressed ? 0.85 : 1)
+    }
+
+    // Dark mode only — same `readableOnLight` bump `SageStatPill` uses for
+    // tint-as-text against its own faint wash; light mode's label color is
+    // untouched.
+    private var textColor: Color {
+        colorScheme == .dark ? HubColor.sage.readableOnLight(scheme: .dark) : HubColor.sage
     }
 }
 

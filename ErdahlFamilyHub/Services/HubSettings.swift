@@ -126,10 +126,15 @@ final class HubSettings {
         if let raw = defaults.string(forKey: Key.nightModeSetting), let mode = NightModeSetting(rawValue: raw) {
             nightModeSetting = mode
         } else {
-            nightModeSetting = .auto
+            // Fresh-install default is Off, not Auto — "3 AM mode" (the
+            // red-amber dim palette) should be something a family opts
+            // into, not a surprise the first time they open the app after
+            // 10 PM. Only reached when nothing's ever been stored for this
+            // key, so anyone who already chose Auto/On/Off keeps it.
+            nightModeSetting = .off
         }
         nightModeStartHour = defaults.object(forKey: Key.nightModeStartHour) as? Int ?? 22
-        nightModeEndHour = defaults.object(forKey: Key.nightModeEndHour) as? Int ?? 7
+        nightModeEndHour = defaults.object(forKey: Key.nightModeEndHour) as? Int ?? 6
         if defaults.object(forKey: Key.dueNotificationsEnabled) == nil {
             dueNotificationsEnabled = true
         } else {
@@ -383,8 +388,8 @@ final class HubSettings {
         careRoles = [:]
         setHouseholdPerson(nil)
         setAppearanceMode(.system)
-        setNightModeSetting(.auto)
-        setNightModeHours(start: 22, end: 7)
+        setNightModeSetting(.off)
+        setNightModeHours(start: 22, end: 6)
         setDueNotificationsEnabled(true)
         setDigestNotificationsEnabled(true)
         setDigestTime(hour: 18, minute: 0)

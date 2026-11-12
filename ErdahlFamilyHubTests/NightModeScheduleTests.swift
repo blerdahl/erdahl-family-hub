@@ -47,9 +47,12 @@ final class HubSettingsNightModeTests: XCTestCase {
 
         await MainActor.run {
             let settings = HubSettings(defaults: defaults)
-            XCTAssertEqual(settings.nightModeSetting, .auto)
+            // Fresh-install default is Off (not Auto) — "3 AM mode" is
+            // opt-in; a 22->6 Auto window is what Off switches to if later
+            // turned on, but the dim palette itself starts out disabled.
+            XCTAssertEqual(settings.nightModeSetting, .off)
             XCTAssertEqual(settings.nightModeStartHour, 22)
-            XCTAssertEqual(settings.nightModeEndHour, 7)
+            XCTAssertEqual(settings.nightModeEndHour, 6)
 
             settings.setNightModeSetting(.on)
             settings.setNightModeHours(start: 21, end: 6)
@@ -58,6 +61,26 @@ final class HubSettingsNightModeTests: XCTestCase {
             XCTAssertEqual(reloaded.nightModeSetting, .on)
             XCTAssertEqual(reloaded.nightModeStartHour, 21)
             XCTAssertEqual(reloaded.nightModeEndHour, 6)
+        }
+    }
+
+    func testExistingAutoChoiceSurvivesTheNewOffDefault() async {
+        // A user who already picked Auto before "3 AM mode" started
+        // defaulting to Off should keep seeing Auto, not get silently
+        // switched to Off — only a fresh install (nothing stored yet) gets
+        // the new default.
+        let suite = "HubSettingsNightModeTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)
+        defaults?.removePersistentDomain(forName: suite)
+        defer { defaults?.removePersistentDomain(forName: suite) }
+        guard let defaults else { return }
+
+        await MainActor.run {
+            let settings = HubSettings(defaults: defaults)
+            settings.setNightModeSetting(.auto)
+
+            let reloaded = HubSettings(defaults: defaults)
+            XCTAssertEqual(reloaded.nightModeSetting, .auto)
         }
     }
 
