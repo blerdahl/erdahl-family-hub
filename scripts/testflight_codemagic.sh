@@ -376,6 +376,13 @@ report_store_setup() {
   python3 "$ASC_PY" report-store-setup
 }
 
+# Read-only. Prints recent TestFlight crash submissions and crash logs.
+report_crashes() {
+  drop_private_key
+  require_key_dir
+  python3 "$ASC_PY" report-crashes
+}
+
 # Informational unit-test run on a simulator, without code signing. The
 # Codemagic step is ignore_failure, so a test failure is reported but does
 # not stop the TestFlight upload.
@@ -422,6 +429,7 @@ case "$command" in
   cleanup) cleanup ;;
   report-store-setup) report_store_setup ;;
   unit-tests) unit_tests ;;
+  report-crashes) report_crashes ;;
   print-build-number)
     compute_build_number
     echo "$build_number"

@@ -94,3 +94,26 @@ workflows:
         script: bash scripts/testflight_codemagic.sh unit-tests
     artifacts:
       - build/tests/unit-tests.log
+
+  # Read-only crash report: lists TestFlight crash submissions and their
+  # logs from App Store Connect. Only GET requests; the key is deleted after.
+  asc-crash-report:
+    name: BrightDoor Crash Report (read-only)
+    instance_type: mac_mini_m2
+    max_build_duration: 10
+    environment:
+      groups:
+        - app_store_connect
+    scripts:
+      - name: Check the four signing variables are set
+        script: bash scripts/testflight_codemagic.sh check-secrets
+      - name: Prepare a private directory for the API key
+        script: bash scripts/testflight_codemagic.sh prepare-key-dir
+      - name: Write the API key
+        script: bash scripts/testflight_codemagic.sh write-key
+      - name: Read TestFlight crash reports
+        script: bash scripts/testflight_codemagic.sh report-crashes
+    publishing:
+      scripts:
+        - name: Remove the API key
+          script: bash scripts/testflight_codemagic.sh cleanup

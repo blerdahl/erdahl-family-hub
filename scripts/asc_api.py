@@ -1328,6 +1328,55 @@ def report_store_setup() -> None:
         print(f"Bundle ID {identifier} capabilities: {', '.join(names) or 'none'}")
 
 
+def report_crashes() -> None:
+    """Read-only: print recent TestFlight crash submissions and their logs.
+
+    Only GET requests. Crash logs are diagnostic text, not secrets.
+    """
+    path, env = key_path_from_env()
+    token = make_jwt(path, env["key_id"], env["issuer"])
+    query = urllib.parse.urlencode({"filter[bundleId]": BUNDLE_ID, "limit": "5"})
+    status, payload = request("GET", f"{API_ROOT}/v1/apps?{query}", token)
+    apps = payload.get("data") if isinstance(payload, dict) else None
+    if status != 200 or not apps:
+        print(f"Could not read the app record. {error_summary(status, payload)}")
+        return
+    app_id = apps[0].get("id", "")
+    url = f"{API_ROOT}/v1/apps/{app_id}/betaFeedbackCrashSubmissions?limit=10&sort=-createdDate"
+    status, payload = request("GET", url, token)
+    subs = payload.get("data") if isinstance(payload, dict) else None
+    if status != 200:
+        print(f"Could not read crash submissions. {error_summary(status, payload)}")
+        subs = []
+    print(f"Crash submissions found: {len(subs or [])}")
+    for sub in subs or []:
+        attrs = sub.get("attributes") or {}
+        print("=" * 70)
+        print(json.dumps({k: attrs.get(k) for k in (
+            "createdDate", "comment", "deviceModel", "osVersion", "appUptimeInMilliseconds",
+            "connectionType", "batteryPercentage", "architecture", "appPlatform", "devicePlatform",
+        )}, indent=1))
+        sid = sub.get("id", "")
+        status, log = request("GET", f"{API_ROOT}/v1/betaFeedbackCrashSubmissions/{sid}/crashLog", token)
+        data = log.get("data") if isinstance(log, dict) else None
+        text = ((data or {}).get("attributes") or {}).get("logText") if isinstance(data, dict) else None
+        if text:
+            print(text[:60000])
+        else:
+            print(f"No crash log text yet. {error_summary(status, log)}")
+    query = urllib.parse.urlencode({"filter[app]": app_id, "sort": "-uploadedDate", "limit": "3"})
+    status, payload = request("GET", f"{API_ROOT}/v1/builds?{query}", token)
+    for build in (payload.get("data") if isinstance(payload, dict) else None) or []:
+        version = (build.get("attributes") or {}).get("version", "")
+        bid = build.get("id", "")
+        status, sigs = request("GET", f"{API_ROOT}/v1/builds/{bid}/diagnosticSignatures?limit=20", token)
+        items = (sigs.get("data") if isinstance(sigs, dict) else None) or []
+        print(f"Build {version}: {len(items)} diagnostic signatures. {'' if status == 200 else error_summary(status, sigs)}")
+        for sig in items:
+            a = sig.get("attributes") or {}
+            print(f"  {a.get('diagnosticType', '')} weight {a.get('weight', '')}: {a.get('signature', '')}")
+
+
 def main() -> None:
     if any("BEGIN" in arg or "PRIVATE" in arg for arg in sys.argv):
         die("Refusing to read key material from the command line.")
@@ -1339,11 +1388,12 @@ def main() -> None:
         "revoke-distribution-certs": revoke_distribution_certs,
         "prepare-app-store-signing": prepare_app_store_signing,
         "report-store-setup": report_store_setup,
+        "report-crashes": report_crashes,
     }
     if command not in commands:
         die(
             "Usage: asc_api.py self-test | write-key | register-bundle-id | "
-            "revoke-distribution-certs | prepare-app-store-signing | report-store-setup"
+            "revoke-distribution-certs | prepare-app-store-signing | report-store-setup | report-crashes"
         )
     commands[command]()
 
