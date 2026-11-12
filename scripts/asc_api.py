@@ -1332,6 +1332,9 @@ def report_crashes() -> None:
     """Read-only: print recent TestFlight crash submissions and their logs.
 
     Only GET requests. Crash logs are diagnostic text, not secrets.
+    Lists app-wide betaFeedbackCrashSubmissions (with the related build)
+    and also queries builds 8901 and 8801 directly so those reports are
+    not missed if they fall outside the default page.
     """
     path, env = key_path_from_env()
     token = make_jwt(path, env["key_id"], env["issuer"])
@@ -1342,20 +1345,68 @@ def report_crashes() -> None:
         print(f"Could not read the app record. {error_summary(status, payload)}")
         return
     app_id = apps[0].get("id", "")
-    url = f"{API_ROOT}/v1/apps/{app_id}/betaFeedbackCrashSubmissions?limit=10&sort=-createdDate"
-    status, payload = request("GET", url, token)
-    subs = payload.get("data") if isinstance(payload, dict) else None
+
+    query = urllib.parse.urlencode({"filter[app]": app_id, "sort": "-uploadedDate", "limit": "15"})
+    status, builds_payload = request("GET", f"{API_ROOT}/v1/builds?{query}", token)
+    builds = (builds_payload.get("data") if isinstance(builds_payload, dict) else None) or []
     if status != 200:
-        print(f"Could not read crash submissions. {error_summary(status, payload)}")
-        subs = []
-    print(f"Crash submissions found: {len(subs or [])}")
-    for sub in subs or []:
+        print(f"Could not list builds. {error_summary(status, builds_payload)}")
+    build_by_id: dict[str, dict[str, str]] = {}
+    print("Recent TestFlight builds:")
+    for build in builds:
+        bid = str(build.get("id") or "")
+        attrs = build.get("attributes") or {}
+        info = {
+            "version": str(attrs.get("version") or ""),
+            "uploadedDate": str(attrs.get("uploadedDate") or ""),
+            "processingState": str(attrs.get("processingState") or ""),
+        }
+        build_by_id[bid] = info
+        print(f"  {info['version'] or '?'} id={bid} uploaded={info['uploadedDate']} state={info['processingState']}")
+
+    included_builds: dict[str, dict[str, str]] = dict(build_by_id)
+
+    def build_info_from(payload_obj: object, sub: dict) -> dict[str, str]:
+        rel = ((sub.get("relationships") or {}).get("build") or {}).get("data") or {}
+        bid = str(rel.get("id") or "")
+        if bid and bid in included_builds:
+            return {"id": bid, **included_builds[bid]}
+        included = payload_obj.get("included") if isinstance(payload_obj, dict) else None
+        for item in included or []:
+            if not isinstance(item, dict):
+                continue
+            if item.get("type") == "builds" and str(item.get("id") or "") == bid:
+                attrs = item.get("attributes") or {}
+                info = {
+                    "version": str(attrs.get("version") or ""),
+                    "uploadedDate": str(attrs.get("uploadedDate") or ""),
+                    "processingState": str(attrs.get("processingState") or ""),
+                }
+                included_builds[bid] = info
+                return {"id": bid, **info}
+        return {"id": bid, "version": "", "uploadedDate": "", "processingState": ""}
+
+    def print_submission(payload_obj: object, sub: dict) -> None:
         attrs = sub.get("attributes") or {}
+        info = build_info_from(payload_obj, sub)
         print("=" * 70)
-        print(json.dumps({k: attrs.get(k) for k in (
-            "createdDate", "comment", "deviceModel", "osVersion", "appUptimeInMilliseconds",
-            "connectionType", "batteryPercentage", "architecture", "appPlatform", "devicePlatform",
-        )}, indent=1))
+        print(f"Build {info.get('version') or 'unknown'} (build id {info.get('id') or 'unknown'})")
+        print(json.dumps({
+            "submissionId": sub.get("id"),
+            "buildVersion": info.get("version"),
+            "buildId": info.get("id"),
+            "createdDate": attrs.get("createdDate"),
+            "comment": attrs.get("comment"),
+            "deviceModel": attrs.get("deviceModel"),
+            "osVersion": attrs.get("osVersion"),
+            "appUptimeInMilliseconds": attrs.get("appUptimeInMilliseconds"),
+            "connectionType": attrs.get("connectionType"),
+            "batteryPercentage": attrs.get("batteryPercentage"),
+            "architecture": attrs.get("architecture"),
+            "appPlatform": attrs.get("appPlatform"),
+            "devicePlatform": attrs.get("devicePlatform"),
+            "buildBundleId": attrs.get("buildBundleId"),
+        }, indent=1))
         sid = sub.get("id", "")
         status, log = request("GET", f"{API_ROOT}/v1/betaFeedbackCrashSubmissions/{sid}/crashLog", token)
         data = log.get("data") if isinstance(log, dict) else None
@@ -1364,14 +1415,80 @@ def report_crashes() -> None:
             print(text[:60000])
         else:
             print(f"No crash log text yet. {error_summary(status, log)}")
-    query = urllib.parse.urlencode({"filter[app]": app_id, "sort": "-uploadedDate", "limit": "3"})
-    status, payload = request("GET", f"{API_ROOT}/v1/builds?{query}", token)
-    for build in (payload.get("data") if isinstance(payload, dict) else None) or []:
+
+    def list_submissions(label: str, extra: dict[str, str]) -> list[dict]:
+        params = {
+            "limit": "50",
+            "sort": "-createdDate",
+            "include": "build",
+            "fields[builds]": "version,uploadedDate,processingState",
+        }
+        params.update(extra)
+        url = f"{API_ROOT}/v1/apps/{app_id}/betaFeedbackCrashSubmissions?{urllib.parse.urlencode(params)}"
+        status, payload = request("GET", url, token)
+        subs = payload.get("data") if isinstance(payload, dict) else None
+        if status != 200:
+            print(f"{label}: could not read crash submissions. {error_summary(status, payload)}")
+            return []
+        print(f"{label}: {len(subs or [])} crash submission(s)")
+        for sub in subs or []:
+            if isinstance(sub, dict):
+                print_submission(payload, sub)
+        return [s for s in (subs or []) if isinstance(s, dict)]
+
+    list_submissions("All recent crash submissions", {})
+
+    wanted_versions = ("8901", "8801")
+    wanted = [(bid, info) for bid, info in build_by_id.items() if info.get("version") in wanted_versions]
+    if not wanted:
+        print("Builds 8901 and 8801 were not in the last 15 uploaded builds.")
+    else:
+        found_versions = {info.get("version") for _, info in wanted}
+        for version in wanted_versions:
+            if version not in found_versions:
+                print(f"Build {version} was not in the last 15 uploaded builds.")
+        ids = ",".join(bid for bid, _ in wanted)
+        label = "Crash submissions for builds " + ", ".join(
+            f"{info.get('version')} ({bid})" for bid, info in wanted
+        )
+        list_submissions(label, {"filter[build]": ids})
+
+    # Screenshot feedback can be sent from the same TestFlight sheet.
+    shot_url = (
+        f"{API_ROOT}/v1/apps/{app_id}/betaFeedbackScreenshotSubmissions?"
+        + urllib.parse.urlencode({
+            "limit": "20",
+            "sort": "-createdDate",
+            "include": "build",
+            "fields[builds]": "version,uploadedDate,processingState",
+        })
+    )
+    status, shots = request("GET", shot_url, token)
+    shot_subs = shots.get("data") if isinstance(shots, dict) else None
+    if status != 200:
+        print(f"Could not read screenshot feedback. {error_summary(status, shots)}")
+    else:
+        print(f"Screenshot feedback submissions found: {len(shot_subs or [])}")
+        for sub in shot_subs or []:
+            if not isinstance(sub, dict):
+                continue
+            attrs = sub.get("attributes") or {}
+            info = build_info_from(shots, sub)
+            print(
+                f"  screenshot build {info.get('version') or 'unknown'} "
+                f"created={attrs.get('createdDate')} comment={attrs.get('comment')!r} "
+                f"device={attrs.get('deviceModel')} os={attrs.get('osVersion')}"
+            )
+
+    for build in builds:
         version = (build.get("attributes") or {}).get("version", "")
         bid = build.get("id", "")
         status, sigs = request("GET", f"{API_ROOT}/v1/builds/{bid}/diagnosticSignatures?limit=20", token)
         items = (sigs.get("data") if isinstance(sigs, dict) else None) or []
-        print(f"Build {version}: {len(items)} diagnostic signatures. {'' if status == 200 else error_summary(status, sigs)}")
+        print(
+            f"Build {version}: {len(items)} diagnostic signatures. "
+            f"{'' if status == 200 else error_summary(status, sigs)}"
+        )
         for sig in items:
             a = sig.get("attributes") or {}
             print(f"  {a.get('diagnosticType', '')} weight {a.get('weight', '')}: {a.get('signature', '')}")
