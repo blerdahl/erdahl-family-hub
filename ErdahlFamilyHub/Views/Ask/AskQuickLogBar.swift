@@ -14,7 +14,6 @@ struct AskQuickLogBar: View {
     @Environment(JackNativeLogStore.self) private var nativeLog
     @Environment(JackStore.self) private var jack
     @Environment(FamilyProfileStore.self) private var familyProfile
-    @Environment(\.colorScheme) private var colorScheme
 
     @State private var showingFeedAmountSheet = false
     @State private var showingFeedSheet = false
@@ -107,32 +106,44 @@ struct AskQuickLogBar: View {
         .accessibilityHint("Long press for bottle, nursing, or solids detail")
     }
 
+    /// A `Menu` (Wet/Dirty/Both, plus a detail editor) rather than a
+    /// `Button`, so it can't take `AskQuickLogButtonStyle` directly — its
+    /// label draws the exact same capsule via `AskQuickLogPillLabel`, so all
+    /// three pills share one width, height, font, and fill (TestFlight 8601:
+    /// the old Menu + trailing chevron rendered shorter and narrower).
     private func diaperButton(_ kid: FamilyKidProfile) -> some View {
-        HStack(spacing: 2) {
-            Menu {
-                Button("Wet") { quickLogDiaper(kid, kind: .pee) }
-                Button("Dirty") { quickLogDiaper(kid, kind: .poo) }
-                Button("Both") { quickLogDiaper(kid, kind: .both) }
+        Menu {
+            Button {
+                quickLogDiaper(kid, kind: .pee)
             } label: {
-                Label("Diaper", systemImage: "drop.fill")
-                    .frame(maxWidth: .infinity)
+                Label("Wet", systemImage: "drop.fill")
             }
+            Button {
+                quickLogDiaper(kid, kind: .poo)
+            } label: {
+                Label("Dirty", systemImage: "toilet.fill")
+            }
+            Button {
+                quickLogDiaper(kid, kind: .both)
+            } label: {
+                Label("Both", systemImage: "2.circle.fill")
+            }
+            Divider()
             Button {
                 showingDiaperSheet = true
             } label: {
-                Image(systemName: "chevron.right")
-                    .font(.caption2.weight(.bold))
+                Label("Log in detail…", systemImage: "square.and.pencil")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Log a diaper in detail")
+        } label: {
+            AskQuickLogPillLabel(tint: HubColor.sage) {
+                Label("Diaper", systemImage: "drop.fill")
+            }
         }
-        .font(.subheadline.weight(.bold))
-        .foregroundStyle(.white)
-        .padding(.vertical, 10)
-        .padding(.horizontal, 10)
+        .menuStyle(.button)
+        .buttonStyle(.plain)
         .frame(maxWidth: .infinity)
-        // Dark mode only — see `AskQuickLogButtonStyle`'s doc comment.
-        .background(colorScheme == .dark ? HubColor.sage.deepened(by: 0.2, scheme: .dark) : HubColor.sage, in: Capsule())
+        .accessibilityLabel("Log a diaper")
+        .accessibilityHint("Choose wet, dirty, or both")
     }
 
     private func sleepButton(_ kid: FamilyKidProfile) -> some View {
@@ -247,22 +258,38 @@ struct AskQuickLogBar: View {
 /// outline chips — this bar is meant for one-handed use at 3am, so its
 /// targets stay large and unambiguous rather than blending into the chips.
 private struct AskQuickLogButtonStyle: ButtonStyle {
-    @Environment(\.colorScheme) private var colorScheme
     var tint: Color
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        AskQuickLogPillLabel(tint: tint) {
+            configuration.label
+        }
+        .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+/// The one capsule look shared by every Ask quick-log pill (Feed/Sleep via
+/// `AskQuickLogButtonStyle`, Diaper via its `Menu` label), so they can't
+/// drift apart in size. Dark mode only deepens the fill — see
+/// `SagePrimaryButtonStyle`'s doc comment for why a raw dark-mode accent
+/// needs `deepened` under white text. Light mode's fill is untouched.
+private struct AskQuickLogPillLabel<Content: View>: View {
+    @Environment(\.colorScheme) private var colorScheme
+    var tint: Color
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        content()
             .font(.subheadline.weight(.bold))
             .foregroundStyle(.white)
+            .lineLimit(1)
+            .minimumScaleFactor(0.85)
             .frame(maxWidth: .infinity, minHeight: 28)
             .padding(.vertical, 10)
             .background(fill, in: Capsule())
-            .opacity(configuration.isPressed ? 0.7 : 1)
+            .contentShape(Capsule())
     }
 
-    // Dark mode only — see `SagePrimaryButtonStyle`'s doc comment for why
-    // a raw dark-mode accent needs `deepened` under white text. Light
-    // mode's fill is untouched.
     private var fill: Color {
         colorScheme == .dark ? tint.deepened(by: 0.2, scheme: .dark) : tint
     }
