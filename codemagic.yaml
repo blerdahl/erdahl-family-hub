@@ -104,6 +104,7 @@ workflows:
     environment:
       groups:
         - app_store_connect
+      xcode: 26.6
     scripts:
       - name: Check the four signing variables are set
         script: bash scripts/testflight_codemagic.sh check-secrets
