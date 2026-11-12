@@ -74,3 +74,23 @@ workflows:
       scripts:
         - name: Remove the API key and signing keychain
           script: bash scripts/testflight_codemagic.sh cleanup
+
+  # Unit tests only, on a simulator. No signing, no API key, no upload.
+  # Start it by hand (or through the API) when a test run is wanted. It
+  # still uses one Codemagic build index, so the next TestFlight build
+  # number skips one step (7000 + index * 100 + 1).
+  unit-tests:
+    name: BrightDoor Unit Tests
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      xcode: 26.6
+    scripts:
+      - name: Check Xcode is 26 or later
+        script: bash scripts/testflight_codemagic.sh verify-xcode
+      - name: Resolve Swift packages
+        script: bash scripts/testflight_codemagic.sh resolve-packages
+      - name: Run unit tests
+        script: bash scripts/testflight_codemagic.sh unit-tests
+    artifacts:
+      - build/tests/unit-tests.log

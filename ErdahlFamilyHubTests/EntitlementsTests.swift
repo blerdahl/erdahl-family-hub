@@ -1,6 +1,7 @@
 import XCTest
 @testable import ErdahlFamilyHub
 
+@MainActor
 final class EntitlementsTests: XCTestCase {
     func testDebugForceFreeTierBeatsEverything() {
         XCTAssertFalse(EntitlementStore.resolvedUnlock(isPremium: true, debugForceFreeTier: true, unlocksEverythingForTesting: true))
