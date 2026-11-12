@@ -26,7 +26,10 @@ final class MilestonePhotoStore: HubErrorReporting {
     private static let jpegQuality: CGFloat = 0.7
     private static let zoneChangeTokenKey = "milestonePhotos.zoneChangeToken"
 
-    fileprivate enum Field {
+    /// Internal (not `fileprivate`) so `FamilyCloudRecordCopy` can read these
+    /// same key names when migrating a public-database record into the
+    /// private zone, rather than duplicating the string literals.
+    enum Field {
         static let milestoneKey = "milestoneKey"
         static let image = "image"
         static let updatedAt = "updatedAt"
@@ -129,7 +132,7 @@ final class MilestonePhotoStore: HubErrorReporting {
     /// way, so an existing install keeps seeing both sides while it catches
     /// up.
     func fetchAll() async {
-        await familyCloud.migratePublicRecordsIfNeeded()
+        familyCloud.migratePublicRecordsIfNeeded()
 
         if await familyCloud.ensureZoneReady(), let changes = await familyCloud.fetchZoneChanges(since: zoneChangeToken) {
             for ckRecord in changes.changed where ckRecord.recordType == Self.recordType {

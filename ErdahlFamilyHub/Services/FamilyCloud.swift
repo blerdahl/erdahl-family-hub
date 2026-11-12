@@ -1,4 +1,5 @@
 import CloudKit
+import CoreLocation
 import Foundation
 import Observation
 
@@ -73,6 +74,26 @@ final class FamilyCloud: HubErrorReporting {
     private(set) var hasMigratedPublicRecords: Bool {
         get { defaults.bool(forKey: Key.hasMigratedPublicRecords) }
         set { defaults.set(newValue, forKey: Key.hasMigratedPublicRecords) }
+    }
+
+    /// True once this device has started copying public-database records
+    /// into the private zone — written with an explicit `synchronize()`
+    /// call, unlike every other sticky flag here, because it has to survive
+    /// a trap *inside* that copy on the very next instruction (the "Index
+    /// out of range" crash on TestFlight builds 8801/3101 that
+    /// `FamilyCloudRecordCopy` now replaces). Without a synchronous flush,
+    /// a crash right after this is set has no guarantee its value reached
+    /// disk, so the next launch could retry — and re-crash on — the same
+    /// copy. `hasMigratedPublicRecords` staying `false` while this is
+    /// `true` means a previous attempt didn't finish; `migratePublicRecordsIfNeeded`
+    /// treats that as a reason to stop trying rather than retry, and only a
+    /// full "delete all my data" (see `deleteFamilyData()`) resets it.
+    private var attemptedPublicRecordMigrationPersisted: Bool {
+        get { defaults.bool(forKey: Key.attemptedPublicRecordMigration) }
+        set {
+            defaults.set(newValue, forKey: Key.attemptedPublicRecordMigration)
+            defaults.synchronize()
+        }
     }
 
     /// The owner-scoped zone id a participant captured from the share's
@@ -353,6 +374,20 @@ final class FamilyCloud: HubErrorReporting {
     /// before zone sharing existed, migrated once by `migratePublicRecordsIfNeeded`.
     private static let migratedRecordTypes = [FamilySyncStore.recordType, MilestonePhotoStore.recordType]
 
+    /// Once per launch, so a migration that keeps failing doesn't re-query
+    /// the public database and re-raise its error every time
+    /// `FamilySyncStore`/`MilestonePhotoStore` call `fetchAll()` (the
+    /// 60-second foreground poll, 8801, included).
+    @ObservationIgnored private var attemptedPublicMigrationThisLaunch = false
+
+    /// Page size for the public-database query in `copyRecords`, below —
+    /// the legacy public database can hold more records than fit in one
+    /// `CKQueryOperation` page for a family that used the app a long time
+    /// before zone sharing existed, so this follows the query's cursor
+    /// instead of reading only the first page and quietly dropping the
+    /// rest.
+    private static let migrationPageSize = 50
+
     /// Copies this family's existing `FamilyExtra` and `MilestonePhoto`
     /// records out of the shared public database and into the private
     /// "Family" zone, once, and only on the device that owns that zone —
@@ -364,21 +399,48 @@ final class FamilyCloud: HubErrorReporting {
     /// finding (and copying in) another family's old data: there's nothing
     /// left there to find once an existing install like Ben and Jordyn's
     /// has migrated.
-    @ObservationIgnored private var attemptedPublicMigrationThisLaunch = false
-
-    func migratePublicRecordsIfNeeded() async {
+    ///
+    /// Kicks the actual copy off in a `Task` this doesn't await, so a slow
+    /// (or, were `FamilyCloudRecordCopy` ever wrong again, crashing)
+    /// migration can never block `FamilySyncStore.fetchAll()` or
+    /// `MilestonePhotoStore.fetchAll()` — and, through them,
+    /// `ReminderStore.performReload()` — on launch. Every outcome of the
+    /// copy itself (success, a thrown error, or a crash) is isolated from
+    /// those callers.
+    ///
+    /// `attemptedPublicRecordMigrationPersisted` is written to disk,
+    /// synchronously, before any record is touched — specifically so a
+    /// trap partway through `copyRecords` can't cause a retry (and
+    /// re-crash) on the next launch. If an earlier attempt already set that
+    /// flag but `hasMigratedPublicRecords` is still `false`, this skips the
+    /// copy entirely instead of trying again; see that property's doc
+    /// comment for why, and `deleteFamilyData()` for the only way back in.
+    func migratePublicRecordsIfNeeded() {
         guard !hasMigratedPublicRecords, !isParticipant, !isMigratingPublicRecords else { return }
         // Once per launch: the 60-second foreground poll (8801) calls this
         // through `FamilySyncStore.fetchAll()`, and a migration that keeps
         // failing shouldn't re-query the public database and re-raise its
         // error every minute.
         guard !attemptedPublicMigrationThisLaunch else { return }
-        guard let publicDatabase = EFHCloudKit.publicDatabase else { return }
-        isMigratingPublicRecords = true
-        defer { isMigratingPublicRecords = false }
-
-        guard await ensureZoneReady(), let zoneID, let privateDatabase = database else { return }
+        guard !attemptedPublicRecordMigrationPersisted else { return }
+        guard EFHCloudKit.publicDatabase != nil else { return }
         attemptedPublicMigrationThisLaunch = true
+
+        isMigratingPublicRecords = true
+        Task {
+            await runPublicRecordMigration()
+        }
+    }
+
+    private func runPublicRecordMigration() async {
+        defer { isMigratingPublicRecords = false }
+        guard let publicDatabase = EFHCloudKit.publicDatabase else { return }
+        guard await ensureZoneReady(), let zoneID, let privateDatabase = database else { return }
+        // Flush this before any record is copied so a trap inside
+        // copyRecords cannot retry (and re-crash) on the next launch.
+        // Deferred until the zone is actually ready so a transient
+        // ensureZoneReady failure doesn't permanently skip migration.
+        attemptedPublicRecordMigrationPersisted = true
         do {
             for recordType in Self.migratedRecordTypes {
                 try await copyRecords(ofType: recordType, from: publicDatabase, to: privateDatabase, zoneID: zoneID)
@@ -389,28 +451,51 @@ final class FamilyCloud: HubErrorReporting {
         }
     }
 
+    /// Pages through every record of `recordType` in the public database
+    /// (`inZoneWith: nil` since the public database only has its default
+    /// zone) and copies each one into `destination`, following the query's
+    /// cursor rather than reading only the first `migrationPageSize`
+    /// records and leaving the rest behind.
     private func copyRecords(ofType recordType: String, from source: CKDatabase, to destination: CKDatabase, zoneID: CKRecordZone.ID) async throws {
         let query = CKQuery(recordType: recordType, predicate: NSPredicate(value: true))
-        let (matches, _) = try await source.records(matching: query)
-        for (_, result) in matches {
-            guard case .success(let record) = result else { continue }
-            let copyID = CKRecord.ID(recordName: record.recordID.recordName, zoneID: zoneID)
-            // A record with this id can already be sitting in the private
-            // zone if an earlier run copied it but then failed (and, before
-            // `deleteRecordRetrying`, silently gave up) deleting the public
-            // original — that left `hasMigratedPublicRecords` unset, so a
-            // later run would otherwise copy the same record again. Skip
-            // the copy in that case; still try to finish cleaning up the
-            // public original below.
-            if await recordExists(copyID, in: destination) == false {
-                let copy = CKRecord(recordType: record.recordType, recordID: copyID)
-                for key in record.allKeys() {
-                    copy[key] = record[key]
-                }
-                _ = try await destination.save(copy)
+        var page = try await source.records(matching: query, inZoneWith: nil, desiredKeys: nil, resultsLimit: Self.migrationPageSize)
+        while true {
+            for (_, result) in page.matchResults {
+                guard case .success(let record) = result else { continue }
+                try await copySingleRecord(record, to: destination, zoneID: zoneID, from: source)
             }
-            await deleteRecordRetrying(record.recordID, from: source)
+            guard let cursor = page.queryCursor else { break }
+            page = try await source.records(continuingMatchFrom: cursor, desiredKeys: nil, resultsLimit: Self.migrationPageSize)
         }
+    }
+
+    /// Copies one legacy record's known fields into the private zone — see
+    /// `FamilyCloudRecordCopy`, which replaced the old
+    /// `for key in record.allKeys() { copy[key] = record[key] }` loop that
+    /// trapped with "Index out of range" on a field type it didn't expect
+    /// (TestFlight crash on builds 8801/3101, about 2 seconds after
+    /// launch) — then deletes the public original.
+    private func copySingleRecord(_ record: CKRecord, to destination: CKDatabase, zoneID: CKRecordZone.ID, from source: CKDatabase) async throws {
+        let copyID = CKRecord.ID(recordName: record.recordID.recordName, zoneID: zoneID)
+        // A record with this id can already be sitting in the private
+        // zone if an earlier run copied it but then failed (and, before
+        // `deleteRecordRetrying`, silently gave up) deleting the public
+        // original — that left `hasMigratedPublicRecords` unset, so a
+        // later run would otherwise copy the same record again. Skip
+        // the copy in that case; still try to finish cleaning up the
+        // public original below.
+        if await recordExists(copyID, in: destination) == false {
+            let outcome = FamilyCloudRecordCopy.copy(record, to: copyID)
+            defer {
+                for url in outcome.temporaryFileURLs {
+                    try? FileManager.default.removeItem(at: url)
+                }
+            }
+            if let newRecord = outcome.record {
+                _ = try await destination.save(newRecord)
+            }
+        }
+        await deleteRecordRetrying(record.recordID, from: source)
     }
 
     /// Whether `id` already exists in `database` — `record(for:)` throws
@@ -458,6 +543,7 @@ final class FamilyCloud: HubErrorReporting {
             isParticipant = false
             participantZoneID = nil
             hasMigratedPublicRecords = false
+            attemptedPublicRecordMigrationPersisted = false
             share = nil
             hasEnsuredZone = false
             return
@@ -472,6 +558,7 @@ final class FamilyCloud: HubErrorReporting {
         share = nil
         hasEnsuredZone = false
         hasMigratedPublicRecords = false
+        attemptedPublicRecordMigrationPersisted = false
     }
 
     /// Called from Settings' "Leave family": unlike `deleteFamilyData()`
@@ -547,6 +634,7 @@ final class FamilyCloud: HubErrorReporting {
         static let isParticipant = "familyCloud.isParticipant"
         static let participantZoneOwnerName = "familyCloud.participantZoneOwnerName"
         static let hasMigratedPublicRecords = "familyCloud.hasMigratedPublicRecords"
+        static let attemptedPublicRecordMigration = "familyCloud.attemptedPublicRecordMigration"
         static let hasCreatedPrivateSubscription = "familyCloud.hasCreatedPrivateSubscription"
         static let hasCreatedSharedSubscription = "familyCloud.hasCreatedSharedSubscription"
     }
@@ -606,5 +694,144 @@ final class FamilyCloud: HubErrorReporting {
             report(error)
             return false
         }
+    }
+}
+
+/// Rebuilds one legacy public-database record's *known* fields onto a new
+/// `CKRecord` for the private zone, used by `FamilyCloud.copySingleRecord`
+/// during `FamilyCloud.migratePublicRecordsIfNeeded`. Deliberately free of
+/// `@MainActor` (and of any CloudKit network call) so it's a plain,
+/// synchronous function a unit test can exercise against `CKRecord`/
+/// `CKAsset` built entirely in memory, with no iCloud account needed.
+///
+/// Exists because the code this replaced —
+/// `for key in record.allKeys() { copy[key] = record[key] }` — iterated
+/// every key a record happened to carry and round-tripped its value
+/// through `CKRecord`'s untyped subscript, which trapped with "Index out
+/// of range" on some field CloudKit returned that this app's model never
+/// expected (TestFlight crash on builds 8801/3101, about 2 seconds after
+/// launch). This only ever touches the handful of keys
+/// `FamilySyncStore`/`MilestonePhotoStore` actually define, reads each one
+/// defensively through `object(forKey:)`, and silently skips anything it
+/// doesn't recognize instead of trapping on it.
+enum FamilyCloudRecordCopy {
+    /// One record's copy outcome: `record` is `nil` when none of its known
+    /// fields held a copyable value, meaning there's nothing worth saving.
+    /// `temporaryFileURLs` lists any files written to migrate a `CKAsset`
+    /// — the caller owns deleting these once the copy has been saved (or
+    /// abandoned).
+    struct Outcome {
+        let record: CKRecord?
+        let temporaryFileURLs: [URL]
+    }
+
+    /// Builds the migrated record for `record`'s type at `recordID`, or an
+    /// empty outcome for a record type this migration doesn't know about.
+    static func copy(_ record: CKRecord, to recordID: CKRecord.ID) -> Outcome {
+        switch record.recordType {
+        case FamilySyncStore.recordType:
+            return copyFamilyExtra(record, to: recordID)
+        case MilestonePhotoStore.recordType:
+            return copyMilestonePhoto(record, to: recordID)
+        default:
+            return Outcome(record: nil, temporaryFileURLs: [])
+        }
+    }
+
+    /// `FamilyExtra` only has its three known fields; a record missing one
+    /// of them (so `FamilyExtraRecord.init(ckRecord:)` couldn't decode it
+    /// anyway) still copies whatever it does have rather than being
+    /// skipped outright, since a partial record is still more useful than
+    /// none.
+    private static func copyFamilyExtra(_ record: CKRecord, to recordID: CKRecord.ID) -> Outcome {
+        let copy = CKRecord(recordType: record.recordType, recordID: recordID)
+        var copiedAnyField = false
+        for key in [FamilySyncStore.Field.key, FamilySyncStore.Field.payload, FamilySyncStore.Field.updatedAt] {
+            if let value = safeValue(record, key: key) {
+                copy[key] = value
+                copiedAnyField = true
+            }
+        }
+        return Outcome(record: copiedAnyField ? copy : nil, temporaryFileURLs: [])
+    }
+
+    /// `MilestonePhoto` saves `milestoneKey`/`updatedAt` even when the
+    /// `CKAsset` has to be skipped — no `fileURL`, or the backing file
+    /// isn't actually on disk (an asset CloudKit hasn't finished
+    /// downloading) — so the id still migrates rather than getting
+    /// permanently stuck behind a photo that may never become available.
+    private static func copyMilestonePhoto(_ record: CKRecord, to recordID: CKRecord.ID) -> Outcome {
+        let copy = CKRecord(recordType: record.recordType, recordID: recordID)
+        var copiedAnyField = false
+        for key in [MilestonePhotoStore.Field.milestoneKey, MilestonePhotoStore.Field.updatedAt] {
+            if let value = safeValue(record, key: key) {
+                copy[key] = value
+                copiedAnyField = true
+            }
+        }
+        var temporaryFileURLs: [URL] = []
+        if let asset = copyableAsset(record, key: MilestonePhotoStore.Field.image) {
+            copy[MilestonePhotoStore.Field.image] = asset
+            copiedAnyField = true
+            if let fileURL = asset.fileURL as URL? {
+                temporaryFileURLs.append(fileURL)
+            }
+        }
+        return Outcome(record: copiedAnyField ? copy : nil, temporaryFileURLs: temporaryFileURLs)
+    }
+
+    /// Reads `key` through `object(forKey:)` — never the crashing
+    /// `CKRecord` string subscript over `allKeys()` — and only returns a
+    /// value of a type this migration actually knows how to re-save;
+    /// anything else, including a missing/`nil` key, is skipped rather
+    /// than trapped on. `CKAsset` is handled separately by
+    /// `copyableAsset`, since it needs its backing file copied to a new
+    /// temporary location rather than just reassigned.
+    private static func safeValue(_ record: CKRecord, key: String) -> CKRecordValue? {
+        guard let value = record.object(forKey: key) else { return nil }
+        switch value {
+        case let string as NSString:
+            return string
+        case let number as NSNumber:
+            return number
+        case let date as NSDate:
+            return date
+        case let location as CLLocation:
+            return location
+        case let reference as CKRecord.Reference:
+            return reference
+        case let data as NSData:
+            return data
+        case let array as NSArray:
+            return array
+        default:
+            return nil
+        }
+    }
+
+    /// `nil` unless `key` holds a `CKAsset` whose backing file both has a
+    /// `fileURL` and is actually readable on disk right now — an asset
+    /// CloudKit hasn't finished downloading has no local file yet, and
+    /// reading it anyway is exactly the kind of thing this migration
+    /// exists to stop doing. Copies the file to a new, uniquely-named
+    /// temporary location (the original needs to still exist until the
+    /// migrated record is actually saved) and returns a fresh `CKAsset`
+    /// pointing at the copy.
+    private static func copyableAsset(_ record: CKRecord, key: String) -> CKAsset? {
+        guard let asset = record.object(forKey: key) as? CKAsset,
+              let fileURL = asset.fileURL as URL?,
+              FileManager.default.isReadableFile(atPath: fileURL.path) else {
+            return nil
+        }
+        let ext = fileURL.pathExtension.isEmpty ? "dat" : fileURL.pathExtension
+        let tempURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: false)
+            .appendingPathExtension(ext)
+        do {
+            try FileManager.default.copyItem(at: fileURL, to: tempURL)
+        } catch {
+            return nil
+        }
+        return CKAsset(fileURL: tempURL)
     }
 }

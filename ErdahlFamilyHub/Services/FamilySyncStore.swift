@@ -54,7 +54,10 @@ enum EFHCloudKit {
 final class FamilySyncStore: ObservableObject, HubErrorReporting {
     static let recordType = "FamilyExtra"
 
-    fileprivate enum Field {
+    /// Internal (not `fileprivate`) so `FamilyCloudRecordCopy` can read these
+    /// same key names when migrating a public-database record into the
+    /// private zone, rather than duplicating the string literals.
+    enum Field {
         static let key = "key"
         static let payload = "payload"
         static let updatedAt = "updatedAt"
@@ -165,11 +168,17 @@ final class FamilySyncStore: ObservableObject, HubErrorReporting {
     /// this device's one-time migration out of the legacy public database
     /// finishes, also pulls everything from there the same way, so an
     /// existing install keeps seeing both sides while it catches up.
+    ///
+    /// `migratePublicRecordsIfNeeded()` only *starts* that migration (in
+    /// its own `Task`) rather than running it here, so a slow or failing
+    /// copy out of the public database can never delay this fetch — and,
+    /// through `ReminderStore.performReload()`, reminders loading on
+    /// launch.
     func fetchAll() async {
         guard !isFetching else { return }
         isFetching = true
         defer { isFetching = false }
-        await familyCloud.migratePublicRecordsIfNeeded()
+        familyCloud.migratePublicRecordsIfNeeded()
 
         if await familyCloud.ensureZoneReady(), let changes = await familyCloud.fetchZoneChanges(since: zoneChangeToken) {
             for ckRecord in changes.changed where ckRecord.recordType == Self.recordType {
