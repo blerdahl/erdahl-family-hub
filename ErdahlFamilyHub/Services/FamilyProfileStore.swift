@@ -76,25 +76,26 @@ final class FamilyProfileStore {
         selectedKid?.birthday
     }
 
-    /// The one kid the Huckleberry account belongs to — fixed regardless of
-    /// which kid the Kids tab has selected. Falls back to the first kid (the
-    /// legacy data owner) when a synced profile predates this field.
-    var huckleberryKidID: String? {
-        profile?.huckleberryKidID ?? profile?.kids.first?.id
+    /// `JackStore`'s per-kid summary/dashboard/insights/sleep pattern are
+    /// computed for one designated kid at a time — the family's first kid
+    /// (see `JackStore`'s doc comment) — rather than for every kid. Every
+    /// other kid's Kids tab, Ask, and Looking ahead read `JackNativeLogStore`
+    /// directly instead.
+    var firstKidID: String? {
+        profile?.kids.first?.id
     }
 
-    var huckleberryKid: FamilyKidProfile? {
-        guard let huckleberryKidID else { return nil }
-        return profile?.kids.first { $0.id == huckleberryKidID }
+    private var firstKid: FamilyKidProfile? {
+        profile?.kids.first
     }
 
-    func isHuckleberryKid(_ kidID: String?) -> Bool {
+    func isFirstKid(_ kidID: String?) -> Bool {
         guard let kidID else { return false }
-        return kidID == huckleberryKidID
+        return kidID == firstKidID
     }
 
-    var huckleberryKidName: String {
-        let raw = huckleberryKid?.name.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    var firstKidName: String {
+        let raw = firstKid?.name.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return raw.isEmpty ? "Child" : raw
     }
 

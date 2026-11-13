@@ -8,9 +8,14 @@ struct MilestonesSection: View {
     @Environment(JackStore.self) private var jack
     @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(MilestonePhotoStore.self) private var photos
+    @Environment(JackMemoryStore.self) private var memories
+    @Environment(EntitlementStore.self) private var entitlements
 
     @State private var showingAdd = false
     @State private var infoMessage: String?
+    @State private var showingPDFPaywall = false
+    @State private var showingEmptyBabyBookAlert = false
+    @State private var pdfTarget: PDFViewerTarget?
 
     var body: some View {
         Section {
@@ -18,6 +23,7 @@ struct MilestonesSection: View {
                 milestonesSummaryCard
             }
             milestoneRows
+            babyBookRow
             Color.clear
                 .frame(width: 0, height: 0)
                 .listRowInsets(EdgeInsets())
@@ -26,6 +32,17 @@ struct MilestonesSection: View {
                 .accessibilityHidden(true)
                 .sheet(isPresented: $showingAdd) {
                     MilestoneEditorSheet()
+                }
+                .sheet(isPresented: $showingPDFPaywall) {
+                    PaywallView()
+                }
+                .fullScreenCover(item: $pdfTarget) { target in
+                    PDFViewerSheet(target: target)
+                }
+                .alert("Baby book is empty", isPresented: $showingEmptyBabyBookAlert) {
+                    Button("OK", role: .cancel) {}
+                } message: {
+                    Text("Your baby book is empty for now — add a milestone or memory and it will appear here.")
                 }
                 .infoAlert($infoMessage)
                 .task {
@@ -124,6 +141,46 @@ struct MilestonesSection: View {
                 }
             }
         }
+    }
+
+    /// A modest row to the same keepsake PDF `SettingsKidsTrackingView`'s
+    /// "Baby Book PDF" row builds, reachable here too since this is the
+    /// milestones a baby book is made from.
+    private var babyBookRow: some View {
+        Button {
+            exportBabyBookPDF()
+        } label: {
+            if entitlements.isUnlocked(.babyBookPDF) {
+                SageLabel("Baby Book PDF", systemImage: "book.closed.fill", tint: HubColor.clay)
+            } else {
+                SageLabel("Baby Book PDF", systemImage: "lock.fill", tint: HubColor.amber)
+            }
+        }
+        .accessibilityIdentifier("milestones-babybook-pdf")
+        .listRowBackground(Color.clear)
+    }
+
+    private func exportBabyBookPDF() {
+        guard entitlements.isUnlocked(.babyBookPDF) else {
+            showingPDFPaywall = true
+            return
+        }
+        guard let kidID = familyProfile.selectedKid?.id else { return }
+        let book = BabyBookBuilder.make(
+            kidName: familyProfile.kidName,
+            birthday: familyProfile.kidBirthday,
+            milestones: entries,
+            memories: memories.entries(forKidID: kidID),
+            hasPhoto: photos.hasPhoto,
+            now: jack.clock(),
+            calendar: jack.calendar
+        )
+        guard !book.isEmpty else {
+            showingEmptyBabyBookAlert = true
+            return
+        }
+        guard let url = DataExportService.writeBabyBookPDF(book: book, thumbnail: photos.thumbnail) else { return }
+        pdfTarget = PDFViewerTarget(url: url, title: "Baby Book PDF")
     }
 
     /// Count + most recent, so the screen opens with a glanceable summary

@@ -9,15 +9,11 @@ struct GrowthSection: View {
     @Environment(JackGrowthStore.self) private var growth
     @Environment(JackStore.self) private var jack
     @Environment(JackNativeLogStore.self) private var nativeLog
-    @Environment(JackVaccineStore.self) private var jackVaccines
     @Environment(ReminderStore.self) private var reminders
     @Environment(FamilyProfileStore.self) private var familyProfile
-    @Environment(EntitlementStore.self) private var entitlements
 
     @State private var metric: WHOGrowthMetric = .weight
     @State private var showingAdd = false
-    @State private var showingPDFPaywall = false
-    @State private var pdfTarget: PDFViewerTarget?
 
     private var birthdate: Date { familyProfile.kidBirthday ?? jack.birthdate ?? JackInsightsData.fallbackBirthdate }
 
@@ -30,53 +26,6 @@ struct GrowthSection: View {
     private var kidEntries: [GrowthEntry] {
         guard let kidID = familyProfile.selectedKid?.id else { return [] }
         return growth.entries(forKidID: kidID)
-    }
-
-    /// Huckleberry only tracks one baby — see `HearthNowCard`'s identical
-    /// split — so only that kid's feeds/diapers merge with Huckleberry for
-    /// the pediatrician PDF's feeding/diaper summary; every other kid
-    /// reads purely from the native log.
-    private var usesHuckleberryData: Bool {
-        guard let kidID = familyProfile.selectedKid?.id else { return false }
-        return jack.isSignedIn && familyProfile.isHuckleberryKid(kidID)
-    }
-
-    private var kidFeedEvents: [JackFeedEvent] {
-        guard let kidID = familyProfile.selectedKid?.id else { return [] }
-        return usesHuckleberryData ? jack.feedEvents : nativeLog.feedEvents(forKidID: kidID)
-    }
-
-    private var kidDiaperEvents: [JackDiaperEvent] {
-        guard let kidID = familyProfile.selectedKid?.id else { return [] }
-        return usesHuckleberryData ? jack.diaperEvents : nativeLog.diaperEvents(forKidID: kidID)
-    }
-
-    /// Same quick export the Kids tab's overflow menu offers, reachable
-    /// here too since a pediatrician visit is exactly when this screen is
-    /// already open.
-    private func exportPDF() {
-        guard entitlements.isUnlocked(.pediatricianPDF) else {
-            showingPDFPaywall = true
-            return
-        }
-        guard let kidID = familyProfile.selectedKid?.id else { return }
-        guard let url = DataExportService.quickPediatricianPDF(
-            kidID: kidID,
-            period: .last30Days,
-            kidName: familyProfile.kidName,
-            kidBirthday: familyProfile.kidBirthday,
-            kidSex: familyProfile.selectedKid?.sex,
-            calendar: jack.calendar,
-            now: jack.clock(),
-            feeds: kidFeedEvents,
-            diapers: kidDiaperEvents,
-            usesHuckleberryData: usesHuckleberryData,
-            growthEntries: growth.entries(forKidID: kidID),
-            vaccineDoses: DataExportService.exportedVaccineDoses(from: jackVaccines.records(forKidID: kidID)),
-            milestoneItems: reminders.milestoneItems,
-            firstKidID: familyProfile.profile?.kids.first?.id
-        ) else { return }
-        pdfTarget = PDFViewerTarget(url: url, title: "Pediatrician PDF")
     }
 
     var body: some View {
@@ -155,12 +104,6 @@ struct GrowthSection: View {
                 .sheet(isPresented: $showingAdd) {
                     GrowthEntryEditorSheet()
                 }
-                .sheet(isPresented: $showingPDFPaywall) {
-                    PaywallView()
-                }
-                .fullScreenCover(item: $pdfTarget) { target in
-                    PDFViewerSheet(target: target)
-                }
                 .task {
                     await growth.fetchAll()
                 }
@@ -174,14 +117,6 @@ struct GrowthSection: View {
                         ? "General guidance, not medical advice. Set \(childName)’s sex in Profile to see the WHO Child Growth Standards reference curves and percentiles. Talk to \(childName)’s pediatrician about questions on growth."
                         : "General guidance, not medical advice. The shaded curves are the WHO Child Growth Standards for \(sex == .female ? "girls" : "boys"), 0–24 months, condensed to five percentiles. Talk to \(childName)’s pediatrician about questions on growth."
                 )
-            }
-        }
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button(action: exportPDF) {
-                    SageToolbarIcon(systemName: "doc.richtext")
-                }
-                .accessibilityLabel("Export pediatrician PDF")
             }
         }
     }

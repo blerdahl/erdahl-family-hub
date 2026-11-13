@@ -30,11 +30,11 @@ struct JackView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var showingHandoff = false
-    @State private var showingHuckleberry = false
     @State private var showingFamilyEdit = false
     @State private var familyEditStartsWithNewChild = false
     @State private var showingSettings = false
     @State private var showingPDFPaywall = false
+    @State private var showingEmptyBabyBookAlert = false
     @State private var pdfTarget: PDFViewerTarget?
     @State private var showingFeedAmountSheet = false
     @State private var showingFeedEditor = false
@@ -49,184 +49,17 @@ struct JackView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                statusSection
-                headerSection
-                onDutySection
-                heroSection
-                rightNowSection
-                formulaSupplySection
-                todaySection
-                handoffSection
-                growthHealthSection
-                memoriesSection
-            }
-            .listStyle(.plain)
-            // Other Sage tabs use `.insetGrouped`, which gives the first
-            // row free breathing room under the nav bar; Kids needs
-            // `.plain` for its full-bleed hero/hills header, so without
-            // this the hills card sat flush against the bar and looked
-            // clipped the moment the list scrolled even slightly
-            // (TestFlight 8001). `.scrollContent` keeps the bar itself
-            // untouched — only the list's own content shifts down.
-            //
-            // The bottom margin replaces the old trailing `SageBottomSpacer`
-            // row: the floating `SageTabBar`'s `safeAreaInset` (applied
-            // outside this view's own `NavigationStack` in `RootTabView`)
-            // doesn't reliably reach this `List`'s viewport, so the Right
-            // Now tiles and the Handoff row still rendered underneath the
-            // bar on first paint, not just once scrolled to the end.
-            // Setting it directly on the `List` guarantees the clearance
-            // regardless of whether that ancestor inset propagates.
-            .contentMargins(.top, 12, for: .scrollContent)
-            .sageTabBarClearance()
-            .sageBrandToolbar(title: familyProfile.kidName)
-            .hubCanvas()
-            .hubReadableWidth()
-            .hubSettingsSheet(isPresented: $showingSettings)
-            .toolbar {
-                // At most 2 visible trailing items (this Menu + the
-                // on-duty button below) — a 3rd+ item gets collapsed by
-                // the system into a plain "…" that renders blank for
-                // custom `SageToolbarIcon` labels (TestFlight 8301 item
-                // 6), so "Settings" and "Hand off" live in here instead
-                // of as their own toolbar buttons.
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button {
-                            toggleNightMode()
-                        } label: {
-                            Label(
-                                nightModeIsActive ? "Turn Off 3 AM Mode" : "Turn On 3 AM Mode",
-                                systemImage: nightModeIsActive ? "moon.fill" : "moon"
-                            )
-                        }
-                        Divider()
-                        Button {
-                            exportPediatricianPDF()
-                        } label: {
-                            Label("Export Pediatrician PDF", systemImage: "doc.richtext")
-                        }
-                        ShareLink(item: todaySummaryText) {
-                            Label("Share Summary", systemImage: "square.and.arrow.up")
-                        }
-                        Button {
-                            showingHandoff = true
-                        } label: {
-                            Label("Hand off", systemImage: "arrow.left.arrow.right.circle")
-                        }
-                        Divider()
-                        Button {
-                            showingSettings = true
-                        } label: {
-                            Label("Settings", systemImage: "gearshape")
-                        }
-                        .accessibilityIdentifier("nav-settings")
-                        Button {
-                            familyEditStartsWithNewChild = false
-                            showingFamilyEdit = true
-                        } label: {
-                            Label("Edit \(familyProfile.kidName)", systemImage: "pencil")
-                        }
-                        Button {
-                            familyEditStartsWithNewChild = true
-                            showingFamilyEdit = true
-                        } label: {
-                            Label("Add Child", systemImage: "person.badge.plus")
-                        }
-                        Divider()
-                        Button {
-                            showingHuckleberry = true
-                        } label: {
-                            Label("Import from Huckleberry", systemImage: "arrow.down.circle")
-                        }
-                    } label: {
-                        SageToolbarIcon(systemName: "ellipsis.circle")
-                    }
-                    .accessibilityLabel("More")
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showingOnDutyShift = true
-                    } label: {
-                        SageToolbarIcon(systemName: "moon.stars.fill")
-                    }
-                    .accessibilityLabel("On-duty shift")
-                }
-            }
-            .sheet(isPresented: $showingHandoff) {
-                HandoffView()
-            }
-            .sheet(isPresented: $showingOnDutyShift) {
-                OnDutyShiftSheet()
-            }
-            .sheet(isPresented: $showingHuckleberry) {
-                huckleberrySheet
-            }
-            .sheet(isPresented: $showingFamilyEdit) {
-                if let profile = familyProfile.profile {
-                    NavigationStack {
-                        FamilyProfileEditView(profile: profile, startsWithNewChild: familyEditStartsWithNewChild)
+            kidsRootContent
+                .navigationDestination(item: $pushedSection) { section in
+                    switch section {
+                    case .growth:
+                        JackSectionScreen(title: "Growth") { GrowthSection() }
+                    case .milestones:
+                        JackSectionScreen(title: "Milestones") { MilestonesSection() }
+                    case .memories:
+                        JackSectionScreen(title: "Memories") { MemoriesSection() }
                     }
                 }
-            }
-            .sheet(isPresented: $showingPDFPaywall) {
-                PaywallView()
-            }
-            .fullScreenCover(item: $pdfTarget) { target in
-                PDFViewerSheet(target: target)
-            }
-            .sheet(isPresented: $showingFeedAmountSheet) {
-                feedAmountSheet
-            }
-            .sheet(isPresented: $showingFeedEditor) {
-                FeedLogEditorSheet()
-            }
-            .sheet(isPresented: $showingDiaperEditor) {
-                DiaperLogEditorSheet()
-            }
-            .sheet(isPresented: $showingSleepEditor) {
-                SleepLogEditorSheet()
-            }
-            .sheet(item: $editingEntry) { target in
-                editorSheet(for: target)
-            }
-            .sheet(isPresented: $showPredictionsPaywall) {
-                PaywallView()
-            }
-            .refreshable {
-                await jack.refresh()
-                await reminders.refresh()
-            }
-            .onChange(of: navigation.openDiaperPicker) { _, open in
-                guard open else { return }
-                consumePendingDiaperPicker()
-            }
-            .navigationDestination(item: $pushedSection) { section in
-                switch section {
-                case .growth:
-                    JackSectionScreen(title: "Growth") { GrowthSection() }
-                case .milestones:
-                    JackSectionScreen(title: "Milestones") { MilestonesSection() }
-                case .memories:
-                    JackSectionScreen(title: "Memories") { MemoriesSection() }
-                }
-            }
-            .onChange(of: navigation.pendingOpenScreen) { _, _ in
-                consumePendingOpenScreen()
-            }
-            .onAppear {
-                // The `brightdoor://diaper` deep link can flip
-                // `navigation.openDiaperPicker` to true before this view (or
-                // even the Kids tab) exists — on a cold launch, or a warm
-                // resume on a different tab — so `onChange` above never sees
-                // a transition to catch. Checking again here, every time the
-                // Kids tab is selected (SwiftUI re-fires `onAppear` on each
-                // tab switch), picks up a pending request that was set
-                // before anything was listening.
-                consumePendingDiaperPicker()
-                consumePendingOpenScreen()
-            }
         }
         .task {
             await jack.restoreIfNeeded()
@@ -236,6 +69,195 @@ struct JackView: View {
                 try? await Task.sleep(for: .seconds(60))
                 jack.recomputeFromCache()
             }
+        }
+    }
+
+    /// Everything that belongs to the Kids tab's own root screen — the
+    /// list, its toolbar, and every sheet it presents — kept separate from
+    /// `.navigationDestination` above (which lives on the `NavigationStack`
+    /// itself, not on this content) so a pushed section screen never ends
+    /// up sharing this view's toolbar registration. Growth/Milestones/
+    /// Memories used to inherit this screen's trailing toolbar items on
+    /// top of their own (TestFlight 11501: duplicated export buttons on
+    /// pushed Kids screens).
+    private var kidsRootContent: some View {
+        List {
+            statusSection
+            headerSection
+            onDutySection
+            heroSection
+            rightNowSection
+            formulaSupplySection
+            todaySection
+            handoffSection
+            growthHealthSection
+            memoriesSection
+        }
+        .listStyle(.plain)
+        // Other Sage tabs use `.insetGrouped`, which gives the first
+        // row free breathing room under the nav bar; Kids needs
+        // `.plain` for its full-bleed hero/hills header, so without
+        // this the hills card sat flush against the bar and looked
+        // clipped the moment the list scrolled even slightly
+        // (TestFlight 8001). `.scrollContent` keeps the bar itself
+        // untouched — only the list's own content shifts down.
+        //
+        // The bottom margin replaces the old trailing `SageBottomSpacer`
+        // row: the floating `SageTabBar`'s `safeAreaInset` (applied
+        // outside this view's own `NavigationStack` in `RootTabView`)
+        // doesn't reliably reach this `List`'s viewport, so the Right
+        // Now tiles and the Handoff row still rendered underneath the
+        // bar on first paint, not just once scrolled to the end.
+        // Setting it directly on the `List` guarantees the clearance
+        // regardless of whether that ancestor inset propagates.
+        .contentMargins(.top, 12, for: .scrollContent)
+        .sageTabBarClearance()
+        .sageBrandToolbar(title: familyProfile.kidName)
+        .hubCanvas()
+        .hubReadableWidth()
+        .hubSettingsSheet(isPresented: $showingSettings)
+        .toolbar {
+            // At most 2 visible trailing items (this export menu + the
+            // "…" menu below) — a 3rd+ item gets collapsed by the system
+            // into a plain "…" that renders blank for custom
+            // `SageToolbarIcon` labels (TestFlight 8301 item 6), so
+            // "On-duty shift" lives inside the "…" menu instead of as its
+            // own toolbar button. Stable `id`s so the system never confuses
+            // this screen's items with a pushed section screen's own
+            // (TestFlight 11501).
+            ToolbarItem(id: "kids.export", placement: .topBarTrailing) {
+                Menu {
+                    Menu {
+                        Button("Last 30 Days") { exportPediatricianPDF(period: .last30Days) }
+                        Button("Last 90 Days") { exportPediatricianPDF(period: .last90Days) }
+                        Button("Since Birth") { exportPediatricianPDF(period: .allTime) }
+                    } label: {
+                        Label("Pediatrician PDF", systemImage: "doc.richtext")
+                    }
+                    Button {
+                        exportBabyBookPDF()
+                    } label: {
+                        Label("Baby Book PDF", systemImage: "book.closed.fill")
+                    }
+                    ShareLink(item: todaySummaryText) {
+                        Label("Share Summary", systemImage: "square.and.arrow.up")
+                    }
+                } label: {
+                    SageToolbarIcon(systemName: "square.and.arrow.up")
+                }
+                .accessibilityLabel("Share or export")
+                .accessibilityIdentifier("kids.export")
+            }
+            ToolbarItem(id: "kids.menu", placement: .topBarTrailing) {
+                Menu {
+                    Button {
+                        toggleNightMode()
+                    } label: {
+                        Label(
+                            nightModeIsActive ? "Turn Off 3 AM Mode" : "Turn On 3 AM Mode",
+                            systemImage: nightModeIsActive ? "moon.fill" : "moon"
+                        )
+                    }
+                    Button {
+                        showingOnDutyShift = true
+                    } label: {
+                        Label("On-Duty Shift", systemImage: "moon.stars.fill")
+                    }
+                    Divider()
+                    Button {
+                        showingHandoff = true
+                    } label: {
+                        Label("Hand off", systemImage: "arrow.left.arrow.right.circle")
+                    }
+                    Divider()
+                    Button {
+                        showingSettings = true
+                    } label: {
+                        Label("Settings", systemImage: "gearshape")
+                    }
+                    .accessibilityIdentifier("nav-settings")
+                    Button {
+                        familyEditStartsWithNewChild = false
+                        showingFamilyEdit = true
+                    } label: {
+                        Label("Edit \(familyProfile.kidName)", systemImage: "pencil")
+                    }
+                    Button {
+                        familyEditStartsWithNewChild = true
+                        showingFamilyEdit = true
+                    } label: {
+                        Label("Add Child", systemImage: "person.badge.plus")
+                    }
+                } label: {
+                    SageToolbarIcon(systemName: "ellipsis.circle")
+                }
+                .accessibilityLabel("More")
+            }
+        }
+        .sheet(isPresented: $showingHandoff) {
+            HandoffView()
+        }
+        .sheet(isPresented: $showingOnDutyShift) {
+            OnDutyShiftSheet()
+        }
+        .sheet(isPresented: $showingFamilyEdit) {
+            if let profile = familyProfile.profile {
+                NavigationStack {
+                    FamilyProfileEditView(profile: profile, startsWithNewChild: familyEditStartsWithNewChild)
+                }
+            }
+        }
+        .sheet(isPresented: $showingPDFPaywall) {
+            PaywallView()
+        }
+        .fullScreenCover(item: $pdfTarget) { target in
+            PDFViewerSheet(target: target)
+        }
+        .sheet(isPresented: $showingFeedAmountSheet) {
+            feedAmountSheet
+        }
+        .sheet(isPresented: $showingFeedEditor) {
+            FeedLogEditorSheet()
+        }
+        .sheet(isPresented: $showingDiaperEditor) {
+            DiaperLogEditorSheet()
+        }
+        .sheet(isPresented: $showingSleepEditor) {
+            SleepLogEditorSheet()
+        }
+        .sheet(item: $editingEntry) { target in
+            editorSheet(for: target)
+        }
+        .sheet(isPresented: $showPredictionsPaywall) {
+            PaywallView()
+        }
+        .alert("Baby book is empty", isPresented: $showingEmptyBabyBookAlert) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Your baby book is empty for now — add a milestone or memory and it will appear here.")
+        }
+        .refreshable {
+            await jack.refresh()
+            await reminders.refresh()
+        }
+        .onChange(of: navigation.openDiaperPicker) { _, open in
+            guard open else { return }
+            consumePendingDiaperPicker()
+        }
+        .onChange(of: navigation.pendingOpenScreen) { _, _ in
+            consumePendingOpenScreen()
+        }
+        .onAppear {
+            // The `brightdoor://diaper` deep link can flip
+            // `navigation.openDiaperPicker` to true before this view (or
+            // even the Kids tab) exists — on a cold launch, or a warm
+            // resume on a different tab — so `onChange` above never sees
+            // a transition to catch. Checking again here, every time the
+            // Kids tab is selected (SwiftUI re-fires `onAppear` on each
+            // tab switch), picks up a pending request that was set
+            // before anything was listening.
+            consumePendingDiaperPicker()
+            consumePendingOpenScreen()
         }
     }
 
@@ -295,11 +317,12 @@ struct JackView: View {
 
     // MARK: - Overflow menu actions
 
-    /// Quick pediatrician PDF export from the "…" menu, fixed to the last
-    /// 30 days of feeding/diaper history (the same default range Settings'
-    /// "Pediatrician PDF" row starts on) so there's no picker to show
-    /// first — a longer-range export is still available from Settings.
-    private func exportPediatricianPDF() {
+    /// Pediatrician PDF export from the "Share or export" menu, defaulting
+    /// to the last 30 days of feeding/diaper history (the same default
+    /// range Settings' "Pediatrician PDF" row starts on) with "Last 90
+    /// days" and "Since birth" also offered there — a picker-free export
+    /// either way.
+    private func exportPediatricianPDF(period: PediatricianReportPeriod = .last30Days) {
         guard entitlements.isUnlocked(.pediatricianPDF) else {
             showingPDFPaywall = true
             return
@@ -307,7 +330,7 @@ struct JackView: View {
         guard let kidID else { return }
         guard let url = DataExportService.quickPediatricianPDF(
             kidID: kidID,
-            period: .last30Days,
+            period: period,
             kidName: familyProfile.kidName,
             kidBirthday: familyProfile.kidBirthday,
             kidSex: familyProfile.selectedKid?.sex,
@@ -322,6 +345,38 @@ struct JackView: View {
             firstKidID: familyProfile.profile?.kids.first?.id
         ) else { return }
         pdfTarget = PDFViewerTarget(url: url, title: "Pediatrician PDF")
+    }
+
+    /// Baby Book PDF export from the same menu — same data
+    /// `SettingsKidsTrackingView`'s "Baby Book PDF" row builds. Shows a
+    /// friendly alert instead of a blank PDF when there's nothing logged
+    /// yet for this kid.
+    private func exportBabyBookPDF() {
+        guard entitlements.isUnlocked(.babyBookPDF) else {
+            showingPDFPaywall = true
+            return
+        }
+        guard let kidID else { return }
+        let milestones = MilestoneNote.entries(
+            from: reminders.milestoneItems,
+            forKidID: kidID,
+            firstKidID: familyProfile.profile?.kids.first?.id
+        )
+        let book = BabyBookBuilder.make(
+            kidName: familyProfile.kidName,
+            birthday: familyProfile.kidBirthday,
+            milestones: milestones,
+            memories: memories.entries(forKidID: kidID),
+            hasPhoto: photos.hasPhoto,
+            now: jack.clock(),
+            calendar: jack.calendar
+        )
+        guard !book.isEmpty else {
+            showingEmptyBabyBookAlert = true
+            return
+        }
+        guard let url = DataExportService.writeBabyBookPDF(book: book, thumbnail: photos.thumbnail) else { return }
+        pdfTarget = PDFViewerTarget(url: url, title: "Baby Book PDF")
     }
 
     // MARK: - Status
@@ -470,25 +525,6 @@ struct JackView: View {
     }
 
     private var kidID: String? { familyProfile.selectedKid?.id }
-
-    /// Presented as a sheet (not pushed), so it needs its own `NavigationStack`
-    /// and a `Done` button, unlike the push-only `JackSectionScreen`.
-    private var huckleberrySheet: some View {
-        NavigationStack {
-            List {
-                HuckleberryAccountSection()
-            }
-            .listStyle(.insetGrouped)
-            .navigationTitle("Huckleberry")
-            .navigationBarTitleDisplayMode(.inline)
-            .hubCanvas()
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { showingHuckleberry = false }
-                }
-            }
-        }
-    }
 
     // MARK: - Hero (next feed)
 

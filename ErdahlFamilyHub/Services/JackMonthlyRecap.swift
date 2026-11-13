@@ -1,5 +1,16 @@
 import Foundation
 
+/// A feed/diaper/sleep/pump log for an arbitrary date window — used for the
+/// monthly recap's and Sunday digest's averages. Always built from
+/// BrightDoor's own native log (see `JackStore.nativeLog(for:)`).
+struct JackPeriodLog: Equatable, Sendable {
+    var feeds: [JackFeedEvent]
+    var diapers: [JackDiaperEvent]
+    var pumps: [JackPumpEvent]
+    var sleeps: [JackSleepEvent]
+    var skippedRecords: Int
+}
+
 struct JackMonthlyRecapMilestone: Identifiable, Equatable {
     var id: String
     var title: String
@@ -41,7 +52,7 @@ struct JackMonthlyRecapAverages: Equatable {
 
 /// "Jack at N months" recap for the Kids tab: milestones and milestone
 /// photos logged within that month of life, plus feeding/sleep averages
-/// from Huckleberry for that same date range.
+/// from the native log for that same date range.
 struct JackMonthlyRecap: Identifiable, Equatable {
     var monthNumber: Int
     var interval: DateInterval
@@ -67,16 +78,15 @@ struct JackMonthlyRecap: Identifiable, Equatable {
             + photoMemories.map { JackMonthlyRecapPhoto(id: $0.id, key: $0.photoKey, title: $0.title) }
     }
 
-    /// `log` is nil when Huckleberry hasn't been loaded for this window yet
-    /// (or the account isn't signed in), in which case the averages are
-    /// left blank rather than guessed at.
+    /// `log` is nil when the native log hasn't loaded for this window yet,
+    /// in which case the averages are left blank rather than guessed at.
     static func make(
         monthNumber: Int,
         interval: DateInterval,
         milestoneEntries: [MilestoneEntry],
         memoryEntries: [MemoryEntry],
         hasPhoto: (String) -> Bool,
-        log: HuckleberryDecodedLog?,
+        log: JackPeriodLog?,
         calendar: Calendar,
         preferredUnits: String?,
         locale: Locale
@@ -123,7 +133,7 @@ struct JackMonthlyRecap: Identifiable, Equatable {
     }
 
     private static func averages(
-        log: HuckleberryDecodedLog?,
+        log: JackPeriodLog?,
         interval: DateInterval,
         calendar: Calendar,
         preferredUnits: String?,

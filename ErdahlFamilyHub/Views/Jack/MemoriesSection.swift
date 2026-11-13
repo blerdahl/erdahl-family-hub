@@ -12,9 +12,14 @@ struct MemoriesSection: View {
     @Environment(JackStore.self) private var jack
     @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(MilestonePhotoStore.self) private var photos
+    @Environment(ReminderStore.self) private var reminders
+    @Environment(EntitlementStore.self) private var entitlements
 
     @State private var showingAdd = false
     @State private var editingEntry: MemoryEntry?
+    @State private var showingPDFPaywall = false
+    @State private var showingEmptyBabyBookAlert = false
+    @State private var pdfTarget: PDFViewerTarget?
 
     private let columns = [
         GridItem(.flexible(), spacing: 8),
@@ -56,6 +61,7 @@ struct MemoriesSection: View {
                 Label("Log a first", systemImage: "plus")
             }
             .listRowBackground(Color.clear)
+            babyBookRow
         } header: {
             HStack {
                 Text("Firsts & memories")
@@ -72,10 +78,67 @@ struct MemoriesSection: View {
         .sheet(item: $editingEntry) { entry in
             MemoryEditorSheet(entry: entry)
         }
+        .sheet(isPresented: $showingPDFPaywall) {
+            PaywallView()
+        }
+        .fullScreenCover(item: $pdfTarget) { target in
+            PDFViewerSheet(target: target)
+        }
+        .alert("Baby book is empty", isPresented: $showingEmptyBabyBookAlert) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Your baby book is empty for now — add a milestone or memory and it will appear here.")
+        }
         .task {
             await memories.fetchAll()
             await photos.fetchAll()
+            await reminders.prepare()
         }
+    }
+
+    /// A modest row to the same keepsake PDF `SettingsKidsTrackingView`'s
+    /// "Baby Book PDF" row builds, reachable here too since this is the
+    /// memories a baby book is made from.
+    private var babyBookRow: some View {
+        Button {
+            exportBabyBookPDF()
+        } label: {
+            if entitlements.isUnlocked(.babyBookPDF) {
+                SageLabel("Baby Book PDF", systemImage: "book.closed.fill", tint: HubColor.clay)
+            } else {
+                SageLabel("Baby Book PDF", systemImage: "lock.fill", tint: HubColor.amber)
+            }
+        }
+        .accessibilityIdentifier("memories-babybook-pdf")
+        .listRowBackground(Color.clear)
+    }
+
+    private func exportBabyBookPDF() {
+        guard entitlements.isUnlocked(.babyBookPDF) else {
+            showingPDFPaywall = true
+            return
+        }
+        guard let kidID = familyProfile.selectedKid?.id else { return }
+        let milestones = MilestoneNote.entries(
+            from: reminders.milestoneItems,
+            forKidID: kidID,
+            firstKidID: familyProfile.profile?.kids.first?.id
+        )
+        let book = BabyBookBuilder.make(
+            kidName: familyProfile.kidName,
+            birthday: familyProfile.kidBirthday,
+            milestones: milestones,
+            memories: kidEntries,
+            hasPhoto: photos.hasPhoto,
+            now: jack.clock(),
+            calendar: jack.calendar
+        )
+        guard !book.isEmpty else {
+            showingEmptyBabyBookAlert = true
+            return
+        }
+        guard let url = DataExportService.writeBabyBookPDF(book: book, thumbnail: photos.thumbnail) else { return }
+        pdfTarget = PDFViewerTarget(url: url, title: "Baby Book PDF")
     }
 
     /// Count + most recent (with its photo if it has one), so the screen
