@@ -8,6 +8,11 @@ import UIKit
 /// ("Growth & health", "Memories") that push to the existing full section
 /// screens. Huckleberry sign-in moved to the toolbar's "…" menu — the tab
 /// works entirely on BrightDoor's own native log when signed out.
+private enum KidsPushedSection: String, Hashable, Identifiable {
+    case growth, milestones, memories
+    var id: String { rawValue }
+}
+
 struct JackView: View {
     @Environment(JackStore.self) private var jack
     @Environment(JackNativeLogStore.self) private var nativeLog
@@ -40,6 +45,7 @@ struct JackView: View {
     @State private var editingEntry: TodayEditTarget?
     @State private var showPredictionsPaywall = false
     @State private var showingOnDutyShift = false
+    @State private var pushedSection: KidsPushedSection?
 
     var body: some View {
         NavigationStack {
@@ -73,7 +79,7 @@ struct JackView: View {
             // Setting it directly on the `List` guarantees the clearance
             // regardless of whether that ancestor inset propagates.
             .contentMargins(.top, 12, for: .scrollContent)
-            .contentMargins(.bottom, SageMetrics.tabBarClearance, for: .scrollContent)
+            .sageTabBarClearance()
             .sageBrandToolbar(title: familyProfile.kidName)
             .hubCanvas()
             .hubReadableWidth()
@@ -196,6 +202,19 @@ struct JackView: View {
                 guard open else { return }
                 consumePendingDiaperPicker()
             }
+            .navigationDestination(item: $pushedSection) { section in
+                switch section {
+                case .growth:
+                    JackSectionScreen(title: "Growth") { GrowthSection() }
+                case .milestones:
+                    JackSectionScreen(title: "Milestones") { MilestonesSection() }
+                case .memories:
+                    JackSectionScreen(title: "Memories") { MemoriesSection() }
+                }
+            }
+            .onChange(of: navigation.pendingOpenScreen) { _, _ in
+                consumePendingOpenScreen()
+            }
             .onAppear {
                 // The `brightdoor://diaper` deep link can flip
                 // `navigation.openDiaperPicker` to true before this view (or
@@ -206,6 +225,7 @@ struct JackView: View {
                 // tab switch), picks up a pending request that was set
                 // before anything was listening.
                 consumePendingDiaperPicker()
+                consumePendingOpenScreen()
             }
         }
         .task {
@@ -223,6 +243,39 @@ struct JackView: View {
         guard navigation.openDiaperPicker else { return }
         showingDiaperChoice = true
         navigation.openDiaperPicker = false
+    }
+
+    /// Opens a Kids sheet or pushed section requested by `-SeedOpenScreen`
+    /// so screenshot and UAT tests don't have to swipe to below-the-fold
+    /// disclosure rows.
+    private func consumePendingOpenScreen() {
+        guard let screen = navigation.pendingOpenScreen else { return }
+        switch screen {
+        case .growth:
+            pushedSection = .growth
+        case .milestones:
+            pushedSection = .milestones
+        case .memories:
+            pushedSection = .memories
+        case .logFeed:
+            showingFeedEditor = true
+        case .logSleep:
+            showingSleepEditor = true
+        case .logDiaper:
+            showingDiaperEditor = true
+        case .familyEdit:
+            familyEditStartsWithNewChild = false
+            showingFamilyEdit = true
+        case .paywall:
+            showingPDFPaywall = true
+        case .pdfExport:
+            exportPediatricianPDF()
+        case .settings:
+            showingSettings = true
+        case .tour:
+            return
+        }
+        navigation.pendingOpenScreen = nil
     }
 
     /// A one-tap override for an actual night feed, regardless of the
@@ -612,7 +665,7 @@ struct JackView: View {
                 // `minimumScaleFactor` bottomed out (TestFlight screenshot
                 // run 6af66827bcee0892d66ca335). `SageMetrics.tileHeight`
                 // already has room for exactly one wrapped extra line.
-                Text("Last: \(JackSummary.timeSince(from: lastFeed.start, to: now))")
+                Text(JackSummary.shortTimeSince(from: lastFeed.start, to: now))
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
@@ -708,7 +761,7 @@ struct JackView: View {
     private func diaperCard(now: Date) -> some View {
         SageDiaperTile(
             subtitle: lastDiaper.map { diaperLabel($0.kind) } ?? "No diaper yet",
-            detail: lastDiaper.map { "Last: \(JackSummary.timeSince(from: $0.start, to: now))" } ?? " ",
+            detail: lastDiaper.map { JackSummary.shortTimeSince(from: $0.start, to: now) } ?? " ",
             showingChoice: $showingDiaperChoice,
             onChoose: { kind in quickLogDiaper(kind) },
             onLongPress: { showingDiaperEditor = true }

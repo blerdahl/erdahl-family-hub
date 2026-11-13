@@ -111,6 +111,14 @@ final class FamilyProfileStore {
     /// a profile already exists, whether that profile came from onboarding,
     /// seeding, or the other phone.
     func prepareForLaunch(settings: HubSettings) {
+        #if DEBUG
+        if DemoSeed.forceOnboarding {
+            profile = nil
+            selectedKidID = nil
+            needsOnboarding = true
+            return
+        }
+        #endif
         if profile == nil {
             if familyCloud.isParticipant {
                 // This device already accepted a partner's invite in an
@@ -322,6 +330,16 @@ extension FamilyProfileStore {
         if let payload = Self.encode(profile) {
             familySync.seedRecordForDemo(key: Self.key, payload: payload)
         }
+    }
+
+    /// Clears any leftover simulator profile so `-FreshInstall` UI tests
+    /// always start at onboarding, even when a prior test wrote a profile
+    /// into this simulator's container.
+    func applyFreshInstall() {
+        profile = nil
+        selectedKidID = nil
+        needsOnboarding = true
+        defaults.removeObject(forKey: Self.selectedKidKey)
     }
 }
 #endif

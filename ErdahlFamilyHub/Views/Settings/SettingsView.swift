@@ -18,6 +18,7 @@ struct SettingsView: View {
     @Environment(MilestonePhotoStore.self) private var milestonePhotos
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(HubNavigation.self) private var navigation
 
     @State private var showPaywall = false
     @State private var showManageSubscriptions = false
@@ -34,6 +35,7 @@ struct SettingsView: View {
                 notificationsRow
                 appearanceHomeRow
                 aboutRow
+                showTourRow
             }
             Section {
                 advancedRow
@@ -308,6 +310,20 @@ struct SettingsView: View {
         } label: {
             menuRow(icon: "info.circle.fill", tint: Self.rowTints[0], title: "About", subtitle: versionText)
         }
+    }
+
+    private var showTourRow: some View {
+        Button {
+            // Dismiss Settings first so the RootView fullScreenCover isn't
+            // sitting under this sheet.
+            dismiss()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                navigation.showAppTour = true
+            }
+        } label: {
+            menuRow(icon: "sparkles", tint: Self.rowTints[2], title: "Show App Tour", subtitle: "Replay the how-to cards")
+        }
+        .accessibilityIdentifier("nav-show-app-tour")
     }
 
     private var advancedRow: some View {

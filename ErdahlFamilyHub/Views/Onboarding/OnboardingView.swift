@@ -63,6 +63,7 @@ struct OnboardingView: View {
                     Button("Skip for now") {
                         Task { await finishNow() }
                     }
+                    .accessibilityIdentifier("onboarding-skip")
                 }
             }
         }
@@ -184,6 +185,7 @@ struct OnboardingView: View {
                     .padding(.vertical, 10)
             }
             .buttonStyle(.borderedProminent)
+            .accessibilityIdentifier("onboarding-share-invite")
         }
     }
 
@@ -202,6 +204,7 @@ struct OnboardingView: View {
             }
             .buttonStyle(.borderedProminent)
             .disabled(isSaving)
+            .accessibilityIdentifier(step == .invite ? "onboarding-done" : "onboarding-continue")
         }
         .padding(20)
     }

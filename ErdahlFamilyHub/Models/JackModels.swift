@@ -248,6 +248,27 @@ struct JackSummary: Equatable, Sendable {
         return "\(days) days ago"
     }
 
+    /// Compact relative time for equal-height care tiles, where
+    /// "Last: 3 hr ago" was truncating to "Last: 3 hr a…" on the SE.
+    /// Prefer this on Home and Kids tiles; keep `timeSince` for longer
+    /// headlines that have more room.
+    static func shortTimeSince(from start: Date, to now: Date) -> String {
+        let seconds = now.timeIntervalSince(start)
+        if seconds < 60 { return "Just now" }
+        let minutes = Int(seconds / 60)
+        if minutes < 60 {
+            return minutes == 1 ? "1m ago" : "\(minutes)m ago"
+        }
+        let hours = minutes / 60
+        if hours < 24 {
+            return hours == 1 ? "1h ago" : "\(hours)h ago"
+        }
+        let days = hours / 24
+        if days == 1 { return "Yesterday" }
+        return "\(days)d ago"
+    }
+
+
     /// Days/weeks while an infant, then months, then years — was unbounded
     /// in weeks past 8 weeks old (a preschooler read as "208 weeks old"
     /// rather than "4 years old"). Weeks only ever covers 4-7 weeks old

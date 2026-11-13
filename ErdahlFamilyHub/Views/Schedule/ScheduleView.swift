@@ -306,9 +306,9 @@ struct ScheduleView: View {
                     }
                 }
             }
-            SageBottomSpacer()
         }
         .hubCanvas()
+        .sageTabBarClearance()
     }
 
     private var weekMode: some View {
@@ -319,8 +319,9 @@ struct ScheduleView: View {
                 }
             }
             .padding(.horizontal, 10)
-            .padding(.bottom, 24 + SageMetrics.tabBarClearance)
+            .padding(.bottom, 24)
         }
+        .sageTabBarClearance()
     }
 
     private func weekColumn(_ day: Date) -> some View {

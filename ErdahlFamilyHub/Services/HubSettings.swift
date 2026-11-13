@@ -76,6 +76,9 @@ final class HubSettings {
     /// Optional brand name used on the auto-added Groceries reminder
     /// ("Similac Formula" instead of plain "Formula").
     private(set) var formulaBrandName: String
+    /// Whether the post-onboarding how-to tour has been shown (or skipped).
+    /// Reset by "Delete all my data" so a fresh family sees the tour again.
+    private(set) var hasSeenTour: Bool
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -162,6 +165,7 @@ final class HubSettings {
             formulaLowStockThresholdDays = defaults.integer(forKey: Key.formulaLowStockThresholdDays)
         }
         formulaBrandName = defaults.string(forKey: Key.formulaBrandName) ?? ""
+        hasSeenTour = defaults.bool(forKey: Key.hasSeenTour)
     }
 
     func setGroceriesList(id: String, name: String) {
@@ -365,6 +369,11 @@ final class HubSettings {
         defaults.set(name, forKey: Key.formulaBrandName)
     }
 
+    func setHasSeenTour(_ seen: Bool) {
+        hasSeenTour = seen
+        defaults.set(seen, forKey: Key.hasSeenTour)
+    }
+
     /// Called once, from `FamilyProfileStore.prepareForLaunch`, before this
     /// toggle has ever been set explicitly. A fresh family starts opted out;
     /// an install that already had a seeded profile starts opted in, so
@@ -399,6 +408,7 @@ final class HubSettings {
         setMentalLoadHomeVisible(false)
         setFormulaLowStockThresholdDays(FormulaSupply.defaultLowStockThresholdDays)
         setFormulaBrandName("")
+        setHasSeenTour(false)
     }
 
     private enum Key {
@@ -437,5 +447,6 @@ final class HubSettings {
         static let mentalLoadHomeVisible = "mentalLoadHomeVisible"
         static let formulaLowStockThresholdDays = "formulaLowStockThresholdDays"
         static let formulaBrandName = "formulaBrandName"
+        static let hasSeenTour = "hasSeenTour"
     }
 }

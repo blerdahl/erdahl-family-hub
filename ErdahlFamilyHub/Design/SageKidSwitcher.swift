@@ -3,16 +3,21 @@ import SwiftUI
 /// Shared kid switcher — a row of tappable chips, one per kid — replacing
 /// the plain segmented `Picker` that used to live on both Home's "<Name>
 /// now" card (`HearthNowCard`) and the Kids tab's own header (`JackView`).
-/// A segmented control divides its width evenly across every segment and
-/// truncates whatever doesn't fit ("Maximilian..." for a four-kid family
-/// with a long name); a horizontally scrolling row of chips never
-/// truncates — a long name's chip just grows wider and the row scrolls to
-/// it instead of clipping, and it keeps working the same way at any
-/// Dynamic Type size.
+/// Chips scroll horizontally so every kid stays reachable; the row clips
+/// to its container so a long name can never spill past a card border
+/// (TestFlight 10701 four-kid Home: "Maximiliana Alexandra"). A long
+/// label shrinks with `minimumScaleFactor` before it would overflow the
+/// chip itself.
 struct SageKidSwitcher: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     var kids: [FamilyKidProfile]
     @Binding var selection: String
+
+    /// Default chip height. Accessibility sizes get a little more room
+    /// so a scaled-down name stays readable, without letting the row
+    /// grow enough to blow out the Home card.
+    private var chipHeight: CGFloat { dynamicTypeSize.isAccessibilitySize ? 44 : 36 }
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -21,8 +26,11 @@ struct SageKidSwitcher: View {
                     chip(for: kid)
                 }
             }
+            // Leading/trailing air so a chip isn't sheared mid-letter
+            // against the card's own border at either end of the row.
+            .padding(.horizontal, 4)
         }
-        .scrollClipDisabled()
+        .frame(height: chipHeight)
         // The screenshot UI test finds this switcher by identifier, then
         // taps each of its own `buttons` in turn — the chips below have to
         // stay individual `Button`s (not a single `Picker`/segmented
@@ -38,9 +46,9 @@ struct SageKidSwitcher: View {
             Text(displayName(kid))
                 .font(.subheadline.weight(.semibold))
                 .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .frame(minHeight: 36)
+                .frame(height: chipHeight)
                 .foregroundStyle(isSelected ? .white : HubColor.ink)
                 .background(fill(isSelected: isSelected), in: Capsule())
         }

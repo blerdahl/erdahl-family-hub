@@ -83,6 +83,21 @@ struct SageBottomSpacer: View {
     }
 }
 
+extension View {
+    /// Reserves `SageMetrics.tabBarClearance` at the bottom of a tab's
+    /// own `ScrollView`/`List`, so first-paint content stays above the
+    /// floating `SageTabBar`. Ancestor `safeAreaInset` on `SageTabBarInset`
+    /// does not reliably reach lists inside each tab's `NavigationStack`.
+    func sageTabBarClearance() -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.clear
+                .frame(height: SageMetrics.tabBarClearance)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
 /// Compact "BrightDoor" brand mark — the app icon's cropped-square artwork
 /// plus a small serif wordmark — used as the leading toolbar item on every
 /// main tab now that each tab hides its own navigation title in favor of

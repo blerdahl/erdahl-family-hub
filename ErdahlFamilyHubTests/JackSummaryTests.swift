@@ -52,6 +52,18 @@ final class JackSummaryTests: XCTestCase {
         XCTAssertEqual(JackSummary.timeSince(from: now.addingTimeInterval(-48 * 60 * 60), to: now), "2 days ago")
     }
 
+    func testShortTimeSinceFitsCareTiles() {
+        let now = Date()
+        XCTAssertEqual(JackSummary.shortTimeSince(from: now.addingTimeInterval(-30), to: now), "Just now")
+        XCTAssertEqual(JackSummary.shortTimeSince(from: now.addingTimeInterval(-60), to: now), "1m ago")
+        XCTAssertEqual(JackSummary.shortTimeSince(from: now.addingTimeInterval(-45 * 60), to: now), "45m ago")
+        XCTAssertEqual(JackSummary.shortTimeSince(from: now.addingTimeInterval(-90 * 60), to: now), "1h ago")
+        XCTAssertEqual(JackSummary.shortTimeSince(from: now.addingTimeInterval(-3 * 60 * 60), to: now), "3h ago")
+        XCTAssertEqual(JackSummary.shortTimeSince(from: now.addingTimeInterval(-26 * 60 * 60), to: now), "Yesterday")
+        XCTAssertEqual(JackSummary.shortTimeSince(from: now.addingTimeInterval(-48 * 60 * 60), to: now), "2d ago")
+    }
+
+
     func testBottleTotalConvertsMixedUnitsIntoTheSavedPreference() {
         let summary = summarize(
             preferredUnits: "oz",

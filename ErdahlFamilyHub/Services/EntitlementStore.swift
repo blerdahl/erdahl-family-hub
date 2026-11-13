@@ -156,4 +156,10 @@ final class EntitlementStore {
         if unlocksEverythingForTesting { return true }
         return isPremium
     }
+
+    #if DEBUG
+    func setUnlocksEverythingForTesting(_ unlocked: Bool) {
+        unlocksEverythingForTesting = unlocked
+    }
+    #endif
 }

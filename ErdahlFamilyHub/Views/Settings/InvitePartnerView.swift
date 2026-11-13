@@ -21,7 +21,7 @@ struct InvitePartnerView: View {
     var body: some View {
         Form {
             Section {
-                if EFHCloudKit.isAvailable {
+                if EFHCloudKit.isAvailable || isDemoInvite {
                     Button {
                         isInviting = true
                         Task { await invitePartner() }
@@ -36,6 +36,7 @@ struct InvitePartnerView: View {
                         }
                     }
                     .disabled(isInviting || familyCloud.isSettingUp)
+                    .accessibilityIdentifier("invite-partner-button")
 
                     if let fallbackShareURL {
                         ShareLink(item: fallbackShareURL) {
@@ -70,8 +71,22 @@ struct InvitePartnerView: View {
         )
     }
 
+    private var isDemoInvite: Bool {
+        #if DEBUG
+        DemoSeed.isActive
+        #else
+        false
+        #endif
+    }
+
     private func invitePartner() async {
         defer { isInviting = false }
+        #if DEBUG
+        if DemoSeed.isActive {
+            fallbackShareURL = URL(string: "https://brightdoor.app/join-demo")
+            return
+        }
+        #endif
         switch await familyCloud.createOrFetchShare() {
         case .success(let share):
             guard let container = familyCloud.sharingContainer else {

@@ -49,6 +49,22 @@ final class ScreenshotTests: XCTestCase {
     func testEmptyFamilyLight() throws { try run(scenario: "emptyFamily", mode: .light) }
     func testEmptyFamilyDark() throws { try run(scenario: "emptyFamily", mode: .dark) }
 
+    func testFourKidsOpenScreensLight() throws {
+        try captureOpenScreens(scenario: "fourKids", mode: .light, screens: [
+            "growth", "milestones", "memories",
+            "log-feed", "log-sleep", "log-diaper",
+            "family-edit", "paywall", "pdf-export", "settings", "tour"
+        ])
+    }
+
+    func testFourKidsTourDark() throws {
+        try captureOpenScreens(scenario: "fourKids", mode: .dark, screens: ["tour"])
+    }
+
+    func testFourKidsTourNight() throws {
+        try captureOpenScreens(scenario: "fourKids", mode: .night, screens: ["tour"])
+    }
+
     // MARK: - Driver
 
     /// Launches fresh (so `DemoSeed` always re-applies), sets the requested
@@ -97,6 +113,63 @@ final class ScreenshotTests: XCTestCase {
         app.terminate()
     }
 
+    /// Launches a scenario directly onto a named screen (`-SeedOpenScreen`)
+    /// so Growth, the tour, the paywall, and log sheets do not depend on
+    /// swiping a Kids list to a disclosure row.
+    private func captureOpenScreens(scenario: String, mode: CaptureMode, screens: [String]) throws {
+        let device = deviceTag()
+        if (mode == .night || mode == .xl), !isLargePhone(device) {
+            throw XCTSkip("\(mode.rawValue) pass only runs on the large phone (device under test: \(device))")
+        }
+        let screenshotDir = screenshotDirectory()
+        if #available(iOS 17.0, *) {
+            XCUIDevice.shared.appearance = (mode == .dark || mode == .night) ? .dark : .light
+        }
+        for screen in screens {
+            let app = XCUIApplication()
+            app.terminate()
+            var launchArguments = ["-SeedScenario", scenario, "-SeedOpenScreen", screen]
+            if mode == .night {
+                launchArguments += ["-SeedNightMode", "on"]
+            } else {
+                launchArguments += ["-SeedAppearance", mode == .dark ? "dark" : "light"]
+            }
+            app.launchArguments = launchArguments
+            app.launchEnvironment = ["SCREENSHOT_DEVICE": device]
+            app.launch()
+
+            let save = makeSaver(app: app, scenario: scenario, device: device, mode: mode.rawValue, dir: screenshotDir)
+            if screen == "tour" {
+                captureTour(app: app, save: save)
+            } else {
+                _ = app.descendants(matching: .any).firstMatch.waitForExistence(timeout: 8)
+                save(screen)
+            }
+            app.terminate()
+        }
+    }
+
+    private func captureTour(app: XCUIApplication, save: (String) -> Void) {
+        let tour = app.descendants(matching: .any).matching(identifier: "app-tour").firstMatch
+        XCTAssertTrue(tour.waitForExistence(timeout: 10), "app tour did not appear")
+        for index in 0..<5 {
+            _ = app.descendants(matching: .any).matching(identifier: "tour-card-\(index)").firstMatch.waitForExistence(timeout: 5)
+            save("tour-\(index + 1)")
+            if index < 4 {
+                let next = app.descendants(matching: .any).matching(identifier: "tour-next").firstMatch
+                if next.waitForExistence(timeout: 3) {
+                    next.tap()
+                } else {
+                    app.swipeLeft()
+                }
+            }
+        }
+        let done = app.descendants(matching: .any).matching(identifier: "tour-done").firstMatch
+        if done.waitForExistence(timeout: 3) {
+            done.tap()
+        }
+    }
+
     private func isLargePhone(_ device: String) -> Bool {
         !device.lowercased().contains("se")
     }
@@ -129,14 +202,14 @@ final class ScreenshotTests: XCTestCase {
     /// PNG per screen named `<scenario>__<device>__<mode>__<screen>.png`.
     /// `isEmptyFamily` skips per-kid and log-sheet screens that don't exist
     /// when there are no kids.
-    private func captureAllScreens(app: XCUIApplication, scenario: String, device: String, mode: String, dir: URL?, isEmptyFamily: Bool) {
-        func save(_ name: String) {
+    private func makeSaver(app: XCUIApplication, scenario: String, device: String, mode: String, dir: URL?) -> (String) -> Void {
+        { name in
             let screenshot = app.screenshot()
             let filename = "\(scenario)__\(device)__\(mode)__\(name).png"
             let attachment = XCTAttachment(screenshot: screenshot)
             attachment.name = filename
             attachment.lifetime = .keepAlways
-            add(attachment)
+            self.add(attachment)
             if let dir {
                 let url = dir.appendingPathComponent(filename)
                 do {
@@ -148,6 +221,10 @@ final class ScreenshotTests: XCTestCase {
                 }
             }
         }
+    }
+
+    private func captureAllScreens(app: XCUIApplication, scenario: String, device: String, mode: String, dir: URL?, isEmptyFamily: Bool) {
+        let save = makeSaver(app: app, scenario: scenario, device: device, mode: mode, dir: dir)
 
         dismissAlertsIfNeeded(app)
         guard element(app, "tab-home").waitForExistence(timeout: 15) else {
@@ -210,14 +287,12 @@ final class ScreenshotTests: XCTestCase {
         }
         // A single-kid family has no switcher (by design — see JackView);
         // "kids" already captured that kid's default view above.
-
-        expandDisclosureIfNeeded(app, disclosureIdentifier: "disclosure-growth-health", revealsIdentifier: "nav-growth")
-        tapNavRowAndCapture(app: app, identifier: "nav-growth", screenshotName: "growth", save: save)
-
-        expandDisclosureIfNeeded(app, disclosureIdentifier: "disclosure-memories", revealsIdentifier: "nav-milestones")
-        tapNavRowAndCapture(app: app, identifier: "nav-milestones", screenshotName: "milestones", save: save)
-        expandDisclosureIfNeeded(app, disclosureIdentifier: "disclosure-memories", revealsIdentifier: "nav-memories")
-        tapNavRowAndCapture(app: app, identifier: "nav-memories", screenshotName: "memories", save: save)
+        //
+        // Log tiles first, while they are still on first paint — scrolling
+        // down to Growth previously hid them under the tab bar and the
+        // later `log-feed` lookup failed. Growth / Milestones / Memories /
+        // log sheets / the tour are captured by `testFourKidsOpenScreens`
+        // via `-SeedOpenScreen`, which does not depend on swipes.
 
         captureLogTile(app: app, identifier: "log-feed", screenshotName: "log-feed", save: save)
         captureLogTile(app: app, identifier: "log-sleep", screenshotName: "log-sleep", save: save)

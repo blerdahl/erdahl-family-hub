@@ -181,6 +181,27 @@ struct RootView: View {
                 OnboardingView()
             }
         }
+        .fullScreenCover(isPresented: Binding(
+            get: { graph.navigation.showAppTour },
+            set: { graph.navigation.showAppTour = $0 }
+        )) {
+            AppTourView {
+                graph.settings.setHasSeenTour(true)
+                graph.navigation.showAppTour = false
+            }
+        }
+        .onAppear {
+            presentTourIfNeeded()
+        }
+        .onChange(of: graph.familyProfile.needsOnboarding) { _, needs in
+            // Wait for the onboarding cover to finish dismissing so the
+            // tour isn't fighting it for the same presentation slot.
+            if !needs {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                    presentTourIfNeeded()
+                }
+            }
+        }
         .environment(graph.settings)
         .environment(graph.reminders)
         .environment(graph.schedule)
@@ -231,6 +252,16 @@ struct RootView: View {
 
     /// Selects `requested` if it's one of the family's kids, otherwise falls
     /// back to the first kid — shared by both `BrightDoorDeepLink` cases.
+    /// Shows the how-to tour once, after onboarding (or a later launch of
+    /// an existing family that hasn't seen it yet). Seeded screenshot
+    /// launches set `hasSeenTour` themselves so Home is visible.
+    private func presentTourIfNeeded() {
+        guard !graph.familyProfile.needsOnboarding else { return }
+        guard !graph.familyProfile.isJoiningFamily else { return }
+        guard !graph.settings.hasSeenTour else { return }
+        graph.navigation.showAppTour = true
+    }
+
     private func selectKid(_ requested: String?, in graph: AppGraph) {
         let kids = graph.familyProfile.profile?.kids ?? []
         if let requested, kids.contains(where: { $0.id == requested }) {

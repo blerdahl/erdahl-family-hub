@@ -103,7 +103,7 @@ workflows:
   ui-screenshots:
     name: BrightDoor UI Screenshots
     instance_type: mac_mini_m2
-    max_build_duration: 90
+    max_build_duration: 150
     environment:
       xcode: 26.6
     scripts:
@@ -111,11 +111,15 @@ workflows:
         script: bash scripts/testflight_codemagic.sh verify-xcode
       - name: Resolve Swift packages
         script: bash scripts/testflight_codemagic.sh resolve-packages
-      - name: Run UI screenshot tests
+      - name: Run unit tests
+        script: bash scripts/testflight_codemagic.sh unit-tests
+      - name: Run UI screenshot and UAT tests
         script: bash scripts/testflight_codemagic.sh ui-screenshots
     artifacts:
       - build/screenshots/**/*.png
       - build/tests/ui-screenshots.log
+      - build/tests/unit-tests.log
+      - build/tests/UnitTests.xcresult
 
   # Read-only crash report: lists TestFlight crash submissions and their
   # logs from App Store Connect. Only GET requests; the key is deleted after.

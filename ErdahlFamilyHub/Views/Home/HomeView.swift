@@ -112,7 +112,7 @@ struct HomeView: View {
             // replaces the old trailing `SageBottomSpacer` row (which only
             // helped once you'd scrolled all the way down) rather than
             // stacking on top of it.
-            .contentMargins(.bottom, SageMetrics.tabBarClearance, for: .scrollContent)
+            .sageTabBarClearance()
             .background(HubBackground())
             .sageBrandToolbar(title: "Home")
             .toolbar {
@@ -159,6 +159,12 @@ struct HomeView: View {
                 PaywallView()
             }
             .hubSettingsSheet(isPresented: $showingSettings)
+            .onChange(of: navigation.pendingOpenScreen) { _, _ in
+                consumePendingOpenScreen()
+            }
+            .onAppear {
+                consumePendingOpenScreen()
+            }
             .refreshable {
                 async let remindersRefresh: Void = reminders.refresh()
                 async let jackRefresh: Void = jack.refreshIfSignedIn()
@@ -924,6 +930,12 @@ struct HomeView: View {
 
     private var isSunday: Bool {
         Calendar.current.component(.weekday, from: Date()) == 1
+    }
+
+    private func consumePendingOpenScreen() {
+        guard navigation.pendingOpenScreen == .settings else { return }
+        showingSettings = true
+        navigation.pendingOpenScreen = nil
     }
 }
 

@@ -167,7 +167,7 @@ struct HearthNowCard: View {
                 // `minimumScaleFactor` bottomed out (TestFlight screenshot
                 // run 6af66827bcee0892d66ca335). `SageMetrics.tileHeight`
                 // already has room for exactly one wrapped extra line.
-                Text("Last: \(JackSummary.timeSince(from: last.start, to: Date()))")
+                Text(JackSummary.shortTimeSince(from: last.start, to: Date()))
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
@@ -218,7 +218,7 @@ struct HearthNowCard: View {
         guard let last = diaperEvents(for: kid).max(by: { $0.start < $1.start }) else {
             return "No diaper yet"
         }
-        return "Last: \(JackSummary.timeSince(from: last.start, to: Date()))"
+        return JackSummary.shortTimeSince(from: last.start, to: Date())
     }
 
     private func quickLogFeedAmount(_ kid: FamilyKidProfile, fields: NativeFeedFields) {

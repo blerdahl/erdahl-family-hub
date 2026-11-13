@@ -23,6 +23,9 @@ enum DemoSeed {
     /// overwritten by a real (and, in a CI simulator, empty or
     /// permission-walled) fetch.
     private(set) static var isActive = false
+    /// When true, `prepareForLaunch` always starts onboarding instead of
+    /// seeding an existing-install profile from leftover simulator data.
+    private(set) static var forceOnboarding = false
 
     /// Called once from `AppGraph.init`, after every store exists but
     /// before `FamilyProfileStore.prepareForLaunch` — seeding the profile
@@ -32,6 +35,13 @@ enum DemoSeed {
     @MainActor
     static func applyIfNeeded(to graph: AppGraph) {
         let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-FreshInstall") {
+            isActive = true
+            forceOnboarding = true
+            graph.settings.resetAllToDefaults()
+            graph.familyProfile.applyFreshInstall()
+            return
+        }
         guard let name = scenarioName(in: arguments), let scenario = DemoScenario(rawValue: name) else { return }
         isActive = true
 
@@ -58,6 +68,18 @@ enum DemoSeed {
         // dark scenario captured after a night-mode one).
         graph.settings.setNightModeSetting(nightModeForcedOn(in: arguments) ? .on : .off)
 
+        let openScreen = seedOpenScreen(in: arguments)
+        // Seeded families skip the first-run tour so Home screenshots are
+        // not blocked. `-SeedOpenScreen tour` leaves the flag unset and
+        // presents the tour immediately.
+        if openScreen == .tour {
+            graph.settings.setHasSeenTour(false)
+            graph.navigation.showAppTour = true
+        } else {
+            graph.settings.setHasSeenTour(true)
+            applyOpenScreen(openScreen, to: graph)
+        }
+
         // Apply log/growth/memory/solids synchronously. An async `save(_:)`
         // Task would race the first UI-test screenshot, and those stores'
         // `familySync.$records` sinks would also wipe in-memory entries when
@@ -77,6 +99,32 @@ enum DemoSeed {
     private static func nightModeForcedOn(in arguments: [String]) -> Bool {
         guard let index = arguments.firstIndex(of: "-SeedNightMode"), index + 1 < arguments.count else { return false }
         return arguments[index + 1] == "on"
+    }
+
+    private static func seedOpenScreen(in arguments: [String]) -> SeedOpenScreen? {
+        guard let index = arguments.firstIndex(of: "-SeedOpenScreen"), index + 1 < arguments.count else { return nil }
+        return SeedOpenScreen(rawValue: arguments[index + 1])
+    }
+
+    private static func applyOpenScreen(_ screen: SeedOpenScreen?, to graph: AppGraph) {
+        guard let screen else { return }
+        switch screen {
+        case .tour:
+            break
+        case .growth, .milestones, .memories, .logFeed, .logSleep, .logDiaper, .familyEdit, .pdfExport, .paywall:
+            graph.navigation.tab = .kids
+            if screen == .paywall {
+                graph.entitlements.debugForceFreeTier = true
+                graph.entitlements.setUnlocksEverythingForTesting(false)
+            } else if screen == .pdfExport {
+                graph.entitlements.debugForceFreeTier = false
+                graph.entitlements.setUnlocksEverythingForTesting(true)
+            }
+            graph.navigation.pendingOpenScreen = screen
+        case .settings:
+            graph.navigation.tab = .home
+            graph.navigation.pendingOpenScreen = screen
+        }
     }
 
     private static func seedAppearance(in arguments: [String]) -> AppearanceMode? {

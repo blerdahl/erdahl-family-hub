@@ -410,10 +410,10 @@ private struct GroceryListView: View {
                 }
                 completedSection
             }
-            SageBottomSpacer()
         }
         .listStyle(.insetGrouped)
         .hubCanvas()
+        .sageTabBarClearance()
         .scrollDismissesKeyboard(.interactively)
     }
 
