@@ -65,7 +65,7 @@ final class JackStore {
     /// as the one recompute entry point every native log write already calls.
     func recomputeFromCache() {
         let now = clock()
-        let profileName = childNameProvider?().nilIfBlank
+        let profileName = childNameProvider?()?.nilIfBlank
         let name = profileName ?? "Child"
         let birthday = childBirthdayProvider?()
         birthdate = birthday
