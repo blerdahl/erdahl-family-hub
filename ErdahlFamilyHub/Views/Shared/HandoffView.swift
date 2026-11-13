@@ -27,7 +27,9 @@ struct HandoffView: View {
                     windowPicker
                     summaryCard
                     if let snapshot {
-                        careCard(snapshot)
+                        TimelineView(.periodic(from: .now, by: 60)) { context in
+                            careCard(snapshot, now: context.date)
+                        }
                         medicineCard(snapshot)
                         todosCard(snapshot)
                     }
@@ -91,12 +93,12 @@ struct HandoffView: View {
         }
     }
 
-    private func careCard(_ snapshot: HandoffSnapshot) -> some View {
+    private func careCard(_ snapshot: HandoffSnapshot, now: Date) -> some View {
         HubSectionCard(icon: "figure.and.child.holdinghands", title: familyProfile.kidName, tint: HubColor.jordyn) {
             VStack(alignment: .leading, spacing: 10) {
-                careRow(title: "Last feed", event: snapshot.lastFeed)
-                careRow(title: "Last sleep", event: snapshot.lastSleep)
-                careRow(title: "Last diaper", event: snapshot.lastDiaper)
+                careRow(title: "Last feed", event: snapshot.lastFeed, now: now)
+                careRow(title: "Last sleep", event: snapshot.lastSleep, now: now)
+                careRow(title: "Last diaper", event: snapshot.lastDiaper, now: now)
                 if let nextFeed = snapshot.nextFeed {
                     Text(nextFeed.displayText)
                         .font(.subheadline.weight(.semibold))
@@ -106,7 +108,10 @@ struct HandoffView: View {
         }
     }
 
-    private func careRow(title: String, event: HandoffEvent?) -> some View {
+    /// Recomputes "ago" from `event.time` against `now` rather than using
+    /// `event.ago` directly — that string was captured once when the
+    /// snapshot was built and never ticks while the sheet stays open.
+    private func careRow(title: String, event: HandoffEvent?, now: Date) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Text(title)
                 .font(.caption.weight(.bold))
@@ -116,7 +121,7 @@ struct HandoffView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(event.title)
                         .font(.subheadline.weight(.semibold))
-                    Text("\(event.timeLabel) · \(event.ago)")
+                    Text("\(event.timeLabel) · \(JackSummary.timeSince(from: event.time, to: now))")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

@@ -145,7 +145,18 @@ struct TodosView: View {
     /// `search`/`statusFilter` itself, so tapping one (or typing a search)
     /// never changes what the other two tiles say. Overdue is amber, not a
     /// big red block, per the color rule; done stays sage.
+    /// Wrapped in a `TimelineView` (rather than a plain `VStack`) so the
+    /// Overdue/Due today split keeps up with the midnight boundary — these
+    /// counts read `Date()`/`Calendar.current` through `ReminderItem
+    /// .isOverdue`, so without a periodic tick they'd only move the moment
+    /// something else happened to redraw this row.
     private var statusSummaryRow: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { _ in
+            statusSummaryRowContent
+        }
+    }
+
+    private var statusSummaryRowContent: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 SageSummaryTile(

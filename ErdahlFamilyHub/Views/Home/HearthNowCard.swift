@@ -37,7 +37,7 @@ struct HearthNowCard: View {
                         statusSummary(kid, now: context.date)
                     }
                     .buttonStyle(.plain)
-                    actionRow(kid)
+                    actionRow(kid, now: context.date)
                     if let pendingUndo {
                         QuickLogUndoBar(undo: pendingUndo, onUndo: undo)
                     }
@@ -149,15 +149,15 @@ struct HearthNowCard: View {
     /// editor) — everything these tiles tap into (`quickLogFeedAmount`,
     /// `quickLogDiaper`, `toggleSleep`, and the three sheets below) is
     /// unchanged from before.
-    private func actionRow(_ kid: FamilyKidProfile) -> some View {
+    private func actionRow(_ kid: FamilyKidProfile, now: Date) -> some View {
         HStack(spacing: 10) {
-            feedTile(kid)
+            feedTile(kid, now: now)
             sleepTile(kid)
-            diaperTile(kid)
+            diaperTile(kid, now: now)
         }
     }
 
-    private func feedTile(_ kid: FamilyKidProfile) -> some View {
+    private func feedTile(_ kid: FamilyKidProfile, now: Date) -> some View {
         SageTile(systemImage: "fork.knife", title: "Feed", tint: HubColor.amber, action: {
             showingFeedAmountSheet = true
         }) {
@@ -167,7 +167,7 @@ struct HearthNowCard: View {
                 // `minimumScaleFactor` bottomed out (TestFlight screenshot
                 // run 6af66827bcee0892d66ca335). `SageMetrics.tileHeight`
                 // already has room for exactly one wrapped extra line.
-                Text(JackSummary.shortTimeSince(from: last.start, to: Date()))
+                Text(JackSummary.shortTimeSince(from: last.start, to: now))
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
@@ -206,9 +206,9 @@ struct HearthNowCard: View {
         .accessibilityIdentifier("home-log-sleep")
     }
 
-    private func diaperTile(_ kid: FamilyKidProfile) -> some View {
+    private func diaperTile(_ kid: FamilyKidProfile, now: Date) -> some View {
         SageDiaperTile(
-            subtitle: diaperSubtitle(kid),
+            subtitle: diaperSubtitle(kid, now: now),
             detail: nil,
             showingChoice: $showingDiaperChoice,
             onChoose: { kind in quickLogDiaper(kid, kind: kind) },
@@ -217,11 +217,11 @@ struct HearthNowCard: View {
         .accessibilityIdentifier("home-log-diaper")
     }
 
-    private func diaperSubtitle(_ kid: FamilyKidProfile) -> String {
+    private func diaperSubtitle(_ kid: FamilyKidProfile, now: Date) -> String {
         guard let last = diaperEvents(for: kid).max(by: { $0.start < $1.start }) else {
             return "No diaper yet"
         }
-        return JackSummary.shortTimeSince(from: last.start, to: Date())
+        return JackSummary.shortTimeSince(from: last.start, to: now)
     }
 
     private func quickLogFeedAmount(_ kid: FamilyKidProfile, fields: NativeFeedFields) {

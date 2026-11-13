@@ -550,13 +550,20 @@ struct HomeView: View {
         var tint: Color
         var value: String
         var label: String
+        /// True while this count still reflects the previous session's
+        /// cached snapshot rather than a real load — `StatTileView` shows
+        /// it redacted so a stale number never reads as the current one.
+        var isPlaceholder: Bool = false
     }
 
     private var statTiles: [StatTileModel] {
         guard reminders.access == .granted else { return [] }
         // Access itself is known synchronously (no network/EventKit fetch
-        // involved), so while the real counts are still loading, show the
-        // last cached ones rather than an empty row.
+        // involved), so while the real counts are still loading, the row
+        // still reserves its place using the last cached numbers — just
+        // redacted (see `isPlaceholder`) rather than shown as final, so a
+        // stale count never flashes as if it were live.
+        let isPlaceholder = !reminders.hasLoaded
         let overdue = reminders.hasLoaded ? reminders.overdueCount : (cache?.overdueCount ?? reminders.overdueCount)
         let dueToday = reminders.hasLoaded ? dueTodayCount : (cache?.dueTodayCount ?? dueTodayCount)
         let groceries = reminders.hasLoaded ? openGroceries.count : (cache?.groceryCount ?? openGroceries.count)
@@ -569,7 +576,8 @@ struct HomeView: View {
                 // destructive/alarm state, per the app-wide color rule.
                 tint: overdue == 0 ? Color.secondary : HubColor.amber,
                 value: "\(overdue)",
-                label: "Overdue"
+                label: "Overdue",
+                isPlaceholder: isPlaceholder
             )
         )
         tiles.append(
@@ -578,7 +586,8 @@ struct HomeView: View {
                 systemImage: "calendar.badge.clock",
                 tint: HubColor.sectionTodos,
                 value: "\(dueToday)",
-                label: "Due today"
+                label: "Due today",
+                isPlaceholder: isPlaceholder
             )
         )
         tiles.append(
@@ -587,7 +596,8 @@ struct HomeView: View {
                 systemImage: "cart.fill",
                 tint: HubColor.sectionGroceries,
                 value: "\(groceries)",
-                label: "Groceries"
+                label: "Groceries",
+                isPlaceholder: isPlaceholder
             )
         )
         // No "last fed" tile here — `HearthNowCard`, right above this group,
@@ -645,6 +655,7 @@ struct HomeView: View {
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
+                        .redacted(reason: tile.isPlaceholder ? .placeholder : [])
                     Text(tile.label)
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)

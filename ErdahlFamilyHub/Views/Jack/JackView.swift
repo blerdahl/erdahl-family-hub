@@ -658,7 +658,7 @@ struct JackView: View {
             TimelineView(.periodic(from: .now, by: 30)) { context in
                 HStack(spacing: 10) {
                     feedCard(now: context.date)
-                    sleepCard
+                    sleepCard(now: context.date)
                     diaperCard(now: context.date)
                 }
             }
@@ -739,7 +739,7 @@ struct JackView: View {
     }
 
     @ViewBuilder
-    private var sleepCard: some View {
+    private func sleepCard(now: Date) -> some View {
         SageTile(
             systemImage: activeSleep == nil ? "sun.max.fill" : "moon.zzz.fill",
             title: "Sleep",
@@ -751,7 +751,7 @@ struct JackView: View {
                 .foregroundStyle(activeSleep == nil && lastSleepEnd == nil ? HubColor.muted : HubColor.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-            sleepLine2
+            sleepLine2(now: now)
         }
         .simultaneousGesture(
             LongPressGesture(minimumDuration: 0.5).onEnded { _ in showingSleepEditor = true }
@@ -767,7 +767,7 @@ struct JackView: View {
     }
 
     @ViewBuilder
-    private var sleepLine2: some View {
+    private func sleepLine2(now: Date) -> some View {
         if let activeSleep {
             Text(activeSleep.start, style: .timer)
                 .font(.caption.weight(.bold))
@@ -779,7 +779,7 @@ struct JackView: View {
             // `lineLimit(2)`, not 1 — same truncation risk as the Feed/
             // Diaper tiles' own "Last: …" lines on iPhone SE (TestFlight
             // screenshot run 6af66827bcee0892d66ca335).
-            Text("Woke \(JackSummary.timeSince(from: lastSleepEnd, to: Date()).lowercased())")
+            Text("Woke \(JackSummary.timeSince(from: lastSleepEnd, to: now).lowercased())")
                 .font(.caption)
                 .foregroundStyle(HubColor.muted)
                 .lineLimit(2)
@@ -955,12 +955,12 @@ struct JackView: View {
         allSleeps.max { $0.end < $1.end }?.end
     }
 
-    private var todayFeeds: [JackFeedEvent] {
-        allFeeds.filter { jack.calendar.isDate($0.start, inSameDayAs: Date()) }
+    private func todayFeeds(now: Date) -> [JackFeedEvent] {
+        allFeeds.filter { jack.calendar.isDate($0.start, inSameDayAs: now) }
     }
 
-    private var todayDiapers: [JackDiaperEvent] {
-        allDiapers.filter { jack.calendar.isDate($0.start, inSameDayAs: Date()) }
+    private func todayDiapers(now: Date) -> [JackDiaperEvent] {
+        allDiapers.filter { jack.calendar.isDate($0.start, inSameDayAs: now) }
     }
 
     /// Any completed sleep overlapping today at all — not just ones that
@@ -968,8 +968,8 @@ struct JackView: View {
     /// ended this morning still counts and still draws (clipped to today's
     /// portion by `todaySleepSpans`) instead of vanishing from both the
     /// stat pill and the timeline.
-    private var todaySleeps: [JackSleepEvent] {
-        let dayStart = jack.calendar.startOfDay(for: Date())
+    private func todaySleeps(now: Date) -> [JackSleepEvent] {
+        let dayStart = jack.calendar.startOfDay(for: now)
         guard let dayEnd = jack.calendar.date(byAdding: .day, value: 1, to: dayStart) else { return [] }
         return allSleeps.filter { $0.end > dayStart && $0.start < dayEnd }
     }
@@ -983,9 +983,18 @@ struct JackView: View {
     /// since-midnight framing explicit without changing the underlying data.
     private var todaySection: some View {
         Section {
-            todayCard
-            if !todayRows.isEmpty {
-                ForEach(todayRows) { row in
+            // Wrapped so the elapsed active-sleep total and the midnight
+            // "today" boundary both stay current without a log/data change
+            // — plain computed properties here only re-evaluated when some
+            // other state changed, so the chart/stat pills could sit frozen
+            // for hours.
+            TimelineView(.periodic(from: .now, by: 60)) { context in
+                todayCard(now: context.date)
+            }
+            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
+            .listRowBackground(Color.clear)
+            if !todayRows(now: Date()).isEmpty {
+                ForEach(todayRows(now: Date())) { row in
                     todayRowView(row)
                 }
                 .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
@@ -1006,9 +1015,9 @@ struct JackView: View {
         }
     }
 
-    private var todayCard: some View {
+    private func todayCard(now: Date) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            if todayRows.isEmpty {
+            if todayRows(now: now).isEmpty {
                 Text("Nothing logged yet today")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(HubColor.muted)
@@ -1016,9 +1025,9 @@ struct JackView: View {
                     .multilineTextAlignment(.center)
             } else {
                 SageTodayTimelineChart(
-                    sleepSpans: todaySleepSpans,
-                    feedHours: todayFeedHours,
-                    diaperHours: todayDiaperHours,
+                    sleepSpans: todaySleepSpans(now: now),
+                    feedHours: todayFeedHours(now: now),
+                    diaperHours: todayDiaperHours(now: now),
                     sleepColor: HubColor.sage,
                     feedColor: HubColor.amber,
                     diaperColor: HubColor.plum
@@ -1026,25 +1035,23 @@ struct JackView: View {
                 .frame(height: 70)
             }
             HStack(spacing: 8) {
-                SageStatPill(systemImage: "fork.knife", value: feedsStatText, tint: HubColor.amber)
-                SageStatPill(systemImage: "moon.zzz.fill", value: sleepStatText, tint: HubColor.sage)
-                SageStatPill(systemImage: "drop.fill", value: diapersStatText, tint: HubColor.plum)
+                SageStatPill(systemImage: "fork.knife", value: feedsStatText(now: now), tint: HubColor.amber)
+                SageStatPill(systemImage: "moon.zzz.fill", value: sleepStatText(now: now), tint: HubColor.sage)
+                SageStatPill(systemImage: "drop.fill", value: diapersStatText(now: now), tint: HubColor.plum)
             }
         }
         .padding(16)
         .frame(maxWidth: .infinity)
         .sageCard()
-        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
-        .listRowBackground(Color.clear)
     }
 
     /// Today's sleeps as real hour-of-day spans (0...24 since local
     /// midnight), clamped to today so a nap that started yesterday or is
     /// still running past midnight never draws outside the chart.
-    private var todaySleepSpans: [SageTodaySleepSpan] {
-        let dayStart = jack.calendar.startOfDay(for: Date())
+    private func todaySleepSpans(now: Date) -> [SageTodaySleepSpan] {
+        let dayStart = jack.calendar.startOfDay(for: now)
         guard let dayEnd = jack.calendar.date(byAdding: .day, value: 1, to: dayStart) else { return [] }
-        return todaySleeps.compactMap { sleep in
+        return todaySleeps(now: now).compactMap { sleep in
             let start = max(sleep.start, dayStart)
             let end = min(sleep.end, dayEnd)
             guard end > start else { return nil }
@@ -1055,30 +1062,30 @@ struct JackView: View {
         }
     }
 
-    private var todayFeedHours: [Double] {
-        let dayStart = jack.calendar.startOfDay(for: Date())
-        return todayFeeds.map { JackSummary.hourOfDay($0.start, dayStart: dayStart, calendar: jack.calendar) }
+    private func todayFeedHours(now: Date) -> [Double] {
+        let dayStart = jack.calendar.startOfDay(for: now)
+        return todayFeeds(now: now).map { JackSummary.hourOfDay($0.start, dayStart: dayStart, calendar: jack.calendar) }
     }
 
-    private var todayDiaperHours: [Double] {
-        let dayStart = jack.calendar.startOfDay(for: Date())
-        return todayDiapers.map { JackSummary.hourOfDay($0.start, dayStart: dayStart, calendar: jack.calendar) }
+    private func todayDiaperHours(now: Date) -> [Double] {
+        let dayStart = jack.calendar.startOfDay(for: now)
+        return todayDiapers(now: now).map { JackSummary.hourOfDay($0.start, dayStart: dayStart, calendar: jack.calendar) }
     }
 
-    private var feedsStatText: String {
-        let count = todayFeeds.count
+    private func feedsStatText(now: Date) -> String {
+        let count = todayFeeds(now: now).count
         let label = count == 1 ? "feed" : "feeds"
-        guard let amount = todayFeedAmountText else { return "\(count) \(label)" }
+        guard let amount = todayFeedAmountText(now: now) else { return "\(count) \(label)" }
         return "\(count) \(label) · \(amount)"
     }
 
-    private var diapersStatText: String {
-        let count = todayDiapers.count
+    private func diapersStatText(now: Date) -> String {
+        let count = todayDiapers(now: now).count
         return count == 1 ? "1 diaper" : "\(count) diapers"
     }
 
-    private var sleepStatText: String {
-        "\(sleepTotalValue) sleep"
+    private func sleepStatText(now: Date) -> String {
+        "\(sleepTotalValue(now: now)) sleep"
     }
 
     /// Plain-text today's-counts summary for the "…" menu's "Share
@@ -1086,21 +1093,21 @@ struct JackView: View {
     /// look-back window plus medicine/to-dos for a caregiver taking over.
     private var todaySummaryText: String {
         let now = Date()
-        var feedLine = "Feeds: \(todayFeeds.count)"
-        if let amount = todayFeedAmountText { feedLine += " · \(amount)" }
+        var feedLine = "Feeds: \(todayFeeds(now: now).count)"
+        if let amount = todayFeedAmountText(now: now) { feedLine += " · \(amount)" }
         if let lastFeed { feedLine += " · last \(JackSummary.timeSince(from: lastFeed.start, to: now).lowercased())" }
 
-        var sleepLine = "Sleep: \(sleepTotalValue)"
+        var sleepLine = "Sleep: \(sleepTotalValue(now: now))"
         if let lastSleepEnd { sleepLine += " · last woke \(JackSummary.timeSince(from: lastSleepEnd, to: now).lowercased())" }
 
-        var diaperLine = "Diapers: \(todayDiapers.count)"
+        var diaperLine = "Diapers: \(todayDiapers(now: now).count)"
         if let lastDiaper { diaperLine += " · last \(JackSummary.timeSince(from: lastDiaper.start, to: now).lowercased())" }
 
         return "\(familyProfile.kidName) — today so far\n\(feedLine)\n\(sleepLine)\n\(diaperLine)"
     }
 
-    private var todayFeedAmountText: String? {
-        let bottles = todayFeeds.filter { $0.kind == .bottle }
+    private func todayFeedAmountText(now: Date) -> String? {
+        let bottles = todayFeeds(now: now).filter { $0.kind == .bottle }
         guard !bottles.isEmpty else { return nil }
         let unit = bottles.compactMap(\.bottleUnit).first ?? .oz
         var total = 0.0
@@ -1118,10 +1125,10 @@ struct JackView: View {
     /// Summed from `todaySleepSpans`' clipped hour ranges, not each sleep's
     /// own full `durationSeconds` — an overnight nap that started before
     /// midnight should only count the portion that happened today.
-    private var sleepTotalValue: String {
-        var seconds = todaySleepSpans.reduce(0.0) { $0 + ($1.endHour - $1.startHour) * 3600 }
+    private func sleepTotalValue(now: Date) -> String {
+        var seconds = todaySleepSpans(now: now).reduce(0.0) { $0 + ($1.endHour - $1.startHour) * 3600 }
         if let activeSleep, jack.calendar.isDateInToday(activeSleep.start) {
-            seconds += max(0, Date().timeIntervalSince(activeSleep.start))
+            seconds += max(0, now.timeIntervalSince(activeSleep.start))
         }
         let minutes = Int(seconds / 60)
         let hours = minutes / 60
@@ -1135,11 +1142,11 @@ struct JackView: View {
         return "\(hours)h \(remain)m"
     }
 
-    private var todayRows: [TodayRowKind] {
+    private func todayRows(now: Date) -> [TodayRowKind] {
         var rows: [TodayRowKind] = []
-        rows += todayFeeds.map { .feed($0) }
-        rows += todayDiapers.map { .diaper($0) }
-        rows += todaySleeps.map { .sleep($0) }
+        rows += todayFeeds(now: now).map { .feed($0) }
+        rows += todayDiapers(now: now).map { .diaper($0) }
+        rows += todaySleeps(now: now).map { .sleep($0) }
         return rows.sorted { $0.start > $1.start }
     }
 
