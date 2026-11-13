@@ -244,6 +244,7 @@ struct ScheduleView: View {
         .padding(.horizontal, 16)
         .padding(.top, 4)
         .padding(.bottom, 12)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("schedule.monthGrid")
     }
 
@@ -294,6 +295,7 @@ struct ScheduleView: View {
                 }
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("schedule.empty")
             } else {
                 if !allDay.isEmpty {
@@ -336,6 +338,7 @@ struct ScheduleView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 6)
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("schedule.ribbon")
     }
 
