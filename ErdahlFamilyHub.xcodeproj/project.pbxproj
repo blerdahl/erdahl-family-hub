@@ -34,6 +34,7 @@
 		EFB000000000000000000006 /* RootTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000005 /* RootTabView.swift */; };
 		EFB000000000000000000009 /* HubTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000008 /* HubTheme.swift */; };
 		EFBA00000000000000000091 /* SageKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFBA00000000000000000090 /* SageKit.swift */; };
+		EFKS00000000000000000002 /* SageKidSwitcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFKS00000000000000000001 /* SageKidSwitcher.swift */; };
 		EFB00000000000000000000C /* HubModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB00000000000000000000B /* HubModels.swift */; };
 		EFB00000000000000000000F /* AccessMapping.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB00000000000000000000E /* AccessMapping.swift */; };
 		EFB000000000000000000011 /* CalendarStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000010 /* CalendarStore.swift */; };
@@ -261,6 +262,7 @@
 		EFB000000000000000000005 /* RootTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootTabView.swift; sourceTree = "<group>"; };
 		EFB000000000000000000008 /* HubTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HubTheme.swift; sourceTree = "<group>"; };
 		EFBA00000000000000000090 /* SageKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SageKit.swift; sourceTree = "<group>"; };
+		EFKS00000000000000000001 /* SageKidSwitcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SageKidSwitcher.swift; sourceTree = "<group>"; };
 		EFB00000000000000000000B /* HubModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HubModels.swift; sourceTree = "<group>"; };
 		EFB00000000000000000000E /* AccessMapping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessMapping.swift; sourceTree = "<group>"; };
 		EFB000000000000000000010 /* CalendarStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarStore.swift; sourceTree = "<group>"; };
@@ -541,6 +543,7 @@
 			children = (
 				EFB000000000000000000008 /* HubTheme.swift */,
 				EFBA00000000000000000090 /* SageKit.swift */,
+				EFKS00000000000000000001 /* SageKidSwitcher.swift */,
 			);
 			path = Design;
 			sourceTree = "<group>";
@@ -1106,6 +1109,7 @@
 				EFB000000000000000000006 /* RootTabView.swift in Sources */,
 				EFB000000000000000000009 /* HubTheme.swift in Sources */,
 				EFBA00000000000000000091 /* SageKit.swift in Sources */,
+				EFKS00000000000000000002 /* SageKidSwitcher.swift in Sources */,
 				EFB00000000000000000000C /* HubModels.swift in Sources */,
 				EFB00000000000000000000F /* AccessMapping.swift in Sources */,
 				EFB000000000000000000011 /* CalendarStore.swift in Sources */,

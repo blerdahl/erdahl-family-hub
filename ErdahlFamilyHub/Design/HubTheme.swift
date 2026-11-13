@@ -33,12 +33,20 @@ enum HearthPalette {
     // Off-white cream rather than stark white — stays legible without the
     // glare of pure white text on the deep charcoal canvas.
     static let ink = dynamic(light: 0x2B2622, dark: 0xECE8E1)
-    // Warm gray, dimmed alongside the rest of the night palette (was a
-    // brighter tan, 0xCDC2B4) — still clears ~4.5:1 against both `canvas`
-    // and `card` at this charcoal's darker luminance, so it reads as
-    // "muted" again instead of needing to compensate for a lighter
-    // background that no longer exists.
-    static let muted = dynamic(light: 0x6E6359, dark: 0xA8A398)
+    // Warm gray — brightened back up from a dimmer 0xA8A398 (TestFlight
+    // screenshot run 6af66827bcee0892d66ca335: secondary text read as
+    // "rust/brown on near-black, almost unreadable" at 3 AM). That dimmer
+    // value only ever has to clear ~4.5:1 against plain dark-mode `canvas`/
+    // `card`; 3 AM mode's own red-shift/desaturate/darken pass in
+    // `NightModeHost` (`ErdahlFamilyHubApp.swift`) stacks *on top* of
+    // whatever this token already is, so a value tuned only for plain dark
+    // mode had no headroom left once that pass also darkened it — plain
+    // dark mode alone was fine; 3 AM mode on top of it wasn't. This still
+    // reads as a clearly dimmer "muted" step below `ink` in plain dark
+    // mode; `NightModeHost`'s own pass was softened too (see its doc
+    // comment) so together they land around ~3.8:1 at 3 AM instead of
+    // ~1.8:1.
+    static let muted = dynamic(light: 0x6E6359, dark: 0xBFB6A9)
     /// Hearth accent set: warm, muted tones for tinting feature areas (see
     /// `HubColor`'s `section*` tokens) so each part of the app reads as part
     /// of the same cream/terracotta/sage world instead of mixing in system

@@ -7,9 +7,14 @@ import Foundation
 /// EventKit. Entirely compiled out of Release/TestFlight builds.
 ///
 /// Usage: `-SeedScenario <name>` (see `DemoScenario` for the exact,
-/// case-sensitive names) and optionally `-SeedNightMode on` to force 3 AM
-/// mode at launch. Both are parsed from `ProcessInfo.processInfo.arguments`,
-/// the same array `XCUIApplication.launchArguments` populates in a UI test.
+/// case-sensitive names), optionally `-SeedNightMode on` to force 3 AM mode
+/// at launch, and optionally `-SeedAppearance light`/`dark` to force
+/// `HubSettings.appearanceMode` — more reliable than `XCUIDevice.shared.
+/// appearance` alone for a UI test, since it drives `.preferredColorScheme`
+/// directly instead of depending on the simulator's own system setting
+/// propagating into the app by the time it launches. All are parsed from
+/// `ProcessInfo.processInfo.arguments`, the same array `XCUIApplication.
+/// launchArguments` populates in a UI test.
 enum DemoSeed {
     /// True for the rest of this process once a recognized `-SeedScenario`
     /// argument has been applied. `FamilySyncStore`, `FamilyCloud`,
@@ -43,9 +48,15 @@ enum DemoSeed {
         )
         graph.schedule.applyDemoEvents(seed.events)
 
-        if nightModeForcedOn(in: arguments) {
-            graph.settings.setNightModeSetting(.on)
+        if let appearance = seedAppearance(in: arguments) {
+            graph.settings.setAppearanceMode(appearance)
         }
+        // Always set explicitly (never just "when forced on") — `HubSettings`
+        // persists this across launches via `UserDefaults`, so a prior test
+        // that forced night mode on would otherwise leak 3 AM mode into every
+        // later test in the same run that doesn't ask for it (every light/
+        // dark scenario captured after a night-mode one).
+        graph.settings.setNightModeSetting(nightModeForcedOn(in: arguments) ? .on : .off)
 
         // Apply log/growth/memory/solids synchronously. An async `save(_:)`
         // Task would race the first UI-test screenshot, and those stores'
@@ -66,6 +77,15 @@ enum DemoSeed {
     private static func nightModeForcedOn(in arguments: [String]) -> Bool {
         guard let index = arguments.firstIndex(of: "-SeedNightMode"), index + 1 < arguments.count else { return false }
         return arguments[index + 1] == "on"
+    }
+
+    private static func seedAppearance(in arguments: [String]) -> AppearanceMode? {
+        guard let index = arguments.firstIndex(of: "-SeedAppearance"), index + 1 < arguments.count else { return nil }
+        switch arguments[index + 1] {
+        case "dark": return .dark
+        case "light": return .light
+        default: return nil
+        }
     }
 }
 #endif

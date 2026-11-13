@@ -33,6 +33,27 @@ final class DemoSeedBuilderTests: XCTestCase {
         XCTAssertTrue(names.contains("AJ"))
     }
 
+    /// AJ (the newborn), not Maximiliana, so the first Home screenshot
+    /// shows a full care log — and Maximiliana and Sam both need at least
+    /// one feed and one sleep entry of their own so their own Kids pages
+    /// (and Home, if selected) don't read "No feed logged yet"/"No sleep
+    /// logged yet" (TestFlight screenshot run 6af66827bcee0892d66ca335).
+    func testFourKidsSelectsAJAndGivesEveryKidAFeedAndSleep() {
+        let seed = DemoSeedBuilder.build(scenario: .fourKids)
+        guard let aj = seed.profile.kids.first(where: { $0.name == "AJ" }),
+              let maximiliana = seed.profile.kids.first(where: { $0.name == "Maximiliana Alexandra" }),
+              let sam = seed.profile.kids.first(where: { $0.name == "Sam" }) else {
+            return XCTFail("Expected AJ, Maximiliana, and Sam among the seeded kids")
+        }
+        XCTAssertEqual(seed.selectedKidID, aj.id)
+
+        for kid in [maximiliana, sam] {
+            let entries = seed.nativeLogEntries.filter { $0.kidID == kid.id }
+            XCTAssertTrue(entries.contains { $0.kind == .feed }, "\(kid.name) should have a feed entry")
+            XCTAssertTrue(entries.contains { $0.kind == .sleep }, "\(kid.name) should have a sleep entry")
+        }
+    }
+
     func testEmptyFamilyHasZeroKidsAndNoSelection() {
         let seed = DemoSeedBuilder.build(scenario: .emptyFamily)
         XCTAssertTrue(seed.profile.kids.isEmpty)

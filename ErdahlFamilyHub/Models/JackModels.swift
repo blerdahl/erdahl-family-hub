@@ -248,6 +248,12 @@ struct JackSummary: Equatable, Sendable {
         return "\(days) days ago"
     }
 
+    /// Days/weeks while an infant, then months, then years — was unbounded
+    /// in weeks past 8 weeks old (a preschooler read as "208 weeks old"
+    /// rather than "4 years old"). Weeks only ever covers 4-7 weeks old
+    /// (`days < 28` already peels off everything younger into days), so the
+    /// switch to months at 8 weeks and years at 24 months doesn't touch the
+    /// day/week wording infants still get.
     static func ageText(birthdate: Date, now: Date, calendar: Calendar) -> String? {
         let birthDay = calendar.startOfDay(for: birthdate)
         let today = calendar.startOfDay(for: now)
@@ -257,7 +263,15 @@ struct JackSummary: Equatable, Sendable {
         if days == 1 { return "1 day old" }
         if days < 28 { return "\(days) days old" }
         let weeks = days / 7
-        return weeks == 1 ? "1 week old" : "\(weeks) weeks old"
+        if weeks < 8 {
+            return weeks == 1 ? "1 week old" : "\(weeks) weeks old"
+        }
+        let months = calendar.dateComponents([.month], from: birthDay, to: today).month ?? 0
+        if months < 24 {
+            return months <= 1 ? "1 month old" : "\(months) months old"
+        }
+        let years = months / 12
+        return years == 1 ? "1 year old" : "\(years) years old"
     }
 
     /// Last feed time plus the median of up to the last 8 gaps between feeds

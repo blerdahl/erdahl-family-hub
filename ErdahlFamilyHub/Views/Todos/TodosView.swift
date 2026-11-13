@@ -435,9 +435,16 @@ struct TodosView: View {
                     }
                 }
             }
-            SageBottomSpacer()
         }
         .listStyle(.insetGrouped)
+        // Replaces the old trailing `SageBottomSpacer` row: the floating
+        // `SageTabBar`'s `safeAreaInset` (applied outside this view's own
+        // `NavigationStack` in `RootTabView`) doesn't reliably reach this
+        // `List`'s viewport, so a row could still render underneath the bar
+        // on first paint, not just once scrolled to the end. Setting it
+        // directly on the `List` guarantees the clearance regardless of
+        // whether that ancestor inset propagates.
+        .contentMargins(.bottom, SageMetrics.tabBarClearance, for: .scrollContent)
         .hubCanvas()
         .scrollDismissesKeyboard(.interactively)
         .animation(.spring(response: 0.34, dampingFraction: 0.86), value: incomplete.map(\.id))

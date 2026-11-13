@@ -258,9 +258,22 @@ private struct NightModeHost<Content: View>: View {
 
     var body: some View {
         content()
-            .colorMultiply(isNightModeActive ? Color(red: 1, green: 0.48, blue: 0.4) : .white)
-            .saturation(isNightModeActive ? 0.32 : 1)
-            .brightness(isNightModeActive ? -0.3 : 0)
+            // Softened from (1, 0.48, 0.4) / 0.32 / -0.3 — that combination
+            // crushed `HubColor.ink`/`.muted` (and `.sage`/`.amber`/`.plum`)
+            // down to a dark rust-brown barely a step above `canvas`'s own
+            // near-black (TestFlight screenshot run
+            // 6af66827bcee0892d66ca335: "rust/brown text on near-black,
+            // almost unreadable"). `.brightness` in particular subtracts a
+            // flat amount from every channel, so no token value — however
+            // bright — could survive a -0.3 on top of the saturation pass
+            // without still landing well under WCAG AA. This keeps the same
+            // red-shifted, dimmed character (still clearly darker/warmer
+            // than plain dark mode) while leaving enough headroom for
+            // `ink`/`muted` to land around 6:1/3.8:1 against the still
+            // near-black canvas instead of ~2.6:1/1.8:1.
+            .colorMultiply(isNightModeActive ? Color(red: 1, green: 0.6, blue: 0.52) : .white)
+            .saturation(isNightModeActive ? 0.6 : 1)
+            .brightness(isNightModeActive ? -0.1 : 0)
             .preferredColorScheme(isNightModeActive ? .dark : settings.appearanceMode.colorScheme)
             .animation(.easeInOut(duration: 0.4), value: isNightModeActive)
             .onReceive(minuteTick) { now = $0 }

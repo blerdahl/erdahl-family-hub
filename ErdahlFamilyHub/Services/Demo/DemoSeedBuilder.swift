@@ -256,10 +256,19 @@ enum DemoSeedBuilder {
         log.append(.feed(kidID: nova.id, start: hoursAgo(2.5, from: now), fields: solidsFields()))
         log.append(.diaper(kidID: nova.id, start: hoursAgo(4, from: now), kind: .both))
         log.append(.sleep(kidID: nova.id, start: hoursAgo(5, from: now), end: hoursAgo(3.5, from: now)))
-        // Sam: toddler, solids + diaper.
+        // Sam: toddler, solids + diaper + a nap.
         log.append(.feed(kidID: sam.id, start: hoursAgo(3, from: now), fields: solidsFields()))
         log.append(.diaper(kidID: sam.id, start: hoursAgo(5.5, from: now), kind: .poo))
-        // Maximiliana: preschooler, lighter log (mostly outside tracked ages).
+        log.append(.sleep(kidID: sam.id, start: hoursAgo(4, from: now), end: hoursAgo(2, from: now)))
+        // Maximiliana: preschooler — breakfast, lunch, and last night's
+        // sleep, not just the one dry diaper she had before. Without a feed
+        // or sleep entry, her own Kids page (and Home, if she's the
+        // selected kid) read "No feed logged yet"/"No sleep logged yet"
+        // even though she's a real kid with a real day (TestFlight
+        // screenshot run 6af66827bcee0892d66ca335).
+        log.append(.feed(kidID: maximiliana.id, start: hoursAgo(5, from: now), fields: solidsFields()))
+        log.append(.feed(kidID: maximiliana.id, start: hoursAgo(1, from: now), fields: solidsFields()))
+        log.append(.sleep(kidID: maximiliana.id, start: hoursAgo(14, from: now), end: hoursAgo(7, from: now)))
         log.append(.diaper(kidID: maximiliana.id, start: hoursAgo(8, from: now), kind: .dry))
 
         let growth = [
@@ -308,7 +317,11 @@ enum DemoSeedBuilder {
 
         return DemoSeedBundle(
             profile: profile,
-            selectedKidID: maximiliana.id,
+            // AJ (the newborn) so the first Home screenshot shows a full
+            // feed/sleep/diaper care log rather than Maximiliana's lighter
+            // preschooler one — Maximiliana's own Kids page still shows her
+            // own meals/sleep (above) once she's selected there.
+            selectedKidID: aj.id,
             lists: lists,
             groceryItems: groceries,
             houseItems: todos,

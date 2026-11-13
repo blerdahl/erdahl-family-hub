@@ -66,11 +66,25 @@ final class ScreenshotTests: XCTestCase {
         // reliable store; a writable SCREENSHOT_DIR is a best-effort extra.
         let screenshotDir = screenshotDirectory()
 
+        // Set before `app.launch()`, not after — the simulator applies this
+        // asynchronously, and setting it only after the process is already
+        // running left a window where the app's first paint (and anything
+        // `DemoSeed` seeds synchronously at launch) still read the previous
+        // test's appearance. `-SeedAppearance` below is the more reliable
+        // half of the fix (it drives `.preferredColorScheme` directly inside
+        // the app rather than depending on this propagating in time), but
+        // this still needs to be right for system chrome (status bar, alerts).
+        if #available(iOS 17.0, *) {
+            XCUIDevice.shared.appearance = (mode == .dark || mode == .night) ? .dark : .light
+        }
+
         let app = XCUIApplication()
         app.terminate()
         var launchArguments = ["-SeedScenario", scenario]
         if mode == .night {
             launchArguments += ["-SeedNightMode", "on"]
+        } else {
+            launchArguments += ["-SeedAppearance", mode == .dark ? "dark" : "light"]
         }
         if mode == .xl {
             launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
@@ -78,10 +92,6 @@ final class ScreenshotTests: XCTestCase {
         app.launchArguments = launchArguments
         app.launchEnvironment = ["SCREENSHOT_DEVICE": device]
         app.launch()
-
-        if #available(iOS 17.0, *) {
-            XCUIDevice.shared.appearance = (mode == .dark || mode == .night) ? .dark : .light
-        }
 
         captureAllScreens(app: app, scenario: scenario, device: device, mode: mode.rawValue, dir: screenshotDir, isEmptyFamily: scenario == "emptyFamily")
         app.terminate()
@@ -221,15 +231,35 @@ final class ScreenshotTests: XCTestCase {
     /// disclosure's own expand/collapse state, so this is a no-op once
     /// expanded (e.g. the second call for the same group, after popping
     /// back from its first row).
+    ///
+    /// Both groups sit below the fold on every scenario, and SwiftUI's
+    /// `List` only instantiates rows near the visible area — `waitForExistence`
+    /// alone just timed out without ever scrolling, so Growth/Milestones/
+    /// Memories were never captured. Scrolling first until the disclosure
+    /// actually exists in the accessibility tree fixes that.
     private func expandDisclosureIfNeeded(_ app: XCUIApplication, disclosureIdentifier: String, revealsIdentifier: String) {
         guard !element(app, revealsIdentifier).exists else { return }
         let disclosure = element(app, disclosureIdentifier)
+        scrollKidsListUntilVisible(app, element: disclosure)
         guard disclosure.waitForExistence(timeout: 5) else { return }
         disclosure.tap()
     }
 
+    /// Swipes the Kids tab's own list up until `target` exists in the
+    /// accessibility tree, or `maxSwipes` is exhausted — a bounded loop
+    /// rather than an indefinite one so a genuinely missing element still
+    /// fails fast via the caller's own `waitForExistence` check.
+    private func scrollKidsListUntilVisible(_ app: XCUIApplication, element target: XCUIElement, maxSwipes: Int = 8) {
+        var attempts = 0
+        while !target.exists && attempts < maxSwipes {
+            app.swipeUp()
+            attempts += 1
+        }
+    }
+
     private func tapNavRowAndCapture(app: XCUIApplication, identifier: String, screenshotName: String, save: (String) -> Void) {
         let row = element(app, identifier)
+        scrollKidsListUntilVisible(app, element: row)
         guard row.waitForExistence(timeout: 5) else {
             XCTFail("\(identifier) not found")
             return
@@ -281,6 +311,12 @@ final class ScreenshotTests: XCTestCase {
         if backButton.waitForExistence(timeout: 3) {
             backButton.tap()
         }
+        // The pop animation and the Kids list's own re-layout need a beat
+        // to settle before the next disclosure-group scroll/tap runs —
+        // scrolling mid-transition could land on an offset that doesn't
+        // contain the next target row before `scrollKidsListUntilVisible`'s
+        // swipe budget runs out.
+        Thread.sleep(forTimeInterval: 0.4)
     }
 
     /// Opens Settings from Home's "⋯" ("More") toolbar menu.
@@ -339,10 +375,20 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
+    /// Any disallowed scalar (emoji, punctuation, whitespace) collapses to a
+    /// single `-`, not one dash per scalar — "🌟 Nova" used to turn into
+    /// "kids---Nova" (the emoji and the space each contributing their own
+    /// dash on top of the "kids-" prefix) because consecutive replacements
+    /// were never collapsed. Leading/trailing dashes are trimmed too, so a
+    /// name that's *only* an emoji doesn't leave a bare "kids-" behind.
     private func sanitize(_ raw: String) -> String {
         let allowed = CharacterSet.alphanumerics
         let cleaned = raw.unicodeScalars.map { allowed.contains($0) ? Character($0) : "-" }
-        let joined = String(cleaned)
+        var joined = String(cleaned)
+        while joined.contains("--") {
+            joined = joined.replacingOccurrences(of: "--", with: "-")
+        }
+        joined = joined.trimmingCharacters(in: CharacterSet(charactersIn: "-"))
         return joined.isEmpty ? "kid" : joined
     }
 }

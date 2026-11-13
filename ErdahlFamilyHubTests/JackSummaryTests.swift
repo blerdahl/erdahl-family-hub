@@ -182,6 +182,20 @@ final class JackSummaryTests: XCTestCase {
         XCTAssertEqual(JackSummary.ageText(birthdate: twentyEight, now: now, calendar: calendar), "4 weeks old")
     }
 
+    /// A preschooler used to read as "208 weeks old" — weeks had no upper
+    /// bound, so it just kept counting instead of ever switching to months
+    /// or years.
+    func testAgeSwitchesFromWeeksToMonthsToYears() {
+        let tenMonthsAgo = calendar.date(byAdding: .month, value: -10, to: now)!
+        XCTAssertEqual(JackSummary.ageText(birthdate: tenMonthsAgo, now: now, calendar: calendar), "10 months old")
+
+        let fourYearsAgo = calendar.date(byAdding: .year, value: -4, to: now)!
+        XCTAssertEqual(JackSummary.ageText(birthdate: fourYearsAgo, now: now, calendar: calendar), "4 years old")
+
+        let twentyFiveMonthsAgo = calendar.date(byAdding: .month, value: -25, to: now)!
+        XCTAssertEqual(JackSummary.ageText(birthdate: twentyFiveMonthsAgo, now: now, calendar: calendar), "2 years old")
+    }
+
     func testHourOfDayMatchesTheWallClockTimeLabelReads() {
         let dayStart = chicago(2026, 10, 27, 0, 0)
         let event = chicago(2026, 10, 27, 9, 15)

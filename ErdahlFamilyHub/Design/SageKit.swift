@@ -466,21 +466,23 @@ struct SageDiaperTile: View {
         SageTile(systemImage: "drop.fill", title: "Diaper", tint: HubColor.plum, action: {
             showingChoice = true
         }) {
-            // `lineLimit(1)` (not 2) so a long "Last: 19 hr 37 min ago"
-            // subtitle shrinks to fit on one line instead of wrapping to a
-            // second — matching how the Feed/Sleep tiles' own subtitles
-            // behave, so Diaper never needs more vertical room than they do
-            // in the first place; `SageMetrics.tileHeight` is the backstop
-            // if it still doesn't fit.
+            // `lineLimit(2)`, not 1 — a long "Last: 19 hr 37 min ago"
+            // subtitle still showed up truncated ("Last: 8 hr a…") on
+            // iPhone SE even after `minimumScaleFactor` bottomed out
+            // (TestFlight screenshot run 6af66827bcee0892d66ca335).
+            // `SageMetrics.tileHeight` already has room for exactly one
+            // wrapped extra line by design (see its own doc comment), so
+            // letting the text actually use that room instead of forcing
+            // one line keeps the meaning visible instead of clipping it.
             Text(subtitle)
                 .font(.subheadline.weight(.semibold))
-                .lineLimit(1)
+                .lineLimit(2)
                 .minimumScaleFactor(0.75)
             if let detail {
                 Text(detail)
                     .font(.caption)
                     .foregroundStyle(HubColor.muted)
-                    .lineLimit(1)
+                    .lineLimit(2)
                     .minimumScaleFactor(0.75)
             }
         }

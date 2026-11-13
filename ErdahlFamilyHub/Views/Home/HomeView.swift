@@ -97,12 +97,22 @@ struct HomeView: View {
                     if settings.householdPerson == nil {
                         identityCard
                     }
-
-                    SageBottomSpacer()
                 }
                 .padding(16)
                 .hubReadableWidth()
             }
+            // The floating `SageTabBar`'s own `safeAreaInset` (applied in
+            // `RootTabView`'s `SageTabBarInset`, outside this view's own
+            // `NavigationStack`) doesn't reliably reach this `ScrollView`'s
+            // viewport — on iPhone SE and at larger Dynamic Type sizes the
+            // last card/row still rendered underneath the bar on first
+            // paint, not just after scrolling to the end. Reserving the
+            // clearance directly on the `ScrollView` itself guarantees it
+            // regardless of whether the ancestor inset propagates, and
+            // replaces the old trailing `SageBottomSpacer` row (which only
+            // helped once you'd scrolled all the way down) rather than
+            // stacking on top of it.
+            .contentMargins(.bottom, SageMetrics.tabBarClearance, for: .scrollContent)
             .background(HubBackground())
             .sageBrandToolbar(title: "Home")
             .toolbar {

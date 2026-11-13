@@ -22,6 +22,7 @@ struct JackView: View {
     @Environment(JackGrowthStore.self) private var growth
     @Environment(JackMemoryStore.self) private var memories
     @Environment(JackVaccineStore.self) private var jackVaccines
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var showingHandoff = false
     @State private var showingHuckleberry = false
@@ -53,7 +54,6 @@ struct JackView: View {
                 handoffSection
                 growthHealthSection
                 memoriesSection
-                SageBottomSpacer()
             }
             .listStyle(.plain)
             // Other Sage tabs use `.insetGrouped`, which gives the first
@@ -63,7 +63,16 @@ struct JackView: View {
             // clipped the moment the list scrolled even slightly
             // (TestFlight 8001). `.scrollContent` keeps the bar itself
             // untouched — only the list's own content shifts down.
-            .contentMargins(.top, 12, for: .scrollContent)
+            //
+            // The bottom margin replaces the old trailing `SageBottomSpacer`
+            // row: the floating `SageTabBar`'s `safeAreaInset` (applied
+            // outside this view's own `NavigationStack` in `RootTabView`)
+            // doesn't reliably reach this `List`'s viewport, so the Right
+            // Now tiles and the Handoff row still rendered underneath the
+            // bar on first paint, not just once scrolled to the end.
+            // Setting it directly on the `List` guarantees the clearance
+            // regardless of whether that ancestor inset propagates.
+            .contentMargins(EdgeInsets(top: 12, leading: 0, bottom: SageMetrics.tabBarClearance, trailing: 0), for: .scrollContent)
             .sageBrandToolbar(title: familyProfile.kidName)
             .hubCanvas()
             .hubReadableWidth()
@@ -263,6 +272,16 @@ struct JackView: View {
 
     // MARK: - Status
 
+    /// `DemoSeed.isActive` only exists in DEBUG builds; this compiles to
+    /// `false` in Release so the check below never affects a real build.
+    private var isDemoSeedActive: Bool {
+        #if DEBUG
+        DemoSeed.isActive
+        #else
+        false
+        #endif
+    }
+
     @ViewBuilder
     private var statusSection: some View {
         if jack.isLoading && jack.summary == nil {
@@ -274,7 +293,7 @@ struct JackView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-        } else if let message = jack.statusMessage, jack.statusIsError {
+        } else if let message = jack.statusMessage, jack.statusIsError, !isDemoSeedActive {
             Section {
                 Text(message)
                     .font(.subheadline)
@@ -295,38 +314,71 @@ struct JackView: View {
     private var headerSection: some View {
         Section {
             if (familyProfile.profile?.kids.count ?? 0) > 1 {
-                Picker("Child", selection: kidSelection) {
-                    ForEach(familyProfile.profile?.kids ?? []) { kid in
-                        Text(kid.name.nilIfBlank ?? "Child").tag(kid.id)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("kid-switcher")
-                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 4, trailing: 16))
-                .listRowBackground(Color.clear)
+                SageKidSwitcher(kids: familyProfile.profile?.kids ?? [], selection: kidSelection)
+                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 4, trailing: 16))
+                    .listRowBackground(Color.clear)
             }
-            ZStack(alignment: .bottomLeading) {
-                SageHillsHeader(height: 118)
-                HStack(spacing: 12) {
-                    SageKidAvatar(thumbnail: kidThumbnail, name: familyProfile.kidName)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(familyProfile.kidName)
-                            .font(.title.weight(.bold))
-                            .fontDesign(.serif)
-                            .foregroundStyle(HubColor.ink)
-                        if let kidAgeText {
-                            Text(kidAgeText)
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(HubColor.ink.opacity(0.85))
-                        }
-                    }
-                }
-                .padding(.horizontal, 4)
-                .padding(.bottom, 10)
+            if dynamicTypeSize.isAccessibilitySize {
+                accessibleNameHeader
+            } else {
+                standardNameHeader
             }
-            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-            .listRowBackground(Color.clear)
         }
+    }
+
+    /// Avatar + name/age overlaid on the hills/sun band, used below the
+    /// Dynamic Type accessibility sizes.
+    private var standardNameHeader: some View {
+        ZStack(alignment: .bottomLeading) {
+            SageHillsHeader(height: 118)
+            HStack(spacing: 12) {
+                SageKidAvatar(thumbnail: kidThumbnail, name: familyProfile.kidName)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(familyProfile.kidName)
+                        .font(.title.weight(.bold))
+                        .fontDesign(.serif)
+                        .foregroundStyle(HubColor.ink)
+                    if let kidAgeText {
+                        Text(kidAgeText)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(HubColor.ink.opacity(0.85))
+                    }
+                }
+            }
+            .padding(.horizontal, 4)
+            .padding(.bottom, 10)
+        }
+        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+        .listRowBackground(Color.clear)
+    }
+
+    /// At accessibility Dynamic Type sizes, a long name ("Alexandra") plus
+    /// a large age line used to grow tall enough, inside the same `ZStack`
+    /// overlay `standardNameHeader` uses, to run into the hills header's
+    /// sun/moon mark (always pinned top-trailing, fixed size) — TestFlight
+    /// screenshot run 6af66827bcee0892d66ca335. Stacking the name/age below
+    /// the hills band in normal flow instead of overlaying it guarantees
+    /// they never share the same space no matter how large the text gets.
+    private var accessibleNameHeader: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SageHillsHeader(height: 72)
+            HStack(alignment: .top, spacing: 12) {
+                SageKidAvatar(thumbnail: kidThumbnail, name: familyProfile.kidName)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(familyProfile.kidName)
+                        .font(.title.weight(.bold))
+                        .fontDesign(.serif)
+                        .foregroundStyle(HubColor.ink)
+                    if let kidAgeText {
+                        Text(kidAgeText)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(HubColor.ink.opacity(0.85))
+                    }
+                }
+            }
+        }
+        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+        .listRowBackground(Color.clear)
     }
 
     /// Whole `Section` appears/disappears with the shift itself (rather than
@@ -554,9 +606,14 @@ struct JackView: View {
             showingFeedAmountSheet = true
         }) {
             if let lastFeed {
+                // `lineLimit(2)`, not 1 — "Last: 8 hr 37 min ago" still
+                // truncated to "Last: 8 hr a…" on iPhone SE even after
+                // `minimumScaleFactor` bottomed out (TestFlight screenshot
+                // run 6af66827bcee0892d66ca335). `SageMetrics.tileHeight`
+                // already has room for exactly one wrapped extra line.
                 Text("Last: \(JackSummary.timeSince(from: lastFeed.start, to: now))")
                     .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
+                    .lineLimit(2)
                     .minimumScaleFactor(0.8)
             } else {
                 Text("No feed yet")
@@ -629,10 +686,13 @@ struct JackView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         } else if let lastSleepEnd {
+            // `lineLimit(2)`, not 1 — same truncation risk as the Feed/
+            // Diaper tiles' own "Last: …" lines on iPhone SE (TestFlight
+            // screenshot run 6af66827bcee0892d66ca335).
             Text("Woke \(JackSummary.timeSince(from: lastSleepEnd, to: Date()).lowercased())")
                 .font(.caption)
                 .foregroundStyle(HubColor.muted)
-                .lineLimit(1)
+                .lineLimit(2)
                 .minimumScaleFactor(0.8)
         } else {
             Text(" ")

@@ -129,12 +129,7 @@ struct HearthNowCard: View {
     // MARK: - Child picker
 
     private var childPicker: some View {
-        Picker("Child", selection: displayedKidIDBinding) {
-            ForEach(eligibleKids) { kid in
-                Text(displayName(kid)).tag(kid.id)
-            }
-        }
-        .pickerStyle(.segmented)
+        SageKidSwitcher(kids: eligibleKids, selection: displayedKidIDBinding)
     }
 
     private var displayedKidIDBinding: Binding<String> {
@@ -167,9 +162,14 @@ struct HearthNowCard: View {
             showingFeedAmountSheet = true
         }) {
             if let last = feedEvents(for: kid).max(by: { $0.start < $1.start }) {
+                // `lineLimit(2)`, not 1 — "Last: 8 hr 37 min ago" still
+                // truncated to "Last: 8 hr a…" on iPhone SE even after
+                // `minimumScaleFactor` bottomed out (TestFlight screenshot
+                // run 6af66827bcee0892d66ca335). `SageMetrics.tileHeight`
+                // already has room for exactly one wrapped extra line.
                 Text("Last: \(JackSummary.timeSince(from: last.start, to: Date()))")
                     .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
+                    .lineLimit(2)
                     .minimumScaleFactor(0.8)
             } else {
                 Text("No feed yet")

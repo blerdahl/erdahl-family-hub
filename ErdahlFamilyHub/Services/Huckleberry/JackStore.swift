@@ -79,6 +79,18 @@ final class JackStore {
     func restoreIfNeeded() async {
         guard !didAttemptRestore else { return }
         didAttemptRestore = true
+        #if DEBUG
+        // `DemoSeedBuilder` never writes a Huckleberry secret, so this
+        // keychain read always comes back empty in a demo scenario anyway
+        // — but the Codemagic UI-test simulator lacks the Keychain Sharing
+        // entitlement a real signed build has, so the read itself throws
+        // ("The Keychain couldn't store this Huckleberry sign-in. A
+        // required entitlement isn't present.") and that error ends up on
+        // screen in `JackView.statusSection`. Demo mode never needs a real
+        // Huckleberry session, so skip the keychain entirely rather than
+        // let an environment-specific failure leak into a screenshot.
+        guard !DemoSeed.isActive else { return }
+        #endif
         let secret: HuckleberrySecret?
         do {
             secret = try credentials.load()
