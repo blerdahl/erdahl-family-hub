@@ -29,6 +29,8 @@ struct JackView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var showingHandoff = false
+    @State private var growthHealthExpanded = false
+    @State private var memoriesExpanded = false
     @State private var showingFamilyEdit = false
     @State private var familyEditStartsWithNewChild = false
     @State private var showingSettings = false
@@ -1214,25 +1216,7 @@ struct JackView: View {
             Button {
                 showingHandoff = true
             } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "arrow.left.arrow.right.circle.fill")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(HubColor.amber)
-                        .frame(width: 34, height: 34)
-                        .background(HubColor.amber.opacity(0.14), in: Circle())
-                    Text("Handoff")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(.primary)
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(.tertiary)
-                }
-                .padding(14)
-                .frame(minHeight: 44)
-                .frame(maxWidth: .infinity)
-                .sageCard()
-                .contentShape(Rectangle())
+                kidsCardRowLabel(title: "Handoff", systemName: "arrow.left.arrow.right.circle.fill", tint: HubColor.amber)
             }
             .buttonStyle(.plain)
             .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
@@ -1244,7 +1228,14 @@ struct JackView: View {
 
     private var growthHealthSection: some View {
         Section {
-            DisclosureGroup {
+            kidsExpandableHeader(
+                title: "Growth & health",
+                systemName: "heart.text.square.fill",
+                tint: HubColor.sage,
+                isExpanded: $growthHealthExpanded,
+                identifier: "disclosure-growth-health"
+            )
+            if growthHealthExpanded {
                 navRow(title: "Growth", systemName: "chart.line.uptrend.xyaxis", tint: HubColor.sectionKids, subtitle: growthPreviewText, identifier: "nav-growth") {
                     JackSectionScreen(title: "Growth") { GrowthSection() }
                 }
@@ -1273,12 +1264,7 @@ struct JackView: View {
                         weeklyTrendsScreen
                     }
                 }
-            } label: {
-                navGroupLabel(title: "Growth & health", systemName: "heart.text.square.fill", tint: HubColor.sectionKids)
             }
-            .tint(HubColor.sectionKids)
-            .listRowBackground(Color.clear)
-            .accessibilityIdentifier("disclosure-growth-health")
         }
     }
 
@@ -1351,7 +1337,14 @@ struct JackView: View {
 
     private var memoriesSection: some View {
         Section {
-            DisclosureGroup {
+            kidsExpandableHeader(
+                title: "Memories",
+                systemName: "sparkles",
+                tint: HubColor.plum,
+                isExpanded: $memoriesExpanded,
+                identifier: "disclosure-memories"
+            )
+            if memoriesExpanded {
                 navRow(title: "Milestones", systemName: "star.fill", tint: Color("HubHoney"), subtitle: milestonesPreviewText, identifier: "nav-milestones") {
                     JackSectionScreen(title: "Milestones") { MilestonesSection() }
                 }
@@ -1361,12 +1354,7 @@ struct JackView: View {
                 navRow(title: "Monthly recap", systemName: "gift.fill", tint: Color("HubHoney")) {
                     JackSectionScreen(title: "Monthly recap") { MonthlyRecapSection() }
                 }
-            } label: {
-                navGroupLabel(title: "Memories", systemName: "sparkles", tint: HubColor.plum)
             }
-            .tint(HubColor.plum)
-            .listRowBackground(Color.clear)
-            .accessibilityIdentifier("disclosure-memories")
         }
     }
 
@@ -1389,6 +1377,55 @@ struct JackView: View {
         guard let latest = entries.max(by: { $0.date < $1.date }) else { return "Nothing logged yet" }
         let label = entries.count == 1 ? "1 memory" : "\(entries.count) memories"
         return "\(label) · latest: \(latest.title)"
+    }
+
+    // MARK: - Card rows (Handoff, Growth & health, Memories)
+
+    /// Shared look for the Kids tab's top-level rows (TestFlight 11801):
+    /// rounded card, icon in a tinted circle, title, chevron — each row
+    /// keeps its own Sage-palette tint (Handoff amber, Growth & health
+    /// sage, Memories mauve).
+    private func kidsCardRowLabel(title: String, systemName: String, tint: Color, chevronRotation: Double = 0) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: systemName)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(tint)
+                .frame(width: 34, height: 34)
+                .background(tint.opacity(0.14), in: Circle())
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.tertiary)
+                .rotationEffect(.degrees(chevronRotation))
+                .accessibilityHidden(true)
+        }
+        .padding(14)
+        .frame(minHeight: 44)
+        .frame(maxWidth: .infinity)
+        .sageCard()
+        .contentShape(Rectangle())
+    }
+
+    /// Card-style header that expands its section's rows below it — replaces
+    /// the system `DisclosureGroup` look so these match the Handoff row.
+    private func kidsExpandableHeader(title: String, systemName: String, tint: Color, isExpanded: Binding<Bool>, identifier: String) -> some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.2)) { isExpanded.wrappedValue.toggle() }
+        } label: {
+            kidsCardRowLabel(title: title, systemName: systemName, tint: tint, chevronRotation: isExpanded.wrappedValue ? 90 : 0)
+        }
+        .buttonStyle(.plain)
+        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+        .accessibilityValue(isExpanded.wrappedValue ? "Expanded" : "Collapsed")
+        .accessibilityHint(isExpanded.wrappedValue ? "Hides \(title)" : "Shows \(title)")
+        .accessibilityIdentifier(identifier)
     }
 
     // MARK: - Navigation row
