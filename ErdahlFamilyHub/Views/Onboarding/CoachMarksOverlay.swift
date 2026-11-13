@@ -130,6 +130,8 @@ struct CoachMarksOverlay: View {
                     }
                 }
                 .ignoresSafeArea()
+                .accessibilityElement(children: .contain)
+                .accessibilityAddTraits(.isModal)
                 .accessibilityIdentifier("coach-overlay")
                 .transition(.opacity)
                 .task(id: stepIndex) {
