@@ -16,10 +16,18 @@ struct GroceriesView: View {
         NavigationStack {
             Group {
                 if selection == .groceries {
-                    GroceryListView(selection: $selection, subtitle: groceriesSubtitle)
+                    GroceryListView(subtitle: groceriesSubtitle)
                 } else {
-                    PantryView(selection: $selection, subtitle: pantrySubtitle)
+                    PantryView(subtitle: pantrySubtitle)
                 }
+            }
+            // Pinned here, outside either sub-tab's own `List`, so it never
+            // scrolls away (TestFlight 11501) — it used to be the first row
+            // of whichever list was showing, which meant switching sub-tabs
+            // while scrolled down left no visible way back to the other one
+            // without scrolling to the top first.
+            .safeAreaInset(edge: .top, spacing: 0) {
+                GroceriesSegmentedBar(selection: $selection)
             }
             .sageBrandToolbar(title: selection == .groceries ? "Groceries" : "Pantry")
             .hubSettings()
@@ -46,31 +54,43 @@ struct GroceriesView: View {
     }
 }
 
-/// The hero + Groceries/Pantry segmented picker, now a plain row at the top
-/// of each sub-tab's own `List` instead of sitting in a fixed `VStack`
-/// above it — that fixed wrapper, plus Groceries' own category tiles and
-/// progress ring (also fixed), used to leave only a sliver of the screen
-/// for the actual list (TestFlight 8301). Scrolling it away with the rest
-/// of the content gives the list most of the screen back.
-struct GroceriesSectionHeaderBar: View {
-    var subtitle: String
+/// Groceries/Pantry segmented control, pinned under the nav bar by
+/// `GroceriesView`'s own `safeAreaInset(edge: .top)` (TestFlight 11501) —
+/// it used to be a plain row at the top of each sub-tab's own `List`, which
+/// meant it scrolled away with everything else. At accessibility Dynamic
+/// Type sizes a two-segment `.segmented` control gets too cramped for both
+/// labels to stay legible, so it falls back to a `.menu`-styled picker
+/// there instead, same pattern as `SageKidSwitcher`'s own accessibility-size
+/// fallback.
+struct GroceriesSegmentedBar: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Binding var selection: GroceriesSection
 
     var body: some View {
-        VStack(spacing: 0) {
-            SageScreenHeader(subtitle)
+        segmentedPicker
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(.ultraThinMaterial)
+            .overlay(alignment: .bottom) { Divider() }
+    }
+
+    @ViewBuilder
+    private var segmentedPicker: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            Picker("Section", selection: $selection) {
+                Text("Groceries").tag(GroceriesSection.groceries)
+                Text("Pantry").tag(GroceriesSection.pantry)
+            }
+            .pickerStyle(.menu)
+            .accessibilityIdentifier("groceries.segment")
+        } else {
             Picker("Section", selection: $selection) {
                 Text("Groceries").tag(GroceriesSection.groceries)
                 Text("Pantry").tag(GroceriesSection.pantry)
             }
             .pickerStyle(.segmented)
-            .padding(.horizontal, 16)
-            .padding(.top, 4)
-            .padding(.bottom, 4)
+            .accessibilityIdentifier("groceries.segment")
         }
-        .listRowInsets(EdgeInsets())
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
     }
 }
 
@@ -78,9 +98,7 @@ private struct GroceryListView: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(HubSettings.self) private var settings
     @Environment(FamilyProfileStore.self) private var familyProfile
-    @Environment(EntitlementStore.self) private var entitlements
 
-    @Binding var selection: GroceriesSection
     var subtitle: String
 
     @State private var newItem = ""
@@ -93,7 +111,7 @@ private struct GroceryListView: View {
     @State private var confirmClear = false
     @State private var infoMessage: String?
     @State private var showingStoreMode = false
-    @State private var showPaywall = false
+    @State private var showingInsights = false
     @State private var categoryFilter: GroceryAisle?
     @State private var pendingUndo: QuickLogUndo?
     @FocusState private var addFocused: Bool
@@ -104,14 +122,21 @@ private struct GroceryListView: View {
             .toolbar {
                 // This tab already shows its own gear (`.hubSettings()`,
                 // on the parent `GroceriesView`), so a Menu here — rather
-                // than two more standalone toolbar buttons — keeps the
+                // than more standalone toolbar buttons — keeps the
                 // trailing toolbar at 2 visible items; a 3rd+ item gets
                 // collapsed by the system into a plain "…" that renders
                 // blank for custom `SageToolbarIcon` labels (TestFlight
-                // 8301 item 6).
-                if canEdit {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Menu {
+                // 8301 item 6). Always shown (not gated on `canEdit`) now
+                // that it also opens Insights, which is useful read-only.
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button {
+                            showingInsights = true
+                        } label: {
+                            Label("View Insights", systemImage: "chart.pie.fill")
+                        }
+                        if canEdit {
+                            Divider()
                             Button {
                                 showingRecipe = true
                             } label: {
@@ -122,11 +147,11 @@ private struct GroceryListView: View {
                             } label: {
                                 Label("Store Mode", systemImage: "storefront")
                             }
-                        } label: {
-                            SageToolbarIcon(systemName: "ellipsis.circle")
                         }
-                        .accessibilityLabel("More")
+                    } label: {
+                        SageToolbarIcon(systemName: "ellipsis.circle")
                     }
+                    .accessibilityLabel("More")
                 }
             }
             .sheet(isPresented: $showingRecipe, onDismiss: {
@@ -142,8 +167,16 @@ private struct GroceryListView: View {
             .fullScreenCover(isPresented: $showingStoreMode) {
                 StoreModeView()
             }
-            .sheet(isPresented: $showPaywall) {
-                PaywallView()
+            .sheet(isPresented: $showingInsights) {
+                GroceriesInsightsSheet(
+                    incompleteCount: incomplete.count,
+                    progress: groceryProgress,
+                    aisleGroups: aisleGroups,
+                    aisleTint: aisleTint,
+                    suggestions: suggestions,
+                    canEdit: canEdit,
+                    addSuggestion: addSuggestion
+                )
             }
             .onAppear {
                 Task { await reminders.prepare() }
@@ -267,30 +300,42 @@ private struct GroceryListView: View {
 
     private static let tileTints: [Color] = [HubColor.amber, HubColor.sage, HubColor.plum]
 
-    /// Tappable per-category tiles (interaction #2): tapping one filters
-    /// `groceryList` down to just that aisle; tapping it again, or the
-    /// "Show all" chip, clears it. Works alongside `search`, which narrows
-    /// further within whatever `categoryFilter` already selected.
-    private var categorySummaryRow: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
+    /// One-line horizontally-scrolling stand-in (TestFlight 11501) for the
+    /// per-category tiles, the "left to buy" hero stat/progress ring, the
+    /// aisle donut chart, and the Suggested card, which together used to
+    /// leave only a sliver of the screen for the actual list. The per-aisle
+    /// chips keep their old tap-to-filter behavior (interaction #2); the
+    /// "left to buy" stat and the trailing "Insights" chip both open
+    /// `GroceriesInsightsSheet`, where the chart/ring/suggestions moved.
+    private var groceriesSummaryChipRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                SageSummaryChip(value: "\(incomplete.count)", label: "left", tint: HubColor.sage) {
+                    showingInsights = true
+                }
+                .accessibilityIdentifier("groceries.summary.left")
                 ForEach(Array(categoryTiles.enumerated()), id: \.element.aisle) { index, group in
-                    SageSummaryTile(
+                    SageSummaryChip(
                         value: "\(group.count)",
                         label: group.aisle.title,
                         tint: Self.tileTints[index % Self.tileTints.count],
-                        isSelected: categoryFilter == group.aisle,
-                        accessibilityValueLabel: "Filter: \(group.count) \(group.aisle.title)",
-                        action: { toggleCategoryFilter(group.aisle) }
-                    )
+                        isSelected: categoryFilter == group.aisle
+                    ) {
+                        toggleCategoryFilter(group.aisle)
+                    }
                 }
+                if categoryFilter != nil {
+                    SageClearFilterChip { categoryFilter = nil }
+                }
+                SageSummaryChip(systemImage: "chart.pie.fill", label: "Insights", tint: HubColor.sage) {
+                    showingInsights = true
+                }
+                .accessibilityIdentifier("groceries.insightsButton")
             }
-            if categoryFilter != nil {
-                SageClearFilterChip { categoryFilter = nil }
-            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 4)
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 10)
+        .accessibilityIdentifier("groceries.summary")
     }
 
     private func toggleCategoryFilter(_ aisle: GroceryAisle) {
@@ -314,30 +359,14 @@ private struct GroceryListView: View {
         Task { await pendingUndo.revert() }
     }
 
-    private var progressHeader: some View {
-        HStack(alignment: .center, spacing: 12) {
-            HeroStat(value: "\(incomplete.count)", label: "left to buy", tint: HubColor.sage)
-            Spacer()
-            ProgressRing(progress: groceryProgress, tint: HubColor.sage)
-                .frame(width: 52, height: 52)
-        }
-        .padding(16)
-        .sageCard()
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-    }
-
     private var groceryList: some View {
         List {
-            GroceriesSectionHeaderBar(subtitle: subtitle, selection: $selection)
-            if !categoryTiles.isEmpty {
-                categorySummaryRow
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-            }
+            SageScreenHeader(subtitle)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             if !incomplete.isEmpty {
-                progressHeader
+                groceriesSummaryChipRow
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
@@ -347,30 +376,6 @@ private struct GroceryListView: View {
                     Text("Read-only.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                }
-            }
-
-            if search.isEmpty {
-                Section {
-                    Group {
-                        if entitlements.isUnlocked(.smartSuggestions) {
-                            if suggestions.isEmpty {
-                                Text("Suggestions appear as you check off items you buy regularly, or mark pantry items low.")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            } else {
-                                GrocerySuggestionsCard(suggestions: suggestions, canAdd: canEdit, add: addSuggestion)
-                            }
-                        } else {
-                            smartSuggestionsLockedRow
-                        }
-                    }
-                    .padding(14)
-                    .sageCard()
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                } header: {
-                    SageSectionHeader("Suggested")
                 }
             }
 
@@ -389,16 +394,6 @@ private struct GroceryListView: View {
                     .listRowSeparator(.hidden)
                 }
             } else {
-                if aisleGroups.count > 1 {
-                    Section {
-                        aisleChart
-                            .frame(height: 160)
-                            .padding(14)
-                            .sageCard()
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
-                    }
-                }
                 ForEach(aisleGroups) { group in
                     Section {
                         ForEach(group.items) { item in
@@ -447,20 +442,6 @@ private struct GroceryListView: View {
                     .disabled(!canEdit)
             }
         }
-    }
-
-    private var aisleChart: some View {
-        Chart(aisleGroups) { group in
-            SectorMark(
-                angle: .value("Items", group.items.count),
-                innerRadius: .ratio(0.62),
-                angularInset: 2
-            )
-            .foregroundStyle(aisleTint(group.aisle))
-            .cornerRadius(4)
-        }
-        .chartLegend(.hidden)
-        .accessibilityLabel("Open groceries by aisle")
     }
 
     private func aisleHeader(_ group: AisleGroup) -> some View {
@@ -589,12 +570,6 @@ private struct GroceryListView: View {
         reminders.pantryItems
             .filter { !$0.isCompleted && PantryTag.isLow(in: $0.notes) }
             .map(\.displayTitle)
-    }
-
-    private var smartSuggestionsLockedRow: some View {
-        SagePremiumLockedRow(title: "Smart suggestions from your pantry and rebuy habits") {
-            showPaywall = true
-        }
     }
 
     private var suggestions: [GrocerySuggestion] {
@@ -771,6 +746,90 @@ private struct AisleGroup: Identifiable {
     var aisle: GroceryAisle
     var items: [ReminderItem]
     var id: String { aisle.id }
+}
+
+/// "Left to buy"/progress ring, the aisle breakdown donut, and the
+/// Suggested card — all previously fixed rows at the top of the Groceries
+/// list (TestFlight 8301's original "only a sliver for the list" problem,
+/// then 11501's follow-up to collapse them further) — now live here, a
+/// sheet opened from `groceriesSummaryChipRow` or the "…" toolbar menu
+/// instead of always-visible real estate above the list.
+private struct GroceriesInsightsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(EntitlementStore.self) private var entitlements
+    @State private var showPaywall = false
+
+    var incompleteCount: Int
+    var progress: Double
+    var aisleGroups: [AisleGroup]
+    var aisleTint: (GroceryAisle) -> Color
+    var suggestions: [GrocerySuggestion]
+    var canEdit: Bool
+    var addSuggestion: (GrocerySuggestion) -> Void
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    HStack(alignment: .center, spacing: 12) {
+                        HeroStat(value: "\(incompleteCount)", label: "left to buy", tint: HubColor.sage)
+                        Spacer()
+                        ProgressRing(progress: progress, tint: HubColor.sage)
+                            .frame(width: 52, height: 52)
+                    }
+                    .padding(.vertical, 6)
+                }
+                if aisleGroups.count > 1 {
+                    Section {
+                        Chart(aisleGroups) { group in
+                            SectorMark(
+                                angle: .value("Items", group.items.count),
+                                innerRadius: .ratio(0.62),
+                                angularInset: 2
+                            )
+                            .foregroundStyle(aisleTint(group.aisle))
+                            .cornerRadius(4)
+                        }
+                        .chartLegend(.hidden)
+                        .frame(height: 160)
+                        .accessibilityLabel("Open groceries by aisle")
+                    } header: {
+                        SageSectionHeader("By aisle")
+                    }
+                }
+                Section {
+                    if entitlements.isUnlocked(.smartSuggestions) {
+                        if suggestions.isEmpty {
+                            Text("Suggestions appear as you check off items you buy regularly, or mark pantry items low.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            GrocerySuggestionsCard(suggestions: suggestions, canAdd: canEdit, add: addSuggestion)
+                        }
+                    } else {
+                        SagePremiumLockedRow(title: "Smart suggestions from your pantry and rebuy habits") {
+                            showPaywall = true
+                        }
+                    }
+                } header: {
+                    SageSectionHeader("Suggested")
+                }
+            }
+            .listStyle(.insetGrouped)
+            .hubCanvas()
+            .navigationTitle("Insights")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                        .accessibilityIdentifier("groceries.insightsDone")
+                }
+            }
+            .sheet(isPresented: $showPaywall) {
+                PaywallView()
+            }
+        }
+    }
 }
 
 #Preview("Groceries") {

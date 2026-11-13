@@ -65,7 +65,6 @@ struct PantryView: View {
     @Environment(HubSettings.self) private var settings
     @Environment(EntitlementStore.self) private var entitlements
 
-    @Binding var selection: GroceriesSection
     var subtitle: String
 
     @State private var newItem = ""
@@ -166,7 +165,10 @@ struct PantryView: View {
 
     private var pantryList: some View {
         List {
-            GroceriesSectionHeaderBar(subtitle: subtitle, selection: $selection)
+            SageScreenHeader(subtitle)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             if reminders.resolvedPantry?.allowsModifications == false {
                 Section {
                     Text("Read-only.")
@@ -626,7 +628,7 @@ private struct UseByDateSheet: View {
 
 #Preview("Pantry") {
     NavigationStack {
-        PantryView(selection: .constant(.pantry), subtitle: "Pantry looking good")
+        PantryView(subtitle: "Pantry looking good")
     }
     .hubPreview()
 }

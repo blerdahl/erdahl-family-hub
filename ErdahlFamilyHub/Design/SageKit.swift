@@ -441,6 +441,61 @@ struct SageClearFilterChip: View {
     }
 }
 
+/// Compact one-line capsule chip for a horizontally-scrolling summary row
+/// (Groceries' "left to buy"/aisle/Insights row, To-Dos' Overdue/Due
+/// today/Upcoming row — TestFlight 11501) — a lighter-weight alternative to
+/// `SageSummaryTile`'s full block, sized for a decluttered header where the
+/// list's real rows should start near the top instead of below several
+/// fixed-height tiles. Tappable the same way `SageSummaryTile` is
+/// (interaction #2): a deepened, white-on-tint fill marks an applied
+/// filter, a plain tinted-text capsule otherwise.
+struct SageSummaryChip: View {
+    @Environment(\.colorScheme) private var colorScheme
+    var systemImage: String? = nil
+    var value: String? = nil
+    var label: String
+    var tint: Color
+    var isSelected: Bool = false
+    var action: (() -> Void)? = nil
+
+    var body: some View {
+        Group {
+            if let action {
+                Button(action: action) { chipBody }
+                    .buttonStyle(.plain)
+            } else {
+                chipBody
+            }
+        }
+        .frame(minHeight: 44)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private var chipBody: some View {
+        HStack(spacing: 5) {
+            if let systemImage {
+                Image(systemName: systemImage)
+                    .font(.caption.weight(.bold))
+            }
+            if let value {
+                Text(value)
+                    .font(.subheadline.weight(.bold))
+            }
+            Text(label)
+                .font(.caption.weight(.semibold))
+                .lineLimit(1)
+        }
+        .foregroundStyle(isSelected ? .white : tint.readableOnLight(scheme: colorScheme))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(
+            isSelected ? tint.deepened(by: 0.2, scheme: colorScheme) : tint.opacity(0.14),
+            in: Capsule()
+        )
+    }
+}
+
 /// Short-lived floating toast offered after a swipe-to-complete or
 /// checkbox tap on a Groceries/To-Dos row (interaction #4) — sits above the
 /// floating tab bar via `sageUndoToast(_:onUndo:)` rather than inline in
