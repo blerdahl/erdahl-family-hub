@@ -249,6 +249,7 @@ struct TodosView: View {
                 .submitLabel(.done)
                 .onSubmit(addQuick)
                 .accessibilityIdentifier("todo-add-field")
+                .coachAnchor("todos.addField")
             Button(action: addQuick) {
                 Image(systemName: "plus.circle.fill")
                     .font(.title2)

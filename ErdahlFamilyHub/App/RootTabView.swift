@@ -107,6 +107,11 @@ struct RootTabView: View {
         } message: {
             Text(activeError ?? "")
         }
+        .overlayPreferenceValue(CoachAnchorKey.self) { anchors in
+            if navigation.coachStep != nil {
+                CoachMarksOverlay(anchors: anchors)
+            }
+        }
     }
 
     @ViewBuilder
@@ -313,6 +318,7 @@ private struct SageTabBar: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Ask")
         .accessibilityIdentifier("tab-ask")
+        .coachAnchor("global.ask")
     }
 
     private func tabButton(_ item: Item) -> some View {

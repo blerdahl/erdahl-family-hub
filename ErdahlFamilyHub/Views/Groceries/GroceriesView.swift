@@ -561,6 +561,7 @@ private struct GroceryListView: View {
                 .submitLabel(.done)
                 .onSubmit(addItem)
                 .accessibilityIdentifier("grocery-add-field")
+                .coachAnchor("groceries.addField")
             Button(action: addItem) {
                 Image(systemName: "plus.circle.fill")
                     .font(.title2)

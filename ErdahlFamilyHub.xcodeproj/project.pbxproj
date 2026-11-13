@@ -17,6 +17,8 @@
 		EFH100000000000000000004 /* FamilyProfileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFH100000000000000000003 /* FamilyProfileStore.swift */; };
 		EFH100000000000000000006 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFH100000000000000000005 /* OnboardingView.swift */; };
 		EFTR00000000000000000002 /* AppTourView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFTR00000000000000000001 /* AppTourView.swift */; };
+		EFTR00000000000000000004 /* CoachMarksOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFTR00000000000000000003 /* CoachMarksOverlay.swift */; };
+		EFTR00000000000000000006 /* CoachStepTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFTR00000000000000000005 /* CoachStepTests.swift */; };
 		EFH100000000000000000008 /* FamilyProfileEditView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFH100000000000000000007 /* FamilyProfileEditView.swift */; };
 		EF8E59CF3450A447AC8863E7 /* InvitePartnerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB746AF7F01084379B58D37 /* InvitePartnerView.swift */; };
 		58CFCC672477618E64ABDA7F /* SettingsFamilyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4B5DBC5D25D9577E467AC79 /* SettingsFamilyView.swift */; };
@@ -246,6 +248,8 @@
 		EFH100000000000000000003 /* FamilyProfileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyProfileStore.swift; sourceTree = "<group>"; };
 		EFH100000000000000000005 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		EFTR00000000000000000001 /* AppTourView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTourView.swift; sourceTree = "<group>"; };
+		EFTR00000000000000000003 /* CoachMarksOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachMarksOverlay.swift; sourceTree = "<group>"; };
+		EFTR00000000000000000005 /* CoachStepTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachStepTests.swift; sourceTree = "<group>"; };
 		EFH100000000000000000007 /* FamilyProfileEditView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyProfileEditView.swift; sourceTree = "<group>"; };
 		EFB746AF7F01084379B58D37 /* InvitePartnerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InvitePartnerView.swift; sourceTree = "<group>"; };
 		C4B5DBC5D25D9577E467AC79 /* SettingsFamilyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsFamilyView.swift; sourceTree = "<group>"; };
@@ -706,6 +710,7 @@
 			children = (
 				EFH100000000000000000005 /* OnboardingView.swift */,
 				EFTR00000000000000000001 /* AppTourView.swift */,
+				EFTR00000000000000000003 /* CoachMarksOverlay.swift */,
 			);
 			path = Onboarding;
 			sourceTree = "<group>";
@@ -938,6 +943,7 @@
 				EFSH000000000000000000001 /* ScenarioWidgetsSettingsPremiumTests.swift */,
 				EFSI000000000000000000001 /* ScenarioSyncThemeTests.swift */,
 				EFDM00000000000000000006 /* DemoSeedBuilderTests.swift */,
+				EFTR00000000000000000005 /* CoachStepTests.swift */,
 			);
 			path = ErdahlFamilyHubTests;
 			sourceTree = "<group>";
@@ -1242,6 +1248,7 @@
 				EFH100000000000000000004 /* FamilyProfileStore.swift in Sources */,
 				EFH100000000000000000006 /* OnboardingView.swift in Sources */,
 				EFTR00000000000000000002 /* AppTourView.swift in Sources */,
+				EFTR00000000000000000004 /* CoachMarksOverlay.swift in Sources */,
 				EFH100000000000000000008 /* FamilyProfileEditView.swift in Sources */,
 				EF8E59CF3450A447AC8863E7 /* InvitePartnerView.swift in Sources */,
 				58CFCC672477618E64ABDA7F /* SettingsFamilyView.swift in Sources */,
@@ -1350,6 +1357,7 @@
 				EFSH000000000000000000002 /* ScenarioWidgetsSettingsPremiumTests.swift in Sources */,
 				EFSI000000000000000000002 /* ScenarioSyncThemeTests.swift in Sources */,
 				EFDM00000000000000000007 /* DemoSeedBuilderTests.swift in Sources */,
+				EFTR00000000000000000006 /* CoachStepTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

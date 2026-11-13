@@ -326,13 +326,7 @@ final class BrightDoorUATTests: XCTestCase {
         element(app, "onboarding-done").tapIfExists(timeout: 4, fail: "Done on invite")
 
         // Tour after invite, then Home should show the new kid after skip.
-        if element(app, "app-tour").waitForExistence(timeout: 10) {
-            if element(app, "tour-skip").waitForExistence(timeout: 3) {
-                element(app, "tour-skip").tap()
-            } else if element(app, "tour-done").exists {
-                element(app, "tour-done").tap()
-            }
-        }
+        dismissTourIfPresent(app)
         XCTAssertTrue(element(app, "tab-home").waitForExistence(timeout: 8))
         tapTab(app, "tab-kids")
         XCTAssertTrue(app.staticTexts["UAT Baby"].waitForExistence(timeout: 8)
@@ -408,9 +402,7 @@ final class BrightDoorUATTests: XCTestCase {
         }
         element(app, "onboarding-continue").tapIfExists(timeout: 3, fail: nil)
         element(app, "onboarding-done").tapIfExists(timeout: 5, fail: "Done")
-        if element(app, "app-tour").waitForExistence(timeout: 10) {
-            if element(app, "tour-skip").exists { element(app, "tour-skip").tap() }
-        }
+        dismissTourIfPresent(app)
         XCTAssertTrue(element(app, "tab-home").waitForExistence(timeout: 8))
 
         app.terminate()
@@ -419,6 +411,7 @@ final class BrightDoorUATTests: XCTestCase {
         XCTAssertTrue(element(app, "tab-home").waitForExistence(timeout: 12), "Home should persist after relaunch")
         XCTAssertFalse(element(app, "onboarding-skip").waitForExistence(timeout: 2), "Onboarding must not return")
         XCTAssertFalse(element(app, "app-tour").waitForExistence(timeout: 2), "Tour must not return")
+        XCTAssertFalse(element(app, "coach-overlay").waitForExistence(timeout: 2), "Coach marks must not return")
         tapTab(app, "tab-kids")
         XCTAssertTrue(app.staticTexts["Persist Kid"].waitForExistence(timeout: 8)
                       || app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "Persist")).firstMatch.waitForExistence(timeout: 3),
@@ -505,6 +498,25 @@ final class BrightDoorUATTests: XCTestCase {
         let tab = element(app, identifier)
         XCTAssertTrue(tab.waitForExistence(timeout: 10), "\(identifier) missing")
         tab.tap()
+    }
+
+    /// Dismisses the post-onboarding tour however far it gets: `tour-skip`
+    /// on the selling cards ends it outright, while `tour-done` ("Show me
+    /// around") starts the tab-by-tab coach marks overlay, which this then
+    /// also skips via `coach-skip` if it appears.
+    private func dismissTourIfPresent(_ app: XCUIApplication) {
+        if element(app, "app-tour").waitForExistence(timeout: 10) {
+            if element(app, "tour-skip").waitForExistence(timeout: 3) {
+                element(app, "tour-skip").tap()
+            } else if element(app, "tour-done").exists {
+                element(app, "tour-done").tap()
+            }
+        }
+        if element(app, "coach-overlay").waitForExistence(timeout: 5) {
+            if element(app, "coach-skip").waitForExistence(timeout: 3) {
+                element(app, "coach-skip").tap()
+            }
+        }
     }
 
     private func openSettings(_ app: XCUIApplication) {

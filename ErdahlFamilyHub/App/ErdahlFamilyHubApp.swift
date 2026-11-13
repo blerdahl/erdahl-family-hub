@@ -185,10 +185,16 @@ struct RootView: View {
             get: { graph.navigation.showAppTour },
             set: { graph.navigation.showAppTour = $0 }
         )) {
-            AppTourView {
-                graph.settings.setHasSeenTour(true)
-                graph.navigation.showAppTour = false
-            }
+            AppTourView(
+                onSkip: {
+                    graph.settings.setHasSeenTour(true)
+                    graph.navigation.showAppTour = false
+                },
+                onShowMeAround: {
+                    graph.navigation.showAppTour = false
+                    graph.navigation.startCoachMarks()
+                }
+            )
         }
         .onAppear {
             presentTourIfNeeded()

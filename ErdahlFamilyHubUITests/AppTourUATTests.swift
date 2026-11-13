@@ -1,9 +1,10 @@
 import XCTest
 
-/// End-to-end UAT for the post-onboarding how-to tour and a smoke pass
-/// over the main tabs. Uses `-FreshInstall` (onboarding + first-run tour)
-/// or `-SeedScenario` (seeded family, tour already marked seen) so these
-/// never touch CloudKit or EventKit.
+/// End-to-end UAT for the post-onboarding how-to tour (two "Why BrightDoor"
+/// selling cards, then tab-by-tab coach marks) and a smoke pass over the
+/// main tabs. Uses `-FreshInstall` (onboarding + first-run tour) or
+/// `-SeedScenario` (seeded family, tour already marked seen) so these never
+/// touch CloudKit or EventKit.
 final class AppTourUATTests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -17,8 +18,8 @@ final class AppTourUATTests: XCTestCase {
         }
     }
 
-    /// After a fresh onboarding finish, the tour is shown once, covering
-    /// the first card, Skip, and page dots.
+    /// After a fresh onboarding finish, the "Why BrightDoor" tour is shown
+    /// once, covering the first card, Skip, and page dots.
     func testTourShownAfterOnboarding() {
         let app = launchFresh()
         finishOnboarding(app)
@@ -29,8 +30,9 @@ final class AppTourUATTests: XCTestCase {
         XCTAssertTrue(element(app, "tour-next").exists)
     }
 
-    /// Skip dismisses the tour, Home appears, and a relaunch does not
-    /// show the tour again.
+    /// Skip on the selling cards dismisses the whole tour (coach marks
+    /// never start), Home appears, and a relaunch does not show the tour
+    /// again.
     func testTourSkipPersistsHasSeenTour() {
         let app = launchFresh()
         finishOnboarding(app)
@@ -40,6 +42,7 @@ final class AppTourUATTests: XCTestCase {
         skip.tap()
         XCTAssertTrue(element(app, "tab-home").waitForExistence(timeout: 8), "Home should appear after Skip")
         XCTAssertFalse(element(app, "app-tour").exists)
+        XCTAssertFalse(element(app, "coach-overlay").exists)
 
         app.terminate()
         app.launchArguments = ["-ApplePersistenceIgnoreState", "YES"]
@@ -48,27 +51,70 @@ final class AppTourUATTests: XCTestCase {
         XCTAssertFalse(element(app, "app-tour").waitForExistence(timeout: 2), "Tour must not appear again after Skip")
     }
 
-    /// Swipe (and Continue) through all five cards, then Done opens Home.
-    func testTourSwipeThroughAndDone() {
+    /// Swipe (and Continue) through both selling cards, then "Show me
+    /// around" (still id `tour-done`) starts the coach marks overlay
+    /// instead of dismissing the tour outright.
+    func testTourCardsLeadToShowMeAround() {
         let app = launchFresh()
         finishOnboarding(app)
         assertTourVisible(app)
 
-        for index in 0..<4 {
-            XCTAssertTrue(element(app, "tour-card-\(index)").waitForExistence(timeout: 5), "card \(index)")
-            let next = element(app, "tour-next")
-            XCTAssertTrue(next.waitForExistence(timeout: 3))
-            next.tap()
-        }
-        XCTAssertTrue(element(app, "tour-card-4").waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, "tour-card-0").waitForExistence(timeout: 5))
+        let next = element(app, "tour-next")
+        XCTAssertTrue(next.waitForExistence(timeout: 3))
+        next.tap()
+        XCTAssertTrue(element(app, "tour-card-1").waitForExistence(timeout: 5))
+
         let done = element(app, "tour-done")
-        XCTAssertTrue(done.waitForExistence(timeout: 5), "Done should replace Continue on the last card")
+        XCTAssertTrue(done.waitForExistence(timeout: 5), "\"Show me around\" should replace Continue on the last card")
         done.tap()
-        XCTAssertTrue(element(app, "tab-home").waitForExistence(timeout: 8))
+        XCTAssertTrue(element(app, "coach-overlay").waitForExistence(timeout: 8), "Coach marks should start after Show me around")
         XCTAssertFalse(element(app, "app-tour").exists)
     }
 
-    /// A seeded family can replay the tour from Settings > Show App Tour.
+    /// `coach-skip` during the tab-by-tab coach marks ends the whole tour
+    /// (not just that step), returns to Home, and it does not come back on
+    /// a relaunch.
+    func testCoachMarksSkipEndsTour() {
+        let app = launchFresh()
+        finishOnboarding(app)
+        startCoachMarks(app)
+
+        let skip = element(app, "coach-skip")
+        XCTAssertTrue(skip.waitForExistence(timeout: 5))
+        skip.tap()
+        XCTAssertTrue(element(app, "tab-home").waitForExistence(timeout: 8), "Home should appear after coach-skip")
+        XCTAssertFalse(element(app, "coach-overlay").exists)
+
+        app.terminate()
+        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES"]
+        app.launch()
+        XCTAssertTrue(element(app, "tab-home").waitForExistence(timeout: 10))
+        XCTAssertFalse(element(app, "app-tour").waitForExistence(timeout: 2), "Tour must not return")
+        XCTAssertFalse(element(app, "coach-overlay").waitForExistence(timeout: 2), "Coach marks must not return")
+    }
+
+    /// Walking `coach-next` through every step, then `coach-done` on the
+    /// last one, finishes the tour and lands back on Home.
+    func testCoachMarksNextThroughAllStepsLandsOnHome() {
+        let app = launchFresh()
+        finishOnboarding(app)
+        startCoachMarks(app)
+
+        var guardCount = 0
+        while element(app, "coach-next").waitForExistence(timeout: 3), guardCount < 10 {
+            element(app, "coach-next").tap()
+            guardCount += 1
+        }
+        let done = element(app, "coach-done")
+        XCTAssertTrue(done.waitForExistence(timeout: 5), "coach-done should appear on the last coach mark step")
+        done.tap()
+        XCTAssertTrue(element(app, "tab-home").waitForExistence(timeout: 8), "Home should appear after coach-done")
+        XCTAssertFalse(element(app, "coach-overlay").exists)
+    }
+
+    /// A seeded family can replay the whole tour from Settings > Show App
+    /// Tour, starting again from the selling cards.
     func testTourReplayFromSettings() {
         let app = XCUIApplication()
         app.terminate()
@@ -125,6 +171,20 @@ final class AppTourUATTests: XCTestCase {
         let labeled = app.buttons["Skip for now"].firstMatch
         XCTAssertTrue(labeled.waitForExistence(timeout: 2), "Onboarding did not appear for a fresh install")
         labeled.tap()
+    }
+
+    /// Swipes through both selling cards and taps "Show me around" so the
+    /// coach marks overlay is on screen, ready for a skip/next test.
+    private func startCoachMarks(_ app: XCUIApplication) {
+        assertTourVisible(app)
+        let next = element(app, "tour-next")
+        if next.waitForExistence(timeout: 5) {
+            next.tap()
+        }
+        let done = element(app, "tour-done")
+        XCTAssertTrue(done.waitForExistence(timeout: 5), "\"Show me around\" button missing")
+        done.tap()
+        XCTAssertTrue(element(app, "coach-overlay").waitForExistence(timeout: 8), "Coach marks overlay did not appear")
     }
 
     private func assertTourVisible(_ app: XCUIApplication) {

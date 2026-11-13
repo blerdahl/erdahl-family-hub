@@ -1,15 +1,17 @@
 import SwiftUI
 
-/// A short, swipeable how-to shown once after onboarding finishes (after
-/// the invite step), and replayable from Settings > Show App Tour.
-/// Sage-styled: serif titles, a sage / amber / mauve meaning legend, and
-/// an SF Symbol illustration on each card. Works on the SE, with Dynamic
-/// Type, VoiceOver, dark mode, and 3 AM mode (via `HubColor` tokens and
-/// `NightModeHost`).
+/// "Why BrightDoor" — two short, benefit-focused selling cards shown once
+/// after onboarding finishes (after the invite step), and replayable from
+/// Settings > Show App Tour. Finishing this (via "Show me around") starts
+/// the tab-by-tab coach marks (`CoachMarksOverlay`, driven by
+/// `HubNavigation.startCoachMarks()`); Skip ends the whole tour here and
+/// marks it seen, same as before. Sage-styled: serif only for the big
+/// titles, sans elsewhere. Works on the SE, with Dynamic Type, VoiceOver,
+/// dark mode, and 3 AM mode (via `HubColor` tokens and `NightModeHost`).
 struct AppTourView: View {
-    var onFinished: () -> Void
+    var onSkip: () -> Void
+    var onShowMeAround: () -> Void
 
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var page = 0
 
     private var isLast: Bool { page == Card.all.count - 1 }
@@ -35,16 +37,12 @@ struct AppTourView: View {
 
     private var header: some View {
         HStack {
-            if isLast {
-                Spacer().frame(height: 44)
-            } else {
-                Button("Skip") { onFinished() }
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(HubColor.sage)
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("tour-skip")
-                    .accessibilityHint("Closes the tour and opens Home")
-            }
+            Button("Skip") { onSkip() }
+                .font(.body.weight(.semibold))
+                .foregroundStyle(HubColor.sage)
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("tour-skip")
+                .accessibilityHint("Closes the tour and opens Home")
             Spacer()
         }
         .padding(.horizontal, 20)
@@ -58,21 +56,26 @@ struct AppTourView: View {
                     .accessibilityHidden(true)
 
                 Text(card.title)
-                    .font(.title.weight(.bold))
+                    .font(.largeTitle.weight(.bold))
                     .fontDesign(.serif)
                     .foregroundStyle(HubColor.ink)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
 
                 Text(card.body)
-                    .font(.body)
+                    .font(.title3)
                     .foregroundStyle(HubColor.ink.opacity(0.82))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
 
-                if card.showsLegend {
-                    colorLegend
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(card.bullets, id: \.self) { bullet in
+                        bulletRow(bullet)
+                    }
                 }
+                .padding(18)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(card.tint.opacity(0.08), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             }
             .padding(.horizontal, 24)
             .padding(.vertical, 12)
@@ -84,56 +87,40 @@ struct AppTourView: View {
         .accessibilityHint(isLast ? "Last page of the tour" : "Swipe left for the next page")
     }
 
+    private func bulletRow(_ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(HubColor.sage)
+            Text(text)
+                .font(.subheadline)
+                .foregroundStyle(HubColor.ink)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     private func symbolBadge(systemName: String, tint: Color) -> some View {
         Image(systemName: systemName)
-            .font(.system(size: dynamicTypeSize.isAccessibilitySize ? 40 : 36, weight: .semibold))
+            .font(.system(size: 36, weight: .semibold))
             .foregroundStyle(tint)
             .frame(width: 88, height: 88)
             .background(tint.opacity(0.16), in: Circle())
             .accessibilityHidden(true)
     }
 
-    private var colorLegend: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            legendRow(color: HubColor.sage, title: "Sage", meaning: "On track")
-            legendRow(color: HubColor.amber, title: "Amber", meaning: "Needs attention")
-            legendRow(color: HubColor.plum, title: "Mauve", meaning: "Care")
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(HubColor.sage.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Color meaning. Sage means on track. Amber means needs attention. Mauve means care.")
-    }
-
-    private func legendRow(color: Color, title: String, meaning: String) -> some View {
-        HStack(spacing: 12) {
-            Circle()
-                .fill(color)
-                .frame(width: 14, height: 14)
-            Text(title)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(HubColor.ink)
-            Text("· \(meaning)")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            Spacer(minLength: 0)
-        }
-    }
-
     private var footer: some View {
         VStack(spacing: 16) {
             pageDots
-            Button(isLast ? "Done" : "Continue") {
+            Button(isLast ? "Show me around" : "Continue") {
                 if isLast {
-                    onFinished()
+                    onShowMeAround()
                 } else {
                     withAnimation(.easeInOut(duration: 0.25)) { page += 1 }
                 }
             }
             .buttonStyle(.sagePrimary)
             .accessibilityIdentifier(isLast ? "tour-done" : "tour-next")
-            .accessibilityHint(isLast ? "Closes the tour and opens Home" : "Shows the next tour card")
+            .accessibilityHint(isLast ? "Starts a quick walkthrough of each tab" : "Shows the next tour card")
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 24)
@@ -162,51 +149,39 @@ struct AppTourView: View {
         let tint: Color
         let title: String
         let body: String
-        var showsLegend: Bool = false
+        let bullets: [String]
 
         var accessibilityLabel: String { "\(title). \(body)" }
 
         static let all: [Card] = [
             Card(
-                id: "logging",
-                symbol: "hand.tap.fill",
+                id: "home",
+                symbol: "house.fill",
                 tint: HubColor.sage,
-                title: "Log in one tap",
-                body: "Feed, Diaper, and Sleep are right on Home and Kids. Tap to log, then Undo if you didn't mean it."
+                title: "One home for your family",
+                body: "BrightDoor brings baby tracking, groceries, to-dos, and your schedule into one place — so nothing lives in five different apps anymore.",
+                bullets: [
+                    "Feed, sleep, and diaper logging for the baby",
+                    "Groceries and to-dos you both can check off",
+                    "A shared family schedule"
+                ]
             ),
             Card(
-                id: "kids",
-                symbol: "person.2.fill",
+                id: "synced",
+                symbol: "icloud.fill",
                 tint: HubColor.plum,
-                title: "Switch kids anytime",
-                body: "The name chips switch who you're looking at. On Kids, the ⋯ menu opens Growth, Milestones, Memories, and a pediatrician PDF."
-            ),
-            Card(
-                id: "lists",
-                symbol: "checkmark.circle.fill",
-                tint: HubColor.amber,
-                title: "Swipe to complete",
-                body: "Swipe an item on Groceries or To-Dos to check it off. Both lists stay in sync with Apple Reminders."
-            ),
-            Card(
-                id: "ask",
-                symbol: "sparkles",
-                tint: HubColor.sage,
-                title: "Ask, Siri, and widgets",
-                body: "Ask BrightDoor anything, or say “Hey Siri, how's the baby doing.” Widgets and 3 AM Mode are there when you need them in the night."
-            ),
-            Card(
-                id: "colors",
-                symbol: "heart.fill",
-                tint: HubColor.plum,
-                title: "Colors, and your partner",
-                body: "Sage, amber, and mauve tell you what's on track, what needs a look, and what's care. Invite your partner in Settings so you're both in the loop.",
-                showsLegend: true
+                title: "Always in sync, with a little help",
+                body: "Everything stays in sync between both parents automatically over iCloud. Lists and events are built right on Apple Reminders and Calendar, so they also work with Siri — and Ask BrightDoor is there for quick questions or logging by voice.",
+                bullets: [
+                    "No separate accounts — just your family's iCloud",
+                    "“Hey Siri, add diapers to the list” just works",
+                    "Ask BrightDoor anything, any time"
+                ]
             )
         ]
     }
 }
 
 #Preview("App Tour") {
-    AppTourView(onFinished: {})
+    AppTourView(onSkip: {}, onShowMeAround: {})
 }

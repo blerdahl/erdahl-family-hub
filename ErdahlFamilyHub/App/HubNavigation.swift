@@ -23,6 +23,20 @@ final class HubNavigation {
     var showAppTour = false
     /// Consumed once by Home/Kids after a DEBUG `-SeedOpenScreen` launch.
     var pendingOpenScreen: SeedOpenScreen?
+    /// Index into `CoachStep.all` while the tab-by-tab coach marks overlay
+    /// (`CoachMarksOverlay`, shown by `RootTabView`) is active; `nil` the
+    /// rest of the time. Set by `startCoachMarks()` once `AppTourView`'s
+    /// "Why BrightDoor" cards finish.
+    var coachStep: Int?
+
+    /// Starts the tab-by-tab coach marks at the first step, switching to
+    /// that step's tab right away so its spotlighted element has time to
+    /// lay out before `CoachMarksOverlay` reveals its cutout.
+    func startCoachMarks() {
+        guard let first = CoachStep.all.first else { return }
+        tab = first.tab
+        coachStep = 0
+    }
 }
 
 /// Screens a DEBUG UI test can open directly with `-SeedOpenScreen <name>`,

@@ -322,6 +322,7 @@ struct ScheduleView: View {
             .padding(.bottom, 24)
         }
         .sageTabBarClearance()
+        .coachAnchor("schedule.agenda")
     }
 
     private func weekColumn(_ day: Date) -> some View {

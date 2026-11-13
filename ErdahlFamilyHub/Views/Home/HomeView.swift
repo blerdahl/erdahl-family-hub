@@ -49,6 +49,7 @@ struct HomeView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         onDutyBanner
                         HearthNowCard()
+                            .coachAnchor("home.hero")
                         if showsHuckleberryNextFeed {
                             if entitlements.isUnlocked(.predictions) {
                                 if let nextFeed = jack.summary?.nextFeed {

@@ -144,6 +144,7 @@ struct JackView: View {
                     }
                 } label: {
                     SageToolbarIcon(systemName: "square.and.arrow.up")
+                        .coachAnchor("kids.export")
                 }
                 .accessibilityLabel("Share or export")
                 .accessibilityIdentifier("kids.export")
@@ -661,6 +662,7 @@ struct JackView: View {
                     sleepCard(now: context.date)
                     diaperCard(now: context.date)
                 }
+                .coachAnchor("kids.logTiles")
             }
             .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
             .listRowBackground(Color.clear)

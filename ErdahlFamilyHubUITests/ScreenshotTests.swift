@@ -213,10 +213,10 @@ final class ScreenshotTests: XCTestCase {
     private func captureTour(app: XCUIApplication, save: (String) -> Void) {
         let tour = app.descendants(matching: .any).matching(identifier: "app-tour").firstMatch
         XCTAssertTrue(tour.waitForExistence(timeout: 10), "app tour did not appear")
-        for index in 0..<5 {
+        for index in 0..<2 {
             _ = app.descendants(matching: .any).matching(identifier: "tour-card-\(index)").firstMatch.waitForExistence(timeout: 5)
             save("tour-\(index + 1)")
-            if index < 4 {
+            if index < 1 {
                 let next = app.descendants(matching: .any).matching(identifier: "tour-next").firstMatch
                 if next.waitForExistence(timeout: 3) {
                     next.tap()
@@ -225,6 +225,9 @@ final class ScreenshotTests: XCTestCase {
                 }
             }
         }
+        // "Show me around" (still id `tour-done`) starts the coach marks
+        // overlay rather than dismissing the tour outright; captured
+        // screens only cover the selling cards above, so just leave it be.
         let done = app.descendants(matching: .any).matching(identifier: "tour-done").firstMatch
         if done.waitForExistence(timeout: 3) {
             done.tap()
