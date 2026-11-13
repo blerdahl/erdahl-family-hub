@@ -56,14 +56,15 @@ final class ScreenshotTests: XCTestCase {
     /// only make sense on one device (the large phone per the task spec);
     /// on any other device they skip rather than fail.
     private func run(scenario: String, mode: CaptureMode) throws {
-        let device = ProcessInfo.processInfo.environment["SCREENSHOT_DEVICE"] ?? "device"
+        let device = deviceTag()
         if (mode == .night || mode == .xl), !isLargePhone(device) {
             throw XCTSkip("\(mode.rawValue) pass only runs on the large phone (device under test: \(device))")
         }
-        guard let screenshotDir = screenshotDirectory() else {
-            XCTFail("SCREENSHOT_DIR is not set — the CI script must export it before running this test.")
-            return
-        }
+        // SCREENSHOT_DIR is forwarded by xcodebuild only when prefixed with
+        // TEST_RUNNER_, and even then the UI-test runner is an iOS process
+        // that often cannot write to a host path. Attachments are the
+        // reliable store; a writable SCREENSHOT_DIR is a best-effort extra.
+        let screenshotDir = screenshotDirectory()
 
         let app = XCUIApplication()
         app.terminate()
@@ -90,10 +91,25 @@ final class ScreenshotTests: XCTestCase {
         !device.lowercased().contains("se")
     }
 
+    /// Stable label used in screenshot filenames. Prefers `SCREENSHOT_DEVICE`
+    /// (injected via `TEST_RUNNER_SCREENSHOT_DEVICE`) so the SE pass stays
+    /// tagged `iphone-se` even when the actual simulator is an "e" model.
+    private func deviceTag() -> String {
+        if let path = ProcessInfo.processInfo.environment["SCREENSHOT_DEVICE"], !path.isEmpty {
+            return path
+        }
+        return "device"
+    }
+
     private func screenshotDirectory() -> URL? {
         guard let path = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"], !path.isEmpty else { return nil }
         let url = URL(fileURLWithPath: path, isDirectory: true)
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        // The runner may not be allowed to write to a host path. Probe now
+        // so `save` can skip the file write and still rely on attachments.
+        let probe = url.appendingPathComponent(".writable-probe")
+        if (try? Data().write(to: probe)) == nil { return nil }
+        try? FileManager.default.removeItem(at: probe)
         return url
     }
 
@@ -103,15 +119,23 @@ final class ScreenshotTests: XCTestCase {
     /// PNG per screen named `<scenario>__<device>__<mode>__<screen>.png`.
     /// `isEmptyFamily` skips per-kid and log-sheet screens that don't exist
     /// when there are no kids.
-    private func captureAllScreens(app: XCUIApplication, scenario: String, device: String, mode: String, dir: URL, isEmptyFamily: Bool) {
+    private func captureAllScreens(app: XCUIApplication, scenario: String, device: String, mode: String, dir: URL?, isEmptyFamily: Bool) {
         func save(_ name: String) {
             let screenshot = app.screenshot()
             let filename = "\(scenario)__\(device)__\(mode)__\(name).png"
-            let url = dir.appendingPathComponent(filename)
-            do {
-                try screenshot.pngRepresentation.write(to: url)
-            } catch {
-                XCTFail("Failed to write screenshot \(filename): \(error)")
+            let attachment = XCTAttachment(screenshot: screenshot)
+            attachment.name = filename
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            if let dir {
+                let url = dir.appendingPathComponent(filename)
+                do {
+                    try screenshot.pngRepresentation.write(to: url)
+                } catch {
+                    // Host-path writes are best-effort; the attachment is
+                    // extracted from the xcresult after the test run.
+                    NSLog("Screenshot file write skipped for \(filename): \(error)")
+                }
             }
         }
 

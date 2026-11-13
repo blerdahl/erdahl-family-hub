@@ -507,6 +507,70 @@ boot_simulator_if_needed() {
   xcrun simctl boot "$udid" >/dev/null 2>&1 || true
 }
 
+# Pull XCTAttachment screenshots out of an xcresult and save them under
+# their attachment names (scenario__device__mode__screen.png) in $2.
+# Uses `xcresulttool export attachments` (Xcode 16+ / 26). Best-effort:
+# a failure here is logged and does not overwrite the test exit code.
+extract_xcresult_screenshots() {
+  local xcresult="$1" dest="$2" staging manifest
+  if [ ! -d "$xcresult" ]; then
+    echo "No xcresult at $xcresult; skipping screenshot extract."
+    return 0
+  fi
+  mkdir -p "$dest"
+  staging="$(mktemp -d -t xcresult-extract-XXXXXX)"
+  if ! xcrun xcresulttool export attachments --path "$xcresult" --output-path "$staging"; then
+    echo "xcresulttool export attachments failed for $xcresult" >&2
+    rm -rf "$staging"
+    return 1
+  fi
+  manifest="$staging/manifest.json"
+  if [ ! -f "$manifest" ]; then
+    echo "xcresulttool produced no manifest.json for $xcresult" >&2
+    rm -rf "$staging"
+    return 1
+  fi
+  python3 - "$staging" "$dest" "$manifest" <<'PY'
+import json, shutil, sys
+from pathlib import Path
+staging, dest, manifest_path = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
+data = json.loads(manifest_path.read_text())
+if isinstance(data, dict):
+    tests = data.get("tests") or data.get("attachments") or data.get("records") or [data]
+else:
+    tests = data
+copied = 0
+for test in tests or []:
+    attachments = test.get("attachments") if isinstance(test, dict) else None
+    if attachments is None and isinstance(test, dict) and "exportedFileName" in test:
+        attachments = [test]
+    for att in attachments or []:
+        if not isinstance(att, dict):
+            continue
+        src_name = att.get("exportedFileName") or att.get("fileName") or ""
+        suggested = att.get("suggestedHumanReadableName") or att.get("name") or src_name
+        src = staging / src_name
+        if not src.is_file():
+            continue
+        name = suggested.strip()
+        lower = name.lower()
+        if not (lower.endswith(".png") or lower.endswith(".jpg") or lower.endswith(".jpeg")):
+            if src.suffix.lower() in {".png", ".jpg", ".jpeg"}:
+                name = name + src.suffix
+            else:
+                continue
+        base = Path(name).name.replace(" ", "_")
+        dest_path = dest / base
+        shutil.copyfile(src, dest_path)
+        copied += 1
+        print(f"extracted {dest_path.name}")
+print(f"extracted {copied} screenshots from xcresult")
+PY
+  local extracted=$?
+  rm -rf "$staging"
+  return "$extracted"
+}
+
 # Runs the full `ErdahlFamilyHubUITests` plan on one simulator, appending to
 # the shared log. `device_tag` is the fixed label (`iphone-16-pro` /
 # `iphone-se`) `ScreenshotTests.swift` uses to decide which device is "the
@@ -521,6 +585,10 @@ run_screenshot_pass() {
   {
     echo "=== $device_tag ($sim) ==="
   } >> "$log"
+  # TEST_RUNNER_* is how xcodebuild forwards env vars into the XCUITest
+  # runner (a simulator process that does not inherit the host environment).
+  TEST_RUNNER_SCREENSHOT_DIR="$screenshots_dir" \
+  TEST_RUNNER_SCREENSHOT_DEVICE="$device_tag" \
   SCREENSHOT_DIR="$screenshots_dir" SCREENSHOT_DEVICE="$device_tag" \
   xcodebuild test \
     -project ErdahlFamilyHub.xcodeproj \
@@ -532,6 +600,7 @@ run_screenshot_pass() {
     >> "$log" 2>&1 || rc=$?
   grep -E "Test Case .*failed|error:|Executed [0-9]+ test|TEST (SUCCEEDED|FAILED)|BUILD FAILED" "$log" | tail -200 || true
   echo "xcodebuild test ($device_tag) exit code: $rc"
+  extract_xcresult_screenshots "$tests_dir/UITests-$device_tag.xcresult" "$screenshots_dir" >> "$log" 2>&1 || true
   return "$rc"
 }
 
