@@ -72,7 +72,8 @@ struct JackView: View {
             // bar on first paint, not just once scrolled to the end.
             // Setting it directly on the `List` guarantees the clearance
             // regardless of whether that ancestor inset propagates.
-            .contentMargins(EdgeInsets(top: 12, leading: 0, bottom: SageMetrics.tabBarClearance, trailing: 0), for: .scrollContent)
+            .contentMargins(.top, 12, for: .scrollContent)
+            .contentMargins(.bottom, SageMetrics.tabBarClearance, for: .scrollContent)
             .sageBrandToolbar(title: familyProfile.kidName)
             .hubCanvas()
             .hubReadableWidth()
