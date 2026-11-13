@@ -114,7 +114,7 @@ final class EntitlementStore {
             if Entitlements.productIDs.contains(transaction.productID), transaction.revocationDate == nil {
                 active = true
                 let until = transaction.expirationDate ?? .distantFuture
-                if ownPremiumUntil == nil || until > ownPremiumUntil! {
+                if until > (ownPremiumUntil ?? .distantPast) {
                     ownPremiumUntil = until
                 }
             }
