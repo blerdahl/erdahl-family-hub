@@ -204,7 +204,7 @@ final class ScenarioGrowthFormulaDigestTests: XCTestCase {
 
         let summary = WeeklySummary.make(
             todos: todos, pastWeek: pastWeek, nextWeek: nextWeek, nextWeekEventCount: 0,
-            currentLog: nil, priorLog: nil, calendar: calendar, adults: adults
+            currentLog: JackPeriodLog(feeds: [], diapers: [], pumps: [], sleeps: [], skippedRecords: 0), priorLog: JackPeriodLog(feeds: [], diapers: [], pumps: [], sleeps: [], skippedRecords: 0), calendar: calendar, adults: adults
         )
 
         XCTAssertEqual(summary.completedByAdult.first { $0.id == FamilyProfile.seededBenAdultID }?.count, expectedBenCount)
@@ -221,7 +221,7 @@ final class ScenarioGrowthFormulaDigestTests: XCTestCase {
         let nextWeek = WeeklySummaryPeriod.nextWeek(after: now, calendar: calendar)
         let summary = WeeklySummary.make(
             todos: [], groceryItems: [], pastWeek: pastWeek, nextWeek: nextWeek, nextWeekEventCount: 0,
-            currentLog: nil, priorLog: nil, calendar: calendar, adults: FamilyProfile.seededForExistingInstall.adults
+            currentLog: JackPeriodLog(feeds: [], diapers: [], pumps: [], sleeps: [], skippedRecords: 0), priorLog: JackPeriodLog(feeds: [], diapers: [], pumps: [], sleeps: [], skippedRecords: 0), calendar: calendar, adults: FamilyProfile.seededForExistingInstall.adults
         )
         XCTAssertEqual(summary.todosCompletedTotal, 0)
         XCTAssertEqual(summary.groceriesCompletedCount, 0)
@@ -254,7 +254,7 @@ final class ScenarioGrowthFormulaDigestTests: XCTestCase {
 
         let summary = WeeklySummary.make(
             todos: todos, pastWeek: pastWeek, nextWeek: nextWeek, nextWeekEventCount: 0,
-            currentLog: nil, priorLog: nil, calendar: calendar, adults: adults
+            currentLog: JackPeriodLog(feeds: [], diapers: [], pumps: [], sleeps: [], skippedRecords: 0), priorLog: JackPeriodLog(feeds: [], diapers: [], pumps: [], sleeps: [], skippedRecords: 0), calendar: calendar, adults: adults
         )
         XCTAssertEqual(summary.completedByAdult.first { $0.id == FamilyProfile.seededBenAdultID }?.count, expectedBen)
         XCTAssertEqual(summary.completedByAdult.first { $0.id == FamilyProfile.seededJordynAdultID }?.count, expectedJordyn)
