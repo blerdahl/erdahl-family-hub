@@ -244,11 +244,12 @@ struct ScheduleView: View {
         .padding(.horizontal, 16)
         .padding(.top, 4)
         .padding(.bottom, 12)
+        .accessibilityIdentifier("schedule.monthGrid")
     }
 
     private func monthCell(_ day: Date) -> some View {
         let inCurrentMonth = Calendar.current.isDate(day, equalTo: selectedDay, toGranularity: .month)
-        let hasEvents = !schedule.events(on: day).isEmpty
+        let events = schedule.events(on: day)
         return Button {
             selectedDay = day
         } label: {
@@ -256,16 +257,23 @@ struct ScheduleView: View {
                 Text(day.formatted(.dateTime.day()))
                     .font(.subheadline.weight(.semibold))
                     .frame(width: 30, height: 30)
-                    .background(dayBackground(day), in: Circle())
-                    .foregroundStyle(inCurrentMonth ? dayForeground(day) : Color.secondary.opacity(0.35))
-                Circle()
-                    .fill(hasEvents ? HubColor.sage : Color.clear)
-                    .frame(width: 5, height: 5)
+                    .background(monthDayBackground(day), in: Circle())
+                    // "Today ringed in sage" per the mockup — only drawn
+                    // when today isn't also the filled selection, since a
+                    // ring on top of the same-color fill would be invisible.
+                    .overlay {
+                        if isToday(day), !isSelected(day) {
+                            Circle().strokeBorder(HubColor.sage, lineWidth: 1.5)
+                        }
+                    }
+                    .foregroundStyle(inCurrentMonth ? monthDayForeground(day) : Color.secondary.opacity(0.35))
+                eventDots(events)
             }
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(day.formatted(.dateTime.weekday(.wide).month(.wide).day()) + (hasEvents ? ", has events" : ""))
+        .accessibilityIdentifier("schedule.day.\(Self.dayIdentifierFormatter.string(from: day))")
+        .accessibilityLabel(dayAccessibilityLabel(day, events: events))
         .accessibilityAddTraits(isSelected(day) ? .isSelected : [])
     }
 
@@ -276,9 +284,9 @@ struct ScheduleView: View {
         return List {
             if events.isEmpty {
                 SageEmptyState(
-                    systemImage: "calendar",
-                    title: "Nothing scheduled",
-                    caption: "Add an event to get the day started.",
+                    systemImage: "sun.max",
+                    title: "Nothing on the calendar",
+                    caption: "Enjoy the breathing room.",
                     tint: HubColor.sage,
                     actionTitle: "Add event"
                 ) {
@@ -286,11 +294,12 @@ struct ScheduleView: View {
                 }
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
+                .accessibilityIdentifier("schedule.empty")
             } else {
                 if !allDay.isEmpty {
                     Section {
-                        ForEach(allDay) { event in
-                            eventRow(event)
+                        ForEach(Array(allDay.enumerated()), id: \.element.id) { offset, event in
+                            eventRow(event, index: offset)
                         }
                     } header: {
                         SageSectionHeader("All day")
@@ -298,8 +307,8 @@ struct ScheduleView: View {
                 }
                 if !timed.isEmpty {
                     Section {
-                        ForEach(timed) { event in
-                            eventRow(event)
+                        ForEach(Array(timed.enumerated()), id: \.element.id) { offset, event in
+                            eventRow(event, index: allDay.count + offset)
                         }
                     } header: {
                         SageSectionHeader("Scheduled")
@@ -308,88 +317,110 @@ struct ScheduleView: View {
             }
         }
         .hubCanvas()
+        .coachAnchor("schedule.agenda")
         .sageTabBarClearance()
+    }
+
+    /// Horizontal "ribbon" of the week's 7 days — a weekday letter, date
+    /// number, and up to 3 small event-color dots per day. Replaces the old
+    /// 7-column grid of stacked, truncated event chips (TestFlight 11801 —
+    /// Ben: events read as narrow red pills with wrapped, truncated text).
+    /// Tapping a chip selects that day for the agenda below.
+    private var weekRibbon: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(weekDays, id: \.self) { day in
+                    dayChip(day)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
+        }
+        .accessibilityIdentifier("schedule.ribbon")
+    }
+
+    private func dayChip(_ day: Date) -> some View {
+        let events = schedule.events(on: day)
+        return Button {
+            selectedDay = day
+        } label: {
+            VStack(spacing: 6) {
+                Text(day.formatted(.dateTime.weekday(.narrow)))
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.secondary)
+                Text(day.formatted(.dateTime.day()))
+                    .font(.subheadline.weight(.bold))
+                    .frame(width: 32, height: 32)
+                    .background(dayBackground(day), in: Circle())
+                    .foregroundStyle(dayForeground(day))
+                eventDots(events)
+            }
+            .padding(.vertical, 6)
+            .frame(minWidth: 44)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("schedule.day.\(Self.dayIdentifierFormatter.string(from: day))")
+        .accessibilityLabel(dayAccessibilityLabel(day, events: events))
+        .accessibilityAddTraits(isSelected(day) ? .isSelected : [])
+    }
+
+    /// Up to 3 small calendar-color dots for a day chip/month cell, plus a
+    /// "+N" count past that — never event text, per the mockup (no more
+    /// truncated titles crammed into a grid cell).
+    private func eventDots(_ events: [CalendarEventItem]) -> some View {
+        HStack(spacing: 3) {
+            ForEach(Array(events.prefix(3).enumerated()), id: \.offset) { _, event in
+                Circle()
+                    .fill(event.personMarker(adults: familyProfile.profile?.adults ?? []) ?? event.tint)
+                    .frame(width: 5, height: 5)
+            }
+            if events.count > 3 {
+                Text("+\(events.count - 3)")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(height: 6)
+        .accessibilityHidden(true)
+    }
+
+    private func dayAccessibilityLabel(_ day: Date, events: [CalendarEventItem]) -> String {
+        let dateText = day.formatted(.dateTime.weekday(.wide).month(.wide).day())
+        let countText = events.isEmpty ? "No events" : (events.count == 1 ? "1 event" : "\(events.count) events")
+        return isSelected(day) ? "\(dateText), \(countText), selected" : "\(dateText), \(countText)"
     }
 
     private var weekMode: some View {
-        ScrollView {
-            HStack(alignment: .top, spacing: 6) {
-                ForEach(weekDays, id: \.self) { day in
-                    weekColumn(day)
-                }
-            }
-            .padding(.horizontal, 10)
-            .padding(.bottom, 24)
+        VStack(spacing: 0) {
+            weekRibbon
+            Divider()
+                .padding(.horizontal, 16)
+            dayAgenda
         }
-        .sageTabBarClearance()
-        .coachAnchor("schedule.agenda")
     }
 
-    private func weekColumn(_ day: Date) -> some View {
-        let events = schedule.events(on: day)
-        return VStack(spacing: 6) {
-            Button {
-                selectedDay = day
-            } label: {
-                VStack(spacing: 4) {
-                    Text(day.formatted(.dateTime.weekday(.narrow)))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                    Text(day.formatted(.dateTime.day()))
-                        .font(.caption.weight(.bold))
-                        .frame(width: 28, height: 28)
-                        .background(dayBackground(day), in: Circle())
-                        .foregroundStyle(dayForeground(day))
-                }
-            }
-            .buttonStyle(.plain)
-
-            ForEach(events) { event in
-                Button {
-                    editingRoute = EventRoute(event)
-                } label: {
-                    Text(weekChipText(event))
-                        .font(.caption2.weight(.semibold))
-                        .multilineTextAlignment(.leading)
-                        .lineLimit(5)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(4)
-                        .padding(.leading, stripeWidth(event))
-                        .background((event.personMarker(adults: familyProfile.profile?.adults ?? []) ?? event.tint).opacity(0.22), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                        .overlay(alignment: .leading) {
-                            calendarStripes(event)
-                        }
-                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                        .foregroundStyle(Color.primary)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(event.displayTitle), \(event.timeRangeLabel), \(event.calendarLabel)")
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .top)
-    }
-
-    private func eventRow(_ event: CalendarEventItem) -> some View {
+    private func eventRow(_ event: CalendarEventItem, index: Int) -> some View {
         Button {
             editingRoute = EventRoute(event)
         } label: {
             HStack(alignment: .top, spacing: 12) {
                 calendarStripes(event)
                     .frame(width: stripeWidth(event))
+                eventTimeColumn(event)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(event.displayTitle)
                         .font(.headline)
                         .foregroundStyle(.primary)
                         .multilineTextAlignment(.leading)
-                    Text(event.timeRangeLabel)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
                     if let location = event.location.nilIfBlank {
                         Label(location, systemImage: "mappin.and.ellipse")
-                            .font(.subheadline)
+                            .font(.caption)
                             .foregroundStyle(.secondary)
+                            .lineLimit(1)
                     }
                     calendarNames(event)
+                        .lineLimit(1)
                 }
                 Spacer(minLength: 0)
             }
@@ -400,7 +431,31 @@ struct ScheduleView: View {
         .buttonStyle(.plain)
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
-        .accessibilityLabel("\(event.displayTitle), \(event.timeRangeLabel), \(event.calendarLabel)")
+        .accessibilityLabel("\(event.isAllDay ? "All day" : event.start.formatted(date: .omitted, time: .shortened)), \(event.displayTitle), Calendar: \(event.calendarLabel)")
+        .accessibilityIdentifier("schedule.event.\(index)")
+    }
+
+    /// Fixed-leading time column for an event card — start time bold on top,
+    /// end time (or "All day") muted underneath. `minWidth` rather than a
+    /// hard `width` so it grows at larger Dynamic Type sizes instead of
+    /// clipping "12:29 PM".
+    private func eventTimeColumn(_ event: CalendarEventItem) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if event.isAllDay {
+                Text("All day")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.secondary)
+            } else {
+                Text(event.start.formatted(date: .omitted, time: .shortened))
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(.primary)
+                Text(event.end.formatted(date: .omitted, time: .shortened))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(minWidth: 58, alignment: .leading)
+        .accessibilityHidden(true)
     }
 
     private func refreshablePlaceholder(_ title: String, message: String) -> some View {
@@ -411,13 +466,6 @@ struct ScheduleView: View {
         }
         .refreshable { schedule.load(containing: selectedDay) }
         .hubCanvas()
-    }
-
-    private func weekChipText(_ event: CalendarEventItem) -> String {
-        let title = event.isAllDay
-            ? event.displayTitle
-            : "\(event.start.formatted(date: .omitted, time: .shortened)) \(event.displayTitle)"
-        return "\(title)\n\(event.calendarLabel)"
     }
 
     private func stripeWidth(_ event: CalendarEventItem) -> CGFloat {
@@ -452,6 +500,18 @@ struct ScheduleView: View {
         }
         .accessibilityHidden(true)
     }
+
+    /// `schedule.day.<yyyy-MM-dd>` accessibility identifiers for day
+    /// chips/cells. `en_US_POSIX` keeps the digits ASCII regardless of the
+    /// device locale/calendar, matching the `MilestoneNote` date-key pattern.
+    private static let dayIdentifierFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = .current
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
+    }()
 
     private var weekDays: [Date] {
         WeekCalendar.days(containing: selectedDay)
@@ -493,9 +553,9 @@ struct ScheduleView: View {
     }
 
     /// Today = solid sage fill; a selected day that isn't today = a
-    /// lighter sage fill (used by both the week picker's day chips and the
-    /// month grid) — was a thin `sectionSchedule` (dusty blue) stroke ring
-    /// for "selected but not today," rather than the mockup's sage fill.
+    /// lighter sage fill — used by the week ribbon's day chips. The month
+    /// grid uses `monthDayBackground` instead, where today only rings
+    /// unless it's also selected.
     private func dayBackground(_ day: Date) -> Color {
         if isToday(day) { return HubColor.sage }
         if isSelected(day) { return HubColor.sage.opacity(0.32) }
@@ -514,6 +574,26 @@ struct ScheduleView: View {
             // bug class). Plain `sage` lightens in dark mode instead.
             return colorScheme == .dark ? HubColor.sage : HubColor.sageHeroEnd
         }
+        return .primary
+    }
+
+    /// Month grid only: unlike the week ribbon's chips (where today is
+    /// always a solid fill), today here stays unfilled — just the ring
+    /// `monthCell` draws — unless it's also the selected day, so "ringed"
+    /// and "filled" read as two distinct states per the mockup.
+    private func monthDayBackground(_ day: Date) -> Color {
+        guard isSelected(day) else { return .clear }
+        return isToday(day) ? HubColor.sage : HubColor.sage.opacity(0.32)
+    }
+
+    private func monthDayForeground(_ day: Date) -> Color {
+        if isSelected(day) {
+            if isToday(day) {
+                return colorScheme == .dark ? Color.black.opacity(0.88) : Color.white
+            }
+            return colorScheme == .dark ? HubColor.sage : HubColor.sageHeroEnd
+        }
+        if isToday(day) { return HubColor.sage }
         return .primary
     }
 }
