@@ -3,9 +3,10 @@ import Foundation
 import Observation
 
 /// BrightDoor's own feed/sleep/diaper log, synced through `FamilySyncStore` so
-/// both phones see the same entries without depending on the unofficial
-/// Huckleberry API. One record per entry, keyed by the entry's id, the same
-/// pattern `JackSolidsStore` uses — so a feed Ben logs and one Jordyn logs
+/// both phones see the same entries. One record per entry, keyed by the
+/// entry's id, the same pattern `JackSolidsStore` uses — so a feed Ben logs
+/// and one Jordyn logs around the same time don't clobber each other, the
+/// same pattern `JackSolidsStore` uses — so a feed Ben logs and one Jordyn logs
 /// around the same time don't clobber each other. Deleting an entry writes a
 /// tombstone payload rather than removing the record, since
 /// `FamilySyncStore` has no delete.
@@ -27,15 +28,6 @@ final class JackNativeLogStore {
     private var widgetRefreshTask: Task<Void, Never>?
 
     private(set) var entries: [NativeLogEntry] = []
-
-    /// Supplies the Huckleberry kid's feed/diaper events already merged with
-    /// this store's native entries by `JackStore.apply()` — the same data
-    /// `HearthNowCard` shows for that kid — so `refreshWidgetSnapshots()`
-    /// doesn't fall back to native-only data for a kid who's actually
-    /// tracked through Huckleberry. Returns nil for every other kid, and
-    /// while signed out. Wired by `AppGraph`, since `JackStore` and this
-    /// store would otherwise need to import each other.
-    @ObservationIgnored var huckleberryFeedDiaperProvider: ((String) -> (feeds: [JackFeedEvent], diapers: [JackDiaperEvent])?)?
 
     init(familySync: FamilySyncStore, familyProfile: FamilyProfileStore, onDutyShift: OnDutyShiftStore) {
         self.familySync = familySync

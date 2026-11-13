@@ -85,7 +85,7 @@ final class FamilyProfileStore {
         profile?.kids.first?.id
     }
 
-    private var firstKid: FamilyKidProfile? {
+    var firstKid: FamilyKidProfile? {
         profile?.kids.first
     }
 
@@ -145,7 +145,6 @@ final class FamilyProfileStore {
             }
         }
         migrateHouseholdPerson(settings)
-        settings.seedHuckleberryImportIfNeeded(enabled: isSeededProfile)
     }
 
     /// Called once this device has accepted a partner's share invite
@@ -211,8 +210,8 @@ final class FamilyProfileStore {
         }
     }
 
-    /// The owner's shared family always wins: adopts their kids, adults,
-    /// and `huckleberryKidID` outright, dropping this device's own
+    /// The owner's shared family always wins: adopts their kids and adults
+    /// outright, dropping this device's own
     /// onboarding-only profile (if it had one) rather than merging the two
     /// and risking duplicate kids or adults. Never written back to the
     /// shared zone — `profile` is set directly rather than through `save`,
@@ -245,17 +244,6 @@ final class FamilyProfileStore {
         needsOnboarding = true
     }
 
-    /// True when the current profile is the one auto-seeded for an install
-    /// that already had family data before `FamilyProfile` existed, rather
-    /// than one entered by hand in onboarding.
-    private var isSeededProfile: Bool {
-        guard let profile else { return false }
-        return profile.kids.contains { $0.id == FamilyProfile.seededJackKidID }
-            || profile.adults.contains {
-                $0.id == FamilyProfile.seededBenAdultID || $0.id == FamilyProfile.seededJordynAdultID
-            }
-    }
-
     /// Rewrites a stored "Ben" / "Jordyn" (or a current display name) to that
     /// adult's id so "who am I" matches assignment filters.
     private func migrateHouseholdPerson(_ settings: HubSettings) {
@@ -267,13 +255,6 @@ final class FamilyProfileStore {
     }
 
     func save(_ profile: FamilyProfile) async {
-        var profile = profile
-        // Locks the Huckleberry account to the first kid the moment a family
-        // has one, so adding a second kid later never shifts whose data is
-        // whose. A no-op once this has already been set.
-        if profile.huckleberryKidID == nil, let firstKid = profile.kids.first {
-            profile.huckleberryKidID = firstKid.id
-        }
         guard let payload = Self.encode(profile) else { return }
         self.profile = profile
         await familySync.save(key: Self.key, payload: payload)

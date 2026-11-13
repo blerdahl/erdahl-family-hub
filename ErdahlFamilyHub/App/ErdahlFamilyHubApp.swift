@@ -33,6 +33,7 @@ final class AppGraph {
     let formulaSupply: FormulaSupplyStore
 
     init(defaults: UserDefaults = .standard) {
+        KeychainStore.cleanupHuckleberryCredentialIfNeeded(defaults: defaults)
         let eventStore = EKEventStore()
         settings = HubSettings(defaults: defaults)
         familyCloud = FamilyCloud(defaults: defaults)
@@ -42,7 +43,7 @@ final class AppGraph {
         schedule = CalendarStore(eventStore: eventStore, settings: settings)
         family = FamilyStore(settings: settings)
         wifi = WiFiCredentialStore()
-        jack = JackStore(client: HuckleberryFirebaseClient(), credentials: HuckleberryCredentialStore())
+        jack = JackStore()
         navigation = HubNavigation()
         notifications = TaskNotificationScheduler()
         weather = WeatherStore()
@@ -71,44 +72,28 @@ final class AppGraph {
         LiveActivityManager.shared.endStaleActivities(activeKidIDs: activeKidIDs)
         let profile = familyProfile
         let nativeLog = jackNativeLog
-        // Huckleberry only ever tracks one baby, so `jack`'s providers are
-        // pinned to `huckleberryKidID` (fixed at the family's first kid, see
-        // `FamilyProfile.huckleberryKidID`) rather than whichever kid the
-        // Kids tab currently has selected. Otherwise switching the Kids tab
-        // to a second kid would merge that kid's native log with the first
-        // kid's Huckleberry history. Views decide per kid whether to read
-        // `jack.*` (the Huckleberry kid) or `jackNativeLog.*(forKidID:)`
-        // (every other kid) — see `FamilyProfileStore.isHuckleberryKid`.
+        // `jack`'s providers are pinned to the family's first kid (see
+        // `FamilyProfileStore.firstKidID`) rather than whichever kid the
+        // Kids tab currently has selected. Every other kid's Kids tab, Ask,
+        // and Looking ahead read `jackNativeLog.*(forKidID:)` directly
+        // instead — see `FamilyProfileStore.isFirstKid`.
         jack.childNameProvider = {
-            profile.huckleberryKid?.name
+            profile.firstKid?.name
         }
         jack.childBirthdayProvider = {
-            profile.huckleberryKid?.birthday
+            profile.firstKid?.birthday
         }
         jack.nativeFeedsProvider = {
-            guard let kidID = profile.huckleberryKidID else { return [] }
+            guard let kidID = profile.firstKidID else { return [] }
             return nativeLog.feedEvents(forKidID: kidID)
         }
         jack.nativeSleepsProvider = {
-            guard let kidID = profile.huckleberryKidID else { return [] }
+            guard let kidID = profile.firstKidID else { return [] }
             return nativeLog.sleepEvents(forKidID: kidID)
         }
         jack.nativeDiapersProvider = {
-            guard let kidID = profile.huckleberryKidID else { return [] }
+            guard let kidID = profile.firstKidID else { return [] }
             return nativeLog.diaperEvents(forKidID: kidID)
-        }
-        let huckleberrySettings = settings
-        jack.huckleberryImportEnabledProvider = {
-            huckleberrySettings.huckleberryImportEnabled
-        }
-        // Lets `jackNativeLog.refreshWidgetSnapshots()` show the Huckleberry
-        // kid's widgets the same merged feed/diaper data `HearthNowCard`
-        // shows for them, and re-pulls it every time `jack` recomputes —
-        // see `JackStore.onDataChanged` and `JackNativeLogStore.huckleberryFeedDiaperProvider`.
-        let huckleberryJack = jack
-        nativeLog.huckleberryFeedDiaperProvider = { [weak huckleberryJack] kidID in
-            guard let huckleberryJack, huckleberryJack.isSignedIn, profile.isHuckleberryKid(kidID) else { return nil }
-            return (huckleberryJack.feedEvents, huckleberryJack.diaperEvents)
         }
         jack.onDataChanged = {
             nativeLog.scheduleWidgetSnapshotRefresh()

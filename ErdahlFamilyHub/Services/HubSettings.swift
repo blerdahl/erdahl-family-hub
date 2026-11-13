@@ -61,12 +61,6 @@ final class HubSettings {
     private(set) var weeklySummaryNotificationsEnabled: Bool
     private(set) var weeklySummaryHour: Int
     private(set) var weeklySummaryMinute: Int
-    /// Settings > Integrations toggle for importing Huckleberry history into
-    /// Jack's native log. Defaults to off and is seeded once, in
-    /// `FamilyProfileStore.prepareForLaunch`, to on for an install that
-    /// already had a seeded profile — so an existing family's Huckleberry
-    /// view doesn't change the first time this ships.
-    private(set) var huckleberryImportEnabled: Bool
     /// Settings > Mental load toggle for showing the balance card on Home.
     /// Defaults to off — the view stays private to Settings until turned on.
     private(set) var mentalLoadHomeVisible: Bool
@@ -157,7 +151,6 @@ final class HubSettings {
         }
         weeklySummaryHour = defaults.object(forKey: Key.weeklySummaryHour) as? Int ?? WeeklySummaryPlan.hour
         weeklySummaryMinute = defaults.object(forKey: Key.weeklySummaryMinute) as? Int ?? WeeklySummaryPlan.minute
-        huckleberryImportEnabled = defaults.bool(forKey: Key.huckleberryImportEnabled)
         mentalLoadHomeVisible = defaults.bool(forKey: Key.mentalLoadHomeVisible)
         if defaults.object(forKey: Key.formulaLowStockThresholdDays) == nil {
             formulaLowStockThresholdDays = FormulaSupply.defaultLowStockThresholdDays
@@ -349,11 +342,6 @@ final class HubSettings {
         defaults.set(weeklySummaryMinute, forKey: Key.weeklySummaryMinute)
     }
 
-    func setHuckleberryImportEnabled(_ enabled: Bool) {
-        huckleberryImportEnabled = enabled
-        defaults.set(enabled, forKey: Key.huckleberryImportEnabled)
-    }
-
     func setMentalLoadHomeVisible(_ enabled: Bool) {
         mentalLoadHomeVisible = enabled
         defaults.set(enabled, forKey: Key.mentalLoadHomeVisible)
@@ -372,15 +360,6 @@ final class HubSettings {
     func setHasSeenTour(_ seen: Bool) {
         hasSeenTour = seen
         defaults.set(seen, forKey: Key.hasSeenTour)
-    }
-
-    /// Called once, from `FamilyProfileStore.prepareForLaunch`, before this
-    /// toggle has ever been set explicitly. A fresh family starts opted out;
-    /// an install that already had a seeded profile starts opted in, so
-    /// nothing changes for it the first time this toggle ships.
-    func seedHuckleberryImportIfNeeded(enabled: Bool) {
-        guard defaults.object(forKey: Key.huckleberryImportEnabled) == nil else { return }
-        setHuckleberryImportEnabled(enabled)
     }
 
     /// Called from Settings' "Delete all my data", after the UserDefaults
@@ -404,7 +383,6 @@ final class HubSettings {
         setDigestTime(hour: 18, minute: 0)
         setWeeklySummaryNotificationsEnabled(true)
         setWeeklySummaryTime(hour: WeeklySummaryPlan.hour, minute: WeeklySummaryPlan.minute)
-        setHuckleberryImportEnabled(false)
         setMentalLoadHomeVisible(false)
         setFormulaLowStockThresholdDays(FormulaSupply.defaultLowStockThresholdDays)
         setFormulaBrandName("")
@@ -443,7 +421,6 @@ final class HubSettings {
         static let weeklySummaryNotificationsEnabled = "weeklySummaryNotificationsEnabled"
         static let weeklySummaryHour = "weeklySummaryHour"
         static let weeklySummaryMinute = "weeklySummaryMinute"
-        static let huckleberryImportEnabled = "huckleberryImportEnabled"
         static let mentalLoadHomeVisible = "mentalLoadHomeVisible"
         static let formulaLowStockThresholdDays = "formulaLowStockThresholdDays"
         static let formulaBrandName = "formulaBrandName"

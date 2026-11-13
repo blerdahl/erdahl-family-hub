@@ -17,6 +17,23 @@ enum KeychainStore {
     static let service = "com.erdahl.familyhub.wifi"
     static let huckleberryService = "com.erdahl.familyhub.huckleberry"
 
+    private static let huckleberryCleanupDoneKey = "huckleberryKeychainCleanupDone"
+
+    /// One-time best-effort removal of the old Huckleberry credential now
+    /// that the integration has been removed entirely. Gated by a
+    /// UserDefaults flag so it only ever runs once per install; failures are
+    /// silently ignored (there's nothing useful to show the user for a
+    /// leftover keychain item from a feature that no longer exists).
+    static nonisolated func cleanupHuckleberryCredentialIfNeeded(defaults: UserDefaults = .standard) {
+        guard !defaults.bool(forKey: huckleberryCleanupDoneKey) else { return }
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: huckleberryService
+        ]
+        SecItemDelete(query as CFDictionary)
+        defaults.set(true, forKey: huckleberryCleanupDoneKey)
+    }
+
     static func write(
         _ data: Data,
         account: String,
