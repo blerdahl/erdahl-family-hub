@@ -24,6 +24,7 @@ enum DemoSeed {
     /// first means `prepareForLaunch` sees a non-nil profile and skips its
     /// own onboarding/seeding entirely, so a demo scenario launches directly
     /// into `RootTabView`, including `emptyFamily`'s zero-kid state.
+    @MainActor
     static func applyIfNeeded(to graph: AppGraph) {
         let arguments = ProcessInfo.processInfo.arguments
         guard let name = scenarioName(in: arguments), let scenario = DemoScenario(rawValue: name) else { return }

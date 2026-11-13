@@ -433,6 +433,67 @@ pick_simulator() {
   return 1
 }
 
+# Creates a compact iPhone simulator (SE, or the closest available compact
+# type such as an "e" or mini model) when the machine has none already.
+# Prints the simulator name, or returns non-zero if nothing can be created.
+ensure_small_simulator() {
+  local existing created
+  existing="$(pick_simulator "iPhone SE (3rd generation)" 'iPhone SE' || true)"
+  if [ -n "$existing" ]; then
+    echo "$existing"
+    return 0
+  fi
+  existing="$(pick_simulator "iPhone SE" 'iPhone SE|iPhone [0-9]+e' || true)"
+  if [ -n "$existing" ]; then
+    echo "$existing"
+    return 0
+  fi
+  created="$(python3 - <<'PY'
+import json, subprocess, sys
+
+def load(kind):
+    return json.loads(subprocess.check_output(["xcrun", "simctl", "list", "-j", kind]))
+
+types = load("devicetypes").get("devicetypes") or []
+runtimes = [
+    r for r in (load("runtimes").get("runtimes") or [])
+    if r.get("isAvailable") and "iOS" in (r.get("name") or "")
+]
+
+def score(name: str) -> int:
+    n = name.lower()
+    if "iphone se" in n:
+        return 0
+    if "iphone" in n and n.rstrip().endswith("e") and "pro" not in n and "max" not in n:
+        return 1
+    if "mini" in n:
+        return 2
+    return 99
+
+candidates = [t for t in types if score(t.get("name") or "") < 99]
+candidates.sort(key=lambda t: (score(t.get("name") or ""), t.get("name") or ""))
+runtimes.sort(key=lambda r: r.get("version") or "", reverse=True)
+if not candidates or not runtimes:
+    sys.exit(1)
+dtype, runtime = candidates[0], runtimes[0]
+name, ident, rid = dtype["name"], dtype["identifier"], runtime["identifier"]
+try:
+    subprocess.check_output(["xcrun", "simctl", "create", name, ident, rid], stderr=subprocess.STDOUT, text=True)
+except subprocess.CalledProcessError as exc:
+    # A leftover device with this name is fine — use it.
+    if "already exists" not in (exc.output or "").lower():
+        sys.stderr.write(exc.output or str(exc))
+        sys.exit(1)
+print(name)
+PY
+  )" || true
+  if [ -n "$created" ]; then
+    echo "$created"
+    return 0
+  fi
+  return 1
+}
+
 # Boots the named simulator ahead of time so `xcodebuild test` doesn't pay
 # the boot time inside its own timeout. Best-effort: `xcodebuild test`
 # boots the destination itself if this doesn't, so a failure here never
@@ -489,11 +550,17 @@ ui_screenshots() {
   : > "$tests_dir/ui-screenshots.log"
 
   local large_sim se_sim
-  large_sim="$(pick_simulator "iPhone 16 Pro" 'iPhone [0-9]+ Pro' || true)"
+  # Prefer a Pro (not Pro Max) so the "large" pass is close to iPhone 16 Pro.
+  # The first Codemagic run only had an iPhone 17 Pro Max preinstalled and
+  # no SE, so we also create a compact simulator when one is missing.
+  large_sim="$(pick_simulator "iPhone 16 Pro" 'iPhone [0-9]+ Pro \(' || true)"
   if [ -z "$large_sim" ]; then
-    large_sim="$(pick_simulator "iPhone 16" 'iPhone [0-9]+' || true)"
+    large_sim="$(pick_simulator "iPhone 17 Pro" 'iPhone [0-9]+ Pro \(' || true)"
   fi
-  se_sim="$(pick_simulator "iPhone SE (3rd generation)" 'iPhone SE' || true)"
+  if [ -z "$large_sim" ]; then
+    large_sim="$(pick_simulator "iPhone 16" 'iPhone [0-9]+ \(' || true)"
+  fi
+  se_sim="$(ensure_small_simulator || true)"
 
   if [ -z "$large_sim" ]; then
     echo "No iPhone simulator is available on this machine." >&2
