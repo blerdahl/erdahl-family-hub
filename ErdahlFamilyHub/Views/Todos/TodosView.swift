@@ -22,11 +22,29 @@ struct TodosView: View {
     var body: some View {
         NavigationStack {
             content
+                // Pinned here, outside `todoList`, so it never scrolls away
+                // (TestFlight 11501) — List/House/Tasks used to live inside
+                // the circular "⋯" menu and the person filter in a plain row
+                // at the top of the list, so switching either while scrolled
+                // down required scrolling back to the top first.
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    TodosFilterBar(listFilter: $listFilter, assigneeFilter: $assigneeFilter)
+                }
                 .sageBrandToolbar(title: "To-Dos")
                 .searchable(text: $search, prompt: "Search")
                 .refreshable { await reminders.refresh() }
                 .hubSettings()
                 .infoAlert($infoMessage)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu {
+                            choreMenu
+                        } label: {
+                            SageToolbarIcon(systemName: "repeat")
+                        }
+                        .accessibilityLabel("New chore")
+                    }
+                }
                 .sheet(item: $editing) { item in
                     TodoEditorSheet(draft: TodoDraft(item: item))
                 }
@@ -140,12 +158,14 @@ struct TodosView: View {
         }
     }
 
-    /// Overdue/Due today/Upcoming tiles (interaction #2) — always counted
-    /// from every open to-do regardless of `listFilter`/`assigneeFilter`/
-    /// `search`/`statusFilter` itself, so tapping one (or typing a search)
-    /// never changes what the other two tiles say. Overdue is amber, not a
-    /// big red block, per the color rule; done stays sage.
-    /// Wrapped in a `TimelineView` (rather than a plain `VStack`) so the
+    /// One-line horizontally-scrolling stand-in (TestFlight 11501) for the
+    /// Overdue/Due today/Upcoming tiles, which together used to leave only a
+    /// sliver of the screen for the actual list. Counted from every open
+    /// to-do regardless of `listFilter`/`assigneeFilter`/`search`/
+    /// `statusFilter` itself, so tapping one chip (or typing a search) never
+    /// changes what the other two chips say. Overdue is amber, not a big red
+    /// block, per the color rule; done stays sage.
+    /// Wrapped in a `TimelineView` (rather than a plain `HStack`) so the
     /// Overdue/Due today split keeps up with the midnight boundary — these
     /// counts read `Date()`/`Calendar.current` through `ReminderItem
     /// .isOverdue`, so without a periodic tick they'd only move the moment
@@ -157,39 +177,40 @@ struct TodosView: View {
     }
 
     private var statusSummaryRowContent: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
-                SageSummaryTile(
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                SageSummaryChip(
                     value: "\(overdueItems.count)",
                     label: "Overdue",
                     tint: HubColor.amber,
-                    isSelected: statusFilter == .overdue,
-                    accessibilityValueLabel: "Filter: \(overdueItems.count) overdue",
-                    action: { toggleStatusFilter(.overdue) }
-                )
-                SageSummaryTile(
+                    isSelected: statusFilter == .overdue
+                ) {
+                    toggleStatusFilter(.overdue)
+                }
+                SageSummaryChip(
                     value: "\(dueTodayItems.count)",
                     label: "Due today",
                     tint: HubColor.sage,
-                    isSelected: statusFilter == .dueToday,
-                    accessibilityValueLabel: "Filter: \(dueTodayItems.count) due today",
-                    action: { toggleStatusFilter(.dueToday) }
-                )
-                SageSummaryTile(
+                    isSelected: statusFilter == .dueToday
+                ) {
+                    toggleStatusFilter(.dueToday)
+                }
+                SageSummaryChip(
                     value: "\(upcomingItems.count)",
                     label: "Upcoming",
                     tint: HubColor.plum,
-                    isSelected: statusFilter == .upcoming,
-                    accessibilityValueLabel: "Filter: \(upcomingItems.count) upcoming",
-                    action: { toggleStatusFilter(.upcoming) }
-                )
+                    isSelected: statusFilter == .upcoming
+                ) {
+                    toggleStatusFilter(.upcoming)
+                }
+                if statusFilter != nil {
+                    SageClearFilterChip { statusFilter = nil }
+                }
             }
-            if statusFilter != nil {
-                SageClearFilterChip { statusFilter = nil }
-            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 4)
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 10)
+        .accessibilityIdentifier("todos.summary")
     }
 
     private func toggleStatusFilter(_ filter: TodoStatusFilter) {
@@ -266,75 +287,11 @@ struct TodosView: View {
         .overlay(alignment: .top) { Divider() }
     }
 
-    private var filterRow: some View {
-        HStack(spacing: 10) {
-            HouseholdFilterBar(filter: $assigneeFilter)
-            Menu {
-                moreMenu
-            } label: {
-                Image(systemName: menuSymbol)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(menuActive ? HubColor.sectionTodos : Color.secondary)
-                    .frame(width: 36, height: 36)
-                    .background(Color(.tertiarySystemFill), in: Circle())
-            }
-            .accessibilityLabel("Lists, unassigned, and chores")
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-    }
-
-    private var activeFilters: some View {
-        HStack(spacing: 6) {
-            if listFilter != .all {
-                filterPill(listFilter.rawValue)
-            }
-            if assigneeFilter == .unassigned {
-                filterPill("Unassigned")
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 4)
-    }
-
-    private func filterPill(_ title: String) -> some View {
-        Text(title)
-            .font(.caption2.weight(.semibold))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(HubColor.sectionTodos.opacity(0.14), in: Capsule())
-            .foregroundStyle(HubColor.sectionTodos)
-    }
-
+    /// "New chore" + starter suggestions — the only entries the old "⋯"
+    /// menu keeps; List/Unassigned filtering moved to the pinned
+    /// `TodosFilterBar` (TestFlight 11501).
     @ViewBuilder
-    private var moreMenu: some View {
-        Button {
-            listFilter = .all
-        } label: {
-            menuLabel("All lists", selected: listFilter == .all)
-        }
-        Button {
-            listFilter = .house
-        } label: {
-            menuLabel("House", selected: listFilter == .house)
-        }
-        Button {
-            listFilter = .tasks
-        } label: {
-            menuLabel("Tasks", selected: listFilter == .tasks)
-        }
-        Divider()
-        Button {
-            if assigneeFilter == .unassigned {
-                assigneeFilter = .all
-            } else {
-                assigneeFilter = .unassigned
-            }
-        } label: {
-            menuLabel("Unassigned", selected: assigneeFilter == .unassigned)
-        }
-        Divider()
+    private var choreMenu: some View {
         Button("New chore", systemImage: "repeat") {
             showingNewChore = true
         }
@@ -347,31 +304,14 @@ struct TodosView: View {
         }
     }
 
-    @ViewBuilder
-    private func menuLabel(_ title: String, selected: Bool) -> some View {
-        if selected {
-            Label(title, systemImage: "checkmark")
-        } else {
-            Text(title)
-        }
-    }
-
     private var todoList: some View {
         List {
             SageScreenHeader(todosSubtitle)
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
-            statusSummaryRow
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-            filterRow
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-            if assigneeFilter == .unassigned || listFilter != .all {
-                activeFilters
+            if !allOpenTodos.isEmpty {
+                statusSummaryRow
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
@@ -620,14 +560,6 @@ struct TodosView: View {
         }
     }
 
-    private var menuSymbol: String {
-        menuActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle"
-    }
-
-    private var menuActive: Bool {
-        assigneeFilter == .unassigned || listFilter != .all
-    }
-
     private var addPrompt: String {
         switch listFilter {
         case .tasks:
@@ -869,6 +801,113 @@ struct TodosView: View {
 
     private func folded(_ text: String) -> String {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+    }
+}
+
+/// All/House/Tasks + Unassigned/person filter, pinned under the nav bar by
+/// `TodosView`'s own `safeAreaInset(edge: .top)` (TestFlight 11501) — list
+/// scope used to live inside the circular "⋯" menu and the person filter in
+/// a full-width `HouseholdFilterBar` row, both of which scrolled away with
+/// the list. At accessibility Dynamic Type sizes the segmented control
+/// falls back to a `.menu`-styled picker, same pattern as
+/// `GroceriesSegmentedBar`'s own accessibility-size fallback; the person
+/// filter stays a single compact `Menu` chip at every size (rather than
+/// `HouseholdFilterBar`'s full-width segmented row) so the two controls fit
+/// on one line together.
+struct TodosFilterBar: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(FamilyProfileStore.self) private var familyProfile
+    @Binding var listFilter: TodoFilter
+    @Binding var assigneeFilter: AssigneeFilter
+
+    var body: some View {
+        HStack(spacing: 10) {
+            listPicker
+                .frame(maxWidth: .infinity)
+            personFilterMenu
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(.ultraThinMaterial)
+        .overlay(alignment: .bottom) { Divider() }
+    }
+
+    @ViewBuilder
+    private var listPicker: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            Picker("List", selection: $listFilter) {
+                ForEach(TodoFilter.allCases) { filter in
+                    Text(filter.rawValue).tag(filter)
+                }
+            }
+            .pickerStyle(.menu)
+            .accessibilityIdentifier("todos.segment")
+        } else {
+            Picker("List", selection: $listFilter) {
+                ForEach(TodoFilter.allCases) { filter in
+                    Text(filter.rawValue).tag(filter)
+                }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("todos.segment")
+        }
+    }
+
+    private var adults: [FamilyAdultProfile] {
+        familyProfile.profile?.adults ?? []
+    }
+
+    private var personFilterMenu: some View {
+        Menu {
+            Button {
+                assigneeFilter = .all
+            } label: {
+                personMenuLabel("Everyone", selected: assigneeFilter == .all)
+            }
+            ForEach(adults) { adult in
+                Button {
+                    assigneeFilter = .person(HouseholdPerson(adultID: adult.id))
+                } label: {
+                    personMenuLabel(adult.name, selected: assigneeFilter == .person(HouseholdPerson(adultID: adult.id)))
+                }
+            }
+            Button {
+                assigneeFilter = .unassigned
+            } label: {
+                personMenuLabel("Unassigned", selected: assigneeFilter == .unassigned)
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "person.crop.circle")
+                    .font(.caption.weight(.bold))
+                Text(personFilterTitle)
+                    .font(.caption.weight(.semibold))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(assigneeFilter == .all ? Color.secondary : HubColor.sectionTodos)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(assigneeFilter == .all ? Color(.tertiarySystemFill) : HubColor.sectionTodos.opacity(0.14), in: Capsule())
+        }
+        .fixedSize()
+        .accessibilityIdentifier("todos.personFilter")
+    }
+
+    private var personFilterTitle: String {
+        switch assigneeFilter {
+        case .all: return "Everyone"
+        case .unassigned: return "Unassigned"
+        case .person(let person): return person.name(in: adults)
+        }
+    }
+
+    @ViewBuilder
+    private func personMenuLabel(_ title: String, selected: Bool) -> some View {
+        if selected {
+            Label(title, systemImage: "checkmark")
+        } else {
+            Text(title)
+        }
     }
 }
 
