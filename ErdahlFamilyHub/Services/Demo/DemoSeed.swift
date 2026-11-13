@@ -120,6 +120,7 @@ enum DemoSeed {
         }
     }
 
+    @MainActor
     private static func applyDemoListMappings(_ lists: [ReminderListInfo], to settings: HubSettings) {
         for list in lists {
             switch list.id {
