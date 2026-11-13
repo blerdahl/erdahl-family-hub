@@ -103,7 +103,10 @@ workflows:
   ui-screenshots:
     name: BrightDoor UI Screenshots
     instance_type: mac_mini_m2
-    max_build_duration: 50
+    # Capped at 30 so a worst-case UI run plus a ~25-minute TestFlight
+    # still leaves about 40 free-tier minutes this month (95.6 remaining
+    # at 1:10 AM CT Nov 13). ui10 finished in 23.4 with this matrix.
+    max_build_duration: 30
     environment:
       xcode: 26.6
     scripts:

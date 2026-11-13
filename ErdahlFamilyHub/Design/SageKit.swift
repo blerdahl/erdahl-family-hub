@@ -21,27 +21,16 @@ enum SageMetrics {
     /// little above that previous 104pt minimum to give a wrapped subtitle
     /// line room before anything clips.
     static let tileHeight: CGFloat = 116
-    /// Clearance below a tab's last row, tall enough on its own to clear
-    /// the floating `SageTabBar` even if the `safeAreaInset` in
-    /// `SageTabBarInset` (`RootTabView`) fails to propagate into that
-    /// tab's `List`/`ScrollView` — which TestFlight dark-mode feedback
-    /// showed it does on at least one tab (the last Home row scrolled
-    /// in fully behind the bar). Sized from the bar's own layout: ~19pt
-    /// icon + 3pt spacing + ~13pt label line, 8pt vertical padding on each
-    /// tab button, 6pt padding on each side of the bar's `HStack`, plus the
-    /// 6pt gap `SageTabBarInset` adds below the bar — about 73pt — plus the
-    /// Face-ID-device home indicator's own ~34pt safe area that the bar
-    /// floats above (included in the inset when propagation works, but
-    /// still physically overlapping content when it doesn't), with a few
-    /// points of margin. TestFlight 8301 still showed the Kids tab's
-    /// Handoff row and a Home card both scrolling in partly behind the bar
-    /// at the previous 80pt value, so this now covers the home-indicator
-    /// case explicitly rather than just the bar's own height. When the
-    /// inset *does* propagate (the common case), this stacks on top of it
-    /// as extra breathing room rather than replacing it; that's an
-    /// acceptable bit of double gap for the guarantee that the last row
-    /// always clears the bar even when it doesn't.
+    /// First-layout fallback for the floating tab bar's reserved height
+    /// (pill + 6pt gap + typical home-indicator padding) until
+    /// `SageTabBarInset` measures the real rendered height and pads each
+    /// tab's `NavigationStack` by that amount. Not used as a per-scroll
+    /// constant — a fixed inset on the inner `ScrollView`/`List` did not
+    /// shrink first-paint at Accessibility XL (ui10).
     static let tabBarClearance: CGFloat = 112
+    /// Small gap between a tab's last row and the floating bar, on top of
+    /// the measured stack padding in `SageTabBarInset`.
+    static let tabBarBreathingRoom: CGFloat = 16
 }
 
 /// Layered-shadow white/cream card with 24pt corners — the base surface for
@@ -72,11 +61,12 @@ extension View {
 /// Invisible row appended after a tab's real content — in a `List` as the
 /// last `Section`/row, or in a `ScrollView`'s `VStack` as the last child —
 /// so the real last row has a little air above the floating `SageTabBar`.
-/// See `SageMetrics.tabBarClearance`.
+/// The bar's own height is reserved by `SageTabBarInset`; this is only
+/// breathing room. See `SageMetrics.tabBarBreathingRoom`.
 struct SageBottomSpacer: View {
     var body: some View {
         Color.clear
-            .frame(height: SageMetrics.tabBarClearance)
+            .frame(height: SageMetrics.tabBarBreathingRoom)
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
             .accessibilityHidden(true)
@@ -84,39 +74,44 @@ struct SageBottomSpacer: View {
 }
 
 extension View {
-    /// Reserves `SageMetrics.tabBarClearance` at the bottom of a tab's
-    /// own `ScrollView`/`List`, so first-paint content stays above the
-    /// floating `SageTabBar`. Ancestor `safeAreaInset` on `SageTabBarInset`
-    /// does not reliably reach lists inside each tab's `NavigationStack`.
+    /// A little air between a tab's last row and the floating bar. The
+    /// bar's actual height is reserved by `SageTabBarInset` padding the
+    /// tab's `NavigationStack`; this modifier is only breathing room.
     func sageTabBarClearance() -> some View {
         modifier(SageTabBarClearanceModifier())
     }
 }
 
-/// Grows the tab-bar spacer at Accessibility Dynamic Type sizes, where
-/// the floating bar is taller and Home/Kids cards are large enough that
-/// a fixed 112pt inset left tiles sitting under the bar (ui8 XL shots).
 private struct SageTabBarClearanceModifier: ViewModifier {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
     func body(content: Content) -> some View {
         content.safeAreaInset(edge: .bottom, spacing: 0) {
             Color.clear
-                .frame(height: height)
+                .frame(height: SageMetrics.tabBarBreathingRoom)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
     }
+}
 
-    private var height: CGFloat {
-        switch dynamicTypeSize {
-        case .accessibility3, .accessibility4, .accessibility5:
-            return 240
-        case .accessibility1, .accessibility2:
-            return 200
-        default:
-            return SageMetrics.tabBarClearance
-        }
+/// Measured height of the floating tab bar, including its bottom gap and
+/// home-indicator padding. `SageTabBarInset` reports this via a preference
+/// and also publishes it on the environment.
+struct SageTabBarHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        let next = nextValue()
+        if next > 0 { value = next }
+    }
+}
+
+private struct SageTabBarHeightEnvironmentKey: EnvironmentKey {
+    static let defaultValue: CGFloat = SageMetrics.tabBarClearance
+}
+
+extension EnvironmentValues {
+    var sageTabBarHeight: CGFloat {
+        get { self[SageTabBarHeightEnvironmentKey.self] }
+        set { self[SageTabBarHeightEnvironmentKey.self] = newValue }
     }
 }
 

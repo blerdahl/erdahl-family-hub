@@ -193,27 +193,27 @@ struct RootTabView: View {
     }
 }
 
-/// Attaches the floating `SageTabBar` to each tab's own content, outside
-/// that tab's `NavigationStack`. A `safeAreaInset` on the `TabView` itself
-/// doesn't reach into the tab pages (they're hosted by UIKit's tab
-/// controller), so lists scrolled to the end — and the Groceries/Pantry
-/// add bars — ended up underneath the bar. Inset per tab, the bar's own
-/// height is meant to become the bottom safe area every List/ScrollView
-/// (including pushed screens) and nested bottom `safeAreaInset` sees — but
-/// TestFlight dark-mode feedback showed that doesn't always reach the
-/// content (Home's last row scrolled in fully behind the bar), so each
-/// tab's own trailing `SageBottomSpacer` is sized to clear the bar outright
-/// rather than just add breathing room on top of this inset — see
-/// `SageMetrics.tabBarClearance`.
+/// Attaches the floating `SageTabBar` as a bottom overlay on each tab,
+/// outside that tab's `NavigationStack`. A `safeAreaInset` on the `TabView`
+/// or on the stack itself does not reliably shrink the inner `List` /
+/// `ScrollView` (UIKit hosts those controllers), which is why Accessibility
+/// XL first-paint still drew Home/Kids tiles under the bar after a
+/// constant inset on those scroll views (ui10). Instead the bar is
+/// overlaid, its rendered height (pill + 6pt gap + home-indicator padding)
+/// is measured, and the tab content is physically padded by that amount
+/// so the stack — and every pushed screen — ends above the bar.
 private struct SageTabBarInset: ViewModifier {
     @Environment(ReminderStore.self) private var reminders
     @Environment(HubNavigation.self) private var navigation
     var onAsk: () -> Void
+    @State private var barHeight: CGFloat = SageMetrics.tabBarClearance
 
     func body(content: Content) -> some View {
         @Bindable var hub = navigation
         content
-            .safeAreaInset(edge: .bottom, spacing: 0) {
+            .environment(\.sageTabBarHeight, barHeight)
+            .padding(.bottom, barHeight)
+            .overlay(alignment: .bottom) {
                 SageTabBar(
                     selection: $hub.tab,
                     groceryBadge: reminders.incompleteGroceryCount,
@@ -221,6 +221,18 @@ private struct SageTabBarInset: ViewModifier {
                     onAsk: onAsk
                 )
                 .padding(.bottom, 6)
+                .safeAreaPadding(.bottom)
+                .background {
+                    GeometryReader { geo in
+                        Color.clear.preference(key: SageTabBarHeightKey.self, value: geo.size.height)
+                    }
+                }
+            }
+            .onPreferenceChange(SageTabBarHeightKey.self) { height in
+                guard height > 1, abs(height - barHeight) > 0.5 else { return }
+                Task { @MainActor in
+                    barHeight = height
+                }
             }
     }
 }

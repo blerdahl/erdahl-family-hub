@@ -550,6 +550,7 @@ private struct GroceryListView: View {
             }
             Button("Delete", systemImage: "trash", role: .destructive) { remove(item) }
         }
+        .accessibilityIdentifier("grocery-item-\(item.displayTitle)")
     }
 
     private var addBar: some View {

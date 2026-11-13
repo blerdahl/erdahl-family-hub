@@ -39,6 +39,7 @@ struct PaywallView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") { dismiss() }
+                        .accessibilityIdentifier("paywall-close")
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Manage") { showManageSubscriptions = true }

@@ -40,8 +40,12 @@ final class BrightDoorUATTests: XCTestCase {
         } else {
             XCTFail("Log button missing on feed sheet")
         }
+        // The undo bar auto-dismisses after 5s, counted from the log action
+        // (often while the sheet is still dismissing). Assert as soon as
+        // Home is visible again rather than waiting long enough to miss it.
+        _ = app.buttons["Log"].waitForNonExistence(timeout: 3)
         let undo = element(app, "quick-log-undo")
-        XCTAssertTrue(undo.waitForExistence(timeout: 6), "Undo bar should appear after a one-tap feed")
+        XCTAssertTrue(undo.waitForExistence(timeout: 2), "Undo bar should appear after a one-tap feed")
         undo.tap()
         XCTAssertFalse(element(app, "quick-log-undo-bar").waitForExistence(timeout: 3), "Undo should dismiss the bar")
     }
@@ -57,15 +61,17 @@ final class BrightDoorUATTests: XCTestCase {
         XCTAssertTrue(element(app, "diaper-choice-dirty").exists)
         XCTAssertTrue(app.buttons["Both"].waitForExistence(timeout: 2) || element(app, "diaper-choice-both").exists)
         wet.tap()
+        _ = element(app, "diaper-choice-wet").waitForNonExistence(timeout: 3)
         let undo = element(app, "quick-log-undo")
-        XCTAssertTrue(undo.waitForExistence(timeout: 6), "Undo after diaper log")
+        XCTAssertTrue(undo.waitForExistence(timeout: 2), "Undo after diaper log")
         undo.tap()
 
         let sleep = element(app, "log-sleep")
         XCTAssertTrue(sleep.waitForExistence(timeout: 5))
         sleep.tap()
-        XCTAssertTrue(element(app, "quick-log-undo").waitForExistence(timeout: 6), "Undo after sleep toggle")
-        element(app, "quick-log-undo").tap()
+        let sleepUndo = element(app, "quick-log-undo")
+        XCTAssertTrue(sleepUndo.waitForExistence(timeout: 2), "Undo after sleep toggle")
+        sleepUndo.tap()
     }
 
     func testEveryLogSheetOption() {
@@ -120,16 +126,20 @@ final class BrightDoorUATTests: XCTestCase {
     func testGroceriesAddSwipeCompleteUndoAndDelete() {
         let app = launchSeeded("oneBaby")
         tapTab(app, "tab-groceries")
-        XCTAssertTrue(app.staticTexts["Diapers"].waitForExistence(timeout: 8) || app.staticTexts["Formula"].waitForExistence(timeout: 2))
+        // First paint is a summary; item rows sit below the fold.
+        let diapers = scrollUntilLabelOrIdentifier(app, label: "Diapers", identifier: "grocery-item-Diapers")
+        let formula = element(app, "grocery-item-Formula")
+        XCTAssertTrue(
+            diapers.exists || formula.exists || app.staticTexts["Formula"].waitForExistence(timeout: 2),
+            "Seeded grocery items should be reachable by scrolling or identifier"
+        )
 
         let field = element(app, "grocery-add-field")
-        XCTAssertTrue(field.waitForExistence(timeout: 6))
-        field.tap()
-        field.typeText("UAT Apples")
+        typeIntoField(app, field, "UAT Apples")
         let add = element(app, "grocery-add-button")
         XCTAssertTrue(add.waitForExistence(timeout: 3))
         add.tap()
-        let apples = app.staticTexts["UAT Apples"].firstMatch
+        let apples = scrollUntilLabelOrIdentifier(app, label: "UAT Apples", identifier: "grocery-item-UAT Apples")
         XCTAssertTrue(apples.waitForExistence(timeout: 6), "Added grocery should appear")
 
         // Leading swipe completes; another leading swipe marks it not done.
@@ -172,9 +182,7 @@ final class BrightDoorUATTests: XCTestCase {
         if app.buttons["Upcoming"].exists { app.buttons["Upcoming"].tap() }
 
         let field = element(app, "todo-add-field")
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
-        field.typeText("UAT Fold laundry")
+        typeIntoField(app, field, "UAT Fold laundry")
         let add = element(app, "todo-add-button")
         if add.waitForExistence(timeout: 3) { add.tap() } else { field.typeText("\n") }
         let item = app.staticTexts["UAT Fold laundry"].firstMatch
@@ -242,9 +250,11 @@ final class BrightDoorUATTests: XCTestCase {
             || app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "Premium")).firstMatch.waitForExistence(timeout: 3),
             "Paywall should appear (StoreKit config is on the UITests scheme)"
         )
-        if app.buttons["Close"].exists { app.buttons["Close"].tap() }
-        else if app.buttons["Not Now"].exists { app.buttons["Not Now"].tap() }
-        else if app.buttons["Done"].exists { app.buttons["Done"].tap() }
+        let paywallClose = element(app, "paywall-close")
+        if paywallClose.waitForExistence(timeout: 3) { paywallClose.tap() }
+        else if app.buttons["Close"].firstMatch.exists { app.buttons["Close"].firstMatch.tap() }
+        else if app.buttons["Not Now"].firstMatch.exists { app.buttons["Not Now"].firstMatch.tap() }
+        else if app.buttons["Done"].firstMatch.exists { app.buttons["Done"].firstMatch.tap() }
 
         let pdfApp = launchOpen("oneBaby", screen: "pdf-export")
         XCTAssertTrue(
@@ -523,6 +533,41 @@ final class BrightDoorUATTests: XCTestCase {
             attempts += 1
         }
         return target
+    }
+
+    @discardableResult
+    private func scrollUntilLabelOrIdentifier(_ app: XCUIApplication, label: String, identifier: String, maxSwipes: Int = 8) -> XCUIElement {
+        let byLabel = app.staticTexts[label].firstMatch
+        let byId = element(app, identifier)
+        var attempts = 0
+        while !byLabel.exists && !byId.exists && attempts < maxSwipes {
+            app.swipeUp()
+            attempts += 1
+        }
+        return byId.exists ? byId : byLabel
+    }
+
+    /// Wait until the field is hittable, tap to focus, then type. Re-tapping
+    /// after the keyboard appears avoids `typeText` failing to re-resolve
+    /// the element mid-hierarchy-churn.
+    private func typeIntoField(_ app: XCUIApplication, _ field: XCUIElement, _ text: String, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(field.waitForExistence(timeout: 6), "Text field missing", file: file, line: line)
+        let visibleDeadline = Date().addingTimeInterval(4)
+        while !field.isHittable && Date() < visibleDeadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
+        if field.isHittable {
+            field.tap()
+        } else {
+            field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
+        _ = app.keyboards.firstMatch.waitForExistence(timeout: 3)
+        if field.waitForExistence(timeout: 2), field.isHittable {
+            field.tap()
+            field.typeText(text)
+        } else {
+            app.typeText(text)
+        }
     }
 
     private func dismissBlockingAlert(_ app: XCUIApplication) {
