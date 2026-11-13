@@ -361,8 +361,9 @@ final class BrightDoorUATTests: XCTestCase {
         let add = app.buttons["Add child"].firstMatch.exists ? app.buttons["Add child"].firstMatch : app.buttons["Add Child"].firstMatch
         if add.waitForExistence(timeout: 5) {
             add.tap()
-            let name = app.textFields["Name"].allElementsBoundByIndex.last
-            if let name, name.waitForExistence(timeout: 4) {
+            let nameFields = app.textFields.matching(NSPredicate(format: "label == %@ OR placeholderValue == %@", "Name", "Name"))
+            let name = nameFields.count > 0 ? nameFields.element(boundBy: nameFields.count - 1) : app.textFields["Name"].firstMatch
+            if name.waitForExistence(timeout: 4) {
                 name.tap()
                 name.typeText("UAT Second")
             }
