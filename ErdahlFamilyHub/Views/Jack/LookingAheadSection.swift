@@ -57,7 +57,7 @@ struct LookingAheadSection: View {
     private var unlocked: some View {
         Section {
             if usesFirstKidData, let nextFeed = jack.summary?.nextFeed {
-                row(symbol: "clock.fill", tint: HubColor.jordyn, title: "Next feed", value: nextFeed.displayText)
+                row(symbol: "clock.fill", tint: HubColor.jordyn, title: "Predicted next feed", value: nextFeed.displayText)
             }
 
             if usesFirstKidData, let projection = jack.insights?.milkProjection {

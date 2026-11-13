@@ -687,7 +687,7 @@ private struct SageHeroChip: View {
     }
 }
 
-/// Sage gradient hero panel — the "Next feed" card on Kids, reusable for any
+/// Sage gradient hero panel — the "Predicted next feed" card on Kids, reusable for any
 /// single-headline-plus-accessory summary.
 struct SageHeroCard<Accessory: View>: View {
     var eyebrow: String

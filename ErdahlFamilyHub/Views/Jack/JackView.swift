@@ -82,6 +82,7 @@ struct JackView: View {
     /// top of their own (TestFlight 11501: duplicated export buttons on
     /// pushed Kids screens).
     private var kidsRootContent: some View {
+        ScrollViewReader { proxy in
         List {
             headerSection
             onDutySection
@@ -259,6 +260,23 @@ struct JackView: View {
             // before anything was listening.
             consumePendingDiaperPicker()
             consumePendingOpenScreen()
+        }
+        .onChange(of: growthHealthExpanded) { _, expanded in
+            scrollKidsSectionIntoView(
+                id: "kids.growthHealth",
+                isExpanded: expanded,
+                proxy: proxy,
+                isStillExpanded: { growthHealthExpanded }
+            )
+        }
+        .onChange(of: memoriesExpanded) { _, expanded in
+            scrollKidsSectionIntoView(
+                id: "kids.memories",
+                isExpanded: expanded,
+                proxy: proxy,
+                isStillExpanded: { memoriesExpanded }
+            )
+        }
         }
     }
 
@@ -496,7 +514,7 @@ struct JackView: View {
 
     private var kidID: String? { familyProfile.selectedKid?.id }
 
-    // MARK: - Hero (next feed)
+    // MARK: - Hero (predicted next feed)
 
     private var heroSection: some View {
         Section {
@@ -531,7 +549,7 @@ struct JackView: View {
     private func heroCardContent(now: Date) -> some View {
         if usesFirstKidData, let nextFeed = jack.summary?.nextFeed, entitlements.isUnlocked(.predictions) {
             SageHeroCard(
-                eyebrow: "Next feed",
+                eyebrow: "Predicted next feed",
                 headline: "~\(nextFeed.timeText)",
                 chips: lastFeed.map(heroChips) ?? []
             ) {
@@ -545,7 +563,7 @@ struct JackView: View {
                 showPredictionsPaywall = true
             } label: {
                 SageHeroCard(
-                    eyebrow: "Next feed",
+                    eyebrow: "Predicted next feed",
                     headline: "BrightDoor Premium",
                     chips: heroChips(lastFeed) + ["Unlock predictions"]
                 ) {
@@ -1222,6 +1240,7 @@ struct JackView: View {
             .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
             .listRowBackground(Color.clear)
         }
+        .id("kids.handoff")
     }
 
     // MARK: - Growth & health
@@ -1266,6 +1285,7 @@ struct JackView: View {
                 }
             }
         }
+        .id("kids.growthHealth")
     }
 
     /// Latest logged measurement, so the collapsed "Growth & health" group
@@ -1356,6 +1376,7 @@ struct JackView: View {
                 }
             }
         }
+        .id("kids.memories")
     }
 
     /// Milestone count + the most recent one, so the collapsed "Memories"
@@ -1409,6 +1430,26 @@ struct JackView: View {
         .frame(maxWidth: .infinity)
         .sageCard()
         .contentShape(Rectangle())
+    }
+
+    /// After the expand animation (~0.2s), scroll the opened section to the
+    /// top of the Kids list so Growth & health / Memories content isn't
+    /// hidden below the fold (TestFlight 11901). Handoff still presents a
+    /// sheet, so it has a scroll id for consistency but no expand state.
+    private func scrollKidsSectionIntoView(
+        id: String,
+        isExpanded: Bool,
+        proxy: ScrollViewProxy,
+        isStillExpanded: @escaping () -> Bool
+    ) {
+        guard isExpanded else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(250))
+            guard isStillExpanded() else { return }
+            withAnimation {
+                proxy.scrollTo(id, anchor: .top)
+            }
+        }
     }
 
     /// Card-style header that expands its section's rows below it — replaces
