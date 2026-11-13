@@ -13,7 +13,6 @@ struct SettingsView: View {
     @Environment(CalendarStore.self) private var schedule
     @Environment(FamilyStore.self) private var family
     @Environment(FamilyProfileStore.self) private var familyProfileStore
-    @Environment(JackStore.self) private var jack
     @Environment(EntitlementStore.self) private var entitlements
     @Environment(MilestonePhotoStore.self) private var milestonePhotos
     @Environment(\.dismiss) private var dismiss
@@ -278,7 +277,7 @@ struct SettingsView: View {
     }
 
     private var kidsTrackingRow: some View {
-        let subtitle = jack.isSignedIn ? "Huckleberry connected" : "Huckleberry & pediatrician PDF"
+        let subtitle = "Pediatrician and baby book PDF"
         return NavigationLink {
             SettingsKidsTrackingView()
         } label: {

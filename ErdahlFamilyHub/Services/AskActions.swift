@@ -87,9 +87,8 @@ final class AskToolHost {
 
     /// Logs a feed for `kidName` (or the selected kid when empty/unmatched)
     /// through the same `JackNativeLogStore` write `FeedLogSection` and
-    /// `HearthNowCard`'s quick Feed button use, so the entry, its widgets,
-    /// and the Huckleberry merge all stay consistent regardless of whether
-    /// it was tapped or typed.
+    /// `HearthNowCard`'s quick Feed button use, so the entry and its
+    /// widgets stay consistent regardless of whether it was tapped or typed.
     func logFeed(amountOz: Double?, kidName: String?) async -> String {
         guard let kid = resolveKid(named: kidName) else { return "Add a kid first." }
         var fields = NativeFeedFields(feedKind: .bottle)
@@ -333,14 +332,14 @@ final class AskToolHost {
         return AskSpeech.schedule(events, heading: "Today", includeWeekday: false)
     }
 
-    /// Huckleberry only tracks one baby (`familyProfile.huckleberryKidID`),
+    /// `jack` only ever tracks the family's first kid (`familyProfile.firstKidID`),
     /// so `jack.summary` only applies to that kid; every other kid gets the
     /// same summary built from their own native log.
     func jackSummary() -> String {
         guard let kidID = familyProfile.selectedKid?.id else {
             return AskSpeech.jack(nil, childName: familyProfile.kidName)
         }
-        if jack.isSignedIn, familyProfile.isHuckleberryKid(kidID) {
+        if familyProfile.isFirstKid(kidID) {
             return AskSpeech.jack(jack.summary, childName: familyProfile.kidName)
         }
         let summary = JackSummary.make(
@@ -564,7 +563,7 @@ enum AskSpeech {
     static func jack(_ summary: JackSummary?, childName: String) -> String {
         guard let summary else {
             let name = childName.trimmingCharacters(in: .whitespacesAndNewlines).nilIfBlank ?? "Kids"
-            return "No Huckleberry summary yet. Open \(name) and sign in."
+            return "No feeds, sleep, or diapers logged yet for \(name)."
         }
         var parts: [String] = []
         if let ago = summary.lastFeedAgo?.nilIfBlank {

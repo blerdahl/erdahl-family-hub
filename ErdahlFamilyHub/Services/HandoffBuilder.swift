@@ -4,8 +4,8 @@ import Foundation
 /// and diaper within the window, the next-feed estimate, meds given in the
 /// window with their next-dose-OK times, and today's open to-dos.
 ///
-/// `feeds`/`sleeps`/`diapers` are the caller's choice of source: Huckleberry
-/// is pinned to one kid (see `FamilyProfileStore.huckleberryKidID`), so the
+/// `feeds`/`sleeps`/`diapers` are the caller's choice of source: `jack`
+/// is pinned to one kid (see `FamilyProfileStore.firstKidID`), so the
 /// caller passes `jack.feedEvents`/etc. for that kid and
 /// `JackNativeLogStore` events for every other kid, rather than this
 /// function reading `JackStore` directly and mixing them up.

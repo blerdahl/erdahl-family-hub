@@ -343,29 +343,28 @@ struct HearthNowCard: View {
         if !nativeLog.diaperEvents(forKidID: kid.id).isEmpty { return true }
         if !nativeLog.sleepEvents(forKidID: kid.id).isEmpty { return true }
         if nativeLog.activeSleep(forKidID: kid.id) != nil { return true }
-        guard usesHuckleberryData(for: kid) else { return false }
+        guard usesFirstKidData(for: kid) else { return false }
         return !jack.feedEvents.isEmpty || !jack.diaperEvents.isEmpty || !jack.sleepEvents.isEmpty
     }
 
     // MARK: - Events, per kid
 
-    /// The Huckleberry kid's events are merged with Huckleberry (see
-    /// `JackStore`); any other kid only has what's been logged natively,
-    /// since Huckleberry only ever tracks one child.
-    private func usesHuckleberryData(for kid: FamilyKidProfile) -> Bool {
-        jack.isSignedIn && familyProfile.isHuckleberryKid(kid.id)
+    /// The family's first kid reads `jack`'s cached events (see
+    /// `JackStore`); every other kid only has what's been logged natively.
+    private func usesFirstKidData(for kid: FamilyKidProfile) -> Bool {
+        familyProfile.isFirstKid(kid.id)
     }
 
     private func feedEvents(for kid: FamilyKidProfile) -> [JackFeedEvent] {
-        usesHuckleberryData(for: kid) ? jack.feedEvents : nativeLog.feedEvents(forKidID: kid.id)
+        usesFirstKidData(for: kid) ? jack.feedEvents : nativeLog.feedEvents(forKidID: kid.id)
     }
 
     private func diaperEvents(for kid: FamilyKidProfile) -> [JackDiaperEvent] {
-        usesHuckleberryData(for: kid) ? jack.diaperEvents : nativeLog.diaperEvents(forKidID: kid.id)
+        usesFirstKidData(for: kid) ? jack.diaperEvents : nativeLog.diaperEvents(forKidID: kid.id)
     }
 
     private func sleepEvents(for kid: FamilyKidProfile) -> [JackSleepEvent] {
-        usesHuckleberryData(for: kid) ? jack.sleepEvents : nativeLog.sleepEvents(forKidID: kid.id)
+        usesFirstKidData(for: kid) ? jack.sleepEvents : nativeLog.sleepEvents(forKidID: kid.id)
     }
 }
 

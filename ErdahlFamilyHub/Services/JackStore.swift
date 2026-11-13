@@ -7,9 +7,8 @@ import Observation
 /// kid's Kids tab, Ask, and Looking ahead read `JackNativeLogStore` (or
 /// recompute the same pure functions inline) instead.
 ///
-/// This used to merge in a read-only Huckleberry import; that integration
-/// was removed, and this store now only ever reads the native providers
-/// below.
+/// This store only ever reads the native providers below; there is no
+/// remote account or sign-in state to track.
 @MainActor
 @Observable
 final class JackStore {
@@ -48,8 +47,7 @@ final class JackStore {
     }
 
     /// `async` only so call sites that await a refresh after a store write
-    /// (originally so a Huckleberry fetch could land) keep compiling
-    /// unchanged; the recompute itself is synchronous now.
+    /// keep compiling unchanged; the recompute itself is synchronous.
     func restoreIfNeeded() async {
         recomputeFromCache()
     }

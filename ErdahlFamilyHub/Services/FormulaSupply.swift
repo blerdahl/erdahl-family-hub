@@ -2,9 +2,8 @@ import Foundation
 
 /// One bottle feed's amount, already converted to prepared-oz, with
 /// whatever formula-vs-breast-milk signal the source log carries.
-/// Huckleberry's free-text `bottleType` field sets `isFormula`; BrightDoor's
-/// own native feed log never captures that distinction, so a native bottle
-/// always carries `nil` here.
+/// BrightDoor's native feed log never captures that distinction, so a
+/// bottle always carries `nil` here.
 struct FormulaBottleSample: Equatable, Sendable {
     var start: Date
     var oz: Double

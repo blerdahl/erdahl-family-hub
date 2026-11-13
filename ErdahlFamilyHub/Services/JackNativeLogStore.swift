@@ -169,20 +169,20 @@ final class JackNativeLogStore {
         }
     }
 
-    /// Feed events for `kidID`, converted to `JackFeedEvent` for merging
-    /// into the Huckleberry-sourced charts, insights, and next-feed estimate.
+    /// Feed events for `kidID`, converted to `JackFeedEvent` for the charts,
+    /// insights, and next-feed estimate.
     func feedEvents(forKidID kidID: String) -> [JackFeedEvent] {
         entries.feedEvents(forKidID: kidID)
     }
 
     /// Completed sleep events for `kidID`, converted to `JackSleepEvent` for
-    /// merging into the Huckleberry-sourced sleep charts and insights.
+    /// the sleep charts and insights.
     func sleepEvents(forKidID kidID: String) -> [JackSleepEvent] {
         entries.sleepEvents(forKidID: kidID)
     }
 
-    /// Diaper events for `kidID`, converted to `JackDiaperEvent` for merging
-    /// into the Huckleberry-sourced diaper chart and insights.
+    /// Diaper events for `kidID`, converted to `JackDiaperEvent` for the
+    /// diaper chart and insights.
     func diaperEvents(forKidID kidID: String) -> [JackDiaperEvent] {
         entries.diaperEvents(forKidID: kidID)
     }
@@ -228,12 +228,6 @@ final class JackNativeLogStore {
     /// (`ChildEntity`'s picker) and the default child id widgets fall back
     /// to when left unconfigured — so this is also the right place to call
     /// after a kid is added, renamed, or removed, not just after a log write.
-    ///
-    /// For the Huckleberry kid, `huckleberryFeedDiaperProvider` — when it
-    /// resolves (signed in, and this is actually that kid) — already carries
-    /// native entries merged in by `JackStore.apply()`, the same data
-    /// `HearthNowCard` shows; every other kid only ever has what's logged
-    /// here, exactly like that card's own `usesHuckleberryData` split.
     func refreshWidgetSnapshots() {
         widgetRefreshTask?.cancel()
         let kids = familyProfile.profile?.kids ?? []
@@ -245,19 +239,10 @@ final class JackNativeLogStore {
             let kidEntries = currentEntries.filter { $0.kidID == kid.id }
             let activeSleep = kidEntries.activeSleep(forKidID: kid.id)
 
-            let feedsSource: [JackFeedEvent]
-            let diapersSource: [JackDiaperEvent]
-            if let merged = huckleberryFeedDiaperProvider?(kid.id) {
-                feedsSource = merged.feeds
-                diapersSource = merged.diapers
-            } else {
-                feedsSource = kidEntries.feedEvents(forKidID: kid.id)
-                diapersSource = kidEntries.diaperEvents(forKidID: kid.id)
-            }
+            let feedsSource = kidEntries.feedEvents(forKidID: kid.id)
+            let diapersSource = kidEntries.diaperEvents(forKidID: kid.id)
             let lastFeed = feedsSource.max { $0.start < $1.start }
             let lastDiaper = diapersSource.max { $0.start < $1.start }
-            // Native-only, like `activeSleep` above — there's no merged
-            // sleep provider for the Huckleberry kid here, only feeds/diapers.
             let sleepEvents = kidEntries.sleepEvents(forKidID: kid.id)
             let lastSleepEnd = sleepEvents.max { $0.end < $1.end }?.end
             let todaySleepSeconds = sleepEvents

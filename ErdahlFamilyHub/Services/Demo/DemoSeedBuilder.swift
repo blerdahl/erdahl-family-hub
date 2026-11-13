@@ -49,7 +49,7 @@ enum DemoSeedBuilder {
 
     private static func oneBaby(now: Date) -> DemoSeedBundle {
         let baby = kid(name: "Maren", birthday: daysAgo(18, from: now), sex: .female)
-        let profile = familyProfile(kids: [baby], huckleberryKidID: baby.id)
+        let profile = familyProfile(kids: [baby])
         let lists = demoLists()
 
         var log: [NativeLogEntry] = []
@@ -106,7 +106,7 @@ enum DemoSeedBuilder {
     private static func newbornAndToddler(now: Date) -> DemoSeedBundle {
         let newborn = kid(name: "Nora", birthday: daysAgo(20, from: now), sex: .female)
         let toddler = kid(name: "Theo", birthday: daysAgo(730, from: now), sex: .male)
-        let profile = familyProfile(kids: [newborn, toddler], huckleberryKidID: newborn.id)
+        let profile = familyProfile(kids: [newborn, toddler])
         let lists = demoLists()
 
         var log: [NativeLogEntry] = []
@@ -180,7 +180,7 @@ enum DemoSeedBuilder {
         let birthday = daysAgo(90, from: now)
         let liam = kid(name: "Liam", birthday: birthday, sex: .male)
         let leo = kid(name: "Leo", birthday: birthday, sex: .male)
-        let profile = familyProfile(kids: [liam, leo], huckleberryKidID: liam.id)
+        let profile = familyProfile(kids: [liam, leo])
         let lists = demoLists()
 
         var log: [NativeLogEntry] = []
@@ -242,7 +242,7 @@ enum DemoSeedBuilder {
         let aj = kid(name: "AJ", birthday: daysAgo(30, from: now), sex: .male)
         let sam = kid(name: "Sam", birthday: daysAgo(900, from: now), sex: .male)
         let kids = [maximiliana, nova, aj, sam]
-        let profile = familyProfile(kids: kids, huckleberryKidID: aj.id)
+        let profile = familyProfile(kids: kids)
         let lists = demoLists()
 
         var log: [NativeLogEntry] = []
@@ -336,7 +336,7 @@ enum DemoSeedBuilder {
     }
 
     private static func emptyFamily(now: Date) -> DemoSeedBundle {
-        let profile = familyProfile(kids: [], huckleberryKidID: nil)
+        let profile = familyProfile(kids: [])
         let lists = demoLists()
 
         let groceries = [
@@ -367,15 +367,14 @@ enum DemoSeedBuilder {
 
     // MARK: - Family profile helpers
 
-    private static func familyProfile(kids: [FamilyKidProfile], huckleberryKidID: String?) -> FamilyProfile {
+    private static func familyProfile(kids: [FamilyKidProfile]) -> FamilyProfile {
         FamilyProfile(
             familyName: "Rivera",
             adults: [
                 FamilyAdultProfile(id: UUID().uuidString, name: "Maya", color: .teal),
                 FamilyAdultProfile(id: UUID().uuidString, name: "Chris", color: .blue)
             ],
-            kids: kids,
-            huckleberryKidID: huckleberryKidID
+            kids: kids
         )
     }
 

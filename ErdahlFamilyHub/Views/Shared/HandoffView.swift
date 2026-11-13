@@ -186,10 +186,10 @@ struct HandoffView: View {
 
     private func refresh() async {
         let kidID = familyProfile.selectedKid?.id
-        let usesHuckleberryData = jack.isSignedIn && familyProfile.isHuckleberryKid(kidID)
-        let feeds = usesHuckleberryData ? jack.feedEvents : (kidID.map(nativeLog.feedEvents(forKidID:)) ?? [])
-        let sleeps = usesHuckleberryData ? jack.sleepEvents : (kidID.map(nativeLog.sleepEvents(forKidID:)) ?? [])
-        let diapers = usesHuckleberryData ? jack.diaperEvents : (kidID.map(nativeLog.diaperEvents(forKidID:)) ?? [])
+        let usesFirstKidData = familyProfile.isFirstKid(kidID)
+        let feeds = usesFirstKidData ? jack.feedEvents : (kidID.map(nativeLog.feedEvents(forKidID:)) ?? [])
+        let sleeps = usesFirstKidData ? jack.sleepEvents : (kidID.map(nativeLog.sleepEvents(forKidID:)) ?? [])
+        let diapers = usesFirstKidData ? jack.diaperEvents : (kidID.map(nativeLog.diaperEvents(forKidID:)) ?? [])
         let next = HandoffBuilder.make(
             childName: familyProfile.kidName,
             kidID: kidID,

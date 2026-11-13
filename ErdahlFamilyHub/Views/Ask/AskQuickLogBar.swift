@@ -8,8 +8,7 @@ import SwiftUI
 /// `HearthNowCard`, so entries, widgets, and the sleep Live Activity all
 /// stay in sync no matter where a log came from. There's no quick-log
 /// button here for pumping: the app has no native pump data model to write
-/// to yet (Huckleberry-only), so one isn't invented for this bar — see
-/// CHANGES_K17.md.
+/// to yet, so one isn't invented for this bar.
 struct AskQuickLogBar: View {
     @Environment(JackNativeLogStore.self) private var nativeLog
     @Environment(JackStore.self) private var jack
@@ -243,11 +242,11 @@ struct AskQuickLogBar: View {
         kid.name.nilIfBlank ?? "Child"
     }
 
-    /// The Huckleberry kid's last feed is read from the merged `jack` data
+    /// The family's first kid's last feed is read from `jack`'s cached data
     /// (matching `HearthNowCard`'s own `QuickFeedAmountSheet` prefill);
     /// every other kid only has what's logged natively.
     private func lastFeed(for kid: FamilyKidProfile) -> JackFeedEvent? {
-        let events = jack.isSignedIn && familyProfile.isHuckleberryKid(kid.id)
+        let events = familyProfile.isFirstKid(kid.id)
             ? jack.feedEvents
             : nativeLog.feedEvents(forKidID: kid.id)
         return events.max(by: { $0.start < $1.start })

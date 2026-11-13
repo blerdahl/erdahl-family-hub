@@ -67,7 +67,7 @@ struct SettingsSharingView: View {
                 Spacer()
                 InfoButton(
                     title: "How lists stay shared",
-                    message: "Groceries, pantry, to-dos, chores, and milestones are reminders. Pantry quantity, unit, and category are notes lines. Events are calendar items. Assignment is an Assigned: line in the notes. An aisle override is an Aisle: line. Who uses this phone, appearance, and Wi-Fi stay on this phone. Diapers and feeds are read from Huckleberry."
+                    message: "Groceries, pantry, to-dos, chores, and milestones are reminders. Pantry quantity, unit, and category are notes lines. Events are calendar items. Assignment is an Assigned: line in the notes. An aisle override is an Aisle: line. Who uses this phone, appearance, and Wi-Fi stay on this phone. Diapers and feeds are logged in BrightDoor and synced like everything else."
                 )
             }
         } header: {

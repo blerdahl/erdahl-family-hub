@@ -45,22 +45,22 @@ struct LookingAheadSection: View {
         }
     }
 
-    /// Huckleberry only tracks one baby (`familyProfile.huckleberryKidID`),
+    /// `jack` only ever tracks the family's first kid (`familyProfile.firstKidID`),
     /// so `jack.summary`/`jack.insights` (feeding pace, trends, and the
     /// milestone/visit projections built on that data) only apply to that
     /// kid; every other kid has no native equivalent for these yet, so this
     /// section shows nothing rather than another kid's projections.
-    private var usesHuckleberryData: Bool {
-        jack.isSignedIn && familyProfile.isHuckleberryKid(familyProfile.selectedKid?.id)
+    private var usesFirstKidData: Bool {
+        familyProfile.isFirstKid(familyProfile.selectedKid?.id)
     }
 
     private var unlocked: some View {
         Section {
-            if usesHuckleberryData, let nextFeed = jack.summary?.nextFeed {
+            if usesFirstKidData, let nextFeed = jack.summary?.nextFeed {
                 row(symbol: "clock.fill", tint: HubColor.jordyn, title: "Next feed", value: nextFeed.displayText)
             }
 
-            if usesHuckleberryData, let projection = jack.insights?.milkProjection {
+            if usesFirstKidData, let projection = jack.insights?.milkProjection {
                 row(
                     symbol: "chart.line.uptrend.xyaxis",
                     tint: HubColor.sectionKids,
@@ -69,15 +69,15 @@ struct LookingAheadSection: View {
                 )
             }
 
-            if usesHuckleberryData, let trends = jack.insights?.trends, !trends.isEmpty {
+            if usesFirstKidData, let trends = jack.insights?.trends, !trends.isEmpty {
                 trendRow(trends)
             }
 
-            if usesHuckleberryData, let insights = jack.insights, !insights.upcomingMilestones.isEmpty {
+            if usesFirstKidData, let insights = jack.insights, !insights.upcomingMilestones.isEmpty {
                 milestoneRow(insights)
             }
 
-            if usesHuckleberryData, let visit = jack.insights?.nextVisit {
+            if usesFirstKidData, let visit = jack.insights?.nextVisit {
                 visitRow(visit)
             }
 
@@ -90,7 +90,7 @@ struct LookingAheadSection: View {
                 Spacer()
                 InfoButton(
                     title: "Looking ahead",
-                    message: "Estimates from \(familyProfile.kidName)’s on-device Huckleberry history, plus a general milestone and well-child visit guide. Not medical advice."
+                    message: "Estimates from \(familyProfile.kidName)’s logged feeding and sleep history, plus a general milestone and well-child visit guide. Not medical advice."
                 )
             }
         }

@@ -50,7 +50,7 @@ struct HomeView: View {
                         onDutyBanner
                         HearthNowCard()
                             .coachAnchor("home.hero")
-                        if showsHuckleberryNextFeed {
+                        if showsFirstKidNextFeed {
                             if entitlements.isUnlocked(.predictions) {
                                 if let nextFeed = jack.summary?.nextFeed {
                                     nextFeedCard(text: nextFeed.displayText)
@@ -218,7 +218,7 @@ struct HomeView: View {
             overdueCount: reminders.overdueCount,
             dueTodayCount: dueTodayCount,
             groceryCount: openGroceries.count,
-            babyNextFeedText: (showsHuckleberryNextFeed && entitlements.isUnlocked(.predictions)) ? jack.summary?.nextFeed?.displayText : nil
+            babyNextFeedText: (showsFirstKidNextFeed && entitlements.isUnlocked(.predictions)) ? jack.summary?.nextFeed?.displayText : nil
         )
         cache = snapshot
         HomeSnapshotCache.save(snapshot)
@@ -745,16 +745,16 @@ struct HomeView: View {
     }
 
     private var babyTodayEntries: [JackTimelineEntry] {
-        guard showsHuckleberryNextFeed else { return [] }
+        guard showsFirstKidNextFeed else { return [] }
         return (jack.summary?.recent ?? []).filter { Calendar.current.isDateInToday($0.start) }
     }
 
-    /// Huckleberry only tracks one baby (`familyProfile.huckleberryKidID`),
+    /// `jack` only ever tracks the family's first kid (`familyProfile.firstKidID`),
     /// so `jack.summary`'s next-feed estimate and recent timeline only apply
     /// while that kid is the one selected on the Kids tab — otherwise
     /// they'd show Jack's prediction under a different kid's name.
-    private var showsHuckleberryNextFeed: Bool {
-        familyProfile.isHuckleberryKid(familyProfile.selectedKidID)
+    private var showsFirstKidNextFeed: Bool {
+        familyProfile.isFirstKid(familyProfile.selectedKidID)
     }
 
     private var tasksDueToday: [ReminderItem] {

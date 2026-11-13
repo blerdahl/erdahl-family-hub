@@ -22,9 +22,8 @@ struct JackDiaperBar: Identifiable, Equatable {
     var count: Int
 }
 
-/// `Entitlements.freeHistoryDays` local days ending today, built only from
-/// fields Huckleberry actually sent. Bottle `amount` is the only milk
-/// volume. Nursing duration is not turned into ounces.
+/// `Entitlements.freeHistoryDays` local days ending today. Bottle `amount`
+/// is the only milk volume. Nursing duration is not turned into ounces.
 struct JackDashboardData: Equatable {
     var days: [JackChartDay]
     var showsMilk: Bool

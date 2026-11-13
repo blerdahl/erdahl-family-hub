@@ -61,15 +61,9 @@
 		EFB000000000000000000034 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000033 /* PrivacyInfo.xcprivacy */; };
 		EFB000000000000000000036 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000035 /* Assets.xcassets */; };
 		EFB000000000000000000046 /* JackModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000045 /* JackModels.swift */; };
-		EFB000000000000000000049 /* HuckleberryDecoding.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000048 /* HuckleberryDecoding.swift */; };
 		EFB00000000000000000008D /* JackEventMerge.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB00000000000000000008C /* JackEventMerge.swift */; };
-		EFB00000000000000000004B /* HuckleberryFirebaseConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB00000000000000000004A /* HuckleberryFirebaseConfig.swift */; };
-		EFB00000000000000000004D /* HuckleberryClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB00000000000000000004C /* HuckleberryClient.swift */; };
-		EFB00000000000000000004F /* HuckleberryCredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB00000000000000000004E /* HuckleberryCredentialStore.swift */; };
-		EFB000000000000000000051 /* HuckleberryFirebaseClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000050 /* HuckleberryFirebaseClient.swift */; };
 		EFB000000000000000000053 /* JackStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000052 /* JackStore.swift */; };
 		EFB000000000000000000056 /* JackView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000055 /* JackView.swift */; };
-		EFB000000000000000000058 /* HuckleberrySignInForm.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000057 /* HuckleberrySignInForm.swift */; };
 		EFB000000000000000000073 /* JackSummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000072 /* JackSummaryTests.swift */; };
 		EFF200000000000000000002 /* WeatherStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF200000000000000000001 /* WeatherStore.swift */; };
 		EFF200000000000000000004 /* HomeSnapshotCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF200000000000000000003 /* HomeSnapshotCache.swift */; };
@@ -293,15 +287,9 @@
 		EFB000000000000000000033 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		EFB000000000000000000035 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		EFB000000000000000000045 /* JackModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackModels.swift; sourceTree = "<group>"; };
-		EFB000000000000000000048 /* HuckleberryDecoding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuckleberryDecoding.swift; sourceTree = "<group>"; };
 		EFB00000000000000000008C /* JackEventMerge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackEventMerge.swift; sourceTree = "<group>"; };
-		EFB00000000000000000004A /* HuckleberryFirebaseConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuckleberryFirebaseConfig.swift; sourceTree = "<group>"; };
-		EFB00000000000000000004C /* HuckleberryClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuckleberryClient.swift; sourceTree = "<group>"; };
-		EFB00000000000000000004E /* HuckleberryCredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuckleberryCredentialStore.swift; sourceTree = "<group>"; };
-		EFB000000000000000000050 /* HuckleberryFirebaseClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuckleberryFirebaseClient.swift; sourceTree = "<group>"; };
 		EFB000000000000000000052 /* JackStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackStore.swift; sourceTree = "<group>"; };
 		EFB000000000000000000055 /* JackView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackView.swift; sourceTree = "<group>"; };
-		EFB000000000000000000057 /* HuckleberrySignInForm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuckleberrySignInForm.swift; sourceTree = "<group>"; };
 		EFB000000000000000000071 /* ErdahlFamilyHubTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ErdahlFamilyHubTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		EFB000000000000000000072 /* JackSummaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackSummaryTests.swift; sourceTree = "<group>"; };
 		EFF200000000000000000001 /* WeatherStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherStore.swift; sourceTree = "<group>"; };
@@ -658,7 +646,8 @@
 				EFS3000000000000000000001 /* GrocerySuggestionEngine.swift */,
 				EFS4000000000000000000001 /* PantryRestockSuggestions.swift */,
 				EFS5000000000000000000001 /* EventQuickEntry.swift */,
-				EFB000000000000000000087 /* Huckleberry */,
+				EFB000000000000000000052 /* JackStore.swift */,
+				EFB00000000000000000008C /* JackEventMerge.swift */,
 				EFDM00000000000000000005 /* Demo */,
 			);
 			path = Services;
@@ -671,20 +660,6 @@
 				EFDM00000000000000000003 /* DemoSeedBuilder.swift */,
 			);
 			path = Demo;
-			sourceTree = "<group>";
-		};
-		EFB000000000000000000087 /* Huckleberry */ = {
-			isa = PBXGroup;
-			children = (
-				EFB000000000000000000048 /* HuckleberryDecoding.swift */,
-				EFB00000000000000000004A /* HuckleberryFirebaseConfig.swift */,
-				EFB00000000000000000004C /* HuckleberryClient.swift */,
-				EFB00000000000000000004E /* HuckleberryCredentialStore.swift */,
-				EFB000000000000000000050 /* HuckleberryFirebaseClient.swift */,
-				EFB000000000000000000052 /* JackStore.swift */,
-				EFB00000000000000000008C /* JackEventMerge.swift */,
-			);
-			path = Huckleberry;
 			sourceTree = "<group>";
 		};
 		EFB00000000000000000001C /* Views */ = {
@@ -819,7 +794,6 @@
 			isa = PBXGroup;
 			children = (
 				EFB000000000000000000055 /* JackView.swift */,
-				EFB000000000000000000057 /* HuckleberrySignInForm.swift */,
 				EFE00000000000000000000F /* MilestonesSection.swift */,
 				EFG6000000000000000000005 /* JackPhotoControl.swift */,
 				EFG6000000000000000000007 /* MemoriesSection.swift */,
@@ -1144,15 +1118,9 @@
 				EFB00000000000000000002E /* TodosView.swift in Sources */,
 				EFB000000000000000000031 /* WiFiView.swift in Sources */,
 				EFB000000000000000000046 /* JackModels.swift in Sources */,
-				EFB000000000000000000049 /* HuckleberryDecoding.swift in Sources */,
-				EFB00000000000000000004B /* HuckleberryFirebaseConfig.swift in Sources */,
-				EFB00000000000000000004D /* HuckleberryClient.swift in Sources */,
-				EFB00000000000000000004F /* HuckleberryCredentialStore.swift in Sources */,
-				EFB000000000000000000051 /* HuckleberryFirebaseClient.swift in Sources */,
 				EFB000000000000000000053 /* JackStore.swift in Sources */,
 				EFB00000000000000000008D /* JackEventMerge.swift in Sources */,
 				EFB000000000000000000056 /* JackView.swift in Sources */,
-				EFB000000000000000000058 /* HuckleberrySignInForm.swift in Sources */,
 				EFC000000000000000000002 /* ScheduleMerge.swift in Sources */,
 				EFC000000000000000000004 /* CalendarSelectionView.swift in Sources */,
 				EFD000000000000000000002 /* HubNavigation.swift in Sources */,

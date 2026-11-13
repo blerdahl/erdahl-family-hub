@@ -73,7 +73,7 @@ struct AddTaskIntent: AppIntent {
 
 struct LastFeedIntent: AppIntent {
     static var title: LocalizedStringResource = "When Was the Last Feed"
-    static var description = IntentDescription("Reads the latest feed for the selected child, or a chosen child. Uses the same native and Huckleberry feeds the Kids tab shows.")
+    static var description = IntentDescription("Reads the latest feed for the selected child, or a chosen child. Uses the same feeds the Kids tab shows.")
     static var openAppWhenRun = false
 
     /// Nil uses the kid selected in BrightDoor.

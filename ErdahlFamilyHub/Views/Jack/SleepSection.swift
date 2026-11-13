@@ -1,10 +1,9 @@
 import Charts
 import SwiftUI
 
-/// Nap and night sleep patterns for the Kids tab, split out of Jack's
-/// Huckleberry sleep log plus any sleeps logged natively (see
-/// `SleepLogSection`) with a simple clock-time rule. General guidance
-/// only, not medical advice — see the info button.
+/// Nap and night sleep patterns for the Kids tab, computed from sleeps
+/// logged natively (see `SleepLogSection`) with a simple clock-time rule.
+/// General guidance only, not medical advice — see the info button.
 struct SleepSection: View {
     @Environment(JackStore.self) private var jack
     @Environment(JackNativeLogStore.self) private var nativeLog
@@ -15,12 +14,12 @@ struct SleepSection: View {
         GridItem(.flexible(), spacing: 12)
     ]
 
-    /// Huckleberry only tracks one baby (`familyProfile.huckleberryKidID`),
+    /// `jack` only ever tracks the family's first kid (`familyProfile.firstKidID`),
     /// so `jack.sleepPattern` only applies to that kid — every other kid
     /// gets the same pattern computed from their own native sleep log.
     private var pattern: JackSleepPatternData? {
         guard let kidID = familyProfile.selectedKid?.id else { return nil }
-        if jack.isSignedIn, familyProfile.isHuckleberryKid(kidID) {
+        if familyProfile.isFirstKid(kidID) {
             return jack.sleepPattern
         }
         return JackSleepPatternData.make(sleeps: nativeLog.sleepEvents(forKidID: kidID), now: jack.clock(), calendar: jack.calendar)

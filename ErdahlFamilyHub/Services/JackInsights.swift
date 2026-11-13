@@ -60,7 +60,7 @@ struct JackMilestoneGuideItem: Equatable, Hashable, Sendable {
 /// short trend arrows, and two static, general-guidance references
 /// (developmental checkpoints and the well-child visit schedule). None of
 /// this is medical advice, and all of it is computed on-device from the
-/// Huckleberry history already loaded for the dashboard.
+/// feed/sleep history already loaded for the dashboard.
 struct JackInsightsData: Equatable, Sendable {
     var milkProjection: JackMilkProjection?
     var trends: [JackTrend]
@@ -68,7 +68,7 @@ struct JackInsightsData: Equatable, Sendable {
     var upcomingMilestones: [JackMilestoneGuideItem]
     var nextVisit: JackUpcomingVisit?
 
-    /// Used only when Huckleberry hasn't recorded a birthdate for the child.
+    /// Used only when the child's birthdate hasn't been recorded yet.
     static let fallbackBirthdate: Date = {
         var components = DateComponents()
         components.year = 2026

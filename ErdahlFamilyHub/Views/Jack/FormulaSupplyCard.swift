@@ -144,9 +144,9 @@ struct FormulaSupplyCard: View {
 
     /// Bottle feeds for `kidID`, converted to prepared-oz with whatever
     /// formula signal `bottleType` carries — the same feed source
-    /// (Huckleberry-merged or native-only) `JackView`'s own `allFeeds` uses.
+    /// `JackView`'s own `allFeeds` uses.
     private func bottleSamples(kidID: String) -> [FormulaBottleSample] {
-        let feeds = usesHuckleberryData(kidID) ? jack.feedEvents : nativeLog.feedEvents(forKidID: kidID)
+        let feeds = usesFirstKidData(kidID) ? jack.feedEvents : nativeLog.feedEvents(forKidID: kidID)
         return feeds.filter { $0.kind == .bottle }.compactMap { feed -> FormulaBottleSample? in
             guard let amount = feed.bottleAmount, let unit = feed.bottleUnit else { return nil }
             let oz = VolumeUnit.oz.amount(amount, convertedFrom: unit)
@@ -155,8 +155,8 @@ struct FormulaSupplyCard: View {
         }
     }
 
-    private func usesHuckleberryData(_ kidID: String) -> Bool {
-        jack.isSignedIn && familyProfile.isHuckleberryKid(kidID)
+    private func usesFirstKidData(_ kidID: String) -> Bool {
+        familyProfile.isFirstKid(kidID)
     }
 
     private static func formatted(_ value: Double) -> String {

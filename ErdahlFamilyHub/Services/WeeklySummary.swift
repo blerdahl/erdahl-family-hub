@@ -80,8 +80,8 @@ enum WeeklySummary {
         nextWeek: DateInterval,
         nextWeekEventCount: Int,
         upcomingEvents: [DigestUpcomingEvent] = [],
-        currentLog: HuckleberryDecodedLog?,
-        priorLog: HuckleberryDecodedLog?,
+        currentLog: JackPeriodLog,
+        priorLog: JackPeriodLog,
         calendar: Calendar,
         adults: [FamilyAdultProfile]
     ) -> WeeklySummaryData {
@@ -116,22 +116,22 @@ enum WeeklySummary {
             feedingAverageText: feeding?.averageText,
             feedingTrendText: feeding?.trendText,
             feedingTrendDirection: feeding?.direction,
-            feedCountText: currentLog.map { feedCountLabel($0.feeds.count) },
+            feedCountText: feedCountLabel(currentLog.feeds.count),
             sleepTotalText: sleep?.totalText,
             sleepTrendText: sleep?.trendText,
             sleepTrendDirection: sleep?.direction,
             sleepAverageText: sleepAverageText(current: currentLog),
-            diaperCountText: currentLog.map { diaperCountLabel($0.diapers.count) },
+            diaperCountText: diaperCountLabel(currentLog.diapers.count),
             groceriesCompletedCount: groceriesCompletedCount,
             upcomingEvents: upcomingEvents,
             dueNextWeekCount: dueNextWeekTodos + nextWeekEventCount
         )
     }
 
-    /// Fetches this week's and last week's Huckleberry logs (when signed in)
-    /// and the next week's events, then builds the summary. Used both when
-    /// the notification is scheduled and when the review sheet opens, so the
-    /// two always agree on how the numbers are computed.
+    /// Fetches this week's and last week's native feed/sleep/diaper logs and
+    /// the next week's events, then builds the summary. Used both when the
+    /// notification is scheduled and when the review sheet opens, so the two
+    /// always agree on how the numbers are computed.
     @MainActor
     static func load(
         reminders: ReminderStore,
@@ -145,12 +145,8 @@ enum WeeklySummary {
         let priorWeek = WeeklySummaryPeriod.priorWeek(before: pastWeek, calendar: calendar)
         let nextWeek = WeeklySummaryPeriod.nextWeek(after: now, calendar: calendar)
 
-        var currentLog: HuckleberryDecodedLog?
-        var priorLog: HuckleberryDecodedLog?
-        if jack.isSignedIn {
-            currentLog = try? await jack.loadMonthlyLog(window: pastWeek)
-            priorLog = try? await jack.loadMonthlyLog(window: priorWeek)
-        }
+        let currentLog = jack.nativeLog(for: pastWeek)
+        let priorLog = jack.nativeLog(for: priorWeek)
 
         let nextWeekEvents = schedule.access == .granted ? schedule.eventsForAsk(in: nextWeek) : []
         let upcomingEvents = nextWeekEvents.prefix(5).map { event in
@@ -183,8 +179,8 @@ enum WeeklySummary {
         "\(count) diaper\(count == 1 ? "" : "s") this week"
     }
 
-    private static func sleepAverageText(current: HuckleberryDecodedLog?) -> String? {
-        guard let current, !current.sleeps.isEmpty else { return nil }
+    private static func sleepAverageText(current: JackPeriodLog) -> String? {
+        guard !current.sleeps.isEmpty else { return nil }
         let totalMinutes = current.sleeps.reduce(0.0) { $0 + $1.durationSeconds / 60 }
         return "\(durationLabel(totalMinutes / 7)) per day"
     }
@@ -204,15 +200,13 @@ enum WeeklySummary {
     }
 
     private static func feedingSummary(
-        current: HuckleberryDecodedLog?,
-        prior: HuckleberryDecodedLog?
+        current: JackPeriodLog,
+        prior: JackPeriodLog
     ) -> (averageText: String, trendText: String?, direction: JackTrendDirection)? {
-        guard let current else { return nil }
         let currentOunces = bottleOunces(current.feeds)
         guard currentOunces > 0 else { return nil }
         let currentAverage = currentOunces / 7.0
         let averageText = "\(oneDecimal(currentAverage)) oz/day"
-        guard let prior else { return (averageText, nil, .flat) }
         let priorAverage = bottleOunces(prior.feeds) / 7.0
         return (
             averageText,
@@ -222,13 +216,12 @@ enum WeeklySummary {
     }
 
     private static func sleepSummary(
-        current: HuckleberryDecodedLog?,
-        prior: HuckleberryDecodedLog?
+        current: JackPeriodLog,
+        prior: JackPeriodLog
     ) -> (totalText: String, trendText: String?, direction: JackTrendDirection)? {
-        guard let current, !current.sleeps.isEmpty else { return nil }
+        guard !current.sleeps.isEmpty else { return nil }
         let currentMinutes = current.sleeps.reduce(0.0) { $0 + $1.durationSeconds / 60 }
         let totalText = "\(durationLabel(currentMinutes)) this week"
-        guard let prior else { return (totalText, nil, .flat) }
         let priorMinutes = prior.sleeps.reduce(0.0) { $0 + $1.durationSeconds / 60 }
         return (
             totalText,

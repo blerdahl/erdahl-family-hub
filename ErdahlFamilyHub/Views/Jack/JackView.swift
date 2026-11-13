@@ -339,7 +339,6 @@ struct JackView: View {
             now: jack.clock(),
             feeds: allFeeds,
             diapers: allDiapers,
-            usesHuckleberryData: usesHuckleberryData,
             growthEntries: growth.entries(forKidID: kidID),
             vaccineDoses: DataExportService.exportedVaccineDoses(from: jackVaccines.records(forKidID: kidID)),
             milestoneItems: reminders.milestoneItems,
@@ -544,7 +543,7 @@ struct JackView: View {
     /// sheet. The Premium-locked variant keeps opening the paywall instead.
     @ViewBuilder
     private func heroCard(now: Date) -> some View {
-        if usesHuckleberryData, jack.summary?.nextFeed != nil, lastFeed != nil, !entitlements.isUnlocked(.predictions) {
+        if usesFirstKidData, jack.summary?.nextFeed != nil, lastFeed != nil, !entitlements.isUnlocked(.predictions) {
             heroCardContent(now: now)
         } else {
             Button {
@@ -560,7 +559,7 @@ struct JackView: View {
 
     @ViewBuilder
     private func heroCardContent(now: Date) -> some View {
-        if usesHuckleberryData, let nextFeed = jack.summary?.nextFeed, entitlements.isUnlocked(.predictions) {
+        if usesFirstKidData, let nextFeed = jack.summary?.nextFeed, entitlements.isUnlocked(.predictions) {
             SageHeroCard(
                 eyebrow: "Next feed",
                 headline: "~\(nextFeed.timeText)",
@@ -571,7 +570,7 @@ struct JackView: View {
                     centerText: nextFeed.countdownText ?? ""
                 )
             }
-        } else if usesHuckleberryData, jack.summary?.nextFeed != nil, let lastFeed {
+        } else if usesFirstKidData, jack.summary?.nextFeed != nil, let lastFeed {
             Button {
                 showPredictionsPaywall = true
             } label: {
@@ -734,7 +733,7 @@ struct JackView: View {
         if let detail = feedAmountText(feed) {
             parts.append(detail)
         }
-        if usesHuckleberryData, entitlements.isUnlocked(.predictions), let nextFeed = jack.summary?.nextFeed {
+        if usesFirstKidData, entitlements.isUnlocked(.predictions), let nextFeed = jack.summary?.nextFeed {
             parts.append("Next ~\(nextFeed.timeText)")
         }
         return parts.isEmpty ? " " : parts.joined(separator: " · ")
@@ -916,28 +915,28 @@ struct JackView: View {
     // MARK: - Event sources
 
     /// The selected kid's events. Huckleberry only tracks one baby
-    /// (`familyProfile.huckleberryKidID`), so only that kid's events are
+    /// (`familyProfile.firstKidID`), so only that kid's events are
     /// merged with Huckleberry when signed in (see `JackStore.apply`); every
     /// other kid, and the Huckleberry kid when signed out, reads purely
     /// from the native log so the Kids tab works fully without a
     /// Huckleberry account and never mixes kids' data.
-    private var usesHuckleberryData: Bool {
-        jack.isSignedIn && familyProfile.isHuckleberryKid(kidID)
+    private var usesFirstKidData: Bool {
+        familyProfile.isFirstKid(kidID)
     }
 
     private var allFeeds: [JackFeedEvent] {
         guard let kidID else { return [] }
-        return usesHuckleberryData ? jack.feedEvents : nativeLog.feedEvents(forKidID: kidID)
+        return usesFirstKidData ? jack.feedEvents : nativeLog.feedEvents(forKidID: kidID)
     }
 
     private var allDiapers: [JackDiaperEvent] {
         guard let kidID else { return [] }
-        return usesHuckleberryData ? jack.diaperEvents : nativeLog.diaperEvents(forKidID: kidID)
+        return usesFirstKidData ? jack.diaperEvents : nativeLog.diaperEvents(forKidID: kidID)
     }
 
     private var allSleeps: [JackSleepEvent] {
         guard let kidID else { return [] }
-        return usesHuckleberryData ? jack.sleepEvents : nativeLog.sleepEvents(forKidID: kidID)
+        return usesFirstKidData ? jack.sleepEvents : nativeLog.sleepEvents(forKidID: kidID)
     }
 
     private var activeSleep: NativeLogEntry? {
@@ -1011,7 +1010,7 @@ struct JackView: View {
         } header: {
             SageSectionHeader("Today so far")
         } footer: {
-            if usesHuckleberryData, let summary = jack.summary, summary.skippedRecords > 0 {
+            if usesFirstKidData, let summary = jack.summary, summary.skippedRecords > 0 {
                 Text("Some Huckleberry entries were skipped.")
             }
         }
@@ -1338,12 +1337,12 @@ struct JackView: View {
         return "Last logged \(dateText)"
     }
 
-    /// Huckleberry only tracks one baby (`familyProfile.huckleberryKidID`),
+    /// `jack` only ever tracks the family's first kid (`familyProfile.firstKidID`),
     /// so `jack.dashboard`/`jack.sleepPattern` only apply to that kid; every
     /// other kid gets the same dashboard computed from their own native log
     /// (`allFeeds`/`allDiapers`/`allSleeps` already pick the right source).
     private var effectiveDashboard: JackDashboardData? {
-        if usesHuckleberryData { return jack.dashboard }
+        if usesFirstKidData { return jack.dashboard }
         guard !allFeeds.isEmpty || !allDiapers.isEmpty || !allSleeps.isEmpty else { return nil }
         return JackDashboardData.make(
             feeds: allFeeds,
@@ -1357,7 +1356,7 @@ struct JackView: View {
     }
 
     private var hasSleepPatternData: Bool {
-        usesHuckleberryData ? jack.sleepPattern != nil : !allSleeps.isEmpty
+        usesFirstKidData ? jack.sleepPattern != nil : !allSleeps.isEmpty
     }
 
     private var weeklyTrendsScreen: some View {

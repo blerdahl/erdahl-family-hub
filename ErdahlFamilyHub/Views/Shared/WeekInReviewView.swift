@@ -31,7 +31,7 @@ struct WeekInReviewView: View {
                 }
                 if let summary {
                     ToolbarItem(placement: .confirmationAction) {
-                        ShareLink(item: WeeklySummaryShareText.make(summary, childName: familyProfile.huckleberryKidName)) {
+                        ShareLink(item: WeeklySummaryShareText.make(summary, childName: familyProfile.firstKidName)) {
                             Image(systemName: "square.and.arrow.up")
                         }
                         .accessibilityLabel("Share weekly summary")
@@ -120,10 +120,10 @@ struct WeekInReviewView: View {
 
     private func jackCard(_ summary: WeeklySummaryData) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            // Huckleberry only tracks one baby, so this is always that kid's
-            // data (see `FamilyProfileStore.huckleberryKidName`) regardless
-            // of which kid the Kids tab currently has selected.
-            Text("\(familyProfile.huckleberryKidName) this week")
+            // `jack` only ever tracks the family's first kid, so this is
+            // always that kid's data (see `FamilyProfileStore.firstKidName`)
+            // regardless of which kid the Kids tab currently has selected.
+            Text("\(familyProfile.firstKidName) this week")
                 .font(.headline)
             if let feedingText = summary.feedingAverageText {
                 trendRow(

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Settings > Kids & Tracking: the Huckleberry account and import toggle,
-/// and exporting a pediatrician-ready PDF for the selected kid.
+/// Settings > Kids & Tracking: formula supply settings, and exporting a
+/// pediatrician-ready PDF and baby book PDF for the selected kid.
 struct SettingsKidsTrackingView: View {
     @Environment(HubSettings.self) private var settings
     @Environment(JackStore.self) private var jack
@@ -20,10 +20,6 @@ struct SettingsKidsTrackingView: View {
 
     var body: some View {
         Form {
-            integrationsSection
-            if settings.huckleberryImportEnabled {
-                HuckleberryAccountSection()
-            }
             formulaSection
             pediatricianSection
             babyBookSection
@@ -36,16 +32,6 @@ struct SettingsKidsTrackingView: View {
         }
         .fullScreenCover(item: $pdfTarget) { target in
             PDFViewerSheet(target: target)
-        }
-    }
-
-    private var integrationsSection: some View {
-        Section {
-            Toggle("Import from Huckleberry", isOn: huckleberryImportBinding)
-        } header: {
-            SageSectionHeader("Integrations")
-        } footer: {
-            Text("When on, feeds, sleep, and diapers logged in Huckleberry are merged into \(familyProfileStore.kidName)’s log here, alongside what BrightDoor logs natively. Off shows only what's logged in BrightDoor.")
         }
     }
 
@@ -135,16 +121,6 @@ struct SettingsKidsTrackingView: View {
         }
     }
 
-    private var huckleberryImportBinding: Binding<Bool> {
-        Binding(
-            get: { settings.huckleberryImportEnabled },
-            set: { newValue in
-                settings.setHuckleberryImportEnabled(newValue)
-                Task { await jack.refreshIfSignedIn() }
-            }
-        )
-    }
-
     /// Unlike the full JSON export (every record the family has), this is
     /// just the selected kid's — a pediatrician visit summary for one kid
     /// shouldn't include another kid's growth, vaccines, or doctor visits.
@@ -167,31 +143,28 @@ struct SettingsKidsTrackingView: View {
             feedingDiaperPeriodLabel: reportPeriod.title,
             feedingSummary: PediatricianSummaryBuilder.feedingSummary(feeds: kidFeedEvents(kidID), start: start, end: end, unit: unit),
             diaperSummary: PediatricianSummaryBuilder.diaperSummary(diapers: kidDiaperEvents(kidID), start: start, end: end),
-            feedingDiaperSourceNote: feedingDiaperSourceNote(kidID)
+            feedingDiaperSourceNote: feedingDiaperSourceNote
         )
     }
 
-    /// A kid's feeding and diaper events are merged with Huckleberry only
-    /// for the one kid Huckleberry actually tracks — see
-    /// `FamilyProfileStore.isHuckleberryKid` and `HearthNowCard`'s identical
-    /// split, so this PDF never double-counts a Huckleberry entry that was
-    /// also copied into the native log, and never mixes in another kid's data.
-    private func usesHuckleberryData(forKidID kidID: String) -> Bool {
-        jack.isSignedIn && familyProfileStore.isHuckleberryKid(kidID)
+    /// The first kid's events are read from `jack`'s cached arrays (kept in
+    /// sync with the native log by `JackStore.recomputeFromCache`); every
+    /// other kid reads `JackNativeLogStore` directly — see `HearthNowCard`'s
+    /// identical split.
+    private func usesFirstKidData(forKidID kidID: String) -> Bool {
+        familyProfileStore.isFirstKid(kidID)
     }
 
     private func kidFeedEvents(_ kidID: String) -> [JackFeedEvent] {
-        usesHuckleberryData(forKidID: kidID) ? jack.feedEvents : nativeLog.feedEvents(forKidID: kidID)
+        usesFirstKidData(forKidID: kidID) ? jack.feedEvents : nativeLog.feedEvents(forKidID: kidID)
     }
 
     private func kidDiaperEvents(_ kidID: String) -> [JackDiaperEvent] {
-        usesHuckleberryData(forKidID: kidID) ? jack.diaperEvents : nativeLog.diaperEvents(forKidID: kidID)
+        usesFirstKidData(forKidID: kidID) ? jack.diaperEvents : nativeLog.diaperEvents(forKidID: kidID)
     }
 
-    private func feedingDiaperSourceNote(_ kidID: String) -> String {
-        usesHuckleberryData(forKidID: kidID)
-            ? "Feeding and diaper source: BrightDoor logged here, merged with \(familyProfileStore.kidName)’s Huckleberry account (an unofficial, read-only connection)."
-            : "Feeding and diaper source: logged in BrightDoor only."
+    private var feedingDiaperSourceNote: String {
+        "Feeding and diaper source: logged in BrightDoor only."
     }
 
     /// Milestones and memories for the selected kid, oldest first, with any

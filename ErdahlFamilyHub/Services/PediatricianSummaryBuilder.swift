@@ -86,8 +86,8 @@ struct PediatricianDiaperSummary: Equatable, Sendable {
 }
 
 enum PediatricianSummaryBuilder {
-    /// Picks the unit to total bottles in: the explicit Huckleberry
-    /// preference if there is one, else the most recently logged bottle's
+    /// Picks the unit to total bottles in: the explicit preferred-units
+    /// setting if there is one, else the most recently logged bottle's
     /// unit, else a locale-based default — the same fallback order
     /// `JackSummary.preferredUnit`/`JackMonthlyRecap.displayUnit` use.
     static func displayUnit(preferredUnits: String? = nil, feeds: [JackFeedEvent], locale: Locale) -> VolumeUnit {

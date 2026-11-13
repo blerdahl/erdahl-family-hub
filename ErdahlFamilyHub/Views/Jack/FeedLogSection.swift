@@ -1,10 +1,9 @@
 import SwiftUI
 
 /// Entry point for native feed logging in the Kids tab, so a feed can be
-/// logged in BrightDoor instead of needing Huckleberry — see
-/// docs/differentiation.md ("Household and baby in one app", "3 taps or
-/// fewer from the Home tab"). See `SleepLogSection` for sleep and
-/// `DiaperLogSection` for diapers.
+/// logged in BrightDoor — see docs/differentiation.md ("Household and baby
+/// in one app", "3 taps or fewer from the Home tab"). See
+/// `SleepLogSection` for sleep and `DiaperLogSection` for diapers.
 struct FeedLogSection: View {
     @State private var showingAdd = false
 

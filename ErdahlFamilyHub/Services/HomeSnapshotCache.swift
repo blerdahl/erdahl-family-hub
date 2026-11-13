@@ -3,7 +3,7 @@ import Foundation
 /// A small, Codable snapshot of Home's glanceable content — the "up next"
 /// item, at-a-glance counts, and the baby's next-feed estimate — persisted
 /// so the next cold launch can paint instantly while Reminders, Calendar,
-/// and Huckleberry refresh for real in the background. Never includes a
+/// and Kids tracking refresh for real in the background. Never includes a
 /// child's name; `HomeView` supplies that itself from live data.
 struct HomeSnapshot: Codable, Equatable {
     struct Event: Codable, Equatable {

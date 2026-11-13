@@ -1,10 +1,10 @@
 import SwiftUI
 
 /// Entry point for native sleep logging in the Kids tab, so a nap or night
-/// sleep can be timed or logged manually in BrightDoor instead of needing
-/// Huckleberry — see docs/differentiation.md ("Household and baby in one
-/// app", "3 taps or fewer from the Home tab"). See `FeedLogSection` for
-/// feeds and `DiaperLogSection` for diapers.
+/// sleep can be timed or logged manually in BrightDoor — see
+/// docs/differentiation.md ("Household and baby in one app", "3 taps or
+/// fewer from the Home tab"). See `FeedLogSection` for feeds and
+/// `DiaperLogSection` for diapers.
 struct SleepLogSection: View {
     @Environment(JackNativeLogStore.self) private var nativeLog
     @Environment(JackStore.self) private var jack

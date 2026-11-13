@@ -115,9 +115,9 @@ enum AskSuggestions {
 }
 
 /// Builds `AskAnswerCard`s from the same stores `AskToolHost`'s plain-text
-/// replies already read, respecting the same Huckleberry-vs-native rule
-/// `jackSummary()` and `SleepSection` use: only the Huckleberry kid reads
-/// `jack`'s merged events, every other kid reads only its own native log.
+/// replies already read, respecting the same first-kid-vs-native rule
+/// `jackSummary()` and `SleepSection` use: only the family's first kid reads
+/// `jack`'s cached events, every other kid reads only its own native log.
 extension AskToolHost {
     func answerCard(for topic: AskCardTopic) -> AskAnswerCard? {
         switch topic {
@@ -130,13 +130,13 @@ extension AskToolHost {
         }
     }
 
-    private func usesHuckleberryEvents(_ kidID: String) -> Bool {
-        jack.isSignedIn && familyProfile.isHuckleberryKid(kidID)
+    private func usesFirstKidEvents(_ kidID: String) -> Bool {
+        familyProfile.isFirstKid(kidID)
     }
 
     private func feedAnswerCard() -> AskAnswerCard? {
         guard let kidID = familyProfile.selectedKid?.id else { return nil }
-        let events = usesHuckleberryEvents(kidID) ? jack.feedEvents : nativeLog.feedEvents(forKidID: kidID)
+        let events = usesFirstKidEvents(kidID) ? jack.feedEvents : nativeLog.feedEvents(forKidID: kidID)
         guard !events.isEmpty else { return nil }
         let now = jack.clock()
         let calendar = jack.calendar
@@ -154,7 +154,7 @@ extension AskToolHost {
     private func sleepAnswerCard() -> AskAnswerCard? {
         guard let kidID = familyProfile.selectedKid?.id else { return nil }
         let pattern: JackSleepPatternData?
-        if usesHuckleberryEvents(kidID) {
+        if usesFirstKidEvents(kidID) {
             pattern = jack.sleepPattern
         } else {
             pattern = JackSleepPatternData.make(sleeps: nativeLog.sleepEvents(forKidID: kidID), now: jack.clock(), calendar: jack.calendar)
@@ -176,7 +176,7 @@ extension AskToolHost {
 
     private func diaperAnswerCard() -> AskAnswerCard? {
         guard let kidID = familyProfile.selectedKid?.id else { return nil }
-        let events = usesHuckleberryEvents(kidID) ? jack.diaperEvents : nativeLog.diaperEvents(forKidID: kidID)
+        let events = usesFirstKidEvents(kidID) ? jack.diaperEvents : nativeLog.diaperEvents(forKidID: kidID)
         guard !events.isEmpty else { return nil }
         let now = jack.clock()
         let calendar = jack.calendar

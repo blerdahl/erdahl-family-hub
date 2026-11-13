@@ -1,13 +1,11 @@
 import Foundation
 
-/// Display units for a bottle. Huckleberry stores `ml` or `oz` on each entry
-/// and remembers the last choice on `feed/{child}.prefs.bottleUnits`.
+/// Display units for a bottle: `ml` or `oz`, stored per entry.
 enum VolumeUnit: String, Equatable, Codable, Sendable {
     case ml
     case oz
 
-    /// US fluid ounce. Huckleberry stores each bottle in one unit and does not
-    /// publish a conversion, so the total is converted here for display.
+    /// US fluid ounce, so a total logged in one unit can be converted for display.
     static let millilitersPerOunce = 29.5735295625
 
     var label: String {
@@ -106,7 +104,7 @@ struct JackDiaperEvent: Equatable, Identifiable, Sendable {
 struct JackPumpEvent: Equatable, Identifiable, Sendable {
     var id: String
     var start: Date
-    /// Left plus right. Huckleberry stores a "total" entry split across the two sides.
+    /// Left plus right, as one total amount rather than split across sides.
     var amount: Double?
     var unit: VolumeUnit?
 }
@@ -546,40 +544,5 @@ enum JackCalendar {
         let end = calendar.date(byAdding: .day, value: 2, to: startOfToday)
             ?? startOfToday.addingTimeInterval(2 * 24 * 60 * 60)
         return DateInterval(start: start, end: end)
-    }
-}
-
-struct HuckleberryChildChoice: Equatable, Sendable {
-    var id: String
-    var nickname: String?
-}
-
-enum HuckleberryChildPicker {
-    /// Prefer a child whose nickname or profile name contains `preferredName`
-    /// (the kid selected in BrightDoor), then the account's last-opened child,
-    /// then the first child.
-    static func pick(
-        children: [HuckleberryChildChoice],
-        namesByID: [String: String] = [:],
-        lastChildID: String?,
-        preferredName: String? = nil
-    ) -> String? {
-        if let match = children.first(where: { matches($0.nickname, preferredName: preferredName) }) {
-            return match.id
-        }
-        if let match = children.first(where: { matches(namesByID[$0.id], preferredName: preferredName) }) {
-            return match.id
-        }
-        if let lastChildID, children.contains(where: { $0.id == lastChildID }) {
-            return lastChildID
-        }
-        return children.first?.id
-    }
-
-    static func matches(_ name: String?, preferredName: String?) -> Bool {
-        guard let name, let preferred = preferredName?.trimmingCharacters(in: .whitespacesAndNewlines), !preferred.isEmpty else {
-            return false
-        }
-        return name.range(of: preferred, options: [.caseInsensitive, .diacriticInsensitive]) != nil
     }
 }

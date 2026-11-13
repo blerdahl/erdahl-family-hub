@@ -15,18 +15,18 @@ struct WeeklyPatternsSection: View {
 
     @State private var showPaywall = false
 
-    private var usesHuckleberryData: Bool {
-        jack.isSignedIn && familyProfile.isHuckleberryKid(familyProfile.selectedKid?.id)
+    private var usesFirstKidData: Bool {
+        familyProfile.isFirstKid(familyProfile.selectedKid?.id)
     }
 
     private var feeds: [JackFeedEvent] {
         guard let kidID = familyProfile.selectedKid?.id else { return [] }
-        return usesHuckleberryData ? jack.feedEvents : nativeLog.feedEvents(forKidID: kidID)
+        return usesFirstKidData ? jack.feedEvents : nativeLog.feedEvents(forKidID: kidID)
     }
 
     private var sleeps: [JackSleepEvent] {
         guard let kidID = familyProfile.selectedKid?.id else { return [] }
-        return usesHuckleberryData ? jack.sleepEvents : nativeLog.sleepEvents(forKidID: kidID)
+        return usesFirstKidData ? jack.sleepEvents : nativeLog.sleepEvents(forKidID: kidID)
     }
 
     private var data: WeeklyPatternsData {

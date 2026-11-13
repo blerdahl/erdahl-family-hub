@@ -81,8 +81,7 @@ struct MonthlyRecapView: View {
     var latestMonth: Int
 
     @State private var monthNumber: Int
-    @State private var log: HuckleberryDecodedLog?
-    @State private var isLoadingLog = false
+    @State private var log: JackPeriodLog?
     @State private var shareImage: Image?
 
     private let columns = [
@@ -101,13 +100,6 @@ struct MonthlyRecapView: View {
 
     private var interval: DateInterval? {
         JackMonthlyRecapCalendar.interval(forMonth: monthNumber, birthdate: birthdate, calendar: jack.calendar)
-    }
-
-    /// Huckleberry only tracks one baby (`familyProfile.huckleberryKidID`),
-    /// so its feed/sleep/diaper averages only apply to that kid's recap —
-    /// every other kid's averages come from the native log instead.
-    private var usesHuckleberryData: Bool {
-        familyProfile.isHuckleberryKid(familyProfile.selectedKid?.id)
     }
 
     private var recap: JackMonthlyRecap? {
@@ -311,14 +303,7 @@ struct MonthlyRecapView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Feeding and sleep averages")
                 .font(.headline)
-            if usesHuckleberryData, !jack.isSignedIn {
-                Text("Sign in to Huckleberry to see averages for this month.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            } else if isLoadingLog {
-                ProgressView()
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            } else if recap.averages.isEmpty {
+            if recap.averages.isEmpty {
                 Text("No feeds, diapers, or sleep logged this month.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -359,20 +344,14 @@ struct MonthlyRecapView: View {
     private func loadMonth() async {
         log = nil
         shareImage = nil
-        if let interval {
-            if usesHuckleberryData, jack.isSignedIn {
-                isLoadingLog = true
-                log = try? await jack.loadMonthlyLog(window: interval)
-                isLoadingLog = false
-            } else if !usesHuckleberryData, let kidID = familyProfile.selectedKid?.id {
-                log = HuckleberryDecodedLog(
-                    feeds: nativeLog.feedEvents(forKidID: kidID).filter { interval.contains($0.start) },
-                    diapers: nativeLog.diaperEvents(forKidID: kidID).filter { interval.contains($0.start) },
-                    pumps: [],
-                    sleeps: nativeLog.sleepEvents(forKidID: kidID).filter { interval.contains($0.start) },
-                    skippedRecords: 0
-                )
-            }
+        if let interval, let kidID = familyProfile.selectedKid?.id {
+            log = JackPeriodLog(
+                feeds: nativeLog.feedEvents(forKidID: kidID).filter { interval.contains($0.start) },
+                diapers: nativeLog.diaperEvents(forKidID: kidID).filter { interval.contains($0.start) },
+                pumps: [],
+                sleeps: nativeLog.sleepEvents(forKidID: kidID).filter { interval.contains($0.start) },
+                skippedRecords: 0
+            )
         }
         renderShareImage()
     }

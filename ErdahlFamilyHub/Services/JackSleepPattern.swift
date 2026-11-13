@@ -18,7 +18,7 @@ struct JackSleepBar: Identifiable, Equatable, Sendable {
 }
 
 /// Nap and night sleep patterns for the Kids tab, computed on-device from
-/// the same Huckleberry sleep intervals already loaded for the dashboard.
+/// the same sleep intervals already loaded for the dashboard.
 /// General guidance only, not medical advice.
 struct JackSleepPatternData: Equatable, Sendable {
     var days: [JackSleepDay]

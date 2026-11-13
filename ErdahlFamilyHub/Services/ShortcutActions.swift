@@ -101,9 +101,7 @@ enum ShortcutActions {
 
     /// Latest feed for `childID`, or the app's selected kid when `childID`
     /// is nil. Reads the per-kid widget snapshot, which `JackNativeLogStore`
-    /// fills with the same native-plus-Huckleberry merge the Kids tab shows.
-    /// Falls back to the on-device Huckleberry summary only when no snapshot
-    /// has been written yet and nobody asked about a specific child.
+    /// fills from the native log the Kids tab shows.
     static func lastFeedMessage(childID: String? = nil, now: Date = Date()) -> String {
         if let childID {
             if let snapshot = BrightDoorWidgetStore.readExact(childID: childID) {
@@ -120,10 +118,7 @@ enum ShortcutActions {
             }
             return JackLastFeedSpeech.message(snapshot: nil, now: now)
         }
-        if let snapshot = BrightDoorWidgetStore.read(childID: nil) {
-            return JackLastFeedSpeech.message(snapshot: snapshot, now: now)
-        }
-        return JackLastFeedSpeech.message(record: JackLastFeedStore.load(), now: now)
+        return JackLastFeedSpeech.message(snapshot: BrightDoorWidgetStore.read(childID: nil), now: now)
     }
 
     /// Spoken status for "How's the baby doing" — today's feed count/last

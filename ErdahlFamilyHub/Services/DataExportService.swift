@@ -283,7 +283,6 @@ enum DataExportService {
         now: Date,
         feeds: [JackFeedEvent],
         diapers: [JackDiaperEvent],
-        usesHuckleberryData: Bool,
         growthEntries: [GrowthEntry],
         vaccineDoses: [ExportedVaccineDose],
         milestoneItems: [ReminderItem],
@@ -296,9 +295,7 @@ enum DataExportService {
         ).filter { $0.kind == .doctor }
         let (start, end) = period.interval(endingAt: now, calendar: calendar)
         let unit = PediatricianSummaryBuilder.displayUnit(feeds: feeds, locale: calendar.locale ?? .current)
-        let sourceNote = usesHuckleberryData
-            ? "Feeding and diaper source: BrightDoor logged here, merged with \(kidName)’s Huckleberry account (an unofficial, read-only connection)."
-            : "Feeding and diaper source: logged in BrightDoor only."
+        let sourceNote = "Feeding and diaper source: logged in BrightDoor only."
         return writePDFSummary(
             kidName: kidName,
             kidBirthday: kidBirthday,
