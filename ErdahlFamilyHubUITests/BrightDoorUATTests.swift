@@ -259,8 +259,7 @@ final class BrightDoorUATTests: XCTestCase {
     func testSettingsDeleteAllMyData() {
         let app = launchSeeded("oneBaby")
         openSettings(app)
-        let advanced = element(app, "nav-advanced")
-        advanced.tapIfExists(timeout: 6, fail: "Advanced row missing")
+        scrollUntilVisible(app, "nav-advanced").tapIfExists(timeout: 6, fail: "Advanced row missing")
         let delete = element(app, "delete-all-my-data")
         XCTAssertTrue(delete.waitForExistence(timeout: 6))
         delete.tap()
