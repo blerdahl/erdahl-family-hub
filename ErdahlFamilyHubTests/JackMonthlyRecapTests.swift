@@ -75,7 +75,7 @@ final class JackMonthlyRecapTests: XCTestCase {
         let interval = DateInterval(start: start, end: end)
         let days = Double(calendar.dateComponents([.day], from: start, to: end).day ?? 31)
 
-        let log = HuckleberryDecodedLog(
+        let log = JackPeriodLog(
             feeds: [
                 feed("1", at: chicago(2026, 10, 24, 8, 0), amount: 4, units: "oz"),
                 feed("2", at: chicago(2026, 10, 24, 12, 0), amount: 4, units: "oz")

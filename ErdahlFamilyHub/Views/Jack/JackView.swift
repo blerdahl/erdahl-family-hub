@@ -6,8 +6,7 @@ import UIKit
 /// now" cards for logging a feed/sleep/diaper without leaving this screen,
 /// a merged "Today" timeline with daily totals, and two collapsed groups
 /// ("Growth & health", "Memories") that push to the existing full section
-/// screens. Huckleberry sign-in moved to the toolbar's "…" menu — the tab
-/// works entirely on BrightDoor's own native log when signed out.
+/// screens. Works entirely on BrightDoor's own native log.
 private enum KidsPushedSection: String, Hashable, Identifiable {
     case growth, milestones, memories
     var id: String { rawValue }
@@ -82,7 +81,6 @@ struct JackView: View {
     /// pushed Kids screens).
     private var kidsRootContent: some View {
         List {
-            statusSection
             headerSection
             onDutySection
             heroSection
@@ -380,36 +378,6 @@ struct JackView: View {
     }
 
     // MARK: - Status
-
-    /// `DemoSeed.isActive` only exists in DEBUG builds; this compiles to
-    /// `false` in Release so the check below never affects a real build.
-    private var isDemoSeedActive: Bool {
-        #if DEBUG
-        DemoSeed.isActive
-        #else
-        false
-        #endif
-    }
-
-    @ViewBuilder
-    private var statusSection: some View {
-        if jack.isLoading && jack.summary == nil {
-            Section {
-                HStack(spacing: 10) {
-                    ProgressView()
-                    Text("Loading Huckleberry…")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-            }
-        } else if let message = jack.statusMessage, jack.statusIsError, !isDemoSeedActive {
-            Section {
-                Text(message)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
 
     // MARK: - Header
 
@@ -725,7 +693,7 @@ struct JackView: View {
     }
 
     /// Combines the bottle/nursing amount and the "Next ~" prediction
-    /// (Huckleberry + predictions only) onto one caption line — a space
+    /// (first kid + predictions only) onto one caption line — a space
     /// when neither applies — instead of each being its own row.
     private func feedDetailLine(_ feed: JackFeedEvent?) -> String {
         guard let feed else { return " " }
@@ -914,12 +882,10 @@ struct JackView: View {
 
     // MARK: - Event sources
 
-    /// The selected kid's events. Huckleberry only tracks one baby
-    /// (`familyProfile.firstKidID`), so only that kid's events are
-    /// merged with Huckleberry when signed in (see `JackStore.apply`); every
-    /// other kid, and the Huckleberry kid when signed out, reads purely
-    /// from the native log so the Kids tab works fully without a
-    /// Huckleberry account and never mixes kids' data.
+    /// The selected kid's events. `jack` only ever tracks the family's
+    /// first kid (`familyProfile.firstKidID`), so only that kid reads
+    /// `jack`'s cached events; every other kid reads purely from the
+    /// native log, and the two never mix.
     private var usesFirstKidData: Bool {
         familyProfile.isFirstKid(kidID)
     }
@@ -1009,10 +975,6 @@ struct JackView: View {
             }
         } header: {
             SageSectionHeader("Today so far")
-        } footer: {
-            if usesFirstKidData, let summary = jack.summary, summary.skippedRecords > 0 {
-                Text("Some Huckleberry entries were skipped.")
-            }
         }
     }
 
@@ -1204,8 +1166,8 @@ struct JackView: View {
     }
 
     /// Who was on duty when this entry was logged (`loggedBy`), as a short
-    /// caption for the row — nil for a Huckleberry-only entry (no native
-    /// match) or one logged while nobody had declared a shift.
+    /// caption for the row — nil for an entry logged while nobody had
+    /// declared a shift.
     private func authorName(for row: TodayRowKind) -> String? {
         let entryID: String
         switch row {
@@ -1484,7 +1446,7 @@ struct JackView: View {
         .accessibilityIdentifier(identifier ?? "")
     }
 
-    // MARK: - Weekly trend charts (Huckleberry's 7-day dashboard)
+    // MARK: - Weekly trend charts (the 7-day dashboard)
 
     private func feedChart(_ data: JackDashboardData) -> some View {
         let maxValue = max(data.days.map(\.feedCount).max() ?? 0, 1)
@@ -1609,9 +1571,8 @@ private enum TodayRowKind: Identifiable {
 }
 
 /// Which native editor sheet "Today" should open, for an entry that's
-/// native-logged (and so editable/deletable). A Huckleberry-only import has
-/// no match in `JackNativeLogStore` and so has no target, no chevron, and
-/// no tap/swipe action.
+/// native-logged (and so editable/deletable). An entry with no match in
+/// `JackNativeLogStore` has no target, no chevron, and no tap/swipe action.
 private enum TodayEditTarget: Identifiable {
     case feed(NativeLogEntry)
     case diaper(NativeLogEntry)

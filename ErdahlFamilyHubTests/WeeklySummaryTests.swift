@@ -29,8 +29,8 @@ final class WeeklySummaryTests: XCTestCase {
             pastWeek: pastWeek,
             nextWeek: nextWeek,
             nextWeekEventCount: 0,
-            currentLog: nil,
-            priorLog: nil,
+            currentLog: emptyLog,
+            priorLog: emptyLog,
             calendar: calendar,
             adults: FamilyProfile.seededForExistingInstall.adults
         )
@@ -54,8 +54,8 @@ final class WeeklySummaryTests: XCTestCase {
             pastWeek: pastWeek,
             nextWeek: nextWeek,
             nextWeekEventCount: 3,
-            currentLog: nil,
-            priorLog: nil,
+            currentLog: emptyLog,
+            priorLog: emptyLog,
             calendar: calendar,
             adults: []
         )
@@ -67,7 +67,7 @@ final class WeeklySummaryTests: XCTestCase {
         let pastWeek = WeeklySummaryPeriod.pastWeek(endingAt: now, calendar: calendar)
         let nextWeek = WeeklySummaryPeriod.nextWeek(after: now, calendar: calendar)
 
-        let current = HuckleberryDecodedLog(
+        let current = JackPeriodLog(
             feeds: [
                 feed("1", at: chicago(2026, 10, 27, 8, 0), amount: 4, units: "oz"),
                 feed("2", at: chicago(2026, 10, 28, 8, 0), amount: 60, units: "ml")
@@ -77,7 +77,7 @@ final class WeeklySummaryTests: XCTestCase {
             sleeps: [],
             skippedRecords: 0
         )
-        let prior = HuckleberryDecodedLog(
+        let prior = JackPeriodLog(
             feeds: [feed("p1", at: chicago(2026, 10, 20, 8, 0), amount: 2, units: "oz")],
             diapers: [],
             pumps: [],
@@ -102,7 +102,7 @@ final class WeeklySummaryTests: XCTestCase {
         XCTAssertEqual(summary.feedingTrendDirection, .up)
     }
 
-    func testNoHuckleberryLogLeavesFeedingAndSleepEmpty() {
+    func testEmptyLogLeavesFeedingAndSleepEmpty() {
         let pastWeek = WeeklySummaryPeriod.pastWeek(endingAt: now, calendar: calendar)
         let nextWeek = WeeklySummaryPeriod.nextWeek(after: now, calendar: calendar)
 
@@ -111,8 +111,8 @@ final class WeeklySummaryTests: XCTestCase {
             pastWeek: pastWeek,
             nextWeek: nextWeek,
             nextWeekEventCount: 0,
-            currentLog: nil,
-            priorLog: nil,
+            currentLog: emptyLog,
+            priorLog: emptyLog,
             calendar: calendar,
             adults: []
         )
@@ -194,8 +194,8 @@ final class WeeklySummaryTests: XCTestCase {
             pastWeek: pastWeek,
             nextWeek: nextWeek,
             nextWeekEventCount: 0,
-            currentLog: nil,
-            priorLog: nil,
+            currentLog: emptyLog,
+            priorLog: emptyLog,
             calendar: calendar,
             adults: []
         )
@@ -207,7 +207,7 @@ final class WeeklySummaryTests: XCTestCase {
         let pastWeek = WeeklySummaryPeriod.pastWeek(endingAt: now, calendar: calendar)
         let nextWeek = WeeklySummaryPeriod.nextWeek(after: now, calendar: calendar)
 
-        let current = HuckleberryDecodedLog(
+        let current = JackPeriodLog(
             feeds: [
                 feed("1", at: chicago(2026, 10, 27, 8, 0), amount: 4, units: "oz"),
                 feed("2", at: chicago(2026, 10, 28, 8, 0), amount: 4, units: "oz")
@@ -224,7 +224,7 @@ final class WeeklySummaryTests: XCTestCase {
             nextWeek: nextWeek,
             nextWeekEventCount: 0,
             currentLog: current,
-            priorLog: nil,
+            priorLog: emptyLog,
             calendar: calendar,
             adults: []
         )
@@ -256,6 +256,10 @@ final class WeeklySummaryTests: XCTestCase {
             choreFrequency: nil,
             assignee: assignee
         )
+    }
+
+    private var emptyLog: JackPeriodLog {
+        JackPeriodLog(feeds: [], diapers: [], pumps: [], sleeps: [], skippedRecords: 0)
     }
 
     private func feed(_ id: String, at date: Date, amount: Double, units: String) -> JackFeedEvent {

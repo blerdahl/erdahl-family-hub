@@ -8,7 +8,6 @@ final class DemoSeedBuilderTests: XCTestCase {
         XCTAssertEqual(seed.profile.kids.count, 1)
         XCTAssertEqual(seed.profile.kids.first?.name, "Maren")
         XCTAssertEqual(seed.selectedKidID, seed.profile.kids.first?.id)
-        XCTAssertEqual(seed.profile.huckleberryKidID, seed.profile.kids.first?.id)
     }
 
     func testNewbornAndToddlerHasTwoDistinctKids() {
@@ -58,7 +57,6 @@ final class DemoSeedBuilderTests: XCTestCase {
         let seed = DemoSeedBuilder.build(scenario: .emptyFamily)
         XCTAssertTrue(seed.profile.kids.isEmpty)
         XCTAssertNil(seed.selectedKidID)
-        XCTAssertNil(seed.profile.huckleberryKidID)
         XCTAssertFalse(seed.profile.adults.isEmpty)
         XCTAssertFalse(seed.groceryItems.isEmpty)
         XCTAssertFalse(seed.houseItems.isEmpty)

@@ -128,12 +128,6 @@ final class BrightDoorLoggingTests: XCTestCase {
         )
     }
 
-    func testHuckleberryFallbackStillExplainsAMissingSummary() {
-        let message = JackLastFeedSpeech.message(record: nil, now: now)
-        XCTAssertEqual(message, "No Huckleberry summary yet. Open Kids in BrightDoor and sign in.")
-        XCTAssertFalse(message.localizedCaseInsensitiveContains("log a feed"))
-    }
-
     /// `todayDiaperCount` was added after build 8701 shipped; a snapshot an
     /// older build wrote to the app group has no such key. Without the
     /// custom `init(from:)` in `BrightDoorWidgetShared.swift`, Swift's

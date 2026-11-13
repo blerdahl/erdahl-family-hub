@@ -1,9 +1,9 @@
 import Foundation
 
 /// Where a logged event came from. Every entry logged in BrightDoor is
-/// `.native`; the `.huckleberry` case exists so a later step (the
-/// Huckleberry toggle) can tag copied-in Huckleberry history the same way
-/// without a schema change.
+/// `.native`. `.huckleberry` is unused going forward but kept so a
+/// persisted entry from the removed Huckleberry-import feature still
+/// decodes instead of crashing.
 enum NativeLogSource: String, Codable, Equatable, Sendable {
     case native
     case huckleberry
@@ -17,7 +17,7 @@ enum NativeLogKind: String, Codable, Equatable, Sendable {
 
 /// Feed-specific fields for a `NativeLogEntry` of kind `.feed`. Mirrors
 /// `JackFeedEvent`'s shape so a native feed converts into the same charts,
-/// insights, and next-feed estimate as a Huckleberry one.
+/// insights, and next-feed estimate.
 struct NativeFeedFields: Codable, Equatable, Sendable {
     var feedKind: JackFeedKind
     var bottleAmount: Double?
@@ -30,7 +30,7 @@ struct NativeFeedFields: Codable, Equatable, Sendable {
 
 /// Sleep-specific fields for a `NativeLogEntry` of kind `.sleep`. Mirrors
 /// `JackSleepEvent`'s shape so a native sleep converts into the same sleep
-/// charts and insights as a Huckleberry one.
+/// charts and insights.
 struct NativeSleepFields: Codable, Equatable, Sendable {
     /// Nil while the sleep is still running (started but not yet stopped);
     /// set once stopped or for a manual entry. Running sleeps are excluded
@@ -40,7 +40,7 @@ struct NativeSleepFields: Codable, Equatable, Sendable {
 
 /// Diaper-specific fields for a `NativeLogEntry` of kind `.diaper`. Mirrors
 /// `JackDiaperEvent`'s shape so a native diaper converts into the same
-/// diaper chart and insights as a Huckleberry one.
+/// diaper chart and insights.
 struct NativeDiaperFields: Codable, Equatable, Sendable {
     var kind: JackDiaperKind
 }
@@ -93,10 +93,8 @@ struct NativeLogEntry: Codable, Equatable, Identifiable, Sendable {
 }
 
 extension NativeLogEntry {
-    /// Converts a `.feed` entry into the same `JackFeedEvent` shape
-    /// Huckleberry feeds decode into, so dashboards, insights, and the
-    /// next-feed estimate can merge both sources without caring where a
-    /// feed came from.
+    /// Converts a `.feed` entry into a `JackFeedEvent`, the shape
+    /// dashboards, insights, and the next-feed estimate all read.
     var asJackFeedEvent: JackFeedEvent? {
         guard kind == .feed, let feed else { return nil }
         return JackFeedEvent(
@@ -122,8 +120,8 @@ extension NativeLogEntry {
 }
 
 extension NativeLogEntry {
-    /// Converts a `.diaper` entry into a `JackDiaperEvent`, so dashboards and
-    /// insights can merge native diapers with Huckleberry's.
+    /// Converts a `.diaper` entry into a `JackDiaperEvent`, the shape
+    /// dashboards and insights read.
     var asJackDiaperEvent: JackDiaperEvent? {
         guard kind == .diaper, let diaper else { return nil }
         return JackDiaperEvent(id: id, start: start, kind: diaper.kind)
@@ -141,17 +139,17 @@ extension [NativeLogEntry] {
         JackEventMerge.dedupedAcrossDevices(filter { $0.kidID == kidID })
     }
 
-    /// Feed events for `kidID`, converted for merging with Huckleberry's.
+    /// Feed events for `kidID`, converted to `JackFeedEvent`.
     func feedEvents(forKidID kidID: String) -> [JackFeedEvent] {
         dedupedEntries(forKidID: kidID).compactMap(\.asJackFeedEvent)
     }
 
-    /// Completed sleep events for `kidID`, converted for merging with Huckleberry's.
+    /// Completed sleep events for `kidID`, converted to `JackSleepEvent`.
     func sleepEvents(forKidID kidID: String) -> [JackSleepEvent] {
         dedupedEntries(forKidID: kidID).compactMap(\.asJackSleepEvent)
     }
 
-    /// Diaper events for `kidID`, converted for merging with Huckleberry's.
+    /// Diaper events for `kidID`, converted to `JackDiaperEvent`.
     func diaperEvents(forKidID kidID: String) -> [JackDiaperEvent] {
         dedupedEntries(forKidID: kidID).compactMap(\.asJackDiaperEvent)
     }

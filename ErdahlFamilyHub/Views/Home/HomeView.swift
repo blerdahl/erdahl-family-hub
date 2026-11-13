@@ -23,7 +23,7 @@ struct HomeView: View {
     @State private var showingSettings = false
     @State private var showPredictionsPaywall = false
     /// Last-known Home snapshot, loaded instantly on open so the glanceable
-    /// cards don't sit empty while Reminders/Calendar/Huckleberry reload.
+    /// cards don't sit empty while Reminders/Calendar/Kids tracking reload.
     /// Cleared field by field as each live store finishes loading.
     @State private var cache: HomeSnapshot?
     /// Mental load and the week outlook aren't needed for first paint, so

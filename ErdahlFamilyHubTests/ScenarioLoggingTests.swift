@@ -283,20 +283,6 @@ final class ScenarioLoggingTests: XCTestCase {
         }
     }
 
-    func testHuckleberryVsNativeFeedMergeMatrixOfOffsetsAndKind() {
-        let base = Date(timeIntervalSince1970: 1_700_000_000)
-        let offsets: [TimeInterval] = [-300, -121, -120, -61, -60, -1, 0, 1, 60, 61, 119, 120, 121, 300]
-        for offset in offsets {
-            for sameKind in [true, false] {
-                let native = JackFeedEvent(id: "n1", start: base, kind: .bottle, bottleAmount: nil, bottleUnit: nil, bottleType: nil, leftSeconds: nil, rightSeconds: nil)
-                let huckleberry = JackFeedEvent(id: "h1", start: base.addingTimeInterval(offset), kind: sameKind ? .bottle : .breast, bottleAmount: nil, bottleUnit: nil, bottleType: nil, leftSeconds: nil, rightSeconds: nil)
-                let merged = JackEventMerge.merge(huckleberry: [huckleberry], native: [native], start: \.start, sameKind: { $0.kind == $1.kind })
-                let expectDrop = sameKind && abs(offset) <= JackEventMerge.duplicateWindow
-                XCTAssertEqual(merged.count, expectDrop ? 1 : 2, "offset=\(offset) sameKind=\(sameKind)")
-            }
-        }
-    }
-
     func testDedupedAcrossDevicesHandlesFiveThousandEntriesQuickly() {
         let base = Date(timeIntervalSince1970: 1_700_000_000)
         var entries: [NativeLogEntry] = []
