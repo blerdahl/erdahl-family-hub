@@ -578,7 +578,8 @@ PY
 # whichever exact simulator model `pick_simulator` actually found.
 run_screenshot_pass() {
   local sim="$1" device_tag="$2" screenshots_dir="$3" tests_dir="$4"
-  echo "Running UI screenshot tests on \"$sim\" ($device_tag)."
+  local only="${5:-ErdahlFamilyHubUITests}"
+  echo "Running UI screenshot tests on \"$sim\" ($device_tag) only-testing:$only."
   boot_simulator_if_needed "$sim"
   local log="$tests_dir/ui-screenshots.log"
   local rc=0
@@ -594,7 +595,7 @@ run_screenshot_pass() {
     -project ErdahlFamilyHub.xcodeproj \
     -scheme ErdahlFamilyHubUITests \
     -destination "platform=iOS Simulator,name=$sim" \
-    -only-testing:ErdahlFamilyHubUITests \
+    -only-testing:"$only" \
     -resultBundlePath "$tests_dir/UITests-$device_tag.xcresult" \
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
     >> "$log" 2>&1 || rc=$?
@@ -639,9 +640,13 @@ ui_screenshots() {
   echo "SE simulator: ${se_sim:-none available, skipping}"
 
   local overall_rc=0
+  # Full UAT + screenshots on the large phone only. The SE pass is a
+  # short key-screen capture so this workflow stays under ~40 minutes
+  # (Codemagic free-tier minutes are limited; TestFlight needs ~25 more).
   run_screenshot_pass "$large_sim" "iphone-16-pro" "$screenshots_dir" "$tests_dir" || overall_rc=$?
   if [ -n "$se_sim" ]; then
-    run_screenshot_pass "$se_sim" "iphone-se" "$screenshots_dir" "$tests_dir" || overall_rc=$?
+    run_screenshot_pass "$se_sim" "iphone-se" "$screenshots_dir" "$tests_dir" \
+      "ErdahlFamilyHubUITests/ScreenshotTests/testKeyScreensSE" || overall_rc=$?
   fi
 
   if [ "$overall_rc" -ne 0 ]; then

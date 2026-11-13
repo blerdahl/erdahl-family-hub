@@ -89,11 +89,33 @@ extension View {
     /// floating `SageTabBar`. Ancestor `safeAreaInset` on `SageTabBarInset`
     /// does not reliably reach lists inside each tab's `NavigationStack`.
     func sageTabBarClearance() -> some View {
-        safeAreaInset(edge: .bottom, spacing: 0) {
+        modifier(SageTabBarClearanceModifier())
+    }
+}
+
+/// Grows the tab-bar spacer at Accessibility Dynamic Type sizes, where
+/// the floating bar is taller and Home/Kids cards are large enough that
+/// a fixed 112pt inset left tiles sitting under the bar (ui8 XL shots).
+private struct SageTabBarClearanceModifier: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) {
             Color.clear
-                .frame(height: SageMetrics.tabBarClearance)
+                .frame(height: height)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
+        }
+    }
+
+    private var height: CGFloat {
+        switch dynamicTypeSize {
+        case .accessibility3, .accessibility4, .accessibility5:
+            return 240
+        case .accessibility1, .accessibility2:
+            return 200
+        default:
+            return SageMetrics.tabBarClearance
         }
     }
 }

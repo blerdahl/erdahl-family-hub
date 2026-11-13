@@ -15,7 +15,9 @@ final class WiFiCredentialStore: HubErrorReporting {
             networks = try JSONDecoder().decode([WiFiNetwork].self, from: data)
                 .sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
         } catch {
-            errorMessage = error.localizedDescription
+            // Missing keychain entitlement (unsigned CI simulator, or a
+            // fresh device with nothing stored) is not a user-facing
+            // failure — start empty and only report errors from Save.
             networks = []
         }
     }

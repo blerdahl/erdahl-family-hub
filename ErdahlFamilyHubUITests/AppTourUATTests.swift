@@ -116,9 +116,15 @@ final class AppTourUATTests: XCTestCase {
     /// Skip-for-now finishes onboarding immediately (same `finishNow()` as
     /// Done on the invite step), then the tour should appear.
     private func finishOnboarding(_ app: XCUIApplication) {
+        dismissBlockingAlert(app)
         let skip = element(app, "onboarding-skip")
-        XCTAssertTrue(skip.waitForExistence(timeout: 10), "Onboarding did not appear for a fresh install")
-        skip.tap()
+        if skip.waitForExistence(timeout: 10) {
+            skip.tap()
+            return
+        }
+        let labeled = app.buttons["Skip for now"].firstMatch
+        XCTAssertTrue(labeled.waitForExistence(timeout: 2), "Onboarding did not appear for a fresh install")
+        labeled.tap()
     }
 
     private func assertTourVisible(_ app: XCUIApplication) {
@@ -137,6 +143,20 @@ final class AppTourUATTests: XCTestCase {
             XCTAssertTrue(fallback.waitForExistence(timeout: 3), "Settings item missing")
             fallback.tap()
         }
+        // Show App Tour sits below the fold on a long Settings list.
+        var attempts = 0
+        let row = element(app, "nav-show-app-tour")
+        while !row.exists && attempts < 8 {
+            app.swipeUp()
+            attempts += 1
+        }
+    }
+
+    private func dismissBlockingAlert(_ app: XCUIApplication) {
+        guard app.alerts.firstMatch.waitForExistence(timeout: 1) else { return }
+        let alert = app.alerts.firstMatch
+        if alert.buttons["OK"].exists { alert.buttons["OK"].tap() }
+        else if alert.buttons.count > 0 { alert.buttons.element(boundBy: 0).tap() }
     }
 
     private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {

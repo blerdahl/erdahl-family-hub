@@ -204,7 +204,7 @@ final class BrightDoorUATTests: XCTestCase {
         let app = launchSeeded("oneBaby")
         openSettings(app)
 
-        element(app, "nav-appearance").tapIfExists(timeout: 6, fail: "Appearance row missing")
+        scrollUntilVisible(app, "nav-appearance").tapIfExists(timeout: 6, fail: "Appearance row missing")
         XCTAssertTrue(app.navigationBars["Appearance & Home"].waitForExistence(timeout: 6)
                       || app.staticTexts["3 AM mode"].waitForExistence(timeout: 4)
                       || app.staticTexts["3 AM Mode"].waitForExistence(timeout: 2))
@@ -214,7 +214,7 @@ final class BrightDoorUATTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["3 AM Mode"].exists || app.staticTexts["3 AM mode"].exists || app.buttons["Auto"].exists)
         popBack(app)
 
-        element(app, "nav-notifications").tapIfExists(timeout: 5, fail: "Notifications row missing")
+        scrollUntilVisible(app, "nav-notifications").tapIfExists(timeout: 5, fail: "Notifications row missing")
         XCTAssertTrue(app.navigationBars["Notifications"].waitForExistence(timeout: 6)
                       || app.switches["Due reminders"].waitForExistence(timeout: 4))
         if app.switches["Due reminders"].exists {
@@ -222,7 +222,7 @@ final class BrightDoorUATTests: XCTestCase {
         }
         popBack(app)
 
-        element(app, "nav-lists").tapIfExists(timeout: 5, fail: "Lists row missing")
+        scrollUntilVisible(app, "nav-lists").tapIfExists(timeout: 5, fail: "Lists row missing")
         XCTAssertTrue(app.navigationBars.matching(NSPredicate(format: "identifier CONTAINS[c] %@", "List")).firstMatch.waitForExistence(timeout: 6)
                       || app.staticTexts["Reminders"].waitForExistence(timeout: 4)
                       || app.buttons["Allow Reminders Access"].waitForExistence(timeout: 2)
@@ -279,7 +279,8 @@ final class BrightDoorUATTests: XCTestCase {
     func testOnboardingNewKidsAndInvite() {
         let app = launchFresh()
         let skip = element(app, "onboarding-skip")
-        XCTAssertTrue(skip.waitForExistence(timeout: 10))
+        XCTAssertTrue(skip.waitForExistence(timeout: 10) || app.buttons["Skip for now"].waitForExistence(timeout: 2),
+                      "Onboarding did not appear for a fresh install")
 
         let family = element(app, "onboarding-family-name")
         if family.waitForExistence(timeout: 4) {
@@ -378,7 +379,9 @@ final class BrightDoorUATTests: XCTestCase {
 
     func testRelaunchPersistenceAfterOnboarding() {
         let app = launchFresh()
-        XCTAssertTrue(element(app, "onboarding-skip").waitForExistence(timeout: 10))
+        XCTAssertTrue(element(app, "onboarding-skip").waitForExistence(timeout: 10)
+                      || app.buttons["Skip for now"].waitForExistence(timeout: 2),
+                      "Onboarding did not appear for a fresh install")
         let family = element(app, "onboarding-family-name")
         if family.waitForExistence(timeout: 4) {
             family.tap()
@@ -453,6 +456,9 @@ final class BrightDoorUATTests: XCTestCase {
         app.terminate()
         app.launchArguments = ["-SeedScenario", scenario, "-SeedAppearance", "light"] + extra
         app.launch()
+        // Don't auto-dismiss the seeded sync/offline alert those tests assert on.
+        let seededAlert = extra.contains("-SeedSyncError") || extra.contains("-SeedOffline")
+        if !seededAlert { dismissBlockingAlert(app) }
         return app
     }
 
@@ -465,6 +471,7 @@ final class BrightDoorUATTests: XCTestCase {
         app.terminate()
         app.launchArguments = ["-FreshInstall", "-ApplePersistenceIgnoreState", "YES"]
         app.launch()
+        dismissBlockingAlert(app)
         return app
     }
 
@@ -502,9 +509,28 @@ final class BrightDoorUATTests: XCTestCase {
         } else {
             element(app, "nav-settings").tapIfExists(timeout: 3, fail: "Settings missing")
         }
-        XCTAssertTrue(element(app, "nav-show-app-tour").waitForExistence(timeout: 6)
-                      || app.navigationBars["Settings"].waitForExistence(timeout: 3),
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 6)
+                      || element(app, "nav-family").waitForExistence(timeout: 3),
                       "Settings should be visible")
+    }
+
+    /// SwiftUI `List` rows below the fold are not in the tree until scrolled.
+    @discardableResult
+    private func scrollUntilVisible(_ app: XCUIApplication, _ identifier: String, maxSwipes: Int = 8) -> XCUIElement {
+        let target = element(app, identifier)
+        var attempts = 0
+        while !target.exists && attempts < maxSwipes {
+            app.swipeUp()
+            attempts += 1
+        }
+        return target
+    }
+
+    private func dismissBlockingAlert(_ app: XCUIApplication) {
+        guard app.alerts.firstMatch.waitForExistence(timeout: 1) else { return }
+        let alert = app.alerts.firstMatch
+        if alert.buttons["OK"].exists { alert.buttons["OK"].tap() }
+        else if alert.buttons.count > 0 { alert.buttons.element(boundBy: 0).tap() }
     }
 
     private func popBack(_ app: XCUIApplication) {

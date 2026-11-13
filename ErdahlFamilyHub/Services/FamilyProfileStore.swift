@@ -336,6 +336,11 @@ extension FamilyProfileStore {
     /// always start at onboarding, even when a prior test wrote a profile
     /// into this simulator's container.
     func applyFreshInstall() {
+        // Wipe the on-disk familySync cache first. The `$records` sink
+        // would otherwise republish a leftover `familyProfile` from a
+        // prior seeded test on this simulator and send the user to Home
+        // instead of onboarding.
+        familySync.deleteAllLocalData()
         profile = nil
         selectedKidID = nil
         needsOnboarding = true

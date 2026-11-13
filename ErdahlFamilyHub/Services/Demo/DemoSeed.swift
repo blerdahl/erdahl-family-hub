@@ -56,6 +56,7 @@ enum DemoSeed {
             taskItems: seed.taskItems,
             milestoneItems: seed.milestoneItems
         )
+        applyDemoListMappings(seed.lists, to: graph.settings)
         graph.schedule.applyDemoEvents(seed.events)
 
         if let appearance = seedAppearance(in: arguments) {
@@ -73,8 +74,12 @@ enum DemoSeed {
         // not blocked. `-SeedOpenScreen tour` leaves the flag unset and
         // presents the tour immediately.
         if openScreen == .tour {
+            // Only clear the flag here. Setting `showAppTour` during
+            // `AppGraph.init` makes the fullScreenCover start already
+            // presented, and SwiftUI often never shows it. RootView's
+            // `presentTourIfNeeded()` on appear flips the flag after
+            // the view exists.
             graph.settings.setHasSeenTour(false)
-            graph.navigation.showAppTour = true
         } else {
             graph.settings.setHasSeenTour(true)
             applyOpenScreen(openScreen, to: graph)
@@ -99,11 +104,36 @@ enum DemoSeed {
                 milestoneItems: seed.milestoneItems
             )
         }
+        // Set after the first frame so SwiftUI's alert actually presents
+        // (`isPresented` already true at first paint is often a no-op).
         if arguments.contains("-SeedSyncError") {
-            graph.familySync.errorMessage = "Couldn't sync with iCloud. Check your connection and try again."
+            let message = "Couldn't sync with iCloud. Check your connection and try again."
+            Task { @MainActor in
+                graph.familySync.errorMessage = message
+            }
         }
         if arguments.contains("-SeedOffline") {
-            graph.familySync.errorMessage = "You're offline. Changes will sync when you're back on the internet."
+            let message = "You're offline. Changes will sync when you're back on the internet."
+            Task { @MainActor in
+                graph.familySync.errorMessage = message
+            }
+        }
+    }
+
+    private static func applyDemoListMappings(_ lists: [ReminderListInfo], to settings: HubSettings) {
+        for list in lists {
+            switch list.id {
+            case "demo-list-groceries":
+                settings.setGroceriesList(id: list.id, name: list.title)
+            case "demo-list-house":
+                settings.setHouseList(id: list.id, name: list.title)
+            case "demo-list-tasks":
+                settings.setTasksList(id: list.id, name: list.title)
+            case "demo-list-milestones":
+                settings.setMilestonesList(id: list.id, name: list.title)
+            default:
+                break
+            }
         }
     }
 

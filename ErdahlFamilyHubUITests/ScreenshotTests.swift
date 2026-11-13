@@ -32,28 +32,13 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: - Scenario/mode test methods
 
-    func testOneBabyLight() throws { try run(scenario: "oneBaby", mode: .light) }
-    func testOneBabyDark() throws { try run(scenario: "oneBaby", mode: .dark) }
-
-    func testNewbornAndToddlerLight() throws { try run(scenario: "newbornAndToddler", mode: .light) }
-    func testNewbornAndToddlerDark() throws { try run(scenario: "newbornAndToddler", mode: .dark) }
-    func testNewbornAndToddlerNight() throws { try run(scenario: "newbornAndToddler", mode: .night) }
-
-    func testTwinsLight() throws { try run(scenario: "twins", mode: .light) }
-    func testTwinsDark() throws { try run(scenario: "twins", mode: .dark) }
-
+    /// Full tab walk — large phone only. Other scenarios, dark, and the
+    /// SE were duplicate launches that pushed ui8 to ~100 minutes.
     func testFourKidsLight() throws { try run(scenario: "fourKids", mode: .light) }
-    func testFourKidsDark() throws { try run(scenario: "fourKids", mode: .dark) }
-    func testFourKidsDynamicTypeXL() throws { try run(scenario: "fourKids", mode: .xl) }
-
-    func testEmptyFamilyLight() throws { try run(scenario: "emptyFamily", mode: .light) }
-    func testEmptyFamilyDark() throws { try run(scenario: "emptyFamily", mode: .dark) }
 
     func testFourKidsOpenScreensLight() throws {
         try captureOpenScreens(scenario: "fourKids", mode: .light, screens: [
-            "growth", "milestones", "memories",
-            "log-feed", "log-sleep", "log-diaper",
-            "family-edit", "paywall", "pdf-export", "settings", "tour"
+            "growth", "milestones", "memories", "log-feed", "settings", "tour"
         ])
     }
 
@@ -65,6 +50,26 @@ final class ScreenshotTests: XCTestCase {
         try captureOpenScreens(scenario: "fourKids", mode: .night, screens: ["tour"])
     }
 
+    /// XL only needs 4–5 key screens, not another full tab walk.
+    func testFourKidsDynamicTypeXL() throws {
+        try runKeyScreens(scenario: "fourKids", mode: .xl, screens: [
+            "home", "kids-switcher", "todos", "kids", "log-feed"
+        ])
+    }
+
+    /// Compact SE pass: fourKids Home, switcher, To-Dos, Kids, one log,
+    /// plus the tour. The script runs only this method on the small phone.
+    func testKeyScreensSE() throws {
+        let device = deviceTag()
+        if isLargePhone(device) {
+            throw XCTSkip("SE key screens only run on the small phone (device under test: \(device))")
+        }
+        try runKeyScreens(scenario: "fourKids", mode: .light, screens: [
+            "home", "kids-switcher", "todos", "kids", "log-feed"
+        ])
+        try captureOpenScreens(scenario: "fourKids", mode: .light, screens: ["tour"])
+    }
+
     // MARK: - Driver
 
     /// Launches fresh (so `DemoSeed` always re-applies), sets the requested
@@ -73,8 +78,8 @@ final class ScreenshotTests: XCTestCase {
     /// on any other device they skip rather than fail.
     private func run(scenario: String, mode: CaptureMode) throws {
         let device = deviceTag()
-        if (mode == .night || mode == .xl), !isLargePhone(device) {
-            throw XCTSkip("\(mode.rawValue) pass only runs on the large phone (device under test: \(device))")
+        if !isLargePhone(device) {
+            throw XCTSkip("Full tab walks only run on the large phone (device under test: \(device))")
         }
         // SCREENSHOT_DIR is forwarded by xcodebuild only when prefixed with
         // TEST_RUNNER_, and even then the UI-test runner is an iOS process
@@ -110,6 +115,62 @@ final class ScreenshotTests: XCTestCase {
         app.launch()
 
         captureAllScreens(app: app, scenario: scenario, device: device, mode: mode.rawValue, dir: screenshotDir, isEmptyFamily: scenario == "emptyFamily")
+        app.terminate()
+    }
+
+    /// One launch, then only the named key screens (Home, switcher, To-Dos,
+    /// Kids, a log sheet). Used for the SE and XL passes.
+    private func runKeyScreens(scenario: String, mode: CaptureMode, screens: [String]) throws {
+        let device = deviceTag()
+        if (mode == .night || mode == .xl), !isLargePhone(device) {
+            throw XCTSkip("\(mode.rawValue) pass only runs on the large phone (device under test: \(device))")
+        }
+        let screenshotDir = screenshotDirectory()
+        if #available(iOS 17.0, *) {
+            XCUIDevice.shared.appearance = (mode == .dark || mode == .night) ? .dark : .light
+        }
+        let app = XCUIApplication()
+        app.terminate()
+        var launchArguments = ["-SeedScenario", scenario]
+        if mode == .night {
+            launchArguments += ["-SeedNightMode", "on"]
+        } else {
+            launchArguments += ["-SeedAppearance", mode == .dark ? "dark" : "light"]
+        }
+        if mode == .xl {
+            launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        }
+        app.launchArguments = launchArguments
+        app.launchEnvironment = ["SCREENSHOT_DEVICE": device]
+        app.launch()
+
+        dismissAlertsIfNeeded(app)
+        XCTAssertTrue(element(app, "tab-home").waitForExistence(timeout: 15), "tab-home never appeared for \(scenario)/\(mode.rawValue) key screens")
+        let save = makeSaver(app: app, scenario: scenario, device: device, mode: mode.rawValue, dir: screenshotDir)
+        for name in screens {
+            switch name {
+            case "home":
+                tapTab(app, "tab-home")
+                save("home")
+            case "todos":
+                tapTab(app, "tab-todos")
+                save("todos")
+            case "kids", "kids-switcher":
+                tapTab(app, "tab-kids")
+                if name == "kids" { save("kids") }
+                let switcher = element(app, "kid-switcher")
+                if switcher.waitForExistence(timeout: 5) {
+                    save("kids-switcher")
+                } else if name == "kids-switcher" {
+                    XCTFail("kid-switcher not found")
+                }
+            case "log-feed", "log-sleep", "log-diaper":
+                tapTab(app, "tab-kids")
+                captureLogTile(app: app, identifier: name, screenshotName: name, save: save)
+            default:
+                XCTFail("Unsupported key screen \(name)")
+            }
+        }
         app.terminate()
     }
 
