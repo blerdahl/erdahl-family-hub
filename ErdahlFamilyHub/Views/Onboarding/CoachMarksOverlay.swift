@@ -1,27 +1,44 @@
 import SwiftUI
 
-/// Anchor bounds reported by `.coachAnchor(_:)`, collected across the whole
-/// app (via `RootTabView`'s `.overlayPreferenceValue`) so `CoachMarksOverlay`
-/// can spotlight a real on-screen element by id. Only the currently laid-out
-/// tab (and whatever toolbar items it manages to propagate) ever contributes
-/// an entry here — a step whose id never shows up (a toolbar item that
-/// didn't propagate, or a tab not yet switched to) just falls back to a
+/// Where each `.coachAnchor(_:)` target currently sits on screen, in global
+/// (window) coordinates. Anchor preferences can't be used here: the system
+/// `TabView` and each tab's `NavigationStack` are UIKit-hosted, so SwiftUI
+/// preferences from inside a tab (or a toolbar item) never reach
+/// `RootTabView`. Instead each target measures itself with a background
+/// `GeometryReader` and writes its global frame into
+/// `HubNavigation.coachFrames` while the coach marks are showing. A step
+/// whose id never reports (e.g. a view that isn't on screen) falls back to a
 /// centered callout with no cutout in `CoachMarksOverlay`.
-struct CoachAnchorKey: PreferenceKey {
-    static var defaultValue: [String: Anchor<CGRect>] = [:]
-    static func reduce(value: inout [String: Anchor<CGRect>], nextValue: () -> [String: Anchor<CGRect>]) {
-        value.merge(nextValue()) { _, new in new }
+extension View {
+    /// Marks this view as the real-world target for coach-mark step `id`
+    /// (see `CoachStep.all`).
+    func coachAnchor(_ id: String) -> some View {
+        background(CoachAnchorReporter(id: id))
     }
 }
 
-extension View {
-    /// Marks this view as the real-world target for coach-mark step `id`
-    /// (see `CoachStep.all`). Multiple views can share an id (e.g. the
-    /// floating Ask button exists once per tab); whichever one is actually
-    /// laid out this frame wins.
-    func coachAnchor(_ id: String) -> some View {
-        anchorPreference(key: CoachAnchorKey.self, value: .bounds) { anchor in
-            [id: anchor]
+private struct CoachAnchorReporter: View {
+    @Environment(HubNavigation.self) private var navigation
+    let id: String
+
+    var body: some View {
+        GeometryReader { proxy in
+            let frame = proxy.frame(in: .global)
+            Color.clear
+                .onAppear { report(frame) }
+                .onChange(of: frame) { _, newFrame in report(newFrame) }
+                .onChange(of: navigation.coachStep) { _, _ in report(frame) }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func report(_ frame: CGRect) {
+        // Only track while the coach marks are up, so scrolling the rest of
+        // the time never churns `HubNavigation`.
+        guard navigation.coachStep != nil else { return }
+        guard frame.width > 1, frame.height > 1 else { return }
+        if navigation.coachFrames[id] != frame {
+            navigation.coachFrames[id] = frame
         }
     }
 }
@@ -30,7 +47,7 @@ extension View {
 /// `HubNavigation.startCoachMarks()` after `AppTourView`'s "Show me around".
 /// `id` doubles as the `.coachAnchor(_:)` key for the real element this step
 /// spotlights.
-struct CoachStep: Identifiable {
+struct CoachStep: Identifiable, Sendable {
     let id: String
     let tab: HubTab
     let title: String
@@ -83,13 +100,12 @@ struct CoachStep: Identifiable {
 }
 
 /// Dimmed full-screen overlay with a cutout around the current step's real
-/// element (when its anchor was actually reported — see `CoachAnchorKey`),
+/// element (when its frame was actually reported — see `coachAnchor(_:)`),
 /// a callout with a title/tip and Back/Next/Skip controls, and step dots.
 /// Shown by `RootTabView` whenever `HubNavigation.coachStep` is non-nil.
 struct CoachMarksOverlay: View {
     @Environment(HubNavigation.self) private var navigation
     @Environment(HubSettings.self) private var settings
-    var anchors: [String: Anchor<CGRect>]
 
     /// Cutout fades in a beat after a step change (which may have just
     /// switched tabs) so the spotlighted element has time to lay out and
@@ -127,8 +143,15 @@ struct CoachMarksOverlay: View {
     }
 
     private func resolvedRect(for id: String, in proxy: GeometryProxy) -> CGRect? {
-        guard let anchor = anchors[id] else { return nil }
-        return proxy[anchor]
+        guard let global = navigation.coachFrames[id] else { return nil }
+        // The overlay ignores the safe area, so its origin is (almost
+        // always) the window origin; convert anyway to stay correct.
+        let origin = proxy.frame(in: .global).origin
+        let local = global.offsetBy(dx: -origin.x, dy: -origin.y)
+        // A frame left over from a view that's no longer on screen would
+        // put the cutout somewhere meaningless: fall back to centered.
+        guard proxy.frame(in: .local).intersects(local) else { return nil }
+        return local
     }
 
     @ViewBuilder
@@ -187,13 +210,13 @@ struct CoachMarksOverlay: View {
 
     private func calloutTopPadding(cutout: CGRect?, container: GeometryProxy) -> CGFloat {
         guard let cutout, calloutAlignment(cutout: cutout, container: container) == .top else { return 0 }
-        let minTop = container.safeAreaInsets.top + 16
+        let minTop = max(container.safeAreaInsets.top, 59) + 16
         return max(cutout.maxY + 20, minTop)
     }
 
     private func calloutBottomPadding(cutout: CGRect?, container: GeometryProxy) -> CGFloat {
         guard let cutout, calloutAlignment(cutout: cutout, container: container) == .bottom else { return 0 }
-        let minBottom = container.safeAreaInsets.bottom + 16
+        let minBottom = max(container.safeAreaInsets.bottom, 34) + 16
         return max(container.size.height - cutout.minY + 20, minBottom)
     }
 
@@ -254,6 +277,7 @@ struct CoachMarksOverlay: View {
     private func finish() {
         settings.setHasSeenTour(true)
         navigation.coachStep = nil
+        navigation.coachFrames = [:]
         navigation.tab = .home
     }
 }

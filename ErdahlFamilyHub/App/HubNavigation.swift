@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 import Observation
 
 enum HubTab: Hashable {
@@ -28,6 +29,9 @@ final class HubNavigation {
     /// rest of the time. Set by `startCoachMarks()` once `AppTourView`'s
     /// "Why BrightDoor" cards finish.
     var coachStep: Int?
+    /// Global (window) frames reported by `.coachAnchor(_:)` targets while
+    /// the coach marks are showing, keyed by `CoachStep.id`.
+    var coachFrames: [String: CGRect] = [:]
 
     /// Starts the tab-by-tab coach marks at the first step, switching to
     /// that step's tab right away so its spotlighted element has time to

@@ -107,9 +107,9 @@ struct RootTabView: View {
         } message: {
             Text(activeError ?? "")
         }
-        .overlayPreferenceValue(CoachAnchorKey.self) { anchors in
+        .overlay {
             if navigation.coachStep != nil {
-                CoachMarksOverlay(anchors: anchors)
+                CoachMarksOverlay()
             }
         }
     }

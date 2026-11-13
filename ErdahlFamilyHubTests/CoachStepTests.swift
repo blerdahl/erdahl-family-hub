@@ -4,7 +4,7 @@ import XCTest
 final class CoachStepTests: XCTestCase {
     func testStepsHaveUniqueIDs() {
         let ids = CoachStep.all.map(\.id)
-        XCTAssertEqual(ids.count, Set(ids).count, "Coach mark step ids double as CoachAnchorKey lookups and must be unique")
+        XCTAssertEqual(ids.count, Set(ids).count, "Coach mark step ids double as coachFrames keys and must be unique")
     }
 
     func testFirstStepIsTheHomeHero() {
