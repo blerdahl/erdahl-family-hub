@@ -256,6 +256,7 @@ struct SettingsView: View {
         } label: {
             menuRow(icon: "person.2.fill", tint: Self.rowTints[0], title: "Family", subtitle: subtitle)
         }
+        .accessibilityIdentifier("nav-family")
     }
 
     private var sharingRow: some View {
@@ -264,6 +265,7 @@ struct SettingsView: View {
         } label: {
             menuRow(icon: "arrow.triangle.2.circlepath", tint: Self.rowTints[1], title: "Sharing", subtitle: "Invite a partner, Wi-Fi, and sync")
         }
+        .accessibilityIdentifier("nav-sharing")
     }
 
     private var listsRow: some View {
@@ -272,6 +274,7 @@ struct SettingsView: View {
         } label: {
             menuRow(icon: "list.bullet", tint: Self.rowTints[2], title: "Lists", subtitle: "Groceries, to-dos, and calendar")
         }
+        .accessibilityIdentifier("nav-lists")
     }
 
     private var kidsTrackingRow: some View {
@@ -281,6 +284,7 @@ struct SettingsView: View {
         } label: {
             menuRow(icon: "figure.2.and.child.holdinghands", tint: Self.rowTints[0], title: "Kids & Tracking", subtitle: subtitle)
         }
+        .accessibilityIdentifier("nav-kids-tracking")
     }
 
     private var notificationsRow: some View {
@@ -294,6 +298,7 @@ struct SettingsView: View {
         } label: {
             menuRow(icon: "bell.badge.fill", tint: Self.rowTints[1], title: "Notifications", subtitle: "\(onCount) of 3 on")
         }
+        .accessibilityIdentifier("nav-notifications")
     }
 
     private var appearanceHomeRow: some View {
@@ -302,6 +307,7 @@ struct SettingsView: View {
         } label: {
             menuRow(icon: "paintbrush.fill", tint: Self.rowTints[2], title: "Appearance & Home", subtitle: settings.appearanceMode.title)
         }
+        .accessibilityIdentifier("nav-appearance")
     }
 
     private var aboutRow: some View {
@@ -310,6 +316,7 @@ struct SettingsView: View {
         } label: {
             menuRow(icon: "info.circle.fill", tint: Self.rowTints[0], title: "About", subtitle: versionText)
         }
+        .accessibilityIdentifier("nav-about")
     }
 
     private var showTourRow: some View {
@@ -332,6 +339,7 @@ struct SettingsView: View {
         } label: {
             menuRow(icon: "wrench.and.screwdriver.fill", tint: Self.rowTints[1], title: "Advanced", subtitle: "Export, reset, and diagnostics")
         }
+        .accessibilityIdentifier("nav-advanced")
     }
 
     private func menuRow(icon: String, tint: Color, title: String, subtitle: String) -> some View {

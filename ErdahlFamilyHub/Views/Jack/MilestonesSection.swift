@@ -80,6 +80,7 @@ struct MilestonesSection: View {
             } label: {
                 Label("Log a milestone", systemImage: "plus")
             }
+            .accessibilityIdentifier("milestones-add")
             .disabled(reminders.resolvedMilestones?.allowsModifications != true)
             .listRowBackground(Color.clear)
             if entries.isEmpty && upcomingItems.isEmpty {

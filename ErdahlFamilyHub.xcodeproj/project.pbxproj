@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		EFUI00000000000000000002 /* ScreenshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFUI00000000000000000001 /* ScreenshotTests.swift */; };
 		EFUI00000000000000000022 /* AppTourUATTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFUI00000000000000000021 /* AppTourUATTests.swift */; };
+		EFUI00000000000000000032 /* BrightDoorUATTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFUI00000000000000000031 /* BrightDoorUATTests.swift */; };
 		EFDM00000000000000000002 /* DemoSeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDM00000000000000000001 /* DemoSeed.swift */; };
 		EFDM00000000000000000004 /* DemoSeedBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDM00000000000000000003 /* DemoSeedBuilder.swift */; };
 		EFDM00000000000000000007 /* DemoSeedBuilderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDM00000000000000000006 /* DemoSeedBuilderTests.swift */; };
@@ -467,6 +468,7 @@
 		EFDM00000000000000000006 /* DemoSeedBuilderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoSeedBuilderTests.swift; sourceTree = "<group>"; };
 		EFUI00000000000000000001 /* ScreenshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotTests.swift; sourceTree = "<group>"; };
 		EFUI00000000000000000021 /* AppTourUATTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTourUATTests.swift; sourceTree = "<group>"; };
+		EFUI00000000000000000031 /* BrightDoorUATTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorUATTests.swift; sourceTree = "<group>"; };
 		EFUI00000000000000000003 /* ErdahlFamilyHubUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ErdahlFamilyHubUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -870,6 +872,7 @@
 			children = (
 				EFUI00000000000000000001 /* ScreenshotTests.swift */,
 				EFUI00000000000000000021 /* AppTourUATTests.swift */,
+				EFUI00000000000000000031 /* BrightDoorUATTests.swift */,
 			);
 			path = ErdahlFamilyHubUITests;
 			sourceTree = "<group>";
@@ -1356,6 +1359,7 @@
 			files = (
 				EFUI00000000000000000002 /* ScreenshotTests.swift in Sources */,
 				EFUI00000000000000000022 /* AppTourUATTests.swift in Sources */,
+				EFUI00000000000000000032 /* BrightDoorUATTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

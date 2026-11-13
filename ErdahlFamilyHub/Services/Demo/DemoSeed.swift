@@ -89,6 +89,22 @@ enum DemoSeed {
         graph.jackGrowth.applyDemoEntries(seed.growthEntries)
         graph.jackMemories.applyDemoEntries(seed.memoryEntries)
         graph.jackSolids.applyDemoFoods(seed.solidFoodEntries)
+
+        if arguments.contains("-SeedEmptyLists") {
+            graph.reminders.applyDemoData(
+                lists: seed.lists,
+                groceryItems: [],
+                houseItems: [],
+                taskItems: [],
+                milestoneItems: seed.milestoneItems
+            )
+        }
+        if arguments.contains("-SeedSyncError") {
+            graph.familySync.errorMessage = "Couldn't sync with iCloud. Check your connection and try again."
+        }
+        if arguments.contains("-SeedOffline") {
+            graph.familySync.errorMessage = "You're offline. Changes will sync when you're back on the internet."
+        }
     }
 
     private static func scenarioName(in arguments: [String]) -> String? {
@@ -106,6 +122,7 @@ enum DemoSeed {
         return SeedOpenScreen(rawValue: arguments[index + 1])
     }
 
+    @MainActor
     private static func applyOpenScreen(_ screen: SeedOpenScreen?, to graph: AppGraph) {
         guard let screen else { return }
         switch screen {

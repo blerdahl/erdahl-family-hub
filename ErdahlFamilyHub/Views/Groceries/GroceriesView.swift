@@ -559,6 +559,7 @@ private struct GroceryListView: View {
                 .focused($addFocused)
                 .submitLabel(.done)
                 .onSubmit(addItem)
+                .accessibilityIdentifier("grocery-add-field")
             Button(action: addItem) {
                 Image(systemName: "plus.circle.fill")
                     .font(.title2)
@@ -566,6 +567,7 @@ private struct GroceryListView: View {
             }
             .disabled(newItem.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             .accessibilityLabel("Add item")
+            .accessibilityIdentifier("grocery-add-button")
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)

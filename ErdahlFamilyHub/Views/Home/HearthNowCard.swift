@@ -183,6 +183,7 @@ struct HearthNowCard: View {
             }
         )
         .accessibilityHint("Long press for more feed options")
+        .accessibilityIdentifier("home-log-feed")
     }
 
     private func sleepTile(_ kid: FamilyKidProfile) -> some View {
@@ -202,6 +203,7 @@ struct HearthNowCard: View {
             }
         )
         .accessibilityHint("Long press to log sleep manually")
+        .accessibilityIdentifier("home-log-sleep")
     }
 
     private func diaperTile(_ kid: FamilyKidProfile) -> some View {
@@ -212,6 +214,7 @@ struct HearthNowCard: View {
             onChoose: { kind in quickLogDiaper(kid, kind: kind) },
             onLongPress: { showingDiaperSheet = true }
         )
+        .accessibilityIdentifier("home-log-diaper")
     }
 
     private func diaperSubtitle(_ kid: FamilyKidProfile) -> String {
@@ -471,6 +474,7 @@ struct QuickFeedAmountSheet: View {
                 .buttonStyle(.borderedProminent)
                 .tint(HubColor.amber)
                 .disabled(!canSave)
+                .accessibilityIdentifier("quick-feed-log")
             }
             .padding(20)
             .navigationTitle("Log a Feed for \(kid.name.nilIfBlank ?? "Child")")

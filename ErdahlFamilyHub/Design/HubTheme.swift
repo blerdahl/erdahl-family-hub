@@ -469,7 +469,9 @@ struct QuickLogUndoBar: View {
             Button("Undo", action: onUndo)
                 .font(.caption.weight(.bold))
                 .tint(HubColor.terracotta)
+                .accessibilityIdentifier("quick-log-undo")
         }
+        .accessibilityIdentifier("quick-log-undo-bar")
         .transition(.opacity)
     }
 }

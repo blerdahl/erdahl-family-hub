@@ -564,6 +564,7 @@ private struct SageDiaperChoiceSheet: View {
             .background(HubColor.plum.deepened(by: 0.2, scheme: colorScheme), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("diaper-choice-\(title.lowercased())")
     }
 }
 

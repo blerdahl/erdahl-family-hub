@@ -124,6 +124,7 @@ struct GrowthSection: View {
             } label: {
                 Label("Log a measurement", systemImage: "plus")
             }
+            .accessibilityIdentifier("growth-add")
             .listRowBackground(Color.clear)
 
             if kidEntries.isEmpty {

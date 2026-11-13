@@ -100,6 +100,7 @@ struct OnboardingView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             TextField("Family name, e.g. \"The Erdahls\"", text: $familyName)
+                .accessibilityIdentifier("onboarding-family-name")
                 .textFieldStyle(.roundedBorder)
                 .textInputAutocapitalization(.words)
         }
@@ -114,6 +115,7 @@ struct OnboardingView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text("You").font(.headline)
                 TextField("Your name", text: $yourName)
+                    .accessibilityIdentifier("onboarding-your-name")
                     .textFieldStyle(.roundedBorder)
                     .textInputAutocapitalization(.words)
                 FamilyColorPicker(selection: $yourColor)
@@ -125,6 +127,7 @@ struct OnboardingView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Partner").font(.headline)
                     TextField("Partner's name", text: $partnerName)
+                        .accessibilityIdentifier("onboarding-partner-name")
                         .textFieldStyle(.roundedBorder)
                         .textInputAutocapitalization(.words)
                     FamilyColorPicker(selection: $partnerColor)
@@ -143,6 +146,7 @@ struct OnboardingView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         TextField("Child's name", text: $kid.name)
+                            .accessibilityIdentifier("onboarding-kid-name")
                             .textFieldStyle(.roundedBorder)
                             .textInputAutocapitalization(.words)
                         if kids.count > 1 {

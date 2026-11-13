@@ -62,6 +62,7 @@ struct SettingsAdvancedView: View {
                     SageLabel("Delete all my data", systemImage: "trash", tint: HubColor.terracotta)
                 }
             }
+            .accessibilityIdentifier("delete-all-my-data")
         } header: {
             SageSectionHeader("Your Data")
         } footer: {
