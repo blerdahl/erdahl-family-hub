@@ -304,3 +304,24 @@ final class FamilyProfileStore {
         return try? JSONDecoder().decode(FamilyProfile.self, from: data)
     }
 }
+
+#if DEBUG
+extension FamilyProfileStore {
+    /// `DemoSeed`'s synchronous entry point: sets `profile` directly (never
+    /// through CloudKit) so it's correct before `prepareForLaunch` runs this
+    /// same launch. Also mirrors the encoded profile into `familySync`'s
+    /// local cache under the same key `save(_:)` uses, so this device's own
+    /// deferred `familySync.$records` subscription (which decodes
+    /// `records["familyProfile"]` on every records change, including the
+    /// ones `DemoSeed`'s native log/growth/memory seeding triggers right
+    /// after this) doesn't see a missing key and reset `profile` to nil.
+    func applyDemoProfile(_ profile: FamilyProfile, selectedKidID: String?) {
+        self.profile = profile
+        self.needsOnboarding = false
+        self.selectedKidID = selectedKidID
+        if let payload = Self.encode(profile) {
+            familySync.seedRecordForDemo(key: Self.key, payload: payload)
+        }
+    }
+}
+#endif

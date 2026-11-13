@@ -34,6 +34,9 @@ final class JackSolidsStore {
         cancellable = familySync.$records
             .receive(on: DispatchQueue.main)
             .sink { [weak self] records in
+                #if DEBUG
+                if DemoSeed.isActive { return }
+                #endif
                 self?.foods = Self.parseFoods(from: records)
                 self?.isUnlockedManually = Self.parseUnlocked(from: records)
                 self?.migrateLegacyFoodsIfNeeded()
@@ -109,3 +112,15 @@ final class JackSolidsStore {
         return try? decoder.decode(SolidFoodEntry.self, from: data)
     }
 }
+
+
+#if DEBUG
+extension JackSolidsStore {
+    func applyDemoFoods(_ foods: [SolidFoodEntry]) {
+        self.foods = foods
+        if !foods.isEmpty {
+            isUnlockedManually = true
+        }
+    }
+}
+#endif

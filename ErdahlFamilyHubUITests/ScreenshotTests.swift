@@ -1,0 +1,324 @@
+import XCTest
+
+/// Drives BrightDoor through every demo scenario (`DemoSeed`, app-target
+/// only, DEBUG-only) and writes PNG screenshots to `SCREENSHOT_DIR` so
+/// Codemagic's `ui-screenshots` workflow can be reviewed visually without a
+/// Mac. Never asserts on pixel content — a missing control fails the test
+/// with a clear message (so CI shows which screen broke) rather than
+/// silently producing a blank image.
+final class ScreenshotTests: XCTestCase {
+    enum CaptureMode: String {
+        case light
+        case dark
+        case night
+        case xl
+    }
+
+    override func setUpWithError() throws {
+        continueAfterFailure = true
+        // System alerts (location/notifications permission) live in
+        // SpringBoard, a different process XCUITest only reaches through an
+        // interruption monitor — without this, a permission prompt could
+        // sit on screen covering every screenshot taken after it.
+        addUIInterruptionMonitor(withDescription: "System permission alert") { alert in
+            let candidateTitles = ["Allow", "Allow While Using App", "Allow Once", "OK", "Don't Allow", "Keep Only While Using App"]
+            for title in candidateTitles where alert.buttons[title].exists {
+                alert.buttons[title].tap()
+                return true
+            }
+            return false
+        }
+    }
+
+    // MARK: - Scenario/mode test methods
+
+    func testOneBabyLight() throws { try run(scenario: "oneBaby", mode: .light) }
+    func testOneBabyDark() throws { try run(scenario: "oneBaby", mode: .dark) }
+
+    func testNewbornAndToddlerLight() throws { try run(scenario: "newbornAndToddler", mode: .light) }
+    func testNewbornAndToddlerDark() throws { try run(scenario: "newbornAndToddler", mode: .dark) }
+    func testNewbornAndToddlerNight() throws { try run(scenario: "newbornAndToddler", mode: .night) }
+
+    func testTwinsLight() throws { try run(scenario: "twins", mode: .light) }
+    func testTwinsDark() throws { try run(scenario: "twins", mode: .dark) }
+
+    func testFourKidsLight() throws { try run(scenario: "fourKids", mode: .light) }
+    func testFourKidsDark() throws { try run(scenario: "fourKids", mode: .dark) }
+    func testFourKidsDynamicTypeXL() throws { try run(scenario: "fourKids", mode: .xl) }
+
+    func testEmptyFamilyLight() throws { try run(scenario: "emptyFamily", mode: .light) }
+    func testEmptyFamilyDark() throws { try run(scenario: "emptyFamily", mode: .dark) }
+
+    // MARK: - Driver
+
+    /// Launches fresh (so `DemoSeed` always re-applies), sets the requested
+    /// appearance, and captures every required screen. `.night` and `.xl`
+    /// only make sense on one device (the large phone per the task spec);
+    /// on any other device they skip rather than fail.
+    private func run(scenario: String, mode: CaptureMode) throws {
+        let device = ProcessInfo.processInfo.environment["SCREENSHOT_DEVICE"] ?? "device"
+        if (mode == .night || mode == .xl), !isLargePhone(device) {
+            throw XCTSkip("\(mode.rawValue) pass only runs on the large phone (device under test: \(device))")
+        }
+        guard let screenshotDir = screenshotDirectory() else {
+            XCTFail("SCREENSHOT_DIR is not set — the CI script must export it before running this test.")
+            return
+        }
+
+        let app = XCUIApplication()
+        app.terminate()
+        var launchArguments = ["-SeedScenario", scenario]
+        if mode == .night {
+            launchArguments += ["-SeedNightMode", "on"]
+        }
+        if mode == .xl {
+            launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        }
+        app.launchArguments = launchArguments
+        app.launchEnvironment = ["SCREENSHOT_DEVICE": device]
+        app.launch()
+
+        if #available(iOS 17.0, *) {
+            XCUIDevice.shared.appearance = (mode == .dark || mode == .night) ? .dark : .light
+        }
+
+        captureAllScreens(app: app, scenario: scenario, device: device, mode: mode.rawValue, dir: screenshotDir, isEmptyFamily: scenario == "emptyFamily")
+        app.terminate()
+    }
+
+    private func isLargePhone(_ device: String) -> Bool {
+        !device.lowercased().contains("se")
+    }
+
+    private func screenshotDirectory() -> URL? {
+        guard let path = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"], !path.isEmpty else { return nil }
+        let url = URL(fileURLWithPath: path, isDirectory: true)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    // MARK: - Screen capture
+
+    /// Walks every tab, the Kids sub-screens, Settings, and Ask, saving one
+    /// PNG per screen named `<scenario>__<device>__<mode>__<screen>.png`.
+    /// `isEmptyFamily` skips per-kid and log-sheet screens that don't exist
+    /// when there are no kids.
+    private func captureAllScreens(app: XCUIApplication, scenario: String, device: String, mode: String, dir: URL, isEmptyFamily: Bool) {
+        func save(_ name: String) {
+            let screenshot = app.screenshot()
+            let filename = "\(scenario)__\(device)__\(mode)__\(name).png"
+            let url = dir.appendingPathComponent(filename)
+            do {
+                try screenshot.pngRepresentation.write(to: url)
+            } catch {
+                XCTFail("Failed to write screenshot \(filename): \(error)")
+            }
+        }
+
+        dismissAlertsIfNeeded(app)
+        guard element(app, "tab-home").waitForExistence(timeout: 15) else {
+            XCTFail("tab-home never appeared for \(scenario)/\(mode)")
+            return
+        }
+
+        save("home")
+
+        tapTab(app, "tab-groceries")
+        save("groceries")
+
+        tapTab(app, "tab-todos")
+        save("todos")
+
+        tapTab(app, "tab-schedule")
+        save("schedule")
+
+        tapTab(app, "tab-kids")
+        save("kids")
+
+        if !isEmptyFamily {
+            captureKidsSubscreens(app: app, save: save)
+        }
+
+        tapTab(app, "tab-home")
+        openSettings(app: app)
+        save("settings")
+        closeSettings(app: app)
+
+        let askTab = element(app, "tab-ask")
+        if askTab.waitForExistence(timeout: 5) {
+            askTab.tap()
+            _ = app.scrollViews.firstMatch.waitForExistence(timeout: 5)
+            dismissAlertsIfNeeded(app)
+            save("ask")
+            closeAskSheet(app: app)
+        } else {
+            XCTFail("tab-ask not found for \(scenario)/\(mode)")
+        }
+    }
+
+    /// Kid switcher, each kid (discovered from the switcher's own segments
+    /// rather than hard-coded, so this tracks whatever `DemoSeedBuilder`
+    /// actually names each kid), growth/milestones/memories, and the three
+    /// quick-log tiles.
+    private func captureKidsSubscreens(app: XCUIApplication, save: (String) -> Void) {
+        let switcher = element(app, "kid-switcher")
+        if switcher.waitForExistence(timeout: 3) {
+            save("kids-switcher")
+            let segments = switcher.buttons
+            let count = segments.count
+            for index in 0..<count {
+                let segment = segments.element(boundBy: index)
+                let label = segment.label
+                guard segment.exists else { continue }
+                segment.tap()
+                save("kids-\(sanitize(label))")
+            }
+        }
+        // A single-kid family has no switcher (by design — see JackView);
+        // "kids" already captured that kid's default view above.
+
+        expandDisclosureIfNeeded(app, disclosureIdentifier: "disclosure-growth-health", revealsIdentifier: "nav-growth")
+        tapNavRowAndCapture(app: app, identifier: "nav-growth", screenshotName: "growth", save: save)
+
+        expandDisclosureIfNeeded(app, disclosureIdentifier: "disclosure-memories", revealsIdentifier: "nav-milestones")
+        tapNavRowAndCapture(app: app, identifier: "nav-milestones", screenshotName: "milestones", save: save)
+        expandDisclosureIfNeeded(app, disclosureIdentifier: "disclosure-memories", revealsIdentifier: "nav-memories")
+        tapNavRowAndCapture(app: app, identifier: "nav-memories", screenshotName: "memories", save: save)
+
+        captureLogTile(app: app, identifier: "log-feed", screenshotName: "log-feed", save: save)
+        captureLogTile(app: app, identifier: "log-sleep", screenshotName: "log-sleep", save: save)
+        captureLogTile(app: app, identifier: "log-diaper", screenshotName: "log-diaper", save: save)
+    }
+
+    /// `nav-growth`/`nav-milestones`/`nav-memories` live inside a collapsed
+    /// `DisclosureGroup` (collapsed by default), so it has to be expanded
+    /// before the row exists in the accessibility tree. Checks whether the
+    /// row it's expected to reveal already exists rather than guessing the
+    /// disclosure's own expand/collapse state, so this is a no-op once
+    /// expanded (e.g. the second call for the same group, after popping
+    /// back from its first row).
+    private func expandDisclosureIfNeeded(_ app: XCUIApplication, disclosureIdentifier: String, revealsIdentifier: String) {
+        guard !element(app, revealsIdentifier).exists else { return }
+        let disclosure = element(app, disclosureIdentifier)
+        guard disclosure.waitForExistence(timeout: 5) else { return }
+        disclosure.tap()
+    }
+
+    private func tapNavRowAndCapture(app: XCUIApplication, identifier: String, screenshotName: String, save: (String) -> Void) {
+        let row = element(app, identifier)
+        guard row.waitForExistence(timeout: 5) else {
+            XCTFail("\(identifier) not found")
+            return
+        }
+        row.tap()
+        save(screenshotName)
+        popBack(app: app)
+    }
+
+    /// Taps the tile, gives any sheet/dialog it opens a moment to animate
+    /// in, screenshots, then dismisses. `log-sleep` opens nothing (it logs
+    /// immediately) — dismissal is then a no-op, which is fine.
+    private func captureLogTile(app: XCUIApplication, identifier: String, screenshotName: String, save: (String) -> Void) {
+        let tile = element(app, identifier)
+        guard tile.waitForExistence(timeout: 5) else {
+            XCTFail("\(identifier) not found")
+            return
+        }
+        tile.tap()
+        _ = app.sheets.firstMatch.waitForExistence(timeout: 2)
+        dismissAlertsIfNeeded(app)
+        save(screenshotName)
+        dismissPresentedIfNeeded(app: app)
+    }
+
+    // MARK: - Navigation helpers
+
+    private func tapTab(_ app: XCUIApplication, _ identifier: String) {
+        let tab = element(app, identifier)
+        guard tab.waitForExistence(timeout: 10) else {
+            XCTFail("\(identifier) not found")
+            return
+        }
+        tab.tap()
+        dismissAlertsIfNeeded(app)
+    }
+
+    /// Finds an element by `accessibilityIdentifier` regardless of its
+    /// underlying type (`Button`, segmented-control segment, table row) —
+    /// SwiftUI maps the same identifier to different `XCUIElement` types
+    /// depending on the control, so matching `.any` is more robust than
+    /// guessing (`app.buttons[...]`) for every call site.
+    private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+
+    private func popBack(app: XCUIApplication) {
+        let backButton = app.navigationBars.buttons.element(boundBy: 0)
+        if backButton.waitForExistence(timeout: 3) {
+            backButton.tap()
+        }
+    }
+
+    /// Opens Settings from Home's "⋯" ("More") toolbar menu.
+    private func openSettings(app: XCUIApplication) {
+        let moreButton = app.buttons["More"].firstMatch
+        if moreButton.waitForExistence(timeout: 5) {
+            moreButton.tap()
+        }
+        let settingsItem = app.buttons["Settings"].firstMatch
+        if settingsItem.waitForExistence(timeout: 3) {
+            settingsItem.tap()
+        } else {
+            let fallback = element(app, "nav-settings")
+            if fallback.waitForExistence(timeout: 3) {
+                fallback.tap()
+            }
+        }
+    }
+
+    private func closeSettings(app: XCUIApplication) {
+        if app.buttons["Done"].waitForExistence(timeout: 3) {
+            app.buttons["Done"].tap()
+        }
+    }
+
+    /// Ask has no close button in its own toolbar — it's a plain
+    /// `.sheet` without `.interactiveDismissDisabled()`, so a swipe down
+    /// dismisses it the same way a user would.
+    private func closeAskSheet(app: XCUIApplication) {
+        app.swipeDown()
+    }
+
+    private func dismissPresentedIfNeeded(app: XCUIApplication) {
+        if app.buttons["Cancel"].exists {
+            app.buttons["Cancel"].tap()
+            return
+        }
+        if app.navigationBars.buttons["Cancel"].exists {
+            app.navigationBars.buttons["Cancel"].tap()
+            return
+        }
+        if app.sheets.firstMatch.exists, app.sheets.buttons.count > 0 {
+            app.sheets.buttons.element(boundBy: app.sheets.buttons.count - 1).tap()
+        }
+    }
+
+    private func dismissAlertsIfNeeded(_ app: XCUIApplication) {
+        guard app.alerts.firstMatch.exists else { return }
+        let alert = app.alerts.firstMatch
+        for title in ["OK", "Allow", "Don't Allow", "Cancel"] where alert.buttons[title].exists {
+            alert.buttons[title].tap()
+            return
+        }
+        if alert.buttons.count > 0 {
+            alert.buttons.element(boundBy: 0).tap()
+        }
+    }
+
+    private func sanitize(_ raw: String) -> String {
+        let allowed = CharacterSet.alphanumerics
+        let cleaned = raw.unicodeScalars.map { allowed.contains($0) ? Character($0) : "-" }
+        let joined = String(cleaned)
+        return joined.isEmpty ? "kid" : joined
+    }
+}

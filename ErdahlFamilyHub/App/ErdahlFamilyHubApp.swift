@@ -63,6 +63,9 @@ final class AppGraph {
         jackSectionOrder = JackSectionOrderStore(familySync: familySync)
         entitlements = EntitlementStore(defaults: defaults)
         askUsage = AskUsageTracker(defaults: defaults)
+        #if DEBUG
+        DemoSeed.applyIfNeeded(to: self)
+        #endif
         familyProfile.prepareForLaunch(settings: settings)
         let activeKidIDs = Set(jackNativeLog.entries.filter { $0.kind == .sleep && $0.sleep?.end == nil }.map(\.kidID))
         LiveActivityManager.shared.endStaleActivities(activeKidIDs: activeKidIDs)

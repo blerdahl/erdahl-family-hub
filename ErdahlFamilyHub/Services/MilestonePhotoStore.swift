@@ -132,6 +132,9 @@ final class MilestonePhotoStore: HubErrorReporting {
     /// way, so an existing install keeps seeing both sides while it catches
     /// up.
     func fetchAll() async {
+        #if DEBUG
+        if DemoSeed.isActive { return }
+        #endif
         familyCloud.migratePublicRecordsIfNeeded()
 
         if await familyCloud.ensureZoneReady(), let changes = await familyCloud.fetchZoneChanges(since: zoneChangeToken) {

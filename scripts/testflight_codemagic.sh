@@ -28,7 +28,7 @@ LAST_TESTFLIGHT_BUILD=6701
 BUILD_NUMBER_OFFSET=7000
 
 usage() {
-  echo "Usage: testflight_codemagic.sh check-secrets | verify-xcode | prepare-key-dir | write-key | register-bundle-id | revoke-distribution-certs | prepare-signing | resolve-packages | archive | export-ipa | upload | cleanup | report-store-setup | unit-tests | print-build-number" >&2
+  echo "Usage: testflight_codemagic.sh check-secrets | verify-xcode | prepare-key-dir | write-key | register-bundle-id | revoke-distribution-certs | prepare-signing | resolve-packages | archive | export-ipa | upload | cleanup | report-store-setup | unit-tests | ui-screenshots | print-build-number" >&2
   exit 1
 }
 
@@ -413,6 +413,109 @@ unit_tests() {
   return "$rc"
 }
 
+# Finds an available simulator name for the screenshot run: the exact
+# preferred name if it exists on this machine's runtimes, otherwise the
+# newest-sounding simulator matching the fallback pattern (`sort -V` on the
+# stripped name, so "iPhone 16 Pro" outranks "iPhone 15 Pro"). Prints
+# nothing and returns non-zero if neither is found.
+pick_simulator() {
+  local preferred="$1" pattern="$2" list name
+  list="$(xcrun simctl list devices available 2>/dev/null)"
+  if echo "$list" | grep -qF "$preferred"; then
+    echo "$preferred"
+    return 0
+  fi
+  name="$(echo "$list" | grep -E "$pattern" | sed -E 's/^[[:space:]]+//; s/ \(.*$//' | sort -V | tail -1)"
+  if [ -n "$name" ]; then
+    echo "$name"
+    return 0
+  fi
+  return 1
+}
+
+# Boots the named simulator ahead of time so `xcodebuild test` doesn't pay
+# the boot time inside its own timeout. Best-effort: `xcodebuild test`
+# boots the destination itself if this doesn't, so a failure here never
+# blocks the run.
+boot_simulator_if_needed() {
+  local name="$1" udid
+  udid="$(xcrun simctl list devices available | grep -F "$name" | head -1 | grep -oE '[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}')"
+  if [ -z "$udid" ]; then
+    return 0
+  fi
+  xcrun simctl boot "$udid" >/dev/null 2>&1 || true
+}
+
+# Runs the full `ErdahlFamilyHubUITests` plan on one simulator, appending to
+# the shared log. `device_tag` is the fixed label (`iphone-16-pro` /
+# `iphone-se`) `ScreenshotTests.swift` uses to decide which device is "the
+# large phone" for its night-mode/Dynamic-Type-only passes — independent of
+# whichever exact simulator model `pick_simulator` actually found.
+run_screenshot_pass() {
+  local sim="$1" device_tag="$2" screenshots_dir="$3" tests_dir="$4"
+  echo "Running UI screenshot tests on \"$sim\" ($device_tag)."
+  boot_simulator_if_needed "$sim"
+  local log="$tests_dir/ui-screenshots.log"
+  local rc=0
+  {
+    echo "=== $device_tag ($sim) ==="
+  } >> "$log"
+  SCREENSHOT_DIR="$screenshots_dir" SCREENSHOT_DEVICE="$device_tag" \
+  xcodebuild test \
+    -project ErdahlFamilyHub.xcodeproj \
+    -scheme ErdahlFamilyHubUITests \
+    -destination "platform=iOS Simulator,name=$sim" \
+    -only-testing:ErdahlFamilyHubUITests \
+    -resultBundlePath "$tests_dir/UITests-$device_tag.xcresult" \
+    CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+    >> "$log" 2>&1 || rc=$?
+  grep -E "Test Case .*failed|error:|Executed [0-9]+ test|TEST (SUCCEEDED|FAILED)|BUILD FAILED" "$log" | tail -200 || true
+  echo "xcodebuild test ($device_tag) exit code: $rc"
+  return "$rc"
+}
+
+# UI screenshot run on two simulators (a large phone + an SE), without code
+# signing or upload. The `ui-screenshots` Codemagic workflow calls this.
+# `CM_BUILD_DIR` is empty when run locally, so this defaults to the repo's
+# own `build/` directory the same way a Codemagic build would under
+# `$CM_BUILD_DIR/build`.
+ui_screenshots() {
+  drop_private_key
+  cd "$ROOT"
+  local build_dir="${CM_BUILD_DIR:-$ROOT}/build"
+  local screenshots_dir="$build_dir/screenshots"
+  local tests_dir="$build_dir/tests"
+  mkdir -p "$screenshots_dir" "$tests_dir"
+  : > "$tests_dir/ui-screenshots.log"
+
+  local large_sim se_sim
+  large_sim="$(pick_simulator "iPhone 16 Pro" 'iPhone [0-9]+ Pro' || true)"
+  if [ -z "$large_sim" ]; then
+    large_sim="$(pick_simulator "iPhone 16" 'iPhone [0-9]+' || true)"
+  fi
+  se_sim="$(pick_simulator "iPhone SE (3rd generation)" 'iPhone SE' || true)"
+
+  if [ -z "$large_sim" ]; then
+    echo "No iPhone simulator is available on this machine." >&2
+    exit 1
+  fi
+  echo "Large phone simulator: $large_sim"
+  echo "SE simulator: ${se_sim:-none available, skipping}"
+
+  local overall_rc=0
+  run_screenshot_pass "$large_sim" "iphone-16-pro" "$screenshots_dir" "$tests_dir" || overall_rc=$?
+  if [ -n "$se_sim" ]; then
+    run_screenshot_pass "$se_sim" "iphone-se" "$screenshots_dir" "$tests_dir" || overall_rc=$?
+  fi
+
+  if [ "$overall_rc" -ne 0 ]; then
+    echo "ui-screenshots had failures (exit $overall_rc); see $tests_dir/ui-screenshots.log. Any screenshots already written under $screenshots_dir are kept." >&2
+  else
+    echo "ui-screenshots finished. Screenshots are under $screenshots_dir."
+  fi
+  return "$overall_rc"
+}
+
 command="${1:-}"
 case "$command" in
   check-secrets) check_secrets ;;
@@ -429,6 +532,7 @@ case "$command" in
   cleanup) cleanup ;;
   report-store-setup) report_store_setup ;;
   unit-tests) unit_tests ;;
+  ui-screenshots) ui_screenshots ;;
   report-crashes) report_crashes ;;
   print-build-number)
     compute_build_number

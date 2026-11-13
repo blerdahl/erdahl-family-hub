@@ -30,6 +30,9 @@ final class JackMemoryStore {
         cancellable = familySync.$records
             .receive(on: DispatchQueue.main)
             .sink { [weak self] records in
+                #if DEBUG
+                if DemoSeed.isActive { return }
+                #endif
                 self?.entries = Self.parseEntries(from: records)
                 self?.migrateLegacyEntriesIfNeeded()
             }
@@ -99,3 +102,12 @@ final class JackMemoryStore {
         return try? decoder.decode(MemoryEntry.self, from: data)
     }
 }
+
+
+#if DEBUG
+extension JackMemoryStore {
+    func applyDemoEntries(_ entries: [MemoryEntry]) {
+        self.entries = entries
+    }
+}
+#endif

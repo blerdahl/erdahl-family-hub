@@ -175,6 +175,9 @@ final class FamilySyncStore: ObservableObject, HubErrorReporting {
     /// through `ReminderStore.performReload()`, reminders loading on
     /// launch.
     func fetchAll() async {
+        #if DEBUG
+        if DemoSeed.isActive { return }
+        #endif
         guard !isFetching else { return }
         isFetching = true
         defer { isFetching = false }
@@ -261,6 +264,19 @@ final class FamilySyncStore: ObservableObject, HubErrorReporting {
         return (try? JSONDecoder().decode([String: FamilyExtraRecord].self, from: data)) ?? [:]
     }
 }
+
+#if DEBUG
+extension FamilySyncStore {
+    /// Writes `payload` straight into the local cache, with none of
+    /// `save(_:)`'s CloudKit push — used only by
+    /// `FamilyProfileStore.applyDemoProfile` so a later `records` publish
+    /// (from `DemoSeed` seeding native log/growth/memory entries) decodes
+    /// back to the same profile instead of finding the key missing.
+    func seedRecordForDemo(key: String, payload: String) {
+        records[key] = FamilyExtraRecord(key: key, payload: payload, updatedAt: Date())
+    }
+}
+#endif
 
 /// Keys for the record types this app currently syncs through `FamilySyncStore`.
 /// Each reminder's own assignment or use-by date gets its own record, named by

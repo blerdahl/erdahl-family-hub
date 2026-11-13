@@ -132,6 +132,7 @@ struct HomeView: View {
                         } label: {
                             Label("Settings", systemImage: "gearshape")
                         }
+                        .accessibilityIdentifier("nav-settings")
                     } label: {
                         SageToolbarIcon(systemName: "ellipsis.circle")
                     }

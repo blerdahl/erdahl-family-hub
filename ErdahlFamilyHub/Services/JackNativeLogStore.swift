@@ -45,6 +45,9 @@ final class JackNativeLogStore {
         cancellable = familySync.$records
             .receive(on: DispatchQueue.main)
             .sink { [weak self] records in
+                #if DEBUG
+                if DemoSeed.isActive { return }
+                #endif
                 self?.entries = Self.parseEntries(from: records)
                 // Catches a partner's CloudKit sync landing (or any other
                 // record change not already followed by a direct
@@ -327,3 +330,15 @@ final class JackNativeLogStore {
         return trimmed.isEmpty ? familyProfile.kidName : trimmed
     }
 }
+
+
+#if DEBUG
+extension JackNativeLogStore {
+    /// Sets `entries` immediately for a screenshot scenario. The `$records`
+    /// sink no-ops while `DemoSeed.isActive`, so this isn't overwritten by
+    /// the profile record being seeded into `FamilySyncStore`.
+    func applyDemoEntries(_ entries: [NativeLogEntry]) {
+        self.entries = entries
+    }
+}
+#endif

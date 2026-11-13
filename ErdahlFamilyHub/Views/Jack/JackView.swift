@@ -105,6 +105,7 @@ struct JackView: View {
                         } label: {
                             Label("Settings", systemImage: "gearshape")
                         }
+                        .accessibilityIdentifier("nav-settings")
                         Button {
                             familyEditStartsWithNewChild = false
                             showingFamilyEdit = true
@@ -300,6 +301,7 @@ struct JackView: View {
                     }
                 }
                 .pickerStyle(.segmented)
+                .accessibilityIdentifier("kid-switcher")
                 .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 4, trailing: 16))
                 .listRowBackground(Color.clear)
             }
@@ -571,6 +573,7 @@ struct JackView: View {
             LongPressGesture(minimumDuration: 0.5).onEnded { _ in showingFeedEditor = true }
         )
         .accessibilityHint("Long press to log a feed manually")
+        .accessibilityIdentifier("log-feed")
     }
 
     /// Combines the bottle/nursing amount and the "Next ~" prediction
@@ -607,6 +610,7 @@ struct JackView: View {
             LongPressGesture(minimumDuration: 0.5).onEnded { _ in showingSleepEditor = true }
         )
         .accessibilityHint("Long press to log sleep manually")
+        .accessibilityIdentifier("log-sleep")
     }
 
     private var sleepLine1: String {
@@ -648,6 +652,7 @@ struct JackView: View {
             onChoose: { kind in quickLogDiaper(kind) },
             onLongPress: { showingDiaperEditor = true }
         )
+        .accessibilityIdentifier("log-diaper")
     }
 
     private func diaperLabel(_ kind: JackDiaperKind) -> String {
@@ -1120,7 +1125,7 @@ struct JackView: View {
     private var growthHealthSection: some View {
         Section {
             DisclosureGroup {
-                navRow(title: "Growth", systemName: "chart.line.uptrend.xyaxis", tint: HubColor.sectionKids, subtitle: growthPreviewText) {
+                navRow(title: "Growth", systemName: "chart.line.uptrend.xyaxis", tint: HubColor.sectionKids, subtitle: growthPreviewText, identifier: "nav-growth") {
                     JackSectionScreen(title: "Growth") { GrowthSection() }
                 }
                 navRow(title: "Teeth", systemName: "mouth.fill", tint: HubColor.ochre) {
@@ -1153,6 +1158,7 @@ struct JackView: View {
             }
             .tint(HubColor.sectionKids)
             .listRowBackground(Color.clear)
+            .accessibilityIdentifier("disclosure-growth-health")
         }
     }
 
@@ -1226,10 +1232,10 @@ struct JackView: View {
     private var memoriesSection: some View {
         Section {
             DisclosureGroup {
-                navRow(title: "Milestones", systemName: "star.fill", tint: Color("HubHoney"), subtitle: milestonesPreviewText) {
+                navRow(title: "Milestones", systemName: "star.fill", tint: Color("HubHoney"), subtitle: milestonesPreviewText, identifier: "nav-milestones") {
                     JackSectionScreen(title: "Milestones") { MilestonesSection() }
                 }
-                navRow(title: "Memories", systemName: "photo.on.rectangle.angled", tint: HubColor.plum, subtitle: memoriesPreviewText) {
+                navRow(title: "Memories", systemName: "photo.on.rectangle.angled", tint: HubColor.plum, subtitle: memoriesPreviewText, identifier: "nav-memories") {
                     JackSectionScreen(title: "Memories") { MemoriesSection() }
                 }
                 navRow(title: "Monthly recap", systemName: "gift.fill", tint: Color("HubHoney")) {
@@ -1240,6 +1246,7 @@ struct JackView: View {
             }
             .tint(HubColor.plum)
             .listRowBackground(Color.clear)
+            .accessibilityIdentifier("disclosure-memories")
         }
     }
 
@@ -1289,6 +1296,7 @@ struct JackView: View {
         systemName: String,
         tint: Color,
         subtitle: String? = nil,
+        identifier: String? = nil,
         @ViewBuilder destination: @escaping () -> Destination
     ) -> some View {
         NavigationLink {
@@ -1315,6 +1323,7 @@ struct JackView: View {
             RoundedRectangle(cornerRadius: SageMetrics.tileRadius, style: .continuous)
                 .fill(tint.opacity(0.1))
         )
+        .accessibilityIdentifier(identifier ?? "")
     }
 
     // MARK: - Weekly trend charts (Huckleberry's 7-day dashboard)

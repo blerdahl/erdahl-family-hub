@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		EFUI00000000000000000002 /* ScreenshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFUI00000000000000000001 /* ScreenshotTests.swift */; };
+		EFDM00000000000000000002 /* DemoSeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDM00000000000000000001 /* DemoSeed.swift */; };
+		EFDM00000000000000000004 /* DemoSeedBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDM00000000000000000003 /* DemoSeedBuilder.swift */; };
+		EFDM00000000000000000007 /* DemoSeedBuilderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDM00000000000000000006 /* DemoSeedBuilderTests.swift */; };
 		EFH100000000000000000002 /* FamilyProfileModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFH100000000000000000001 /* FamilyProfileModels.swift */; };
 		EFH100000000000000000004 /* FamilyProfileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFH100000000000000000003 /* FamilyProfileStore.swift */; };
 		EFH100000000000000000006 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFH100000000000000000005 /* OnboardingView.swift */; };
@@ -453,6 +457,11 @@
 		EFSH000000000000000000001 /* ScenarioWidgetsSettingsPremiumTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScenarioWidgetsSettingsPremiumTests.swift; sourceTree = "<group>"; };
 		EFSI000000000000000000001 /* ScenarioSyncThemeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScenarioSyncThemeTests.swift; sourceTree = "<group>"; };
 		EFSD000000000000000000001 /* PDFViewerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFViewerSheet.swift; sourceTree = "<group>"; };
+		EFDM00000000000000000001 /* DemoSeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoSeed.swift; sourceTree = "<group>"; };
+		EFDM00000000000000000003 /* DemoSeedBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoSeedBuilder.swift; sourceTree = "<group>"; };
+		EFDM00000000000000000006 /* DemoSeedBuilderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoSeedBuilderTests.swift; sourceTree = "<group>"; };
+		EFUI00000000000000000001 /* ScreenshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotTests.swift; sourceTree = "<group>"; };
+		EFUI00000000000000000003 /* ErdahlFamilyHubUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ErdahlFamilyHubUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -474,6 +483,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		EFDF0957F197EE585D909A65 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EFUI00000000000000000006 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -630,8 +646,18 @@
 				EFS4000000000000000000001 /* PantryRestockSuggestions.swift */,
 				EFS5000000000000000000001 /* EventQuickEntry.swift */,
 				EFB000000000000000000087 /* Huckleberry */,
+				EFDM00000000000000000005 /* Demo */,
 			);
 			path = Services;
+			sourceTree = "<group>";
+		};
+		EFDM00000000000000000005 /* Demo */ = {
+			isa = PBXGroup;
+			children = (
+				EFDM00000000000000000001 /* DemoSeed.swift */,
+				EFDM00000000000000000003 /* DemoSeedBuilder.swift */,
+			);
+			path = Demo;
 			sourceTree = "<group>";
 		};
 		EFB000000000000000000087 /* Huckleberry */ = {
@@ -813,6 +839,7 @@
 			children = (
 				EFB000000000000000000001 /* ErdahlFamilyHub */,
 				EFB000000000000000000089 /* ErdahlFamilyHubTests */,
+				EFUI00000000000000000004 /* ErdahlFamilyHubUITests */,
 				EF19F0D5DA932DA1DE5C3A63 /* Shared */,
 				EFE1CBFAEF1F5EE9835DD33F /* BrightDoorWidgets */,
 				EFB00000000000000000003E /* Products */,
@@ -825,8 +852,17 @@
 				EFB000000000000000000037 /* ErdahlFamilyHub.app */,
 				EFB000000000000000000071 /* ErdahlFamilyHubTests.xctest */,
 				EF441542A5012461DCA6C89D /* BrightDoorWidgets.appex */,
+				EFUI00000000000000000003 /* ErdahlFamilyHubUITests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		EFUI00000000000000000004 /* ErdahlFamilyHubUITests */ = {
+			isa = PBXGroup;
+			children = (
+				EFUI00000000000000000001 /* ScreenshotTests.swift */,
+			);
+			path = ErdahlFamilyHubUITests;
 			sourceTree = "<group>";
 		};
 		EF19F0D5DA932DA1DE5C3A63 /* Shared */ = {
@@ -889,6 +925,7 @@
 				EFSG000000000000000000001 /* ScenarioGrowthFormulaDigestTests.swift */,
 				EFSH000000000000000000001 /* ScenarioWidgetsSettingsPremiumTests.swift */,
 				EFSI000000000000000000001 /* ScenarioSyncThemeTests.swift */,
+				EFDM00000000000000000006 /* DemoSeedBuilderTests.swift */,
 			);
 			path = ErdahlFamilyHubTests;
 			sourceTree = "<group>";
@@ -955,6 +992,24 @@
 			productReference = EFB000000000000000000071 /* ErdahlFamilyHubTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		EFUI00000000000000000005 /* ErdahlFamilyHubUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EFUI00000000000000000013 /* Build configuration list for PBXNativeTarget "ErdahlFamilyHubUITests" */;
+			buildPhases = (
+				EFUI00000000000000000008 /* Sources */,
+				EFUI00000000000000000006 /* Frameworks */,
+				EFUI00000000000000000007 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				EFUI00000000000000000010 /* PBXTargetDependency */,
+			);
+			name = ErdahlFamilyHubUITests;
+			productName = ErdahlFamilyHubUITests;
+			productReference = EFUI00000000000000000003 /* ErdahlFamilyHubUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -976,6 +1031,11 @@
 					EF12F52640B349E1D8158494 = {
 						CreatedOnToolsVersion = 15.4;
 						ProvisioningStyle = Automatic;
+					};
+					EFUI00000000000000000005 = {
+						CreatedOnToolsVersion = 15.4;
+						ProvisioningStyle = Automatic;
+						TestTargetID = EFB00000000000000000003B;
 					};
 				};
 			};
@@ -999,6 +1059,7 @@
 				EFB00000000000000000003B /* ErdahlFamilyHub */,
 				EFB000000000000000000070 /* ErdahlFamilyHubTests */,
 				EF12F52640B349E1D8158494 /* BrightDoorWidgets */,
+				EFUI00000000000000000005 /* ErdahlFamilyHubUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -1021,6 +1082,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		EFC86B3584AE22C619172A9E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EFUI00000000000000000007 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -1208,6 +1276,8 @@
 				EFS7000000000000000000002 /* PantryRestockCard.swift in Sources */,
 				EFS8000000000000000000002 /* SmartEventEntrySheet.swift in Sources */,
 				EFSD000000000000000000002 /* PDFViewerSheet.swift in Sources */,
+				EFDM00000000000000000002 /* DemoSeed.swift in Sources */,
+				EFDM00000000000000000004 /* DemoSeedBuilder.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1265,6 +1335,15 @@
 				EFSG000000000000000000002 /* ScenarioGrowthFormulaDigestTests.swift in Sources */,
 				EFSH000000000000000000002 /* ScenarioWidgetsSettingsPremiumTests.swift in Sources */,
 				EFSI000000000000000000002 /* ScenarioSyncThemeTests.swift in Sources */,
+				EFDM00000000000000000007 /* DemoSeedBuilderTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EFUI00000000000000000008 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EFUI00000000000000000002 /* ScreenshotTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1284,6 +1363,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = EF12F52640B349E1D8158494;
 			remoteInfo = BrightDoorWidgets;
+		};
+		EFUI00000000000000000009 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EFB00000000000000000003C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = EFB00000000000000000003B;
+			remoteInfo = ErdahlFamilyHub;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -1311,6 +1397,11 @@
 			isa = PBXTargetDependency;
 			target = EF12F52640B349E1D8158494 /* BrightDoorWidgets */;
 			targetProxy = EFC2A42AF822E0B163E518C9 /* PBXContainerItemProxy */;
+		};
+		EFUI00000000000000000010 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = EFB00000000000000000003B /* ErdahlFamilyHub */;
+			targetProxy = EFUI00000000000000000009 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -1598,6 +1689,54 @@
 			};
 			name = Release;
 		};
+		EFUI00000000000000000011 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.erdahl.familyhub.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = ErdahlFamilyHub;
+			};
+			name = Debug;
+		};
+		EFUI00000000000000000012 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.erdahl.familyhub.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = ErdahlFamilyHub;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1633,6 +1772,15 @@
 			buildConfigurations = (
 				EF2E221829FB876E020A4FC5 /* Debug */,
 				EFE302123B7000BFE42530F7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		EFUI00000000000000000013 /* Build configuration list for PBXNativeTarget "ErdahlFamilyHubUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EFUI00000000000000000011 /* Debug */,
+				EFUI00000000000000000012 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

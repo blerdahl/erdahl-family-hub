@@ -95,6 +95,28 @@ workflows:
     artifacts:
       - build/tests/unit-tests.log
 
+  # Screenshot sweep of BrightDoor's demo-seeded family scenarios
+  # (ErdahlFamilyHubUITests, DEBUG-only `-SeedScenario` launch args), on two
+  # simulators, no signing and no upload. Start it by hand (or through the
+  # API) when a visual review is wanted — it does not run on every push and
+  # does not touch the testflight workflow's signing or upload steps.
+  ui-screenshots:
+    name: BrightDoor UI Screenshots
+    instance_type: mac_mini_m2
+    max_build_duration: 90
+    environment:
+      xcode: 26.6
+    scripts:
+      - name: Check Xcode is 26 or later
+        script: bash scripts/testflight_codemagic.sh verify-xcode
+      - name: Resolve Swift packages
+        script: bash scripts/testflight_codemagic.sh resolve-packages
+      - name: Run UI screenshot tests
+        script: bash scripts/testflight_codemagic.sh ui-screenshots
+    artifacts:
+      - build/screenshots/**/*.png
+      - build/tests/ui-screenshots.log
+
   # Read-only crash report: lists TestFlight crash submissions and their
   # logs from App Store Connect. Only GET requests; the key is deleted after.
   asc-crash-report:

@@ -96,6 +96,9 @@ final class ReminderStore: HubErrorReporting {
     }
 
     func prepare() async {
+        #if DEBUG
+        if DemoSeed.isActive { return }
+        #endif
         authorization = EKEventStore.authorizationStatus(for: .reminder)
         if access == .notDetermined {
             guard !isRequestingAccess else { return }
@@ -659,6 +662,9 @@ final class ReminderStore: HubErrorReporting {
     }
 
     private func performReload() async {
+        #if DEBUG
+        if DemoSeed.isActive { return }
+        #endif
         generation += 1
         let token = generation
         authorization = EKEventStore.authorizationStatus(for: .reminder)
@@ -1305,3 +1311,34 @@ final class ReminderStore: HubErrorReporting {
         return components
     }
 }
+
+#if DEBUG
+extension ReminderStore {
+    /// `DemoSeed`'s entry point: sets every published collection directly
+    /// and marks authorization as granted, so Groceries/To-Dos/Milestones
+    /// render the sample rows immediately instead of a "connect Reminders"
+    /// empty state or permission wall. `prepare()`/`performReload()` are
+    /// both guarded to no-op while `DemoSeed.isActive`, so a later refresh
+    /// (pull-to-refresh, EventKit change notification, scene activation)
+    /// never overwrites this with a real — and, in a CI simulator, empty or
+    /// permission-walled — EventKit read.
+    func applyDemoData(
+        lists: [ReminderListInfo],
+        groceryItems: [ReminderItem],
+        houseItems: [ReminderItem],
+        taskItems: [ReminderItem],
+        milestoneItems: [ReminderItem]
+    ) {
+        authorization = .fullAccess
+        self.lists = lists
+        self.groceryItems = groceryItems
+        self.houseItems = houseItems
+        self.taskItems = taskItems
+        self.milestoneItems = milestoneItems
+        self.pantryItems = []
+        isLoading = false
+        hasLoaded = true
+        revision += 1
+    }
+}
+#endif

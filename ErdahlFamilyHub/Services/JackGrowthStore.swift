@@ -33,6 +33,9 @@ final class JackGrowthStore {
         cancellable = familySync.$records
             .receive(on: DispatchQueue.main)
             .sink { [weak self] records in
+                #if DEBUG
+                if DemoSeed.isActive { return }
+                #endif
                 self?.entries = Self.parseEntries(from: records)
                 self?.migrateLegacyEntriesIfNeeded()
             }
@@ -101,3 +104,12 @@ final class JackGrowthStore {
         return try? decoder.decode(GrowthEntry.self, from: data)
     }
 }
+
+
+#if DEBUG
+extension JackGrowthStore {
+    func applyDemoEntries(_ entries: [GrowthEntry]) {
+        self.entries = entries
+    }
+}
+#endif

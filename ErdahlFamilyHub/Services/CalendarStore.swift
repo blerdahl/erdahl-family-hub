@@ -70,6 +70,9 @@ final class CalendarStore: HubErrorReporting {
     }
 
     func prepare() async {
+        #if DEBUG
+        if DemoSeed.isActive { return }
+        #endif
         authorization = EKEventStore.authorizationStatus(for: .event)
         if access == .notDetermined {
             guard !isRequestingAccess else { return }
@@ -88,6 +91,9 @@ final class CalendarStore: HubErrorReporting {
     }
 
     func load(containing date: Date) {
+        #if DEBUG
+        if DemoSeed.isActive { return }
+        #endif
         anchor = date
         authorization = EKEventStore.authorizationStatus(for: .event)
         guard access == .granted else {
@@ -472,6 +478,29 @@ struct CalendarAccountGroup: Identifiable {
     var title: String
     var calendars: [CalendarInfo]
 }
+
+#if DEBUG
+extension CalendarStore {
+    /// `DemoSeed`'s entry point: sets `events`/`comingUp` directly and marks
+    /// authorization as granted, so Schedule and Home's week outlook render
+    /// the sample events instead of a permission wall. `prepare()`/
+    /// `load(containing:)` are both guarded to no-op while
+    /// `DemoSeed.isActive`, so a later reload never overwrites this with a
+    /// real — and, in a CI simulator, empty or permission-walled —
+    /// EventKit read.
+    func applyDemoEvents(_ events: [CalendarEventItem]) {
+        authorization = .fullAccess
+        self.calendars = []
+        self.events = events
+        let horizonStart = Calendar.current.startOfDay(for: Date())
+        let horizonEnd = Calendar.current.date(byAdding: .day, value: 7, to: horizonStart) ?? horizonStart.addingTimeInterval(7 * 24 * 3600)
+        self.comingUp = events
+            .filter { $0.start < horizonEnd && $0.end > horizonStart }
+            .sorted { $0.start < $1.start }
+        hasLoaded = true
+    }
+}
+#endif
 
 /// Holds the EventKit change callback without making `CalendarStore` an `NSObject`.
 private final class StoreChangeObserver: NSObject {

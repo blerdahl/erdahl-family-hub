@@ -283,6 +283,9 @@ final class FamilyCloud: HubErrorReporting {
     /// owner creates it here on first use. Cached in memory for the rest of
     /// this launch so every fetch doesn't re-check CloudKit.
     func ensureZoneReady() async -> Bool {
+        #if DEBUG
+        if DemoSeed.isActive { return false }
+        #endif
         guard let zoneID else { return false }
         if isParticipant || hasEnsuredZone { return true }
         guard let database else { return false }
@@ -303,6 +306,9 @@ final class FamilyCloud: HubErrorReporting {
     /// its own record type (the zone holds more than one) and is
     /// responsible for persisting the returned token for next time.
     func fetchZoneChanges(since token: CKServerChangeToken?) async -> (changed: [CKRecord], deletedIDs: [CKRecord.ID], token: CKServerChangeToken?)? {
+        #if DEBUG
+        if DemoSeed.isActive { return nil }
+        #endif
         guard let zoneID, let database else { return nil }
 
         let configuration = CKFetchRecordZoneChangesOperation.ZoneConfiguration()
@@ -416,6 +422,9 @@ final class FamilyCloud: HubErrorReporting {
     /// copy entirely instead of trying again; see that property's doc
     /// comment for why, and `deleteFamilyData()` for the only way back in.
     func migratePublicRecordsIfNeeded() {
+        #if DEBUG
+        if DemoSeed.isActive { return }
+        #endif
         guard !hasMigratedPublicRecords, !isParticipant, !isMigratingPublicRecords else { return }
         // Once per launch: the 60-second foreground poll (8801) calls this
         // through `FamilySyncStore.fetchAll()`, and a migration that keeps

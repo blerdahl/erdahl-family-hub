@@ -241,14 +241,15 @@ private struct SageTabBar: View {
         let tab: HubTab
         let title: String
         let systemImage: String
+        let identifier: String
     }
 
     private let items: [Item] = [
-        Item(tab: .home, title: "Home", systemImage: "house.fill"),
-        Item(tab: .groceries, title: "Groceries", systemImage: "cart.fill"),
-        Item(tab: .todos, title: "To-Dos", systemImage: "checklist"),
-        Item(tab: .schedule, title: "Schedule", systemImage: "calendar"),
-        Item(tab: .kids, title: "Kids", systemImage: "figure.and.child.holdinghands")
+        Item(tab: .home, title: "Home", systemImage: "house.fill", identifier: "tab-home"),
+        Item(tab: .groceries, title: "Groceries", systemImage: "cart.fill", identifier: "tab-groceries"),
+        Item(tab: .todos, title: "To-Dos", systemImage: "checklist", identifier: "tab-todos"),
+        Item(tab: .schedule, title: "Schedule", systemImage: "calendar", identifier: "tab-schedule"),
+        Item(tab: .kids, title: "Kids", systemImage: "figure.and.child.holdinghands", identifier: "tab-kids")
     ]
 
     var body: some View {
@@ -299,6 +300,7 @@ private struct SageTabBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Ask")
+        .accessibilityIdentifier("tab-ask")
     }
 
     private func tabButton(_ item: Item) -> some View {
@@ -340,6 +342,7 @@ private struct SageTabBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(item.title)
+        .accessibilityIdentifier(item.identifier)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
