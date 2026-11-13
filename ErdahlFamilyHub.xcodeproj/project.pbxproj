@@ -170,9 +170,6 @@
 		EFFA00000000000000000002 /* WeekInReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFFA00000000000000000001 /* WeekInReviewView.swift */; };
 		EFFB00000000000000000002 /* WeeklySummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFFB00000000000000000001 /* WeeklySummaryTests.swift */; };
 		EFF800000000000000000002 /* JackMonthlyRecapTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF800000000000000000001 /* JackMonthlyRecapTests.swift */; };
-		EFB000000000000000000084 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = EFB000000000000000000081 /* FirebaseCore */; };
-		EFB000000000000000000085 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = EFB000000000000000000082 /* FirebaseAuth */; };
-		EFB000000000000000000086 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = EFB000000000000000000083 /* FirebaseFirestore */; };
 		EFP1000000000000000000002 /* Entitlements.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFP1000000000000000000001 /* Entitlements.swift */; };
 		EFP1000000000000000000004 /* EntitlementStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFP1000000000000000000003 /* EntitlementStore.swift */; };
 		EFP1000000000000000000006 /* AskUsageTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFP1000000000000000000005 /* AskUsageTracker.swift */; };
@@ -469,9 +466,6 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				EFB000000000000000000084 /* FirebaseCore in Frameworks */,
-				EFB000000000000000000085 /* FirebaseAuth in Frameworks */,
-				EFB000000000000000000086 /* FirebaseFirestore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -940,11 +934,6 @@
 				EFA4288DC83C869C1BE7F5C9 /* PBXTargetDependency */,
 			);
 			name = ErdahlFamilyHub;
-			packageProductDependencies = (
-				EFB000000000000000000081 /* FirebaseCore */,
-				EFB000000000000000000082 /* FirebaseAuth */,
-				EFB000000000000000000083 /* FirebaseFirestore */,
-			);
 			productName = ErdahlFamilyHub;
 			productReference = EFB000000000000000000037 /* ErdahlFamilyHub.app */;
 			productType = "com.apple.product-type.application";
@@ -1042,9 +1031,6 @@
 			mainGroup = EFB00000000000000000003D;
 			minimizedProjectReferenceProxies = 1;
 			productRefGroup = EFB00000000000000000003E /* Products */;
-			packageReferences = (
-				EFB000000000000000000080 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
-			);
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
@@ -1779,34 +1765,6 @@
 		};
 /* End XCConfigurationList section */
 
-/* Begin XCRemoteSwiftPackageReference section */
-		EFB000000000000000000080 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
-			requirement = {
-				kind = exactVersion;
-				version = 11.11.0;
-			};
-		};
-/* End XCRemoteSwiftPackageReference section */
-
-/* Begin XCSwiftPackageProductDependency section */
-		EFB000000000000000000081 /* FirebaseCore */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = EFB000000000000000000080 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseCore;
-		};
-		EFB000000000000000000082 /* FirebaseAuth */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = EFB000000000000000000080 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseAuth;
-		};
-		EFB000000000000000000083 /* FirebaseFirestore */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = EFB000000000000000000080 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseFirestore;
-		};
-/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = EFB00000000000000000003C /* Project object */;
 }
