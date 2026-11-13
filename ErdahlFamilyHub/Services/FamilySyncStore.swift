@@ -307,6 +307,10 @@ enum FamilySyncKey {
     /// Single family-wide record for whoever's declared themselves on duty
     /// right now — see `OnDutyShiftStore`.
     static let onDuty = "onDuty"
+    /// Single family-wide record carrying whichever adult's real Premium
+    /// purchase currently covers the household — see
+    /// `EntitlementStore.observeHouseholdPremium`.
+    static let householdPremium = "householdPremium"
     private static let formulaSupplyPrefix = "formulasupply:"
     /// Single per-kid record of formula on hand — see `FormulaSupplyStore`.
     static func formulaSupply(_ kidID: String) -> String { "\(formulaSupplyPrefix)\(kidID)" }

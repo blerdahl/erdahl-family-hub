@@ -72,6 +72,15 @@ final class AppGraph {
         LiveActivityManager.shared.endStaleActivities(activeKidIDs: activeKidIDs)
         let profile = familyProfile
         let nativeLog = jackNativeLog
+        let householdSettings = settings
+        // Lets a partner's verified Premium purchase cover this device too
+        // (and this device's own purchase cover theirs), synced through
+        // `familySync`'s generic key/value record rather than a new
+        // CloudKit record type — see `EntitlementStore.observeHouseholdPremium`.
+        entitlements.observeHouseholdPremium(familySync: familySync) {
+            guard let personID = householdSettings.householdPerson?.rawValue else { return nil }
+            return profile.profile?.adults.first(where: { $0.id == personID })?.name
+        }
         // `jack`'s providers are pinned to the family's first kid (see
         // `FamilyProfileStore.firstKidID`) rather than whichever kid the
         // Kids tab currently has selected. Every other kid's Kids tab, Ask,

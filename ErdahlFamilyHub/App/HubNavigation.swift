@@ -22,6 +22,9 @@ final class HubNavigation {
     var openDiaperPicker = false
     /// First-run and Settings replay of the how-to tour (`AppTourView`).
     var showAppTour = false
+    /// Set once by `CoachMarksOverlay.finish()` the first time the tab
+    /// coach marks finish, so `RootTabView` presents `TrialOfferView`.
+    var showTrialOffer = false
     /// Consumed once by Home/Kids after a DEBUG `-SeedOpenScreen` launch.
     var pendingOpenScreen: SeedOpenScreen?
     /// Index into `CoachStep.all` while the tab-by-tab coach marks overlay

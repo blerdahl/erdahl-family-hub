@@ -132,6 +132,7 @@ struct ScheduleView: View {
                     }
                 }
                 .background(HubBackground())
+                .hubReadableWidth()
                 .refreshable { schedule.load(containing: selectedDay) }
             }
         case .denied:

@@ -984,8 +984,8 @@ final class ReminderStore: HubErrorReporting {
         if let id, let match = lists.first(where: { $0.id == id }) {
             return match
         }
-        let target = ListDefaults.normalizeListName(name)
-        return lists.first { ListDefaults.normalizeListName($0.title) == target }
+        let targets = Set(ListDefaults.matchNames(for: name).map(ListDefaults.normalizeListName))
+        return lists.first { targets.contains(ListDefaults.normalizeListName($0.title)) }
     }
 
     private func resolveCalendar(id: String?, name: String, in calendars: [EKCalendar]? = nil) -> EKCalendar? {
@@ -993,8 +993,8 @@ final class ReminderStore: HubErrorReporting {
         if let id, let match = calendars.first(where: { $0.calendarIdentifier == id }) {
             return match
         }
-        let target = ListDefaults.normalizeListName(name)
-        return calendars.first { ListDefaults.normalizeListName($0.title) == target }
+        let targets = Set(ListDefaults.matchNames(for: name).map(ListDefaults.normalizeListName))
+        return calendars.first { targets.contains(ListDefaults.normalizeListName($0.title)) }
     }
 
     /// Prefers the Groceries list’s own account so Pantry lands alongside it, then

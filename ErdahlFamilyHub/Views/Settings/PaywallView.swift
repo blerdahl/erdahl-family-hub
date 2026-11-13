@@ -3,10 +3,13 @@ import SwiftUI
 
 /// BrightDoor Premium paywall. Lists the yearly and monthly plans through
 /// StoreKit's own `SubscriptionStoreView` (iOS 17); yearly is first in
-/// `Entitlements.productIDs` so it's the plan shown pre-selected. Restore
-/// and the Terms/Privacy footer links are StoreKit's built-in UI — nothing
-/// here talks to a server. The Free/Premium comparison above the product
-/// picker is plain `Text`, so it still reads correctly even before
+/// `Entitlements.subscriptionProductIDs` so it's the plan shown pre-selected.
+/// The lifetime product is a non-consumable, not a subscription, so it
+/// can't go in that same picker — it shows as its own row underneath,
+/// bought directly through `EntitlementStore.purchase(_:)`. Restore and the
+/// Terms/Privacy footer links are StoreKit's built-in UI — nothing here
+/// talks to a server. The Free/Premium comparison above the product picker
+/// is plain `Text`, so it still reads correctly even before
 /// `EntitlementStore.products` has loaded (sandbox, offline, or ASC
 /// subscriptions not configured yet).
 struct PaywallView: View {
@@ -14,6 +17,7 @@ struct PaywallView: View {
     @Environment(EntitlementStore.self) private var entitlements
 
     @State private var showManageSubscriptions = false
+    @State private var isPurchasingLifetime = false
     /// Whether the signed-in Apple ID is actually eligible for the yearly
     /// plan's introductory offer — `false` (no trial copy shown) until the
     /// async StoreKit check below resolves, since showing "free trial" to a
@@ -23,7 +27,7 @@ struct PaywallView: View {
 
     var body: some View {
         NavigationStack {
-            SubscriptionStoreView(productIDs: Entitlements.productIDs) {
+            SubscriptionStoreView(productIDs: Entitlements.subscriptionProductIDs) {
                 PaywallMarketingContent(
                     yearlyPriceText: yearlyPriceText,
                     monthlyPriceText: monthlyPriceText,
@@ -34,6 +38,11 @@ struct PaywallView: View {
             .storeButton(.visible, for: .restorePurchases)
             .subscriptionStorePolicyDestination(url: LegalLinks.termsOfServiceURL, for: .termsOfService)
             .subscriptionStorePolicyDestination(url: LegalLinks.privacyPolicyURL, for: .privacyPolicy)
+            .safeAreaInset(edge: .bottom) {
+                if let lifetimeProduct {
+                    lifetimeRow(lifetimeProduct)
+                }
+            }
             .navigationTitle("BrightDoor Premium")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -47,10 +56,56 @@ struct PaywallView: View {
             }
             .manageSubscriptionsSheet(isPresented: $showManageSubscriptions)
         }
+        .alert("Couldn't complete purchase", isPresented: purchaseErrorPresented) {
+            Button("OK", role: .cancel) { entitlements.clearPurchaseError() }
+        } message: {
+            Text(entitlements.purchaseError ?? "")
+        }
         .task {
             await entitlements.loadProducts()
             isEligibleForFreeTrial = await Self.isEligibleForIntroOffer(yearlyProduct)
         }
+    }
+
+    private func lifetimeRow(_ product: Product) -> some View {
+        Button {
+            Task {
+                isPurchasingLifetime = true
+                await entitlements.purchase(product)
+                isPurchasingLifetime = false
+            }
+        } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Lifetime — one-time purchase")
+                        .font(.subheadline.weight(.semibold))
+                    Text("Pay once, Premium forever. No subscription.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 8)
+                if isPurchasingLifetime {
+                    ProgressView()
+                } else {
+                    Text(product.displayPrice)
+                        .font(.subheadline.weight(.bold))
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity)
+            .background(.thinMaterial)
+        }
+        .buttonStyle(.plain)
+        .disabled(isPurchasingLifetime)
+        .accessibilityIdentifier("paywall-lifetime")
+    }
+
+    private var purchaseErrorPresented: Binding<Bool> {
+        Binding(
+            get: { entitlements.purchaseError != nil },
+            set: { if !$0 { entitlements.clearPurchaseError() } }
+        )
     }
 
     private var yearlyProduct: Product? {
@@ -61,10 +116,15 @@ struct PaywallView: View {
         entitlements.products.first { $0.id == Entitlements.monthlyProductID }
     }
 
+    private var lifetimeProduct: Product? {
+        entitlements.products.first { $0.id == Entitlements.lifetimeProductID }
+    }
+
     /// `true` only when `product` both carries an introductory offer (per
-    /// `Products.storekit`, the 2-week free trial on each plan) and the
-    /// current Apple ID hasn't already used it — the one signal StoreKit
-    /// exposes for "already used this subscription group's trial".
+    /// `Products.storekit`, only the yearly plan has one: a 14-day free
+    /// trial) and the current Apple ID hasn't already used it — the one
+    /// signal StoreKit exposes for "already used this subscription group's
+    /// trial".
     private static func isEligibleForIntroOffer(_ product: Product?) async -> Bool {
         guard let subscription = product?.subscription, subscription.introductoryOffer != nil else {
             return false
@@ -73,7 +133,7 @@ struct PaywallView: View {
     }
 
     private var yearlyPriceText: String {
-        yearlyProduct.map { "\($0.displayPrice)/year" } ?? "$39.99/year"
+        yearlyProduct.map { "\($0.displayPrice)/year" } ?? "$49.99/year"
     }
 
     private var monthlyPriceText: String {
@@ -101,7 +161,7 @@ private struct PaywallMarketingContent: View {
         "Pediatrician and Baby Book PDFs",
         "Unlimited Ask and on-device AI features",
         "Smart grocery & pantry suggestions",
-        "Caregivers beyond 2, themes, and app icons"
+        "Caregivers beyond 2"
     ]
 
     var body: some View {

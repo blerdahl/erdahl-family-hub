@@ -400,6 +400,7 @@ struct TodosView: View {
         // whether that ancestor inset propagates.
         .sageTabBarClearance()
         .hubCanvas()
+        .hubReadableWidth()
         .scrollDismissesKeyboard(.interactively)
         .animation(.spring(response: 0.34, dampingFraction: 0.86), value: incomplete.map(\.id))
     }

@@ -1,13 +1,21 @@
 import SwiftUI
 
-/// Default Reminders list names. The house list uses a curly apostrophe (U+2019),
-/// which is how the shared list is named in Reminders.
+/// Default Reminders list names, generic so a brand-new family isn't greeted
+/// with someone else's names. Installs from before this rename (Ben's
+/// family) already have Reminders lists titled `legacyHouse` /
+/// `legacyMilestones`; `matchNames(for:)` lets every lookup accept either
+/// name so an existing list is always reused instead of a duplicate being
+/// created under the new generic name.
 enum ListDefaults {
     static let groceries = "Groceries"
     static let pantry = "Pantry"
-    static let house = "Erdahl House To Do\u{2019}s"
+    static let house = "House To-Dos"
     static let tasks = "Tasks"
-    static let milestones = "Jack Milestones"
+    static let milestones = "Milestones"
+
+    /// Pre-rename default names, still in use on existing installs.
+    static let legacyHouse = "Erdahl House To Do\u{2019}s"
+    static let legacyMilestones = "Jack Milestones"
 
     /// Compares list names without caring about apostrophe style or capitalization.
     static func normalizeListName(_ name: String) -> String {
@@ -18,6 +26,22 @@ enum ListDefaults {
         }
         let collapsed = replaced.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         return collapsed.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+    }
+
+    /// Every name a Reminders list lookup for `name` should match: `name`
+    /// itself, plus the legacy default it supersedes when `name` is the
+    /// current house or milestones default. Used instead of a bare
+    /// `normalizeListName` equality check so existing installs keep
+    /// resolving to their current list rather than getting a duplicate.
+    static func matchNames(for name: String) -> [String] {
+        var names = [name]
+        if normalizeListName(name) == normalizeListName(house) {
+            names.append(legacyHouse)
+        }
+        if normalizeListName(name) == normalizeListName(milestones) {
+            names.append(legacyMilestones)
+        }
+        return names
     }
 }
 

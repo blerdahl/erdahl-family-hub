@@ -257,6 +257,7 @@ struct PantryView: View {
         }
         .listStyle(.insetGrouped)
         .hubCanvas()
+        .hubReadableWidth()
         .scrollDismissesKeyboard(.interactively)
     }
 

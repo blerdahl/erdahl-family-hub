@@ -73,6 +73,10 @@ final class HubSettings {
     /// Whether the post-onboarding how-to tour has been shown (or skipped).
     /// Reset by "Delete all my data" so a fresh family sees the tour again.
     private(set) var hasSeenTour: Bool
+    /// Whether the free-trial offer card has already been shown once, right
+    /// after the first-run tour finished. Not reset when the tour is
+    /// replayed from Settings, so the offer never nags a second time.
+    private(set) var hasShownTrialOffer: Bool
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -159,6 +163,7 @@ final class HubSettings {
         }
         formulaBrandName = defaults.string(forKey: Key.formulaBrandName) ?? ""
         hasSeenTour = defaults.bool(forKey: Key.hasSeenTour)
+        hasShownTrialOffer = defaults.bool(forKey: Key.hasShownTrialOffer)
     }
 
     func setGroceriesList(id: String, name: String) {
@@ -362,6 +367,11 @@ final class HubSettings {
         defaults.set(seen, forKey: Key.hasSeenTour)
     }
 
+    func setHasShownTrialOffer(_ shown: Bool) {
+        hasShownTrialOffer = shown
+        defaults.set(shown, forKey: Key.hasShownTrialOffer)
+    }
+
     /// Called from Settings' "Delete all my data", after the UserDefaults
     /// persistent domain has already been wiped, to put every published
     /// property back to its fresh-install value so the UI doesn't keep
@@ -425,5 +435,6 @@ final class HubSettings {
         static let formulaLowStockThresholdDays = "formulaLowStockThresholdDays"
         static let formulaBrandName = "formulaBrandName"
         static let hasSeenTour = "hasSeenTour"
+        static let hasShownTrialOffer = "hasShownTrialOffer"
     }
 }

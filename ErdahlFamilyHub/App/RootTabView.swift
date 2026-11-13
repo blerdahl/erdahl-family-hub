@@ -43,6 +43,9 @@ struct RootTabView: View {
         .sheet(isPresented: $hub.showWeeklyReview) {
             WeekInReviewView()
         }
+        .sheet(isPresented: $hub.showTrialOffer) {
+            TrialOfferView()
+        }
         .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in
             Task {
                 await reminders.refresh()

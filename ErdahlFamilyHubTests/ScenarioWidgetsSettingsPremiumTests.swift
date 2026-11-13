@@ -219,6 +219,36 @@ final class ScenarioWidgetsSettingsPremiumTests: XCTestCase {
         }
     }
 
+    /// Same truth table, with the household-shared-Premium dimension
+    /// (g) added: debug force-free still beats everything, the sandbox/
+    /// Xcode auto-unlock still beats a real entitlement, and a household
+    /// purchase unlocks exactly like this device's own `isPremium`.
+    @MainActor
+    func testResolvedUnlockFullTruthTableAcrossAllSixteenCombinationsWithHouseholdPremium() {
+        for isPremium in [true, false] {
+            for debugForceFreeTier in [true, false] {
+                for unlocksEverythingForTesting in [true, false] {
+                    for householdPremiumActive in [true, false] {
+                        let result = EntitlementStore.resolvedUnlock(
+                            isPremium: isPremium,
+                            debugForceFreeTier: debugForceFreeTier,
+                            unlocksEverythingForTesting: unlocksEverythingForTesting,
+                            householdPremiumActive: householdPremiumActive
+                        )
+                        let expected: Bool
+                        if debugForceFreeTier { expected = false }
+                        else if unlocksEverythingForTesting { expected = true }
+                        else { expected = isPremium || householdPremiumActive }
+                        XCTAssertEqual(
+                            result, expected,
+                            "isPremium=\(isPremium) debug=\(debugForceFreeTier) testing=\(unlocksEverythingForTesting) household=\(householdPremiumActive)"
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     /// Every `Entitlements.Feature` is gated by the exact same
     /// `resolvedUnlock` precedence — there is no per-feature override, so
     /// `debugForceFreeTier` must beat every other input for every feature.

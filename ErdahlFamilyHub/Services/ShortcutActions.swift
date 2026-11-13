@@ -283,8 +283,8 @@ enum ShortcutActions {
         if let id, let match = calendars.first(where: { $0.calendarIdentifier == id }) {
             return match
         }
-        let target = ListDefaults.normalizeListName(name)
-        return calendars.first { ListDefaults.normalizeListName($0.title) == target }
+        let targets = Set(ListDefaults.matchNames(for: name).map(ListDefaults.normalizeListName))
+        return calendars.first { targets.contains(ListDefaults.normalizeListName($0.title)) }
     }
 
     private static func fetchReminders(in calendar: EKCalendar, eventStore: EKEventStore) async -> [EKReminder] {

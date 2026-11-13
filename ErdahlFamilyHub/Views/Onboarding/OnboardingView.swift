@@ -99,7 +99,7 @@ struct OnboardingView: View {
             Text("Let's set up your family. This takes under a minute, and you can change anything later in Settings.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-            TextField("Family name, e.g. \"The Erdahls\"", text: $familyName)
+            TextField("Family name, e.g. \"The Smiths\"", text: $familyName)
                 .accessibilityIdentifier("onboarding-family-name")
                 .textFieldStyle(.roundedBorder)
                 .textInputAutocapitalization(.words)

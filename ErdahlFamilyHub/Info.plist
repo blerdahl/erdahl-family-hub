@@ -51,7 +51,7 @@
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Photos of recipes, barcodes, and shelves for Groceries and Pantry, and photos for Jack's milestones. Photos stay on this phone.</string>
+	<string>Photos of recipes, barcodes, and shelves for Groceries and Pantry, and photos for your child's milestones. Photos stay on this phone.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Shows the calendars you turn on and saves events you add or edit, including doctor visits.</string>
 	<key>NSCalendarsUsageDescription</key>

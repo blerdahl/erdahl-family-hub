@@ -29,6 +29,28 @@ final class ScenarioListsScheduleTests: XCTestCase {
 
     // MARK: - 5. Reminders / groceries / todos pure logic
 
+    /// New installs get generic list names, but Ben's family's existing
+    /// Reminders lists still use the pre-rename names — a lookup for the
+    /// new default must also match the legacy list so it's reused instead
+    /// of a duplicate being created.
+    func testListDefaultsMatchNamesIncludesLegacyNameForHouseAndMilestonesOnly() {
+        let houseTargets = Set(ListDefaults.matchNames(for: ListDefaults.house).map(ListDefaults.normalizeListName))
+        XCTAssertTrue(houseTargets.contains(ListDefaults.normalizeListName(ListDefaults.legacyHouse)))
+        XCTAssertTrue(houseTargets.contains(ListDefaults.normalizeListName(ListDefaults.house)))
+
+        let milestonesTargets = Set(ListDefaults.matchNames(for: ListDefaults.milestones).map(ListDefaults.normalizeListName))
+        XCTAssertTrue(milestonesTargets.contains(ListDefaults.normalizeListName(ListDefaults.legacyMilestones)))
+        XCTAssertTrue(milestonesTargets.contains(ListDefaults.normalizeListName(ListDefaults.milestones)))
+
+        for name in [ListDefaults.groceries, ListDefaults.tasks, ListDefaults.pantry] {
+            XCTAssertEqual(ListDefaults.matchNames(for: name), [name], "name=\(name)")
+        }
+
+        // A list the user has already renamed to something custom only
+        // matches itself — no legacy name leaks in.
+        XCTAssertEqual(ListDefaults.matchNames(for: "Our Chores"), ["Our Chores"])
+    }
+
     func testAisleTagRoundTripsEveryAisleWithAndWithoutExistingBody() {
         let bodies = ["", "For: soup", "Assigned: Ben\nFor: soup"]
         for aisle in GroceryAisle.allCases {

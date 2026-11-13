@@ -11,7 +11,23 @@
   },
   "identifier" : "00000000-0000-0000-0000-000000000001",
   "nonRenewingSubscriptions" : [],
-  "products" : [],
+  "products" : [
+    {
+      "displayPrice" : "119.99",
+      "familyShareable" : false,
+      "internalID" : "00000000-0000-0000-0000-000000000015",
+      "localizations" : [
+        {
+          "description" : "BrightDoor Premium, forever. One-time purchase.",
+          "displayName" : "BrightDoor Premium Lifetime",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.erdahl.familyhub.premium.lifetime",
+      "referenceName" : "BrightDoor Premium Lifetime",
+      "type" : "NonConsumable"
+    }
+  ],
   "settings" : {
     "_applicationInternalID" : "0",
     "_developerTeamID" : "R6WDL985SY",
@@ -82,16 +98,11 @@
         {
           "adHocOffers" : [],
           "codeOffers" : [],
-          "displayPrice" : "4.99",
+          "displayPrice" : "7.99",
           "familyShareable" : false,
           "groupNumber" : 1,
           "internalID" : "00000000-0000-0000-0000-000000000011",
-          "introductoryOffer" : {
-            "internalID" : "00000000-0000-0000-0000-000000000013",
-            "numberOfPeriods" : 1,
-            "paymentMode" : "free",
-            "subscriptionPeriod" : "P2W"
-          },
+          "introductoryOffer" : null,
           "localizations" : [
             {
               "description" : "BrightDoor Premium, billed monthly.",
@@ -109,7 +120,7 @@
         {
           "adHocOffers" : [],
           "codeOffers" : [],
-          "displayPrice" : "39.99",
+          "displayPrice" : "49.99",
           "familyShareable" : false,
           "groupNumber" : 1,
           "internalID" : "00000000-0000-0000-0000-000000000012",

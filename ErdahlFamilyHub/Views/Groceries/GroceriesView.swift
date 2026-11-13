@@ -409,6 +409,7 @@ private struct GroceryListView: View {
         .listStyle(.insetGrouped)
         .hubCanvas()
         .sageTabBarClearance()
+        .hubReadableWidth()
         .scrollDismissesKeyboard(.interactively)
     }
 

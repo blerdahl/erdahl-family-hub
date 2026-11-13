@@ -112,6 +112,7 @@ struct CoachStep: Identifiable, Sendable {
 struct CoachMarksOverlay: View {
     @Environment(HubNavigation.self) private var navigation
     @Environment(HubSettings.self) private var settings
+    @Environment(EntitlementStore.self) private var entitlements
 
     /// Cutout fades in a beat after a step change (which may have just
     /// switched tabs) so the spotlighted element has time to lay out and
@@ -307,9 +308,28 @@ struct CoachMarksOverlay: View {
     }
 
     private func finish() {
+        let wasFirstRun = !settings.hasSeenTour
         settings.setHasSeenTour(true)
         navigation.coachStep = nil
         navigation.coachFrames = [:]
         navigation.tab = .home
+        if wasFirstRun, shouldOfferTrial {
+            settings.setHasShownTrialOffer(true)
+            navigation.showTrialOffer = true
+        }
+    }
+
+    /// Only on the very first time the tour finishes, only when Premium
+    /// isn't already active, and never a second time. Also skipped under a
+    /// UI test's `-FreshInstall`/`-SeedScenario` launch arguments
+    /// (`DemoSeed.isActive`, DEBUG-only) so `AppTourUATTests` isn't fighting
+    /// an extra sheet after "Show me around".
+    private var shouldOfferTrial: Bool {
+        guard !settings.hasShownTrialOffer else { return false }
+        guard !entitlements.isPremiumActive else { return false }
+        #if DEBUG
+        if DemoSeed.isActive { return false }
+        #endif
+        return true
     }
 }

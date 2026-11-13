@@ -11,21 +11,35 @@ import Foundation
 /// calendar smart-add, `freeHistoryDays` days of history and charts, and
 /// `freeAskDailyLimit` Ask questions a day.
 ///
-/// Premium ($39.99/year or a monthly price, 14-day free trial): full history
-/// beyond `freeHistoryDays`, insights and predictions (Looking ahead,
-/// Tonight's plan, mental-load balance, monthly recap), the pediatrician and
-/// Baby Book PDFs, unlimited Ask and the rest of the on-device AI features,
-/// smart grocery/pantry suggestions, caregivers beyond `freeAdultLimit`, and
-/// minor extras (themes, app icons). Only the cases in `Entitlements.Feature`
-/// below can be gated; everything else stays free forever.
+/// Premium ($49.99/year with a 14-day free trial, $7.99/month, or a one-time
+/// $119.99 lifetime purchase): full history beyond `freeHistoryDays`,
+/// insights and predictions (Looking ahead, Tonight's plan, mental-load
+/// balance, monthly recap), the pediatrician and Baby Book PDFs, unlimited
+/// Ask and the rest of the on-device AI features, smart grocery/pantry
+/// suggestions, and caregivers beyond `freeAdultLimit`. Only the cases in
+/// `Entitlements.Feature` below can be gated; everything else stays free
+/// forever.
 enum Entitlements {
     static let subscriptionGroupID = "BrightDoor"
     static let monthlyProductID = "com.erdahl.familyhub.premium.monthly"
     static let yearlyProductID = "com.erdahl.familyhub.premium.yearly"
+    /// One-time, non-renewing purchase — "Premium, forever" — recognized
+    /// by `EntitlementStore.refreshEntitlements` exactly like a
+    /// subscription (StoreKit never gives a non-consumable an
+    /// `expirationDate`, so it stays active until revoked).
+    static let lifetimeProductID = "com.erdahl.familyhub.premium.lifetime"
 
-    /// Yearly first: `PaywallView` lists products in this order so the
-    /// yearly plan is the default highlighted selection.
-    static let productIDs: [String] = [yearlyProductID, monthlyProductID]
+    /// Every product StoreKit should load and `EntitlementStore.refreshEntitlements`
+    /// should recognize as Premium. Yearly first: `PaywallView` lists the
+    /// two subscriptions in this order so yearly is the default highlighted
+    /// selection; lifetime last since it's the one-time alternative.
+    static let productIDs: [String] = [yearlyProductID, monthlyProductID, lifetimeProductID]
+
+    /// The two auto-renewable subscriptions only, in `subscriptionGroupID`
+    /// — what `SubscriptionStoreView` expects. The lifetime product is a
+    /// non-consumable and can't be mixed into that same picker; `PaywallView`
+    /// shows it as a separate row below the subscription picker instead.
+    static let subscriptionProductIDs: [String] = [yearlyProductID, monthlyProductID]
 
     /// Free-tier Ask budget. Unlimited once `.unlimitedAsk` is unlocked.
     static let freeAskDailyLimit = 3
@@ -80,5 +94,16 @@ enum Entitlements {
     static func freeHistoryCutoff(calendar: Calendar = .current, now: Date = Date()) -> Date {
         let today = calendar.startOfDay(for: now)
         return calendar.date(byAdding: .day, value: -(freeHistoryDays - 1), to: today) ?? today
+    }
+
+    /// True while a household member's verified Premium purchase, synced
+    /// through `FamilySyncStore`'s `householdPremium` record (see
+    /// `EntitlementStore.observeHouseholdPremium`), still covers this
+    /// device — `until` set and still in the future. `until == nil` (no
+    /// shared Premium yet, or a record from before this field existed)
+    /// reads as not active rather than crashing or assuming coverage.
+    static func householdPremiumActive(until: Date?, now: Date = Date()) -> Bool {
+        guard let until else { return false }
+        return until > now
     }
 }

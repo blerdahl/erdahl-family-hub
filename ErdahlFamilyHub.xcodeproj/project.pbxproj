@@ -18,6 +18,7 @@
 		EFH100000000000000000006 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFH100000000000000000005 /* OnboardingView.swift */; };
 		EFTR00000000000000000002 /* AppTourView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFTR00000000000000000001 /* AppTourView.swift */; };
 		EFTR00000000000000000004 /* CoachMarksOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFTR00000000000000000003 /* CoachMarksOverlay.swift */; };
+		EFTR00000000000000000008 /* TrialOfferView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFTR00000000000000000007 /* TrialOfferView.swift */; };
 		EFTR00000000000000000006 /* CoachStepTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFTR00000000000000000005 /* CoachStepTests.swift */; };
 		EFH100000000000000000008 /* FamilyProfileEditView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFH100000000000000000007 /* FamilyProfileEditView.swift */; };
 		EF8E59CF3450A447AC8863E7 /* InvitePartnerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB746AF7F01084379B58D37 /* InvitePartnerView.swift */; };
@@ -59,6 +60,7 @@
 		EFB00000000000000000002E /* TodosView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB00000000000000000002D /* TodosView.swift */; };
 		EFB000000000000000000031 /* WiFiView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000030 /* WiFiView.swift */; };
 		EFB000000000000000000034 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000033 /* PrivacyInfo.xcprivacy */; };
+		EFB0000000000000000000A2 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = EFB0000000000000000000A1 /* PrivacyInfo.xcprivacy */; };
 		EFB000000000000000000036 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000035 /* Assets.xcassets */; };
 		EFB000000000000000000046 /* JackModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000045 /* JackModels.swift */; };
 		EFB00000000000000000008D /* JackEventMerge.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB00000000000000000008C /* JackEventMerge.swift */; };
@@ -152,6 +154,7 @@
 		EFG8000000000000000000002 /* JackNativeLogModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG8000000000000000000001 /* JackNativeLogModels.swift */; };
 		EFG8000000000000000000004 /* JackNativeLogStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG8000000000000000000003 /* JackNativeLogStore.swift */; };
 		EFCA00000000000000000002 /* OnDutyShiftModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFCA00000000000000000001 /* OnDutyShiftModels.swift */; };
+		EFCA00000000000000000004 /* HouseholdPremiumModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFCA00000000000000000003 /* HouseholdPremiumModels.swift */; };
 		EFCB00000000000000000002 /* OnDutyShiftStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFCB00000000000000000001 /* OnDutyShiftStore.swift */; };
 		EFDE00000000000000000002 /* OnDutyShiftViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDE00000000000000000001 /* OnDutyShiftViews.swift */; };
 		EFCD00000000000000000002 /* FormulaSupplyModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFCD00000000000000000001 /* FormulaSupplyModels.swift */; };
@@ -240,6 +243,7 @@
 		EFH100000000000000000005 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		EFTR00000000000000000001 /* AppTourView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTourView.swift; sourceTree = "<group>"; };
 		EFTR00000000000000000003 /* CoachMarksOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachMarksOverlay.swift; sourceTree = "<group>"; };
+		EFTR00000000000000000007 /* TrialOfferView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrialOfferView.swift; sourceTree = "<group>"; };
 		EFTR00000000000000000005 /* CoachStepTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachStepTests.swift; sourceTree = "<group>"; };
 		EFH100000000000000000007 /* FamilyProfileEditView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyProfileEditView.swift; sourceTree = "<group>"; };
 		EFB746AF7F01084379B58D37 /* InvitePartnerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InvitePartnerView.swift; sourceTree = "<group>"; };
@@ -282,6 +286,7 @@
 		EFB000000000000000000030 /* WiFiView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiView.swift; sourceTree = "<group>"; };
 		EFB000000000000000000032 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		EFB000000000000000000033 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		EFB0000000000000000000A1 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		EFB000000000000000000035 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		EFB000000000000000000045 /* JackModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackModels.swift; sourceTree = "<group>"; };
 		EFB00000000000000000008C /* JackEventMerge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackEventMerge.swift; sourceTree = "<group>"; };
@@ -359,6 +364,7 @@
 		EFG8000000000000000000001 /* JackNativeLogModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackNativeLogModels.swift; sourceTree = "<group>"; };
 		EFG8000000000000000000003 /* JackNativeLogStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackNativeLogStore.swift; sourceTree = "<group>"; };
 		EFCA00000000000000000001 /* OnDutyShiftModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnDutyShiftModels.swift; sourceTree = "<group>"; };
+		EFCA00000000000000000003 /* HouseholdPremiumModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HouseholdPremiumModels.swift; sourceTree = "<group>"; };
 		EFCB00000000000000000001 /* OnDutyShiftStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnDutyShiftStore.swift; sourceTree = "<group>"; };
 		EFDE00000000000000000001 /* OnDutyShiftViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnDutyShiftViews.swift; sourceTree = "<group>"; };
 		EFCD00000000000000000001 /* FormulaSupplyModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormulaSupplyModels.swift; sourceTree = "<group>"; };
@@ -554,6 +560,7 @@
 				EFG7000000000000000000001 /* JackKidsSectionModels.swift */,
 				EFG8000000000000000000001 /* JackNativeLogModels.swift */,
 				EFCA00000000000000000001 /* OnDutyShiftModels.swift */,
+				EFCA00000000000000000003 /* HouseholdPremiumModels.swift */,
 				EFCD00000000000000000001 /* FormulaSupplyModels.swift */,
 				EFH100000000000000000001 /* FamilyProfileModels.swift */,
 				EFHA00000000000000000001 /* HandoffModels.swift */,
@@ -680,6 +687,7 @@
 				EFH100000000000000000005 /* OnboardingView.swift */,
 				EFTR00000000000000000001 /* AppTourView.swift */,
 				EFTR00000000000000000003 /* CoachMarksOverlay.swift */,
+				EFTR00000000000000000007 /* TrialOfferView.swift */,
 			);
 			path = Onboarding;
 			sourceTree = "<group>";
@@ -872,6 +880,7 @@
 				EFACE0000000000000000003 /* BrightDoorGroceryWidget.swift */,
 				EFW7000000000000000000001 /* BrightDoorChildConfigurationIntent.swift */,
 				EF5FF42475CA4E1B2BD12A76 /* Info.plist */,
+				EFB0000000000000000000A1 /* PrivacyInfo.xcprivacy */,
 			);
 			path = BrightDoorWidgets;
 			sourceTree = "<group>";
@@ -1063,6 +1072,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				EFB0000000000000000000A2 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1185,6 +1195,7 @@
 				EFG8000000000000000000002 /* JackNativeLogModels.swift in Sources */,
 				EFG8000000000000000000004 /* JackNativeLogStore.swift in Sources */,
 				EFCA00000000000000000002 /* OnDutyShiftModels.swift in Sources */,
+				EFCA00000000000000000004 /* HouseholdPremiumModels.swift in Sources */,
 				EFCB00000000000000000002 /* OnDutyShiftStore.swift in Sources */,
 				EFDE00000000000000000002 /* OnDutyShiftViews.swift in Sources */,
 				EFCD00000000000000000002 /* FormulaSupplyModels.swift in Sources */,
@@ -1203,6 +1214,7 @@
 				EFH100000000000000000006 /* OnboardingView.swift in Sources */,
 				EFTR00000000000000000002 /* AppTourView.swift in Sources */,
 				EFTR00000000000000000004 /* CoachMarksOverlay.swift in Sources */,
+				EFTR00000000000000000008 /* TrialOfferView.swift in Sources */,
 				EFH100000000000000000008 /* FamilyProfileEditView.swift in Sources */,
 				EF8E59CF3450A447AC8863E7 /* InvitePartnerView.swift in Sources */,
 				58CFCC672477618E64ABDA7F /* SettingsFamilyView.swift in Sources */,

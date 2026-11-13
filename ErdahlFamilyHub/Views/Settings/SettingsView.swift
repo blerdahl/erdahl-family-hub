@@ -164,10 +164,22 @@ struct SettingsView: View {
         return "\(adults) adult\(adults == 1 ? "" : "s") · \(kids) kid\(kids == 1 ? "" : "s")"
     }
 
+    /// "Active" for this device's own purchase (or a debug/sandbox
+    /// unlock); "Premium (shared by <name>)" or the generic "Premium via
+    /// your household" when it's covered by a partner's purchase instead
+    /// (`EntitlementStore.isPremiumViaHousehold`).
+    private var premiumStatusValue: String {
+        guard entitlements.isPremiumViaHousehold else { return "Active" }
+        if let name = entitlements.householdPremiumOwnerName?.nilIfBlank {
+            return "Premium (shared by \(name))"
+        }
+        return "Premium via your household"
+    }
+
     private var premiumSection: some View {
         Section {
             if entitlements.isPremiumActive {
-                LabeledContent("BrightDoor Premium", value: "Active")
+                LabeledContent("BrightDoor Premium", value: premiumStatusValue)
                 Button("Manage Subscription") {
                     showManageSubscriptions = true
                 }
