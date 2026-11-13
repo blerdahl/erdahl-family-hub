@@ -55,10 +55,16 @@ struct CoachStep: Identifiable, Sendable {
 
     static let all: [CoachStep] = [
         CoachStep(
-            id: "home.hero",
+            id: "home.weather",
             tab: .home,
             title: "Your day at a glance",
-            tip: "Weather and the baby's status sit right at the top of Home, with whatever's most urgent today just below."
+            tip: "Today's weather rides the sun-and-horizon header at the top of Home, so you know what the day looks like before you plan it."
+        ),
+        CoachStep(
+            id: "home.hero",
+            tab: .home,
+            title: "The baby, right now",
+            tip: "Last feed, diaper, and sleep at a glance. Tap Feed, Sleep, or Diaper here to log in one tap, without leaving Home."
         ),
         CoachStep(
             id: "groceries.addField",
@@ -111,6 +117,8 @@ struct CoachMarksOverlay: View {
     /// switched tabs) so the spotlighted element has time to lay out and
     /// actually report its anchor before the hole appears around it.
     @State private var showCutout = false
+    /// Drives the spotlight ring's zoom-in after the cutout appears.
+    @State private var ringSettled = false
 
     private var stepIndex: Int { navigation.coachStep ?? 0 }
     private var step: CoachStep? {
@@ -136,9 +144,13 @@ struct CoachMarksOverlay: View {
                 .transition(.opacity)
                 .task(id: stepIndex) {
                     showCutout = false
+                    ringSettled = false
                     try? await Task.sleep(for: .milliseconds(350))
                     guard !Task.isCancelled else { return }
                     withAnimation(.easeInOut(duration: 0.25)) { showCutout = true }
+                    try? await Task.sleep(for: .milliseconds(120))
+                    guard !Task.isCancelled else { return }
+                    withAnimation(.spring(response: 0.45, dampingFraction: 0.7)) { ringSettled = true }
                 }
             }
         }
@@ -152,22 +164,40 @@ struct CoachMarksOverlay: View {
         let local = global.offsetBy(dx: -origin.x, dy: -origin.y)
         // A frame left over from a view that's no longer on screen would
         // put the cutout somewhere meaningless: fall back to centered.
-        guard proxy.frame(in: .local).intersects(local) else { return nil }
-        return local
+        let bounds = proxy.frame(in: .local)
+        guard bounds.intersects(local) else { return nil }
+        // A tall element (e.g. a long card) is clipped to the screen so the
+        // spotlight frames what's actually visible.
+        let visible = local.intersection(bounds.insetBy(dx: 8, dy: 52))
+        guard !visible.isNull, visible.width > 1, visible.height > 1 else { return nil }
+        return visible
     }
 
     @ViewBuilder
     private func dimmedBackground(cutout: CGRect?) -> some View {
         if let cutout {
-            Color.black.opacity(0.55)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .frame(width: cutout.width + 16, height: cutout.height + 16)
-                        .position(x: cutout.midX, y: cutout.midY)
-                        .blendMode(.destinationOut)
-                }
-                .compositingGroup()
-                .animation(.easeInOut(duration: 0.25), value: cutout)
+            ZStack {
+                Color.black.opacity(0.62)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .frame(width: cutout.width + 8, height: cutout.height + 8)
+                            .position(x: cutout.midX, y: cutout.midY)
+                            .blendMode(.destinationOut)
+                    }
+                    .compositingGroup()
+                // Sage ring that "zooms" in onto the element each step, so
+                // the spotlight reads as focused rather than just a hole.
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(HubColor.sage, lineWidth: 3)
+                    .frame(width: cutout.width + 8, height: cutout.height + 8)
+                    .scaleEffect(ringSettled ? 1 : 1.18)
+                    .opacity(ringSettled ? 1 : 0)
+                    .position(x: cutout.midX, y: cutout.midY)
+                    .shadow(color: HubColor.sage.opacity(0.6), radius: 10)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            .animation(.easeInOut(duration: 0.25), value: cutout)
         } else {
             Color.black.opacity(0.55)
         }

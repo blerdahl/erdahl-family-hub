@@ -155,15 +155,16 @@ struct AppTourView: View {
 
         static let all: [Card] = [
             Card(
-                id: "home",
-                symbol: "house.fill",
+                id: "private",
+                symbol: "lock.shield.fill",
                 tint: HubColor.sage,
-                title: "One home for your family",
-                body: "BrightDoor brings baby tracking, groceries, to-dos, and your schedule into one place — so nothing lives in five different apps anymore.",
+                title: "Your family, kept private",
+                body: "BrightDoor keeps your family's life on your iPhone and in your own iCloud — never on BrightDoor servers. It's one calm home for baby tracking, groceries, to-dos, and your schedule, shared only with the family you invite.",
                 bullets: [
-                    "Feed, sleep, and diaper logging for the baby",
-                    "Groceries and to-dos you both can check off",
-                    "A shared family schedule"
+                    "Stored on your device and in your private iCloud",
+                    "Shared only with the partner you invite",
+                    "No BrightDoor account, no ads, no tracking",
+                    "Ask BrightDoor runs on-device with Apple Intelligence"
                 ]
             ),
             Card(
@@ -173,9 +174,9 @@ struct AppTourView: View {
                 title: "Always in sync, with a little help",
                 body: "Everything stays in sync between both parents automatically over iCloud. Lists and events are built right on Apple Reminders and Calendar, so they also work with Siri — and Ask BrightDoor is there for quick questions or logging by voice.",
                 bullets: [
-                    "No separate accounts — just your family's iCloud",
-                    "“Hey Siri, add diapers to the list” just works",
-                    "Ask BrightDoor anything, any time"
+                    "Feed, sleep, and diaper logging for the baby",
+                    "Groceries and to-dos you both can check off",
+                    "“Hey Siri, add diapers to the list” just works"
                 ]
             )
         ]

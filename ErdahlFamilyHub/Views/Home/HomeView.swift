@@ -43,6 +43,7 @@ struct HomeView: View {
                         header
                         weatherStatusCard
                     }
+                    .coachAnchor("home.weather")
 
                     // Baby status: HearthNowCard's own last-fed/diaper/sleep
                     // readout plus the separate next-feed estimate.

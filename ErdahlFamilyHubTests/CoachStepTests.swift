@@ -7,8 +7,8 @@ final class CoachStepTests: XCTestCase {
         XCTAssertEqual(ids.count, Set(ids).count, "Coach mark step ids double as coachFrames keys and must be unique")
     }
 
-    func testFirstStepIsTheHomeHero() {
-        XCTAssertEqual(CoachStep.all.first?.id, "home.hero")
+    func testFirstStepIsTheHomeWeather() {
+        XCTAssertEqual(CoachStep.all.first?.id, "home.weather")
         XCTAssertEqual(CoachStep.all.first?.tab, .home)
     }
 
