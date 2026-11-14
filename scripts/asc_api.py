@@ -30,6 +30,8 @@ from typing import NoReturn
 BUNDLE_ID = "com.erdahl.familyhub"
 WIDGET_BUNDLE_ID = "com.erdahl.familyhub.widgets"
 WIDGET_BUNDLE_NAME = "BrightDoor Widgets"
+WATCH_BUNDLE_ID = "com.erdahl.familyhub.watchkitapp"
+WATCH_BUNDLE_NAME = "BrightDoor Watch"
 APP_GROUP_ID = "group.com.erdahl.familyhub"
 APP_STORE_NAME = "Erdahl Family Hub"
 SKU = "erdahl-family-hub"
@@ -371,6 +373,11 @@ def register_bundle_id() -> None:
     token = make_jwt(path, env["key_id"], env["issuer"])
     ensure_bundle_id(token, BUNDLE_ID, APP_STORE_NAME)
     ensure_bundle_id(token, WIDGET_BUNDLE_ID, WIDGET_BUNDLE_NAME)
+    # Watch app IDs are registered as platform IOS, the same way as the
+    # widget — that is how the App Store Connect API stores watchOS app IDs.
+    ensure_bundle_id(token, WATCH_BUNDLE_ID, WATCH_BUNDLE_NAME)
+    # App Groups stay on the iOS app and the widget only. The watch app
+    # talks over WatchConnectivity and has no App Groups entitlement.
     for identifier in (BUNDLE_ID, WIDGET_BUNDLE_ID):
         enable_app_groups(token, identifier)
     print(
@@ -434,7 +441,12 @@ def revoke_distribution_certs() -> None:
 PROFILE_NAME = "Erdahl Family Hub App Store"
 PROFILE_TYPE = "IOS_APP_STORE"
 WIDGET_PROFILE_NAME = "Erdahl Family Hub Widgets App Store"
-PROFILES = {BUNDLE_ID: PROFILE_NAME, WIDGET_BUNDLE_ID: WIDGET_PROFILE_NAME}
+WATCH_PROFILE_NAME = "Erdahl Family Hub Watch App Store"
+PROFILES = {
+    BUNDLE_ID: PROFILE_NAME,
+    WIDGET_BUNDLE_ID: WIDGET_PROFILE_NAME,
+    WATCH_BUNDLE_ID: WATCH_PROFILE_NAME,
+}
 WWDR_URLS = (
     "https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer",
     "https://www.apple.com/certificateauthority/AppleWWDRCAG4.cer",
@@ -748,7 +760,7 @@ def pin_manual_signing(
     profiles: dict[str, str],
     keychain: Path,
 ) -> None:
-    """Point the app and widget targets at their own App Store profiles.
+    """Point the app, widget, and watch targets at their own App Store profiles.
 
     Build settings passed on the xcodebuild command line apply to every target,
     including Swift packages. Those packages must keep their own signing.
@@ -892,6 +904,8 @@ def self_test() -> None:
         die("The Xcode project should use automatic signing.")
     if f"PRODUCT_BUNDLE_IDENTIFIER = {BUNDLE_ID};" not in project:
         die(f"The Xcode project should use bundle ID {BUNDLE_ID}.")
+    if f"PRODUCT_BUNDLE_IDENTIFIER = {WATCH_BUNDLE_ID};" not in project:
+        die(f"The Xcode project should use watch bundle ID {WATCH_BUNDLE_ID}.")
 
     with (root / "ci" / "ExportOptions.plist").open("rb") as handle:
         export = plistlib.load(handle)
@@ -902,6 +916,10 @@ def self_test() -> None:
     profiles = export.get("provisioningProfiles") or {}
     if profiles.get(BUNDLE_ID) != PROFILE_NAME:
         die("ci/ExportOptions.plist should name the App Store profile for the app bundle ID.")
+    if profiles.get(WIDGET_BUNDLE_ID) != WIDGET_PROFILE_NAME:
+        die("ci/ExportOptions.plist should name the App Store profile for the widget bundle ID.")
+    if profiles.get(WATCH_BUNDLE_ID) != WATCH_PROFILE_NAME:
+        die("ci/ExportOptions.plist should name the App Store profile for the watch bundle ID.")
 
     with (root / "ErdahlFamilyHub" / "Info.plist").open("rb") as handle:
         info = plistlib.load(handle)
@@ -1213,6 +1231,8 @@ def self_test() -> None:
             generated = plistlib.load(handle)
         if generated.get("signingStyle") != "manual" or "ProvisionedDevices" in generated:
             die("Generated export options are not a device-free App Store export.")
+        if generated.get("provisioningProfiles") != PROFILES:
+            die("Generated export options are missing the app, widget, or watch profile.")
         original = (root / "ErdahlFamilyHub.xcodeproj" / "project.pbxproj").read_text()
         sample = tmp_path / "project.pbxproj"
         sample.write_text(original)
@@ -1223,14 +1243,16 @@ def self_test() -> None:
             keychain=tmp_path / "signing.keychain-db",
         )
         pinned = sample.read_text()
-        if "ProvisioningStyle = Automatic" in pinned or pinned.count("CODE_SIGN_STYLE = Manual") != 4:
-            die("Manual signing was not applied to the app target.")
+        if "ProvisioningStyle = Automatic" in pinned or pinned.count("CODE_SIGN_STYLE = Manual") != 6:
+            die("Manual signing was not applied to the app, widget, and watch targets.")
         if "CODE_SIGN_STYLE = Automatic" not in pinned:
             die("Manual signing should leave the test target on automatic signing.")
         if "Erdahl Family Hub App Store" not in pinned:
             die("The app target was not pointed at the App Store profile.")
         if pinned.count(f'PROVISIONING_PROFILE_SPECIFIER = "{WIDGET_PROFILE_NAME}";') != 2:
             die("The widget target was not pointed at its App Store profile.")
+        if pinned.count(f'PROVISIONING_PROFILE_SPECIFIER = "{WATCH_PROFILE_NAME}";') != 2:
+            die("The watch target was not pointed at its App Store profile.")
         if pinned.count(f'PROVISIONING_PROFILE_SPECIFIER = "{PROFILE_NAME}";') != 2:
             die("The app target should keep its own App Store profile.")
         if (root / "ErdahlFamilyHub.xcodeproj" / "project.pbxproj").read_text() != original:
@@ -1312,7 +1334,7 @@ def report_store_setup() -> None:
             for offer in (offers.get("data") if isinstance(offers, dict) else None) or []:
                 oattrs = offer.get("attributes") or {}
                 print(f"    Intro offer: {oattrs.get('offerMode', '')} for {oattrs.get('duration', '')}")
-    for identifier in (BUNDLE_ID, WIDGET_BUNDLE_ID):
+    for identifier in (BUNDLE_ID, WIDGET_BUNDLE_ID, WATCH_BUNDLE_ID):
         query = urllib.parse.urlencode({"filter[identifier]": identifier, "limit": "5"})
         status, payload = request("GET", f"{API_ROOT}/v1/bundleIds?{query}", token)
         data = payload.get("data") if isinstance(payload, dict) else None
