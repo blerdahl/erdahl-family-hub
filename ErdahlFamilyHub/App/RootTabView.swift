@@ -207,7 +207,7 @@ struct RootTabView: View {
 /// `ScrollView` (UIKit hosts those controllers), which is why Accessibility
 /// XL first-paint still drew Home/Kids tiles under the bar after a
 /// constant inset on those scroll views (ui10). Instead the bar is
-/// overlaid, its rendered height (pill + 6pt gap + home-indicator padding)
+/// overlaid, its rendered height (pill + 4pt gap)
 /// is measured, and the tab content is physically padded by that amount
 /// so the stack — and every pushed screen — ends above the bar.
 private struct SageTabBarInset: ViewModifier {
@@ -228,8 +228,10 @@ private struct SageTabBarInset: ViewModifier {
                     todosBadge: reminders.overdueCount,
                     onAsk: onAsk
                 )
-                .padding(.bottom, 6)
-                .safeAreaPadding(.bottom)
+                // The overlay already sits inside the bottom safe area, so
+                // adding .safeAreaPadding(.bottom) here double-counted the
+                // home-indicator inset and left a large empty gap below the bar.
+                .padding(.bottom, 4)
                 .background {
                     GeometryReader { geo in
                         Color.clear.preference(key: SageTabBarHeightKey.self, value: geo.size.height)
