@@ -31,6 +31,7 @@ final class AppGraph {
     let askUsage: AskUsageTracker
     let onDutyShift: OnDutyShiftStore
     let formulaSupply: FormulaSupplyStore
+    let watchSync: PhoneWatchSessionManager
 
     init(defaults: UserDefaults = .standard) {
         KeychainStore.cleanupHuckleberryCredentialIfNeeded(defaults: defaults)
@@ -64,6 +65,7 @@ final class AppGraph {
         jackSectionOrder = JackSectionOrderStore(familySync: familySync)
         entitlements = EntitlementStore(defaults: defaults)
         askUsage = AskUsageTracker(defaults: defaults)
+        watchSync = PhoneWatchSessionManager(jackNativeLog: jackNativeLog, familyProfile: familyProfile, entitlements: entitlements, jack: jack)
         #if DEBUG
         DemoSeed.applyIfNeeded(to: self)
         #endif
@@ -123,6 +125,7 @@ struct ErdahlFamilyHubApp: App {
         FamilyCloudAppDelegate.sharedFamilyProfile = graph.familyProfile
         FamilyCloudAppDelegate.sharedSettings = graph.settings
         FamilyCloudAppDelegate.sharedJackNativeLog = graph.jackNativeLog
+        graph.watchSync.activate()
         graph.notifications.start(
             reminders: graph.reminders,
             settings: graph.settings,

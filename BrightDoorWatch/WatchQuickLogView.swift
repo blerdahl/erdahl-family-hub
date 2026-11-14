@@ -1,0 +1,117 @@
+import SwiftUI
+import WatchKit
+
+/// Big-button quick logging for one kid, plus the compact glance (last
+/// feed, last diaper, awake/asleep, predicted next feed) the phone already
+/// computed. Shows a kid picker only when the snapshot carries more than
+/// one kid.
+struct WatchQuickLogView: View {
+    @Environment(WatchConnectivityBridge.self) private var connectivity
+    @Environment(\.watchSagePalette) private var sage
+    @Binding var selectedKidID: String
+
+    private var kids: [BrightDoorWatchKidStatus] { connectivity.snapshot.kids }
+
+    private var kid: BrightDoorWatchKidStatus? {
+        kids.first { $0.id == selectedKidID } ?? kids.first
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                if kids.count > 1 {
+                    kidPicker
+                }
+                if let kid {
+                    glance(for: kid)
+                    feedButtons(for: kid)
+                    diaperButtons(for: kid)
+                    sleepButton(for: kid)
+                }
+            }
+            .padding(.horizontal, 2)
+            .padding(.bottom, 8)
+        }
+        .navigationTitle(kid?.name ?? "BrightDoor")
+    }
+
+    private var kidPicker: some View {
+        Picker("Kid", selection: $selectedKidID) {
+            ForEach(kids) { kid in
+                Text(kid.name).tag(kid.id)
+            }
+        }
+        .pickerStyle(.navigationLink)
+    }
+
+    private func glance(for kid: BrightDoorWatchKidStatus) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(kid.name)
+                .font(.system(.title3, design: .serif))
+                .foregroundStyle(sage.slate)
+            Text(kid.awakeOrAsleepText)
+                .font(.caption)
+                .foregroundStyle(kid.isAsleep ? sage.mauve : sage.sage)
+            if let lastFeedText = kid.lastFeedText {
+                Text("Feed: \(lastFeedText)")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            if let lastDiaperText = kid.lastDiaperText {
+                Text("Diaper: \(lastDiaperText)")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            if let nextFeedText = kid.nextFeedText {
+                Text(nextFeedText)
+                    .font(.caption2)
+                    .foregroundStyle(sage.amber)
+            }
+        }
+    }
+
+    private func feedButtons(for kid: BrightDoorWatchKidStatus) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Feed").font(.caption2).foregroundStyle(.secondary)
+            HStack(spacing: 6) {
+                quickButton("Bottle") { log(.feed(kidID: kid.id, kind: .bottle)) }
+                quickButton("Left") { log(.feed(kidID: kid.id, kind: .breastLeft)) }
+                quickButton("Right") { log(.feed(kidID: kid.id, kind: .breastRight)) }
+            }
+        }
+    }
+
+    private func diaperButtons(for kid: BrightDoorWatchKidStatus) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Diaper").font(.caption2).foregroundStyle(.secondary)
+            HStack(spacing: 6) {
+                quickButton("Wet", tint: sage.amber) { log(.diaper(kidID: kid.id, kind: .wet)) }
+                quickButton("Dirty", tint: sage.amber) { log(.diaper(kidID: kid.id, kind: .dirty)) }
+                quickButton("Both", tint: sage.amber) { log(.diaper(kidID: kid.id, kind: .both)) }
+            }
+        }
+    }
+
+    private func sleepButton(for kid: BrightDoorWatchKidStatus) -> some View {
+        Button {
+            log(kid.isAsleep ? .sleepStop(kidID: kid.id) : .sleepStart(kidID: kid.id))
+        } label: {
+            Text(kid.isAsleep ? "End sleep" : "Start sleep")
+                .frame(maxWidth: .infinity)
+        }
+        .tint(sage.mauve)
+        .buttonStyle(.borderedProminent)
+    }
+
+    private func quickButton(_ title: String, tint: Color? = nil, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .buttonStyle(.bordered)
+            .tint(tint ?? sage.sage)
+            .frame(maxWidth: .infinity)
+    }
+
+    private func log(_ request: BrightDoorWatchLogRequest) {
+        WKInterfaceDevice.current().play(.click)
+        connectivity.send(request)
+    }
+}

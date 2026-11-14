@@ -161,7 +161,8 @@ private struct PaywallMarketingContent: View {
         "Pediatrician and Baby Book PDFs",
         "Unlimited Ask and on-device AI features",
         "Smart grocery & pantry suggestions",
-        "Caregivers beyond 2"
+        "Caregivers beyond 2",
+        "Apple Watch logging"
     ]
 
     var body: some View {

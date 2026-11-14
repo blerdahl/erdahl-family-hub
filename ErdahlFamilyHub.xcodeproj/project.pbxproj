@@ -234,6 +234,17 @@
 		EFSG000000000000000000002 /* ScenarioGrowthFormulaDigestTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSG000000000000000000001 /* ScenarioGrowthFormulaDigestTests.swift */; };
 		EFSH000000000000000000002 /* ScenarioWidgetsSettingsPremiumTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSH000000000000000000001 /* ScenarioWidgetsSettingsPremiumTests.swift */; };
 		EFSI000000000000000000002 /* ScenarioSyncThemeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSI000000000000000000001 /* ScenarioSyncThemeTests.swift */; };
+		EFED00000000000000000002 /* BrightDoorWatchShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFED00000000000000000001 /* BrightDoorWatchShared.swift */; };
+		EFED00000000000000000003 /* BrightDoorWatchShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFED00000000000000000001 /* BrightDoorWatchShared.swift */; };
+		EFED00000000000000000005 /* WatchLogRequestHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFED00000000000000000004 /* WatchLogRequestHandler.swift */; };
+		EFED00000000000000000007 /* PhoneWatchSessionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFED00000000000000000006 /* PhoneWatchSessionManager.swift */; };
+		EFED00000000000000000009 /* WatchLogRequestHandlerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFED00000000000000000008 /* WatchLogRequestHandlerTests.swift */; };
+		EFED0000000000000000000B /* BrightDoorWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFED0000000000000000000A /* BrightDoorWatchApp.swift */; };
+		EFED0000000000000000000D /* WatchConnectivityBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFED0000000000000000000C /* WatchConnectivityBridge.swift */; };
+		EFED0000000000000000000F /* WatchRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFED0000000000000000000E /* WatchRootView.swift */; };
+		EFED00000000000000000011 /* WatchQuickLogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFED00000000000000000010 /* WatchQuickLogView.swift */; };
+		EFED00000000000000000013 /* WatchSageKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFED00000000000000000012 /* WatchSageKit.swift */; };
+		EFED00000000000000000021 /* BrightDoorWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = EFED00000000000000000016 /* BrightDoorWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -465,6 +476,17 @@
 		EFUI00000000000000000021 /* AppTourUATTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTourUATTests.swift; sourceTree = "<group>"; };
 		EFUI00000000000000000031 /* BrightDoorUATTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorUATTests.swift; sourceTree = "<group>"; };
 		EFUI00000000000000000003 /* ErdahlFamilyHubUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ErdahlFamilyHubUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		EFED00000000000000000001 /* BrightDoorWatchShared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorWatchShared.swift; sourceTree = "<group>"; };
+		EFED00000000000000000004 /* WatchLogRequestHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLogRequestHandler.swift; sourceTree = "<group>"; };
+		EFED00000000000000000006 /* PhoneWatchSessionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneWatchSessionManager.swift; sourceTree = "<group>"; };
+		EFED00000000000000000008 /* WatchLogRequestHandlerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLogRequestHandlerTests.swift; sourceTree = "<group>"; };
+		EFED0000000000000000000A /* BrightDoorWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorWatchApp.swift; sourceTree = "<group>"; };
+		EFED0000000000000000000C /* WatchConnectivityBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchConnectivityBridge.swift; sourceTree = "<group>"; };
+		EFED0000000000000000000E /* WatchRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchRootView.swift; sourceTree = "<group>"; };
+		EFED00000000000000000010 /* WatchQuickLogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchQuickLogView.swift; sourceTree = "<group>"; };
+		EFED00000000000000000012 /* WatchSageKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSageKit.swift; sourceTree = "<group>"; };
+		EFED00000000000000000014 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		EFED00000000000000000016 /* BrightDoorWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BrightDoorWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -490,6 +512,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		EFUI00000000000000000006 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EFED00000000000000000019 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -649,6 +678,8 @@
 				EFS5000000000000000000001 /* EventQuickEntry.swift */,
 				EFB000000000000000000052 /* JackStore.swift */,
 				EFB00000000000000000008C /* JackEventMerge.swift */,
+				EFED00000000000000000004 /* WatchLogRequestHandler.swift */,
+				EFED00000000000000000006 /* PhoneWatchSessionManager.swift */,
 				EFDM00000000000000000005 /* Demo */,
 			);
 			path = Services;
@@ -833,6 +864,7 @@
 				EFUI00000000000000000004 /* ErdahlFamilyHubUITests */,
 				EF19F0D5DA932DA1DE5C3A63 /* Shared */,
 				EFE1CBFAEF1F5EE9835DD33F /* BrightDoorWidgets */,
+				EFED00000000000000000015 /* BrightDoorWatch */,
 				EFB00000000000000000003E /* Products */,
 			);
 			sourceTree = "<group>";
@@ -844,8 +876,22 @@
 				EFB000000000000000000071 /* ErdahlFamilyHubTests.xctest */,
 				EF441542A5012461DCA6C89D /* BrightDoorWidgets.appex */,
 				EFUI00000000000000000003 /* ErdahlFamilyHubUITests.xctest */,
+				EFED00000000000000000016 /* BrightDoorWatch.app */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		EFED00000000000000000015 /* BrightDoorWatch */ = {
+			isa = PBXGroup;
+			children = (
+				EFED0000000000000000000A /* BrightDoorWatchApp.swift */,
+				EFED0000000000000000000C /* WatchConnectivityBridge.swift */,
+				EFED0000000000000000000E /* WatchRootView.swift */,
+				EFED00000000000000000010 /* WatchQuickLogView.swift */,
+				EFED00000000000000000012 /* WatchSageKit.swift */,
+				EFED00000000000000000014 /* Info.plist */,
+			);
+			path = BrightDoorWatch;
 			sourceTree = "<group>";
 		};
 		EFUI00000000000000000004 /* ErdahlFamilyHubUITests */ = {
@@ -865,6 +911,7 @@
 				EFW1000000000000000000001 /* BrightDoorSleepIntent.swift */,
 				EFW6000000000000000000001 /* BrightDoorChildEntity.swift */,
 				EFW2000000000000000000001 /* BrightDoorQuickLogIntents.swift */,
+				EFED00000000000000000001 /* BrightDoorWatchShared.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -921,6 +968,7 @@
 				EFSI000000000000000000001 /* ScenarioSyncThemeTests.swift */,
 				EFDM00000000000000000006 /* DemoSeedBuilderTests.swift */,
 				EFTR00000000000000000005 /* CoachStepTests.swift */,
+				EFED00000000000000000008 /* WatchLogRequestHandlerTests.swift */,
 			);
 			path = ErdahlFamilyHubTests;
 			sourceTree = "<group>";
@@ -936,11 +984,13 @@
 				EFB000000000000000000039 /* Frameworks */,
 				EFB00000000000000000003A /* Resources */,
 				EFBCF10E29DA4F70BBD52066 /* Embed Foundation Extensions */,
+				EFED00000000000000000020 /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				EFA4288DC83C869C1BE7F5C9 /* PBXTargetDependency */,
+				EFED0000000000000000001E /* PBXTargetDependency */,
 			);
 			name = ErdahlFamilyHub;
 			productName = ErdahlFamilyHub;
@@ -1000,6 +1050,23 @@
 			productReference = EFUI00000000000000000003 /* ErdahlFamilyHubUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		EFED00000000000000000017 /* BrightDoorWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EFED0000000000000000001B /* Build configuration list for PBXNativeTarget "BrightDoorWatch" */;
+			buildPhases = (
+				EFED00000000000000000018 /* Sources */,
+				EFED00000000000000000019 /* Frameworks */,
+				EFED0000000000000000001A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = BrightDoorWatch;
+			productName = BrightDoorWatch;
+			productReference = EFED00000000000000000016 /* BrightDoorWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -1027,6 +1094,10 @@
 						ProvisioningStyle = Automatic;
 						TestTargetID = EFB00000000000000000003B;
 					};
+					EFED00000000000000000017 = {
+						CreatedOnToolsVersion = 15.4;
+						ProvisioningStyle = Automatic;
+					};
 				};
 			};
 			buildConfigurationList = EFB000000000000000000043 /* Build configuration list for PBXProject "ErdahlFamilyHub" */;
@@ -1047,6 +1118,7 @@
 				EFB000000000000000000070 /* ErdahlFamilyHubTests */,
 				EF12F52640B349E1D8158494 /* BrightDoorWidgets */,
 				EFUI00000000000000000005 /* ErdahlFamilyHubUITests */,
+				EFED00000000000000000017 /* BrightDoorWatch */,
 			);
 		};
 /* End PBXProject section */
@@ -1077,6 +1149,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		EFUI00000000000000000007 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EFED0000000000000000001A /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -1265,6 +1344,9 @@
 				EFSD000000000000000000002 /* PDFViewerSheet.swift in Sources */,
 				EFDM00000000000000000002 /* DemoSeed.swift in Sources */,
 				EFDM00000000000000000004 /* DemoSeedBuilder.swift in Sources */,
+				EFED00000000000000000002 /* BrightDoorWatchShared.swift in Sources */,
+				EFED00000000000000000005 /* WatchLogRequestHandler.swift in Sources */,
+				EFED00000000000000000007 /* PhoneWatchSessionManager.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1324,6 +1406,7 @@
 				EFSI000000000000000000002 /* ScenarioSyncThemeTests.swift in Sources */,
 				EFDM00000000000000000007 /* DemoSeedBuilderTests.swift in Sources */,
 				EFTR00000000000000000006 /* CoachStepTests.swift in Sources */,
+				EFED00000000000000000009 /* WatchLogRequestHandlerTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1334,6 +1417,19 @@
 				EFUI00000000000000000002 /* ScreenshotTests.swift in Sources */,
 				EFUI00000000000000000022 /* AppTourUATTests.swift in Sources */,
 				EFUI00000000000000000032 /* BrightDoorUATTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EFED00000000000000000018 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EFED0000000000000000000B /* BrightDoorWatchApp.swift in Sources */,
+				EFED0000000000000000000D /* WatchConnectivityBridge.swift in Sources */,
+				EFED0000000000000000000F /* WatchRootView.swift in Sources */,
+				EFED00000000000000000011 /* WatchQuickLogView.swift in Sources */,
+				EFED00000000000000000013 /* WatchSageKit.swift in Sources */,
+				EFED00000000000000000003 /* BrightDoorWatchShared.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1361,6 +1457,13 @@
 			remoteGlobalIDString = EFB00000000000000000003B;
 			remoteInfo = ErdahlFamilyHub;
 		};
+		EFED0000000000000000001F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EFB00000000000000000003C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = EFED00000000000000000017;
+			remoteInfo = BrightDoorWatch;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -1375,6 +1478,17 @@
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		EFED00000000000000000020 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				EFED00000000000000000021 /* BrightDoorWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -1387,6 +1501,11 @@
 			isa = PBXTargetDependency;
 			target = EF12F52640B349E1D8158494 /* BrightDoorWidgets */;
 			targetProxy = EFC2A42AF822E0B163E518C9 /* PBXContainerItemProxy */;
+		};
+		EFED0000000000000000001E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = EFED00000000000000000017 /* BrightDoorWatch */;
+			targetProxy = EFED0000000000000000001F /* PBXContainerItemProxy */;
 		};
 		EFUI00000000000000000010 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -1727,6 +1846,58 @@
 			};
 			name = Release;
 		};
+		EFED0000000000000000001C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = R6WDL985SY;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = BrightDoorWatch/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = "1.0.0";
+				PRODUCT_BUNDLE_IDENTIFIER = com.erdahl.familyhub.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		EFED0000000000000000001D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = R6WDL985SY;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = BrightDoorWatch/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = "1.0.0";
+				PRODUCT_BUNDLE_IDENTIFIER = com.erdahl.familyhub.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1771,6 +1942,15 @@
 			buildConfigurations = (
 				EFUI00000000000000000011 /* Debug */,
 				EFUI00000000000000000012 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		EFED0000000000000000001B /* Build configuration list for PBXNativeTarget "BrightDoorWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EFED0000000000000000001C /* Debug */,
+				EFED0000000000000000001D /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

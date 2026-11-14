@@ -1,0 +1,122 @@
+import Foundation
+
+/// Phone/watch message and snapshot shapes for BrightDoor's Apple Watch app.
+/// Foundation-only (no UIKit/WidgetKit/AppIntents) so this one file compiles
+/// unchanged into both the iOS app target and the watch target — the two
+/// processes never share a Swift module, so `WCSession`'s dictionaries are
+/// the only thing they actually agree on.
+enum BrightDoorWatchCoding {
+    static let encoder: JSONEncoder = {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        return encoder
+    }()
+
+    static let decoder: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return decoder
+    }()
+}
+
+/// Wraps a `Codable` value as the single `Data` entry `WCSession.updateApplicationContext`
+/// and `sendMessage` dictionaries carry, since both sides otherwise have to
+/// agree on a hand-written key/value shape for every message type.
+protocol BrightDoorWatchPayload: Codable {
+    static var payloadKey: String { get }
+}
+
+extension BrightDoorWatchPayload {
+    func encodedContext() -> [String: Any]? {
+        guard let data = try? BrightDoorWatchCoding.encoder.encode(self) else { return nil }
+        return [Self.payloadKey: data]
+    }
+
+    static func decode(from context: [String: Any]) -> Self? {
+        guard let data = context[payloadKey] as? Data else { return nil }
+        return try? BrightDoorWatchCoding.decoder.decode(Self.self, from: data)
+    }
+}
+
+// MARK: - Status snapshot (phone -> watch, via applicationContext)
+
+/// One kid's glance, as display strings the phone already computed — the
+/// watch never recomputes `JackSummary`/the next-feed estimate itself.
+struct BrightDoorWatchKidStatus: Codable, Equatable, Identifiable, Sendable {
+    var id: String
+    var name: String
+    var lastFeedText: String?
+    var lastDiaperText: String?
+    var isAsleep: Bool
+    var awakeOrAsleepText: String
+    var nextFeedText: String?
+}
+
+struct BrightDoorWatchSnapshot: Codable, Equatable, Sendable, BrightDoorWatchPayload {
+    static let payloadKey = "snapshot"
+
+    var kids: [BrightDoorWatchKidStatus]
+    var selectedKidID: String?
+    /// `EntitlementStore.isPremiumActive` (includes a shared household
+    /// purchase) — never the raw `isPremium` stored property.
+    var isPremium: Bool
+    var updatedAt: Date
+
+    static let empty = BrightDoorWatchSnapshot(kids: [], selectedKidID: nil, isPremium: false, updatedAt: .distantPast)
+}
+
+// MARK: - Log requests (watch -> phone, via sendMessage)
+
+enum BrightDoorWatchFeedKind: String, Codable, Sendable {
+    case bottle
+    case breastLeft
+    case breastRight
+}
+
+enum BrightDoorWatchDiaperKind: String, Codable, Sendable {
+    case wet
+    case dirty
+    case both
+}
+
+enum BrightDoorWatchActionKind: String, Codable, Sendable {
+    case feed
+    case diaper
+    case sleepStart
+    case sleepStop
+}
+
+struct BrightDoorWatchLogRequest: Codable, Equatable, Identifiable, Sendable, BrightDoorWatchPayload {
+    static let payloadKey = "logRequest"
+
+    var id: String
+    var kidID: String
+    var action: BrightDoorWatchActionKind
+    var feedKind: BrightDoorWatchFeedKind?
+    var diaperKind: BrightDoorWatchDiaperKind?
+    var at: Date
+
+    static func feed(kidID: String, kind: BrightDoorWatchFeedKind, at: Date = Date()) -> BrightDoorWatchLogRequest {
+        BrightDoorWatchLogRequest(id: UUID().uuidString, kidID: kidID, action: .feed, feedKind: kind, diaperKind: nil, at: at)
+    }
+
+    static func diaper(kidID: String, kind: BrightDoorWatchDiaperKind, at: Date = Date()) -> BrightDoorWatchLogRequest {
+        BrightDoorWatchLogRequest(id: UUID().uuidString, kidID: kidID, action: .diaper, feedKind: nil, diaperKind: kind, at: at)
+    }
+
+    static func sleepStart(kidID: String, at: Date = Date()) -> BrightDoorWatchLogRequest {
+        BrightDoorWatchLogRequest(id: UUID().uuidString, kidID: kidID, action: .sleepStart, feedKind: nil, diaperKind: nil, at: at)
+    }
+
+    static func sleepStop(kidID: String, at: Date = Date()) -> BrightDoorWatchLogRequest {
+        BrightDoorWatchLogRequest(id: UUID().uuidString, kidID: kidID, action: .sleepStop, feedKind: nil, diaperKind: nil, at: at)
+    }
+}
+
+struct BrightDoorWatchLogResponse: Codable, Equatable, Sendable, BrightDoorWatchPayload {
+    static let payloadKey = "logResponse"
+
+    var requestID: String
+    var success: Bool
+    var message: String
+}
