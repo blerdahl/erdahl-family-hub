@@ -743,7 +743,9 @@ def assert_profile_has_no_devices(
     if not application_id.endswith(f".{bundle_id}"):
         die(f"The profile is for {application_id or 'an unknown app'}, not {bundle_id}.")
     groups = entitlements.get("com.apple.security.application-groups") or []
-    if APP_GROUP_ID not in groups:
+    # The watch app talks over WatchConnectivity and has no App Groups
+    # entitlement. Only the iOS app and the widget must carry the group.
+    if bundle_id in (BUNDLE_ID, WIDGET_BUNDLE_ID) and APP_GROUP_ID not in groups:
         die(
             f"The {bundle_id} profile does not include {APP_GROUP_ID}, so signing would fail. "
             "Open developer.apple.com > Certificates, Identifiers & Profiles > Identifiers > "
