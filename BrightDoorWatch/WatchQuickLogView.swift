@@ -7,6 +7,7 @@ import WatchKit
 /// one kid.
 struct WatchQuickLogView: View {
     @Environment(WatchConnectivityBridge.self) private var connectivity
+    @Environment(WatchNursingTimerStore.self) private var nursingTimer
     @Environment(\.watchSagePalette) private var sage
     @Binding var selectedKidID: String
 
@@ -75,8 +76,8 @@ struct WatchQuickLogView: View {
             Text("Feed").font(.caption2).foregroundStyle(.secondary)
             HStack(spacing: 6) {
                 quickButton("Bottle") { log(.feed(kidID: kid.id, kind: .bottle)) }
-                quickButton("Left") { log(.feed(kidID: kid.id, kind: .breastLeft)) }
-                quickButton("Right") { log(.feed(kidID: kid.id, kind: .breastRight)) }
+                quickButton("Left") { startNursing(for: kid, side: .breastLeft) }
+                quickButton("Right") { startNursing(for: kid, side: .breastRight) }
             }
         }
     }
@@ -113,5 +114,10 @@ struct WatchQuickLogView: View {
     private func log(_ request: BrightDoorWatchLogRequest) {
         WKInterfaceDevice.current().play(.click)
         connectivity.send(request)
+    }
+
+    private func startNursing(for kid: BrightDoorWatchKidStatus, side: BrightDoorWatchFeedKind) {
+        WKInterfaceDevice.current().play(.click)
+        nursingTimer.start(kidID: kid.id, side: side)
     }
 }

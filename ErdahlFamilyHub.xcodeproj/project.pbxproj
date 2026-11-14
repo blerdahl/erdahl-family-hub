@@ -245,6 +245,9 @@
 		EFED00000000000000000011 /* WatchQuickLogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFED00000000000000000010 /* WatchQuickLogView.swift */; };
 		EFED00000000000000000013 /* WatchSageKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFED00000000000000000012 /* WatchSageKit.swift */; };
 		EFED00000000000000000021 /* BrightDoorWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = EFED00000000000000000016 /* BrightDoorWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		EFED00000000000000000023 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EFED00000000000000000022 /* Assets.xcassets */; };
+		EFED00000000000000000025 /* WatchNursingTimerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFED00000000000000000024 /* WatchNursingTimerStore.swift */; };
+		EFED00000000000000000027 /* WatchNursingTimerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFED00000000000000000026 /* WatchNursingTimerView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -487,6 +490,9 @@
 		EFED00000000000000000012 /* WatchSageKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSageKit.swift; sourceTree = "<group>"; };
 		EFED00000000000000000014 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		EFED00000000000000000016 /* BrightDoorWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BrightDoorWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		EFED00000000000000000022 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		EFED00000000000000000024 /* WatchNursingTimerStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchNursingTimerStore.swift; sourceTree = "<group>"; };
+		EFED00000000000000000026 /* WatchNursingTimerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchNursingTimerView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -889,7 +895,10 @@
 				EFED0000000000000000000E /* WatchRootView.swift */,
 				EFED00000000000000000010 /* WatchQuickLogView.swift */,
 				EFED00000000000000000012 /* WatchSageKit.swift */,
+				EFED00000000000000000024 /* WatchNursingTimerStore.swift */,
+				EFED00000000000000000026 /* WatchNursingTimerView.swift */,
 				EFED00000000000000000014 /* Info.plist */,
+				EFED00000000000000000022 /* Assets.xcassets */,
 			);
 			path = BrightDoorWatch;
 			sourceTree = "<group>";
@@ -1159,6 +1168,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				EFED00000000000000000023 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1430,6 +1440,8 @@
 				EFED00000000000000000011 /* WatchQuickLogView.swift in Sources */,
 				EFED00000000000000000013 /* WatchSageKit.swift in Sources */,
 				EFED00000000000000000003 /* BrightDoorWatchShared.swift in Sources */,
+				EFED00000000000000000025 /* WatchNursingTimerStore.swift in Sources */,
+				EFED00000000000000000027 /* WatchNursingTimerView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1849,6 +1861,7 @@
 		EFED0000000000000000001C /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = R6WDL985SY;
 				CURRENT_PROJECT_VERSION = 1;
@@ -1875,6 +1888,7 @@
 		EFED0000000000000000001D /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = R6WDL985SY;
 				CURRENT_PROJECT_VERSION = 1;

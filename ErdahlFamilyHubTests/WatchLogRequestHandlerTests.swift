@@ -27,13 +27,45 @@ final class WatchLogRequestHandlerTests: XCTestCase {
         XCTAssertNil(entry.feed?.bottleAmount)
     }
 
-    func testBreastLeftAndRightSetTheMatchingSideOnly() {
+    func testTimedBreastFeedWithOnlyLeftSecondsSetsLeftOnly() {
+        let request = BrightDoorWatchLogRequest.breastFeed(kidID: kidID, leftSeconds: 182, rightSeconds: nil, at: now)
+        guard case .write(let entry) = WatchLogRequestHandler.decide(request: request, isPremiumActive: true, activeSleep: nil) else {
+            return XCTFail("expected .write")
+        }
+        XCTAssertEqual(entry.feed?.feedKind, .breast)
+        XCTAssertEqual(entry.feed?.leftSeconds, 182)
+        XCTAssertNil(entry.feed?.rightSeconds)
+        XCTAssertEqual(entry.start, now)
+    }
+
+    func testTimedBreastFeedWithOnlyRightSecondsSetsRightOnly() {
+        let request = BrightDoorWatchLogRequest.breastFeed(kidID: kidID, leftSeconds: nil, rightSeconds: 95, at: now)
+        guard case .write(let entry) = WatchLogRequestHandler.decide(request: request, isPremiumActive: true, activeSleep: nil) else {
+            return XCTFail("expected .write")
+        }
+        XCTAssertEqual(entry.feed?.feedKind, .breast)
+        XCTAssertEqual(entry.feed?.rightSeconds, 95)
+        XCTAssertNil(entry.feed?.leftSeconds)
+    }
+
+    func testTimedBreastFeedWithBothSidesSetsBothSeconds() {
+        let request = BrightDoorWatchLogRequest.breastFeed(kidID: kidID, leftSeconds: 120, rightSeconds: 240, at: now)
+        guard case .write(let entry) = WatchLogRequestHandler.decide(request: request, isPremiumActive: true, activeSleep: nil) else {
+            return XCTFail("expected .write")
+        }
+        XCTAssertEqual(entry.feed?.feedKind, .breast)
+        XCTAssertEqual(entry.feed?.leftSeconds, 120)
+        XCTAssertEqual(entry.feed?.rightSeconds, 240)
+        XCTAssertEqual(entry.start, now)
+    }
+
+    func testLegacyBreastLeftAndRightWithNoDurationsWriteNilSecondsNeverTheOldQuickDefault() {
         let left = BrightDoorWatchLogRequest.feed(kidID: kidID, kind: .breastLeft, at: now)
         guard case .write(let leftEntry) = WatchLogRequestHandler.decide(request: left, isPremiumActive: true, activeSleep: nil) else {
             return XCTFail("expected .write")
         }
         XCTAssertEqual(leftEntry.feed?.feedKind, .breast)
-        XCTAssertEqual(leftEntry.feed?.leftSeconds, WatchLogRequestHandler.quickNursingSeconds)
+        XCTAssertNil(leftEntry.feed?.leftSeconds)
         XCTAssertNil(leftEntry.feed?.rightSeconds)
 
         let right = BrightDoorWatchLogRequest.feed(kidID: kidID, kind: .breastRight, at: now)
@@ -41,8 +73,24 @@ final class WatchLogRequestHandlerTests: XCTestCase {
             return XCTFail("expected .write")
         }
         XCTAssertEqual(rightEntry.feed?.feedKind, .breast)
-        XCTAssertEqual(rightEntry.feed?.rightSeconds, WatchLogRequestHandler.quickNursingSeconds)
         XCTAssertNil(rightEntry.feed?.leftSeconds)
+        XCTAssertNil(rightEntry.feed?.rightSeconds)
+    }
+
+    func testOldEncodedPayloadWithoutDurationKeysStillDecodes() {
+        let json = """
+        {"id":"abc","kidID":"\(kidID)","action":"feed","feedKind":"breastLeft","at":"2023-11-14T22:13:20Z"}
+        """
+        let decoded = try? BrightDoorWatchCoding.decoder.decode(BrightDoorWatchLogRequest.self, from: Data(json.utf8))
+        XCTAssertNotNil(decoded)
+        XCTAssertNil(decoded?.leftSeconds)
+        XCTAssertNil(decoded?.rightSeconds)
+    }
+
+    func testTimedBreastFeedIsStillRejectedWhenNotPremium() {
+        let request = BrightDoorWatchLogRequest.breastFeed(kidID: kidID, leftSeconds: 60, rightSeconds: nil, at: now)
+        let outcome = WatchLogRequestHandler.decide(request: request, isPremiumActive: false, activeSleep: nil)
+        XCTAssertEqual(outcome, .rejectedNotPremium)
     }
 
     func testDiaperKindsMapToTheNativeKinds() {

@@ -16,13 +16,6 @@ enum WatchLogOutcome: Equatable {
 }
 
 enum WatchLogRequestHandler {
-    /// Duration recorded for a watch breast-feed tap, which (unlike the
-    /// phone's `FeedLogSection` timer) has no on-watch stopwatch — long
-    /// enough to read as a real nursing session in the dashboard/insights
-    /// that key off `leftSeconds`/`rightSeconds`, short of guessing at an
-    /// actual duration the wearer never entered.
-    static let quickNursingSeconds: Double = 300
-
     static func decide(
         request: BrightDoorWatchLogRequest,
         isPremiumActive: Bool,
@@ -35,7 +28,7 @@ enum WatchLogRequestHandler {
                 id: request.id,
                 kidID: request.kidID,
                 start: request.at,
-                fields: feedFields(for: request.feedKind ?? .bottle)
+                fields: feedFields(for: request)
             )
             return .write(entry)
         case .diaper:
@@ -56,14 +49,20 @@ enum WatchLogRequestHandler {
         }
     }
 
-    private static func feedFields(for kind: BrightDoorWatchFeedKind) -> NativeFeedFields {
-        switch kind {
+    /// A timed watch session carries its own `leftSeconds`/`rightSeconds`
+    /// and wins regardless of `feedKind`. Without those, a `breastLeft`/
+    /// `breastRight` tap is an old queued message from before the on-watch
+    /// timer existed — written as a breast feed with no duration, rather
+    /// than guessing at one.
+    private static func feedFields(for request: BrightDoorWatchLogRequest) -> NativeFeedFields {
+        if request.leftSeconds != nil || request.rightSeconds != nil {
+            return NativeFeedFields(feedKind: .breast, leftSeconds: request.leftSeconds, rightSeconds: request.rightSeconds)
+        }
+        switch request.feedKind ?? .bottle {
         case .bottle:
             return NativeFeedFields(feedKind: .bottle)
-        case .breastLeft:
-            return NativeFeedFields(feedKind: .breast, leftSeconds: quickNursingSeconds)
-        case .breastRight:
-            return NativeFeedFields(feedKind: .breast, rightSeconds: quickNursingSeconds)
+        case .breastLeft, .breastRight:
+            return NativeFeedFields(feedKind: .breast)
         }
     }
 

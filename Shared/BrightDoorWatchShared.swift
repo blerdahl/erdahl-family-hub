@@ -95,9 +95,24 @@ struct BrightDoorWatchLogRequest: Codable, Equatable, Identifiable, Sendable, Br
     var feedKind: BrightDoorWatchFeedKind?
     var diaperKind: BrightDoorWatchDiaperKind?
     var at: Date
+    /// Seconds nursed on each side during a timed watch session — nil for a
+    /// bottle, for an old queued `breastLeft`/`breastRight` tap, or for a
+    /// side that wasn't used. Both absent from older encoded payloads
+    /// decode to `nil` here, so a queued message from before the on-watch
+    /// timer still decodes.
+    var leftSeconds: Double? = nil
+    var rightSeconds: Double? = nil
 
     static func feed(kidID: String, kind: BrightDoorWatchFeedKind, at: Date = Date()) -> BrightDoorWatchLogRequest {
         BrightDoorWatchLogRequest(id: UUID().uuidString, kidID: kidID, action: .feed, feedKind: kind, diaperKind: nil, at: at)
+    }
+
+    /// A nursing session timed on the watch, started at `at` and stopped
+    /// later — `leftSeconds`/`rightSeconds` are the accumulated durations
+    /// for each side actually used.
+    static func breastFeed(kidID: String, leftSeconds: Double?, rightSeconds: Double?, at: Date) -> BrightDoorWatchLogRequest {
+        let kind: BrightDoorWatchFeedKind = (rightSeconds ?? 0) > (leftSeconds ?? 0) ? .breastRight : .breastLeft
+        return BrightDoorWatchLogRequest(id: UUID().uuidString, kidID: kidID, action: .feed, feedKind: kind, diaperKind: nil, at: at, leftSeconds: leftSeconds, rightSeconds: rightSeconds)
     }
 
     static func diaper(kidID: String, kind: BrightDoorWatchDiaperKind, at: Date = Date()) -> BrightDoorWatchLogRequest {
