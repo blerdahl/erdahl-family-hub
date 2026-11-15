@@ -97,7 +97,8 @@ final class JackInsightsTests: XCTestCase {
     }
 
     private func day(daysAgo: Int, feedCount: Int, diaperCount: Int, sleepMinutes: Double, milk: Double = 0) -> JackChartDay {
-        let start = calendar.date(byAdding: .day, value: -daysAgo, to: calendar.startOfDay(for: now)) ?? now
+        let base: Date = now
+        let start: Date = calendar.date(byAdding: .day, value: -daysAgo, to: calendar.startOfDay(for: base)) ?? base
         return JackChartDay(start: start, feedCount: feedCount, milk: milk, wet: diaperCount, dirty: 0, both: 0, dry: 0, sleepMinutes: sleepMinutes)
     }
 
