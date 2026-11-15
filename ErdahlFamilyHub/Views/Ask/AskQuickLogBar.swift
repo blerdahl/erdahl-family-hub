@@ -21,10 +21,6 @@ struct AskQuickLogBar: View {
     @State private var showingSleepSheet = false
     @State private var pendingUndo: QuickLogUndo?
 
-    private var kids: [FamilyKidProfile] {
-        familyProfile.profile?.kids ?? []
-    }
-
     var body: some View {
         if let kid = familyProfile.selectedKid {
             content(for: kid)
@@ -33,9 +29,6 @@ struct AskQuickLogBar: View {
 
     private func content(for kid: FamilyKidProfile) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            if kids.count > 1 {
-                kidSwitcher(current: kid)
-            }
             HStack(spacing: 8) {
                 feedButton(kid)
                 diaperButton(kid)
@@ -61,32 +54,6 @@ struct AskQuickLogBar: View {
         .sheet(isPresented: $showingDiaperSheet) { DiaperLogEditorSheet() }
         .sheet(isPresented: $showingSleepSheet) { SleepLogEditorSheet() }
         .animation(.default, value: pendingUndo != nil)
-    }
-
-    // MARK: - Kid switcher
-
-    private func kidSwitcher(current: FamilyKidProfile) -> some View {
-        Menu {
-            ForEach(kids) { kid in
-                Button {
-                    selectKid(kid.id)
-                } label: {
-                    if kid.id == current.id {
-                        Label(displayName(kid), systemImage: "checkmark")
-                    } else {
-                        Text(displayName(kid))
-                    }
-                }
-            }
-        } label: {
-            HStack(spacing: 4) {
-                Text("Logging for \(displayName(current))")
-                    .font(.caption.weight(.bold))
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.caption2.weight(.bold))
-            }
-            .foregroundStyle(HubColor.muted)
-        }
     }
 
     // MARK: - Buttons
@@ -231,17 +198,7 @@ struct AskQuickLogBar: View {
         Task { await pendingUndo.revert() }
     }
 
-    private func selectKid(_ id: String) {
-        guard id != familyProfile.selectedKid?.id else { return }
-        familyProfile.selectKid(id)
-        Task { await jack.refresh() }
-    }
-
     // MARK: - Data
-
-    private func displayName(_ kid: FamilyKidProfile) -> String {
-        kid.name.nilIfBlank ?? "Child"
-    }
 
     /// The family's first kid's last feed is read from `jack`'s cached data
     /// (matching `HearthNowCard`'s own `QuickFeedAmountSheet` prefill);

@@ -35,6 +35,7 @@ struct AskView: View {
     @Environment(EntitlementStore.self) private var entitlements
     @Environment(AskUsageTracker.self) private var askUsage
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var messages: [AskMessage] = []
     @State private var draft = ""
@@ -46,6 +47,7 @@ struct AskView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
+                header
                 AskQuickLogBar()
                 transcript
                 if !AskAvailability.modelIsReady {
@@ -67,9 +69,7 @@ struct AskView: View {
                 composer
             }
             .background(HubBackground())
-            .navigationTitle("Ask")
-            .navigationBarTitleDisplayMode(.large)
-            .hubSettings()
+            .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showPaywall) {
                 PaywallView()
             }
@@ -83,12 +83,93 @@ struct AskView: View {
         }
     }
 
+    /// One compact header: the "Ask" title plus — only when there's more
+    /// than one kid, same rule `AskQuickLogBar` used to gate its own
+    /// "Logging for <name>" row — the switcher that used to live there.
+    /// Moved up here so the word "Ask" only appears once on screen (it used
+    /// to also head the large nav title and the empty-state mark) and so
+    /// the switcher reads as "which kid the whole sheet is about" rather
+    /// than something buried under the quick-log pills.
+    private var header: some View {
+        Group {
+            if dynamicTypeSize.isAccessibilitySize, kids.count > 1 {
+                VStack(alignment: .leading, spacing: 8) {
+                    askTitle
+                    kidPicker
+                }
+            } else {
+                HStack(spacing: 8) {
+                    askTitle
+                    Spacer(minLength: 8)
+                    if kids.count > 1 {
+                        kidPicker
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 14)
+        .padding(.bottom, 10)
+    }
+
+    private var askTitle: some View {
+        Text("Ask")
+            .font(.title3.weight(.bold))
+            .fontDesign(.serif)
+            .foregroundStyle(HubColor.ink)
+    }
+
+    private var kids: [FamilyKidProfile] {
+        familyProfile.profile?.kids ?? []
+    }
+
+    @ViewBuilder
+    private var kidPicker: some View {
+        if let current = familyProfile.selectedKid {
+            Menu {
+                ForEach(kids) { kid in
+                    Button {
+                        selectKid(kid.id)
+                    } label: {
+                        if kid.id == current.id {
+                            Label(displayName(kid), systemImage: "checkmark")
+                        } else {
+                            Text(displayName(kid))
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Text("Logging for \(displayName(current))")
+                        .font(.caption.weight(.bold))
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.caption2.weight(.bold))
+                }
+                .foregroundStyle(HubColor.muted)
+            }
+        }
+    }
+
+    private func displayName(_ kid: FamilyKidProfile) -> String {
+        kid.name.nilIfBlank ?? "Child"
+    }
+
+    private func selectKid(_ id: String) {
+        guard id != familyProfile.selectedKid?.id else { return }
+        familyProfile.selectKid(id)
+        Task { await jack.refresh() }
+    }
+
     private var transcript: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 10) {
                     if messages.isEmpty {
-                        AskEmptyMark()
+                        Text("Ask a question, or log a feed, diaper, or sleep right above.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.bottom, 8)
                     }
                     ForEach(messages) { message in
                         VStack(alignment: .leading, spacing: 10) {
@@ -122,31 +203,35 @@ struct AskView: View {
     }
 
     private var askLimitFooter: some View {
-        Text("\(askUsage.remaining) of \(Entitlements.freeAskDailyLimit) free Asks left today")
-            .font(.caption)
+        Text("\(askUsage.remaining) of \(Entitlements.freeAskDailyLimit) free today")
+            .font(.caption2.weight(.medium))
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
-            .padding(.top, 4)
+            .padding(.top, 2)
     }
 
     private var composer: some View {
         HStack(spacing: 10) {
             TextField("Ask, or tell me what to log", text: $draft)
                 .textFieldStyle(.plain)
+                .font(.subheadline)
                 .focused($focused)
                 .submitLabel(.send)
                 .onSubmit { send(draft) }
                 .padding(.horizontal, 14)
-                .padding(.vertical, 10)
+                .padding(.vertical, 9)
                 .background(HubColor.canvas, in: Capsule())
+                .overlay {
+                    Capsule().strokeBorder(HubColor.muted.opacity(0.18), lineWidth: 1)
+                }
             Button {
                 send(draft)
             } label: {
                 Image(systemName: "arrow.up")
                     .font(.headline.weight(.bold))
                     .foregroundStyle(.white)
-                    .frame(width: 36, height: 36)
+                    .frame(width: 34, height: 34)
                     .background(canSend ? HubColor.sectionAsk : HubColor.muted.opacity(0.4), in: Circle())
             }
             .disabled(!canSend)
@@ -261,22 +346,6 @@ struct AskView: View {
     }
 }
 
-private struct AskEmptyMark: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SymbolBadge(systemName: "bubble.left.and.bubble.right.fill", tint: HubColor.sectionAsk, size: 44)
-            Text("Ask")
-                .font(.title2.weight(.bold))
-                .fontDesign(.serif)
-            Text("Ask a question, or log a feed, diaper, or sleep right above.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.bottom, 8)
-    }
-}
-
 private struct AskChips: View {
     var phrases: [String]
     var send: (String) -> Void
@@ -301,8 +370,23 @@ private struct AskChips: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, 16)
             .padding(.vertical, 8)
+        }
+        // A fixed inset on the scroll content (rather than padding inside
+        // the `HStack`) keeps the fade mask below aligned to the row's own
+        // edges, not to wherever the first/last chip happens to start.
+        .contentMargins(.horizontal, 16, for: .scrollContent)
+        // Fade only the 16pt inset on each edge so chips never look clipped
+        // mid-scroll, and the first/last chip is fully opaque once you reach
+        // either end (a percentage fade would keep eating into the last chip).
+        .mask {
+            HStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .white], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 16)
+                Color.white
+                LinearGradient(colors: [.white, .clear], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 16)
+            }
         }
     }
 }
