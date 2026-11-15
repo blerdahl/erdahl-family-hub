@@ -50,6 +50,16 @@ final class WatchNursingTimerStore {
         UserDefaults.standard.removeObject(forKey: Self.key)
     }
 
+    /// Left plus right banked time, including the currently open segment —
+    /// mirrors the phone's `NursingTimerStore.bankedSeconds`.
+    func bankedSeconds(now: Date = Date()) -> Double {
+        guard let session else { return 0 }
+        let openElapsed = max(0, now.timeIntervalSince(session.segmentStartedAt))
+        let left = session.leftSeconds + (session.currentSide == .breastLeft ? openElapsed : 0)
+        let right = session.rightSeconds + (session.currentSide == .breastRight ? openElapsed : 0)
+        return left + right
+    }
+
     /// Closes the open segment, clears the persisted session, and returns
     /// the request to send to the phone — nil if there's nothing running.
     func stopAndSave() -> BrightDoorWatchLogRequest? {

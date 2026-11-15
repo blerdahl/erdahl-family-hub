@@ -155,11 +155,15 @@ struct JackMonthlyRecap: Identifiable, Equatable {
         }
         let sleepMinutesTotal = log.sleeps.reduce(0.0) { $0 + $1.durationSeconds / 60 }
 
+        let countedFeeds = log.feeds.filter(\.countsTowardFeedTally)
+        // Matches the dashboard's `diaperCount` — wet + dirty + both, not
+        // counting dry checks as a diaper change.
+        let countedDiapers = log.diapers.filter { $0.kind != .dry }
         return JackMonthlyRecapAverages(
-            feedsPerDayText: log.feeds.isEmpty ? nil : "\(oneDecimal(Double(log.feeds.count) / dayCount))/day",
+            feedsPerDayText: countedFeeds.isEmpty ? nil : "\(oneDecimal(Double(countedFeeds.count) / dayCount))/day",
             milkPerDayText: sawMilk ? "\(VolumeText.string(milkTotal / dayCount, unit: unit, maximumFractionDigits: 1))/day" : nil,
             sleepPerDayText: log.sleeps.isEmpty ? nil : "\(durationLabel(sleepMinutesTotal / dayCount))/day",
-            diapersPerDayText: log.diapers.isEmpty ? nil : "\(oneDecimal(Double(log.diapers.count) / dayCount))/day"
+            diapersPerDayText: countedDiapers.isEmpty ? nil : "\(oneDecimal(Double(countedDiapers.count) / dayCount))/day"
         )
     }
 

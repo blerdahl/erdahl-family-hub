@@ -67,6 +67,9 @@
 		EFB000000000000000000053 /* JackStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000052 /* JackStore.swift */; };
 		EFB000000000000000000056 /* JackView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000055 /* JackView.swift */; };
 		EFB000000000000000000073 /* JackSummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000072 /* JackSummaryTests.swift */; };
+		EFFC00000000000000000002 /* JackInsightsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFFC00000000000000000001 /* JackInsightsTests.swift */; };
+		EFFD00000000000000000002 /* AllergenTrackerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFFD00000000000000000001 /* AllergenTrackerTests.swift */; };
+		EFFE00000000000000000002 /* JackSleepPatternTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFFE00000000000000000001 /* JackSleepPatternTests.swift */; };
 		EFF200000000000000000002 /* WeatherStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF200000000000000000001 /* WeatherStore.swift */; };
 		EFF200000000000000000004 /* HomeSnapshotCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF200000000000000000003 /* HomeSnapshotCache.swift */; };
 		EFC000000000000000000002 /* ScheduleMerge.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFC000000000000000000001 /* ScheduleMerge.swift */; };
@@ -406,6 +409,9 @@
 		EFF900000000000000000001 /* WeeklySummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklySummary.swift; sourceTree = "<group>"; };
 		EFFA00000000000000000001 /* WeekInReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeekInReviewView.swift; sourceTree = "<group>"; };
 		EFFB00000000000000000001 /* WeeklySummaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklySummaryTests.swift; sourceTree = "<group>"; };
+		EFFC00000000000000000001 /* JackInsightsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackInsightsTests.swift; sourceTree = "<group>"; };
+		EFFD00000000000000000001 /* AllergenTrackerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AllergenTrackerTests.swift; sourceTree = "<group>"; };
+		EFFE00000000000000000001 /* JackSleepPatternTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackSleepPatternTests.swift; sourceTree = "<group>"; };
 		EFF800000000000000000001 /* JackMonthlyRecapTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackMonthlyRecapTests.swift; sourceTree = "<group>"; };
 		EFF100000000000000000005 /* OpenFoodFacts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenFoodFacts.swift; sourceTree = "<group>"; };
 		EFF100000000000000000007 /* PhotoCandidates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoCandidates.swift; sourceTree = "<group>"; };
@@ -967,6 +973,9 @@
 				EFC000000000000000000013 /* ScheduleCalendarSettingsTests.swift */,
 				EFF800000000000000000001 /* JackMonthlyRecapTests.swift */,
 				EFFB00000000000000000001 /* WeeklySummaryTests.swift */,
+				EFFC00000000000000000001 /* JackInsightsTests.swift */,
+				EFFD00000000000000000001 /* AllergenTrackerTests.swift */,
+				EFFE00000000000000000001 /* JackSleepPatternTests.swift */,
 				EFG1000000000000000000007 /* JackGrowthTests.swift */,
 				EFDB00000000000000000001 /* OnDutyShiftTests.swift */,
 				EFDC00000000000000000001 /* FormulaSupplyTests.swift */,
@@ -1405,6 +1414,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				EFB000000000000000000073 /* JackSummaryTests.swift in Sources */,
+				EFFC00000000000000000002 /* JackInsightsTests.swift in Sources */,
+				EFFD00000000000000000002 /* AllergenTrackerTests.swift in Sources */,
+				EFFE00000000000000000002 /* JackSleepPatternTests.swift in Sources */,
 				EFC000000000000000000012 /* ScheduleMergeTests.swift in Sources */,
 				EFC000000000000000000014 /* ScheduleCalendarSettingsTests.swift in Sources */,
 				EFD000000000000000000019 /* HubParsingTests.swift in Sources */,

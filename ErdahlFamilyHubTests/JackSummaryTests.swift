@@ -118,7 +118,7 @@ final class JackSummaryTests: XCTestCase {
         XCTAssertEqual(summary.lastFeedText, "Nursing · 10 min")
     }
 
-    func testPumpIsNotAFeedAndSolidsAre() {
+    func testPumpAndSolidsAreNotFeeds() {
         let summary = summarize(
             preferredUnits: "oz",
             feeds: [
@@ -130,10 +130,24 @@ final class JackSummaryTests: XCTestCase {
             ]
         )
 
-        XCTAssertEqual(summary.feedCountToday, 2)
+        // Solids still appear in the timeline/last-feed text, but neither
+        // a pump nor solids count toward the feed tally.
+        XCTAssertEqual(summary.feedCountToday, 1)
         XCTAssertEqual(summary.bottleTotalText, VolumeText.bothUnits(2, unit: .oz))
         XCTAssertEqual(summary.lastFeedText, "Solids")
         XCTAssertEqual(summary.recent.first?.title, "Pump · \(VolumeText.bothUnits(3, unit: .oz))")
+    }
+
+    func testShortNursingSessionDoesNotCountTowardFeedTotals() {
+        let short = JackFeedEvent(id: "short", start: chicago(2026, 10, 27, 9, 0), kind: .breast, bottleAmount: nil, bottleUnit: nil, bottleType: nil, leftSeconds: 30, rightSeconds: 20)
+        XCTAssertFalse(short.countsTowardFeedTally)
+
+        let summary = summarize(feeds: [
+            short,
+            bottle("bottle", at: chicago(2026, 10, 27, 11, 0), amount: 2, units: "oz")
+        ])
+
+        XCTAssertEqual(summary.feedCountToday, 1)
     }
 
     func testRecentListIsNewestFirstAndCapped() {
@@ -164,6 +178,20 @@ final class JackSummaryTests: XCTestCase {
         XCTAssertEqual(summary.nextFeed?.timeText, "3:45 PM")
         XCTAssertEqual(summary.nextFeed?.countdownText, "in 45m")
         XCTAssertEqual(summary.nextFeed?.displayText, "Next feed ~3:45 PM (in 45m)")
+    }
+
+    func testNextFeedEstimateIgnoresSolidsAndShortNursingSessions() {
+        let summary = summarize(feeds: [
+            bottle("a", at: chicago(2026, 10, 27, 9, 0), amount: 2, units: "oz"),
+            JackFeedEvent(id: "solids", start: chicago(2026, 10, 27, 10, 0), kind: .solids, bottleAmount: nil, bottleUnit: nil, bottleType: nil, leftSeconds: nil, rightSeconds: nil),
+            JackFeedEvent(id: "short", start: chicago(2026, 10, 27, 10, 30), kind: .breast, bottleAmount: nil, bottleUnit: nil, bottleType: nil, leftSeconds: 20, rightSeconds: 10),
+            bottle("b", at: chicago(2026, 10, 27, 11, 0), amount: 2, units: "oz"),
+            bottle("c", at: chicago(2026, 10, 27, 13, 30), amount: 2, units: "oz")
+        ])
+
+        // Same median-gap result as if solids/the short session were never
+        // logged — only the three bottles count.
+        XCTAssertEqual(summary.nextFeed?.timeText, "3:45 PM")
     }
 
     func testNextFeedEstimateIgnoresFeedsOlderThan48Hours() {

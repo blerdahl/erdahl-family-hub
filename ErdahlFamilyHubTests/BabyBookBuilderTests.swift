@@ -85,6 +85,23 @@ final class BabyBookBuilderTests: XCTestCase {
         XCTAssertEqual(book.entries.first?.ageLabel, "2 wks")
     }
 
+    func testAgeLabelShowsDaysUnderOneWeekInsteadOfRoundingUpToAWeek() {
+        let calendar = Calendar(identifier: .gregorian)
+        XCTAssertEqual(MilestoneNote.ageLabel(from: birthdate, to: birthdate, calendar: calendar), "Birth")
+        XCTAssertEqual(
+            MilestoneNote.ageLabel(from: birthdate, to: calendar.date(byAdding: .day, value: 1, to: birthdate)!, calendar: calendar),
+            "1 day"
+        )
+        XCTAssertEqual(
+            MilestoneNote.ageLabel(from: birthdate, to: calendar.date(byAdding: .day, value: 3, to: birthdate)!, calendar: calendar),
+            "3 days"
+        )
+        XCTAssertEqual(
+            MilestoneNote.ageLabel(from: birthdate, to: calendar.date(byAdding: .day, value: 7, to: birthdate)!, calendar: calendar),
+            "1 wk"
+        )
+    }
+
     func testAgeLabelIsNilWithoutABirthday() {
         let book = BabyBookBuilder.make(
             kidName: "Jack",

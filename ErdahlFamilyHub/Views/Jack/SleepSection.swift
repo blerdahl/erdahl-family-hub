@@ -136,12 +136,15 @@ struct SleepSection: View {
         if let bedtime = pattern.typicalBedtimeText, let wake = pattern.typicalWakeTimeText {
             sentences.append("Bedtime is usually around \(bedtime), waking around \(wake).")
         }
-        if let wakings = pattern.typicalNightWakings {
+        // "Sleeps through the night" (or a wakings count) needs more than
+        // one completed night logged — one night isn't enough to call a
+        // pattern "typical."
+        if let wakings = pattern.typicalNightWakings, pattern.nightsWithDataCount > 1 {
             let rounded = Int(wakings.rounded())
             sentences.append(
                 rounded <= 0
-                    ? "He typically sleeps through the night."
-                    : "He typically wakes about \(rounded) time\(rounded == 1 ? "" : "s") overnight."
+                    ? "\(familyProfile.kidName) typically sleeps through the night."
+                    : "\(familyProfile.kidName) typically wakes about \(rounded) time\(rounded == 1 ? "" : "s") overnight."
             )
         }
         guard !sentences.isEmpty else { return "Not enough sleep logged yet this week for a typical day." }

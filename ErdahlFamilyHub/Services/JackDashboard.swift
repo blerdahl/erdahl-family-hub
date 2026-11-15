@@ -108,7 +108,7 @@ struct JackDashboardData: Equatable {
             days.append(
                 JackChartDay(
                     start: start,
-                    feedCount: dayFeeds.count,
+                    feedCount: dayFeeds.filter(\.countsTowardFeedTally).count,
                     milk: milk,
                     wet: dayDiapers.filter { $0.kind == .pee }.count,
                     dirty: dayDiapers.filter { $0.kind == .poo }.count,
@@ -123,7 +123,7 @@ struct JackDashboardData: Equatable {
             days: days,
             showsMilk: showsMilk,
             milkUnit: showsMilk ? unit : nil,
-            averageFeedInterval: averageInterval(between: weekFeeds)
+            averageFeedInterval: averageInterval(between: weekFeeds.filter(\.countsTowardFeedTally))
         )
     }
 

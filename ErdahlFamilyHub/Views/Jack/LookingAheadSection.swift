@@ -69,7 +69,7 @@ struct LookingAheadSection: View {
                     symbol: "chart.line.uptrend.xyaxis",
                     tint: HubColor.sectionKids,
                     title: "Today’s pace",
-                    value: "~\(projection.projectedText) by midnight · \(projection.averageText) usual"
+                    value: "\(projection.projectedText) so far · \(projection.averageText) usual by now"
                 )
             }
 

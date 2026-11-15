@@ -30,6 +30,33 @@ final class WeeklyPatternsTests: XCTestCase {
         XCTAssertEqual(nightDay?.sleepHours ?? 0, 10, accuracy: 0.01)
     }
 
+    func testFeedCountExcludesSolidsAndShortNursingSessions() {
+        let shortNurse = JackFeedEvent(id: "short", start: now, kind: .breast, bottleAmount: nil, bottleUnit: nil, bottleType: nil, leftSeconds: 20, rightSeconds: 10)
+        let solids = JackFeedEvent(id: "solids", start: now, kind: .solids, bottleAmount: nil, bottleUnit: nil, bottleType: nil, leftSeconds: nil, rightSeconds: nil)
+        let data = WeeklyPatternsData.make(
+            feeds: [feed("real", at: now), shortNurse, solids],
+            sleeps: [],
+            preferredUnits: nil,
+            now: now,
+            calendar: calendar,
+            locale: Locale(identifier: "en_US")
+        )
+        XCTAssertEqual(data.days.last?.feedCount, 1)
+    }
+
+    func testTrendExcludesSolidsFromAverageFeedsPerDay() {
+        var feeds: [JackFeedEvent] = []
+        for offset in 0..<28 {
+            guard let day = calendar.date(byAdding: .day, value: -offset, to: now) else { continue }
+            feeds.append(feed("f-\(offset)", at: day))
+            feeds.append(JackFeedEvent(id: "solids-\(offset)", start: day, kind: .solids, bottleAmount: nil, bottleUnit: nil, bottleType: nil, leftSeconds: nil, rightSeconds: nil))
+        }
+        let weeks = WeeklyPatternTrendWeek.trend(feeds: feeds, sleeps: [], now: now, calendar: calendar)
+        for week in weeks {
+            XCTAssertEqual(week.averageFeedsPerDay, 1, accuracy: 0.01)
+        }
+    }
+
     func testBottleAmountIsConvertedToThePreferredUnit() {
         let data = WeeklyPatternsData.make(
             feeds: [bottleFeed("bottle", at: now, amount: 4, unit: .oz)],

@@ -433,6 +433,28 @@ final class JackDashboardDataTests: XCTestCase {
         XCTAssertNil(single.averageFeedInterval)
     }
 
+    func testSolidsAndShortNursingSessionsDoNotCountAsFeeds() {
+        let shortNurse = JackFeedEvent(id: "short", start: chicago(2026, 10, 27, 10, 0), kind: .breast, bottleAmount: nil, bottleUnit: nil, bottleType: nil, leftSeconds: 30, rightSeconds: 10)
+        let solids = JackFeedEvent(id: "solids", start: chicago(2026, 10, 27, 12, 0), kind: .solids, bottleAmount: nil, bottleUnit: nil, bottleType: nil, leftSeconds: nil, rightSeconds: nil)
+        let data = JackDashboardData.make(
+            feeds: [
+                bottle("morning", at: chicago(2026, 10, 27, 8, 0), amount: 2, units: "oz"),
+                shortNurse,
+                solids,
+                bottle("noon", at: chicago(2026, 10, 27, 13, 0), amount: 2, units: "oz")
+            ],
+            diapers: [],
+            preferredUnits: "oz",
+            now: now,
+            calendar: calendar,
+            locale: Locale(identifier: "en_US")
+        )
+        // Only the two bottles count; the short nursing session and solids
+        // still logged, just not toward the feed tally or pace math.
+        XCTAssertEqual(data.days.last?.feedCount, 2)
+        XCTAssertEqual(data.averageFeedInterval ?? 0, 18000, accuracy: 1)
+    }
+
     func testDiapersAreCountedOnceByType() {
         let data = JackDashboardData.make(
             feeds: [],

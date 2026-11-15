@@ -28,6 +28,10 @@ struct JackSleepPatternData: Equatable, Sendable {
     var typicalBedtimeText: String?
     var typicalWakeTimeText: String?
     var typicalNightWakings: Double?
+    /// Distinct nights with any logged sleep — used to require more than
+    /// one completed night before claiming a typical "sleeps through the
+    /// night" pattern from `typicalNightWakings`.
+    var nightsWithDataCount: Int = 0
 
     var hasData: Bool {
         days.contains { $0.napsCount > 0 || $0.nightMinutes > 0 }
@@ -108,7 +112,8 @@ struct JackSleepPatternData: Equatable, Sendable {
             typicalNightMinutes: average(days.map(\.nightMinutes).filter { $0 > 0 }),
             typicalBedtimeText: typicalTimeText(times: bedtimes, calendar: calendar, now: now, lateNightRollover: true),
             typicalWakeTimeText: typicalTimeText(times: wakeTimes, calendar: calendar, now: now, lateNightRollover: false),
-            typicalNightWakings: average(wakings)
+            typicalNightWakings: average(wakings),
+            nightsWithDataCount: nightsByAnchor.count
         )
     }
 

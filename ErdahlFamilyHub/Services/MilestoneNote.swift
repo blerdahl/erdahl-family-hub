@@ -271,8 +271,9 @@ enum MilestoneNote {
         guard end >= start else { return nil }
         let days = calendar.dateComponents([.day], from: start, to: end).day ?? 0
         if days == 0 { return "Birth" }
+        if days < 7 { return "\(days) day\(days == 1 ? "" : "s")" }
         if days < 60 {
-            let weeks = max(1, days / 7)
+            let weeks = days / 7
             return "\(weeks) \(weeks == 1 ? "wk" : "wks")"
         }
         let months = calendar.dateComponents([.month], from: start, to: end).month ?? 0

@@ -14,6 +14,8 @@ struct WatchNursingTimerView: View {
     let session: WatchNursingSession
     let kidName: String
 
+    @State private var showsShortSessionPrompt = false
+
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             ScrollView {
@@ -46,8 +48,10 @@ struct WatchNursingTimerView: View {
 
                         Button {
                             WKInterfaceDevice.current().play(.success)
-                            if let request = timer.stopAndSave() {
-                                connectivity.send(request)
+                            if timer.bankedSeconds() < 60 {
+                                showsShortSessionPrompt = true
+                            } else {
+                                stopAndSend()
                             }
                         } label: {
                             Text("Stop & Save")
@@ -55,6 +59,14 @@ struct WatchNursingTimerView: View {
                         }
                         .buttonStyle(.borderedProminent)
                         .tint(sage.mauve)
+                        .confirmationDialog("Discard this short session?", isPresented: $showsShortSessionPrompt, titleVisibility: .visible) {
+                            Button("Discard", role: .destructive) {
+                                timer.cancel()
+                            }
+                            Button("Save anyway") {
+                                stopAndSend()
+                            }
+                        }
 
                         Button {
                             WKInterfaceDevice.current().play(.click)
@@ -71,6 +83,12 @@ struct WatchNursingTimerView: View {
             }
         }
         .navigationTitle("Nursing")
+    }
+
+    private func stopAndSend() {
+        if let request = timer.stopAndSave() {
+            connectivity.send(request)
+        }
     }
 
     private func sideTotal(_ label: String, seconds: Double, isActive: Bool) -> some View {

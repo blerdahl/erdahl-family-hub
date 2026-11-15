@@ -134,13 +134,14 @@ final class PediatricianSummaryBuilderTests: XCTestCase {
             diaper("d4", at: 180, kind: .dry)
         ]
         let summary = PediatricianSummaryBuilder.diaperSummary(diapers: diapers, start: base, end: base.addingTimeInterval(3600))
-        XCTAssertEqual(summary.total, 4)
+        // `total` matches the dashboard's `diaperCount` — wet + dirty +
+        // both — and doesn't count the dry check as a diaper change.
+        XCTAssertEqual(summary.total, 3)
         XCTAssertEqual(summary.wetOnly, 1)
         XCTAssertEqual(summary.dirtyOnly, 1)
         XCTAssertEqual(summary.both, 1)
         XCTAssertEqual(summary.dry, 1)
-        // Every diaper counted exactly once across the four buckets.
-        XCTAssertEqual(summary.wetOnly + summary.dirtyOnly + summary.both + summary.dry, summary.total)
+        XCTAssertEqual(summary.wetOnly + summary.dirtyOnly + summary.both, summary.total)
     }
 
     func testDiaperSummaryIsEmptyOutsideWindow() {
@@ -150,6 +151,14 @@ final class PediatricianSummaryBuilderTests: XCTestCase {
             end: base.addingTimeInterval(3600)
         )
         XCTAssertTrue(summary.isEmpty)
+    }
+
+    func testDiaperSummaryWithOnlyDryChecksIsNotEmptyButTotalIsZero() {
+        let diapers = [diaper("d1", at: 0, kind: .dry)]
+        let summary = PediatricianSummaryBuilder.diaperSummary(diapers: diapers, start: base, end: base.addingTimeInterval(3600))
+        XCTAssertEqual(summary.total, 0)
+        XCTAssertEqual(summary.dry, 1)
+        XCTAssertFalse(summary.isEmpty)
     }
 
     // MARK: - Report period

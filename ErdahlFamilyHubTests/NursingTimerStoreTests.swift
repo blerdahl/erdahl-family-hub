@@ -120,6 +120,24 @@ final class NursingTimerStoreTests: XCTestCase {
         XCTAssertEqual(resumed.session?.rightSeconds, 0)
     }
 
+    func testBankedSecondsSumsBothSidesIncludingTheOpenSegment() {
+        let defaults = makeDefaults()
+        let store = NursingTimerStore(defaults: defaults)
+
+        store.start(kidID: "kid-1", side: .left)
+        let startedAt = store.session!.startedAt
+        var withElapsedLeft = store.session!
+        withElapsedLeft.segmentStartedAt = startedAt.addingTimeInterval(-40)
+        persist(withElapsedLeft, in: defaults)
+        let resumed = NursingTimerStore(defaults: defaults)
+
+        XCTAssertEqual(resumed.bankedSeconds(now: resumed.session!.segmentStartedAt.addingTimeInterval(40)), 40, accuracy: 0.5)
+
+        resumed.switchSide()
+        let afterSwitch = resumed.session!.segmentStartedAt.addingTimeInterval(30)
+        XCTAssertEqual(resumed.bankedSeconds(now: afterSwitch), 70, accuracy: 2.0)
+    }
+
     private func persist(_ session: NursingSession, in defaults: UserDefaults) {
         guard let data = try? JSONEncoder().encode(session) else {
             XCTFail("Failed to encode session")

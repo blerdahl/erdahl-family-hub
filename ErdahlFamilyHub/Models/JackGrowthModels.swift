@@ -46,8 +46,13 @@ enum GrowthUnits {
     }
 
     static func weightText(ounces: Double) -> String {
-        let pounds = Int(ounces / 16)
-        let remainderOunces = ounces - Double(pounds * 16)
+        // Round to the displayed precision first, then split into
+        // pounds/ounces — splitting the unrounded total first let e.g.
+        // 127.96oz's 15.96oz remainder round up to "16.0 oz" on display,
+        // reading as "7 lb 16.0 oz" instead of "8 lb 0.0 oz".
+        let roundedOunces = (ounces * 10).rounded() / 10
+        let pounds = Int(roundedOunces / 16)
+        let remainderOunces = roundedOunces - Double(pounds * 16)
         let kg = kilograms(fromOunces: ounces)
         return String(format: "%d lb %.1f oz · %.2f kg", pounds, remainderOunces, kg)
     }

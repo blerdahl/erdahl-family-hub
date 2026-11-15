@@ -70,9 +70,11 @@ struct PediatricianFeedingSummary: Equatable, Sendable {
 }
 
 /// Diaper counts for the pediatrician PDF. Each `JackDiaperEvent` already
-/// carries exactly one `JackDiaperKind`, so `wetOnly + dirtyOnly + both +
-/// dry == total` always holds — a diaper logged as `.both` is counted once,
-/// here, never added again into `wetOnly` or `dirtyOnly`.
+/// carries exactly one `JackDiaperKind`, so `wetOnly + dirtyOnly + both ==
+/// total` always holds — a diaper logged as `.both` is counted once, here,
+/// never added again into `wetOnly` or `dirtyOnly`. `dry` is tracked
+/// separately and left out of `total`, matching the dashboard's
+/// `diaperCount` (a dry check isn't a diaper change).
 struct PediatricianDiaperSummary: Equatable, Sendable {
     var total: Int
     var wetOnly: Int
@@ -82,7 +84,7 @@ struct PediatricianDiaperSummary: Equatable, Sendable {
 
     static let empty = PediatricianDiaperSummary(total: 0, wetOnly: 0, dirtyOnly: 0, both: 0, dry: 0)
 
-    var isEmpty: Bool { total == 0 }
+    var isEmpty: Bool { total == 0 && dry == 0 }
 }
 
 enum PediatricianSummaryBuilder {
@@ -153,7 +155,9 @@ enum PediatricianSummaryBuilder {
             case .dry: dry += 1
             }
         }
-        return PediatricianDiaperSummary(total: windowed.count, wetOnly: wet, dirtyOnly: dirty, both: both, dry: dry)
+        // `total` matches the dashboard's `diaperCount` — wet + dirty +
+        // both, not counting dry checks as a diaper change.
+        return PediatricianDiaperSummary(total: wet + dirty + both, wetOnly: wet, dirtyOnly: dirty, both: both, dry: dry)
     }
 
     /// "1 hr 20 min" style, for the nursing total — distinct from

@@ -68,6 +68,22 @@ struct JackFeedEvent: Equatable, Identifiable, Sendable {
     var bottleType: String?
     var leftSeconds: Double?
     var rightSeconds: Double?
+
+    /// Whether this feed should count toward feed totals, averages, and
+    /// next-feed predictions. Solids aren't a milk feed, and a nursing
+    /// session with under 60 seconds of banked time (the same threshold
+    /// `NursingTimerStore.stopAndSave` prompts about) is too short to treat
+    /// as a real feed for pace purposes — it can still show in the timeline.
+    var countsTowardFeedTally: Bool {
+        switch kind {
+        case .solids:
+            return false
+        case .breast:
+            return (leftSeconds ?? 0) + (rightSeconds ?? 0) >= 60
+        case .bottle:
+            return true
+        }
+    }
 }
 
 enum JackDiaperKind: String, Equatable, Codable, Sendable {
@@ -209,7 +225,7 @@ struct JackSummary: Equatable, Sendable {
             diaperCountToday: diapersToday.count,
             lastDiaperText: lastDiaper?.kind.title,
             lastDiaperAgo: lastDiaper.map { timeSince(from: $0.start, to: now) },
-            feedCountToday: feedsToday.count,
+            feedCountToday: feedsToday.filter(\.countsTowardFeedTally).count,
             bottleTotalText: bottleTotal,
             lastFeedText: lastFeed.map(feedTitle),
             lastFeedAgo: lastFeed.map { timeSince(from: $0.start, to: now) },
@@ -297,7 +313,7 @@ struct JackSummary: Equatable, Sendable {
     /// logged within 48h of `now`. Needs at least 2 such feeds (1 gap).
     static func nextFeedEstimate(feeds: [JackFeedEvent], now: Date, calendar: Calendar) -> JackNextFeedEstimate? {
         let recent = feeds
-            .filter { $0.start <= now && now.timeIntervalSince($0.start) <= 48 * 60 * 60 }
+            .filter { $0.countsTowardFeedTally && $0.start <= now && now.timeIntervalSince($0.start) <= 48 * 60 * 60 }
             .sorted { $0.start < $1.start }
             .suffix(9)
         guard let lastFeed = recent.last, recent.count >= 2 else { return nil }

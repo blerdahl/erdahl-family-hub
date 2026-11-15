@@ -135,10 +135,13 @@ struct SolidsSection: View {
             ForEach(AllergenTracker.statuses(foods: kidFoods)) { status in
                 allergenRow(status)
             }
-            Text("Introduce one new allergen at a time, and wait a couple of days before the next, so a reaction is easy to trace.")
+            Text("Introduce one new food every 3–5 days, so a reaction is easy to trace.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .padding(.top, 4)
+            Text("Babies with severe eczema or an egg allergy should see their pediatrician before trying peanut.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
 
         Color.clear

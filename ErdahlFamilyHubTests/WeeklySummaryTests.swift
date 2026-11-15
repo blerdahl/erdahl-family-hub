@@ -93,13 +93,74 @@ final class WeeklySummaryTests: XCTestCase {
             currentLog: current,
             priorLog: prior,
             calendar: calendar,
-            adults: []
+            adults: [],
+            milkUnit: .oz
         )
 
         XCTAssertNotNil(summary.feedingAverageText)
         XCTAssertTrue(summary.feedingAverageText?.contains("oz/day") ?? false)
         XCTAssertNotNil(summary.feedingTrendText)
         XCTAssertEqual(summary.feedingTrendDirection, .up)
+    }
+
+    func testFeedingAverageRespectsTheDashboardsMLUnitWhenGiven() {
+        let pastWeek = WeeklySummaryPeriod.pastWeek(endingAt: now, calendar: calendar)
+        let nextWeek = WeeklySummaryPeriod.nextWeek(after: now, calendar: calendar)
+
+        let current = JackPeriodLog(
+            feeds: [feed("1", at: chicago(2026, 10, 27, 8, 0), amount: 4, units: "oz")],
+            diapers: [],
+            pumps: [],
+            sleeps: [],
+            skippedRecords: 0
+        )
+
+        let summary = WeeklySummary.make(
+            todos: [],
+            pastWeek: pastWeek,
+            nextWeek: nextWeek,
+            nextWeekEventCount: 0,
+            currentLog: current,
+            priorLog: emptyLog,
+            calendar: calendar,
+            adults: [],
+            milkUnit: .ml
+        )
+
+        // The caller's mL preference wins even though the only logged
+        // bottle was entered in oz — same conversion rule as the dashboard.
+        XCTAssertTrue(summary.feedingAverageText?.contains("mL/day") ?? false, summary.feedingAverageText ?? "nil")
+    }
+
+    func testFeedingAverageFallsBackToTheLatestBottleUnitWhenNoMilkUnitIsGiven() {
+        let pastWeek = WeeklySummaryPeriod.pastWeek(endingAt: now, calendar: calendar)
+        let nextWeek = WeeklySummaryPeriod.nextWeek(after: now, calendar: calendar)
+
+        let current = JackPeriodLog(
+            feeds: [
+                feed("1", at: chicago(2026, 10, 27, 8, 0), amount: 4, units: "oz"),
+                feed("2", at: chicago(2026, 10, 28, 8, 0), amount: 60, units: "ml")
+            ],
+            diapers: [],
+            pumps: [],
+            sleeps: [],
+            skippedRecords: 0
+        )
+
+        let summary = WeeklySummary.make(
+            todos: [],
+            pastWeek: pastWeek,
+            nextWeek: nextWeek,
+            nextWeekEventCount: 0,
+            currentLog: current,
+            priorLog: emptyLog,
+            calendar: calendar,
+            adults: []
+        )
+
+        // No explicit milkUnit: falls back to the most recently logged
+        // bottle's unit (ml here), not a hardcoded oz.
+        XCTAssertTrue(summary.feedingAverageText?.contains("mL/day") ?? false, summary.feedingAverageText ?? "nil")
     }
 
     func testEmptyLogLeavesFeedingAndSleepEmpty() {
@@ -231,6 +292,133 @@ final class WeeklySummaryTests: XCTestCase {
 
         XCTAssertEqual(summary.feedCountText, "2 feeds this week")
         XCTAssertEqual(summary.diaperCountText, "1 diaper this week")
+    }
+
+    func testDiaperCountTextExcludesDryChecks() {
+        let pastWeek = WeeklySummaryPeriod.pastWeek(endingAt: now, calendar: calendar)
+        let nextWeek = WeeklySummaryPeriod.nextWeek(after: now, calendar: calendar)
+
+        let current = JackPeriodLog(
+            feeds: [],
+            diapers: [
+                JackDiaperEvent(id: "d1", start: chicago(2026, 10, 28, 9, 0), kind: .pee),
+                JackDiaperEvent(id: "d2", start: chicago(2026, 10, 28, 10, 0), kind: .dry)
+            ],
+            pumps: [],
+            sleeps: [],
+            skippedRecords: 0
+        )
+
+        let summary = WeeklySummary.make(
+            todos: [],
+            pastWeek: pastWeek,
+            nextWeek: nextWeek,
+            nextWeekEventCount: 0,
+            currentLog: current,
+            priorLog: emptyLog,
+            calendar: calendar,
+            adults: []
+        )
+
+        XCTAssertEqual(summary.diaperCountText, "1 diaper this week")
+    }
+
+    func testFeedCountTextExcludesSolidsAndShortNursingSessions() {
+        let pastWeek = WeeklySummaryPeriod.pastWeek(endingAt: now, calendar: calendar)
+        let nextWeek = WeeklySummaryPeriod.nextWeek(after: now, calendar: calendar)
+
+        let current = JackPeriodLog(
+            feeds: [
+                feed("1", at: chicago(2026, 10, 27, 8, 0), amount: 4, units: "oz"),
+                JackFeedEvent(id: "solids", start: chicago(2026, 10, 27, 12, 0), kind: .solids, bottleAmount: nil, bottleUnit: nil, bottleType: nil, leftSeconds: nil, rightSeconds: nil),
+                JackFeedEvent(id: "short", start: chicago(2026, 10, 27, 13, 0), kind: .breast, bottleAmount: nil, bottleUnit: nil, bottleType: nil, leftSeconds: 20, rightSeconds: 15)
+            ],
+            diapers: [],
+            pumps: [],
+            sleeps: [],
+            skippedRecords: 0
+        )
+
+        let summary = WeeklySummary.make(
+            todos: [],
+            pastWeek: pastWeek,
+            nextWeek: nextWeek,
+            nextWeekEventCount: 0,
+            currentLog: current,
+            priorLog: emptyLog,
+            calendar: calendar,
+            adults: []
+        )
+
+        XCTAssertEqual(summary.feedCountText, "1 feed this week")
+    }
+
+    func testFeedingAverageExcludesTodayAndOnlyAveragesLoggedDays() {
+        let pastWeek = WeeklySummaryPeriod.pastWeek(endingAt: now, calendar: calendar)
+        let nextWeek = WeeklySummaryPeriod.nextWeek(after: now, calendar: calendar)
+
+        // `now` is Sunday Nov 1 at 6pm. Two completed days (Oct 27, Oct 28)
+        // logged a 4oz bottle each; today (Nov 1) logs a huge bottle that
+        // must not pull the average up since it's still in progress.
+        let current = JackPeriodLog(
+            feeds: [
+                feed("1", at: chicago(2026, 10, 27, 8, 0), amount: 4, units: "oz"),
+                feed("2", at: chicago(2026, 10, 28, 8, 0), amount: 4, units: "oz"),
+                feed("today", at: chicago(2026, 11, 1, 8, 0), amount: 40, units: "oz")
+            ],
+            diapers: [],
+            pumps: [],
+            sleeps: [],
+            skippedRecords: 0
+        )
+
+        let summary = WeeklySummary.make(
+            todos: [],
+            pastWeek: pastWeek,
+            nextWeek: nextWeek,
+            nextWeekEventCount: 0,
+            currentLog: current,
+            priorLog: emptyLog,
+            calendar: calendar,
+            adults: []
+        )
+
+        // Average over the 2 logged completed days (4oz each), not diluted
+        // by the 5 other completed days with no feeds, and not inflated by
+        // today's partial 40oz.
+        XCTAssertEqual(summary.feedingAverageText, "4.0 oz/day")
+    }
+
+    func testSleepAverageExcludesTodayAndOnlyAveragesLoggedNights() {
+        let pastWeek = WeeklySummaryPeriod.pastWeek(endingAt: now, calendar: calendar)
+        let nextWeek = WeeklySummaryPeriod.nextWeek(after: now, calendar: calendar)
+
+        let current = JackPeriodLog(
+            feeds: [],
+            diapers: [],
+            pumps: [],
+            sleeps: [
+                JackSleepEvent(id: "s1", start: chicago(2026, 10, 27, 20, 0), end: chicago(2026, 10, 28, 6, 0)),
+                JackSleepEvent(id: "s2", start: chicago(2026, 10, 28, 20, 0), end: chicago(2026, 10, 29, 6, 0)),
+                // Today's nap so far — shouldn't count toward the per-day average.
+                JackSleepEvent(id: "today", start: chicago(2026, 11, 1, 13, 0), end: chicago(2026, 11, 1, 20, 0))
+            ],
+            skippedRecords: 0
+        )
+
+        let summary = WeeklySummary.make(
+            todos: [],
+            pastWeek: pastWeek,
+            nextWeek: nextWeek,
+            nextWeekEventCount: 0,
+            currentLog: current,
+            priorLog: emptyLog,
+            calendar: calendar,
+            adults: []
+        )
+
+        // 10 hours each on the 2 logged completed nights = 600 min/day average.
+        XCTAssertEqual(summary.sleepAverageText, "10h per day")
     }
 
     private func todo(

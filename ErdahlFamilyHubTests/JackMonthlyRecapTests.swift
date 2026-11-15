@@ -113,6 +113,71 @@ final class JackMonthlyRecapTests: XCTestCase {
         XCTAssertTrue(recap.averages.milkPerDayText?.contains("oz") ?? false)
     }
 
+    func testDiapersPerDayExcludesDryChecks() {
+        let start = chicago(2026, 10, 2, 12, 0)
+        let end = chicago(2026, 11, 2, 12, 0)
+        let interval = DateInterval(start: start, end: end)
+        let days = Double(calendar.dateComponents([.day], from: start, to: end).day ?? 31)
+
+        let log = JackPeriodLog(
+            feeds: [],
+            diapers: [
+                JackDiaperEvent(id: "d1", start: chicago(2026, 10, 3, 9, 0), kind: .pee),
+                JackDiaperEvent(id: "d2", start: chicago(2026, 10, 3, 12, 0), kind: .dry)
+            ],
+            pumps: [],
+            sleeps: [],
+            skippedRecords: 0
+        )
+
+        let recap = JackMonthlyRecap.make(
+            monthNumber: 1,
+            interval: interval,
+            milestoneEntries: [],
+            memoryEntries: [],
+            hasPhoto: { _ in false },
+            log: log,
+            calendar: calendar,
+            preferredUnits: "oz",
+            locale: Locale(identifier: "en_US")
+        )
+
+        XCTAssertEqual(recap.averages.diapersPerDayText, "\(oneDecimal(1.0 / days))/day")
+    }
+
+    func testFeedsPerDayExcludesSolidsAndShortNursingSessions() {
+        let start = chicago(2026, 10, 2, 12, 0)
+        let end = chicago(2026, 11, 2, 12, 0)
+        let interval = DateInterval(start: start, end: end)
+        let days = Double(calendar.dateComponents([.day], from: start, to: end).day ?? 31)
+
+        let log = JackPeriodLog(
+            feeds: [
+                feed("1", at: chicago(2026, 10, 3, 8, 0), amount: 4, units: "oz"),
+                JackFeedEvent(id: "solids", start: chicago(2026, 10, 3, 12, 0), kind: .solids, bottleAmount: nil, bottleUnit: nil, bottleType: nil, leftSeconds: nil, rightSeconds: nil),
+                JackFeedEvent(id: "short", start: chicago(2026, 10, 3, 13, 0), kind: .breast, bottleAmount: nil, bottleUnit: nil, bottleType: nil, leftSeconds: 20, rightSeconds: 15)
+            ],
+            diapers: [],
+            pumps: [],
+            sleeps: [],
+            skippedRecords: 0
+        )
+
+        let recap = JackMonthlyRecap.make(
+            monthNumber: 1,
+            interval: interval,
+            milestoneEntries: [],
+            memoryEntries: [],
+            hasPhoto: { _ in false },
+            log: log,
+            calendar: calendar,
+            preferredUnits: "oz",
+            locale: Locale(identifier: "en_US")
+        )
+
+        XCTAssertEqual(recap.averages.feedsPerDayText, "\(oneDecimal(1.0 / days))/day")
+    }
+
     private func oneDecimal(_ value: Double) -> String {
         String(format: "%.1f", value)
     }

@@ -60,6 +60,17 @@ final class JackGrowthTests: XCTestCase {
         XCTAssertEqual(GrowthUnits.centimeters(fromInches: 21), 53.34, accuracy: 0.001)
     }
 
+    func testWeightTextRoundsBeforeSplittingIntoPoundsAndOunces() {
+        // 127.96oz is 7lb 15.96oz, which rounds to "7 lb 16.0 oz" if the
+        // remainder is rounded for display after splitting — it should
+        // read as "8 lb 0.0 oz" instead.
+        XCTAssertEqual(GrowthUnits.weightText(ounces: 127.96), "8 lb 0.0 oz · 3.63 kg")
+    }
+
+    func testWeightTextOrdinaryValueStaysExact() {
+        XCTAssertEqual(GrowthUnits.weightText(ounces: 134), "8 lb 6.0 oz · 3.80 kg")
+    }
+
     func testChartPointConvertsUnitsAndComputesAge() {
         let entryDate = Calendar(identifier: .gregorian).date(byAdding: .month, value: 2, to: birthdate)!
         var entry = GrowthEntry.create(kidID: nil, date: entryDate)

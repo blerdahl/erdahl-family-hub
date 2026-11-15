@@ -107,6 +107,14 @@ final class NursingTimerStore {
         return base + max(0, now.timeIntervalSince(session.segmentStartedAt))
     }
 
+    /// Left plus right banked time, including the currently open segment —
+    /// the same total `stopAndSave` would write. Lets the UI decide whether
+    /// to prompt before a short session is saved without having to call
+    /// `stopAndSave` to find out.
+    func bankedSeconds(now: Date = Date()) -> Double {
+        seconds(for: .left, now: now) + seconds(for: .right, now: now)
+    }
+
     private func commitOpenSegment(into session: inout NursingSession, until now: Date) {
         let elapsed = max(0, now.timeIntervalSince(session.segmentStartedAt))
         if session.currentSide == .left {

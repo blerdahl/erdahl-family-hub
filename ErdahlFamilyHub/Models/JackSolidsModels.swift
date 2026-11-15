@@ -103,14 +103,25 @@ struct AllergenStatus: Identifiable, Equatable, Sendable {
 }
 
 enum AllergenTracker {
+    /// Food names that mention a keyword only as part of a non-allergen
+    /// alternative name or feeding term, not an actual allergen food —
+    /// masked out of the name before keyword matching so, for example,
+    /// "oat milk" doesn't mark dairy and "almond milk" doesn't mark dairy
+    /// or tree nuts. Whole-word matching alone (below) already keeps
+    /// "eggplant", "crabapple", and "Goldfish" from false-positiving on
+    /// egg/shellfish/fish, since those keywords aren't separate words there.
+    private static let excludedPhrases = [
+        "breast milk", "oat milk", "almond milk", "soy milk", "coconut milk"
+    ]
+
     /// Tried/not-tried status for each common allergen, inferred from
-    /// whether any logged food's name matches it.
+    /// whether any logged food's name matches it as a whole word.
     static func statuses(foods: [SolidFoodEntry]) -> [AllergenStatus] {
         CommonAllergen.allCases.map { allergen in
             let matches = foods
                 .filter { food in
-                    let name = food.name.lowercased()
-                    return allergen.keywords.contains { name.contains($0) }
+                    let name = maskedName(food.name)
+                    return allergen.keywords.contains { containsWholeWord($0, in: name) }
                 }
                 .sorted { $0.firstTriedDate < $1.firstTriedDate }
             return AllergenStatus(
@@ -119,6 +130,21 @@ enum AllergenTracker {
                 firstTriedDate: matches.first?.firstTriedDate
             )
         }
+    }
+
+    private static func maskedName(_ name: String) -> String {
+        var result = name
+        for phrase in excludedPhrases {
+            result = result.replacingOccurrences(of: phrase, with: "", options: [.caseInsensitive, .diacriticInsensitive])
+        }
+        return result
+    }
+
+    private static func containsWholeWord(_ keyword: String, in name: String) -> Bool {
+        let pattern = "\\b\(NSRegularExpression.escapedPattern(for: keyword))\\b"
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return false }
+        let range = NSRange(name.startIndex..<name.endIndex, in: name)
+        return regex.firstMatch(in: name, options: [], range: range) != nil
     }
 }
 

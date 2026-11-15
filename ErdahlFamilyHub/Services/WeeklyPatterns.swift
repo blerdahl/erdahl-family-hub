@@ -75,7 +75,7 @@ struct WeeklyPatternsData: Equatable, Sendable {
             days.append(
                 WeeklyPatternDay(
                     date: start,
-                    feedCount: dayFeeds.count,
+                    feedCount: dayFeeds.filter(\.countsTowardFeedTally).count,
                     feedTimes: dayFeeds.map(\.start),
                     bottleAmount: bottleAmount,
                     nursingMinutes: nursingSeconds / 60,
@@ -120,10 +120,14 @@ struct WeeklyPatternsData: Equatable, Sendable {
             results.append("Longest sleep stretch this week: \(JackDashboardData.intervalText(longest.durationSeconds)), \(label).")
         }
 
-        let thisFeedCount = days.reduce(0) { $0 + $1.feedCount }
-        if thisFeedCount > 0 {
-            let thisAverage = Double(thisFeedCount) / Double(max(days.count, 1))
-            if let priorAverage = averagePerDay(priorFeeds.count, days: Entitlements.freeHistoryDays) {
+        // Today is still in progress, so it's excluded from both averages
+        // below — `days` is built oldest-first with today last.
+        let completedDays = Array(days.dropLast())
+
+        let feedLoggedDays = completedDays.filter { $0.feedCount > 0 }
+        if !feedLoggedDays.isEmpty {
+            let thisAverage = Double(feedLoggedDays.reduce(0) { $0 + $1.feedCount }) / Double(feedLoggedDays.count)
+            if let priorAverage = averageFeedsPerLoggedDay(priorFeeds, calendar: calendar) {
                 let delta = thisAverage - priorAverage
                 if abs(delta) < 0.5 {
                     results.append("Feeds are averaging \(countText(thisAverage)) a day, steady vs last week.")
@@ -136,7 +140,7 @@ struct WeeklyPatternsData: Equatable, Sendable {
             }
         }
 
-        let sleepDays = days.filter { $0.sleepHours > 0 }
+        let sleepDays = completedDays.filter { $0.sleepHours > 0 }
         if !sleepDays.isEmpty {
             let averageHours = sleepDays.reduce(0.0) { $0 + $1.sleepHours } / Double(sleepDays.count)
             results.append("Sleep is averaging \(JackDashboardData.intervalText(averageHours * 3600)) a day this week.")
@@ -156,9 +160,19 @@ struct WeeklyPatternsData: Equatable, Sendable {
         return Array(results.prefix(4))
     }
 
-    private static func averagePerDay(_ count: Int, days: Int) -> Double? {
-        guard count > 0, days > 0 else { return nil }
-        return Double(count) / Double(days)
+    /// Mean feeds/day across only the days that actually logged a counted
+    /// feed — `priorFeeds` isn't pre-bucketed into `WeeklyPatternDay`s like
+    /// the current week is, so this groups by calendar day itself.
+    private static func averageFeedsPerLoggedDay(_ feeds: [JackFeedEvent], calendar: Calendar) -> Double? {
+        let counted = feeds.filter(\.countsTowardFeedTally)
+        guard !counted.isEmpty else { return nil }
+        var perDay: [Date: Int] = [:]
+        for feed in counted {
+            let day = calendar.startOfDay(for: feed.start)
+            perDay[day, default: 0] += 1
+        }
+        guard !perDay.isEmpty else { return nil }
+        return Double(perDay.values.reduce(0, +)) / Double(perDay.count)
     }
 
     private static func countText(_ value: Double) -> String {
@@ -266,7 +280,7 @@ struct WeeklyPatternTrendWeek: Identifiable, Equatable, Sendable {
             weeks.append(
                 WeeklyPatternTrendWeek(
                     weekStart: start,
-                    averageFeedsPerDay: Double(weekFeeds.count) / Double(Entitlements.freeHistoryDays),
+                    averageFeedsPerDay: Double(weekFeeds.filter(\.countsTowardFeedTally).count) / Double(Entitlements.freeHistoryDays),
                     averageSleepHoursPerDay: totalSleepHours / Double(Entitlements.freeHistoryDays)
                 )
             )

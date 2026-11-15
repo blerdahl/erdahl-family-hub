@@ -85,7 +85,7 @@ final class JackStore {
             locale: calendar.locale ?? .current
         )
         insights = dashboard.map {
-            JackInsightsData.make(birthdate: birthday, dashboard: $0, now: now, calendar: calendar)
+            JackInsightsData.make(birthdate: birthday, dashboard: $0, feeds: feeds, now: now, calendar: calendar)
         }
         sleepPattern = JackSleepPatternData.make(sleeps: sleeps, now: now, calendar: calendar)
         summary = JackSummary.make(

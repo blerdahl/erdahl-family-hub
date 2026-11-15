@@ -150,6 +150,8 @@ struct NursingTimerCard: View {
     var onStopAndSave: (_ kidID: String, _ startedAt: Date, _ fields: NativeFeedFields) -> Void
     var onCancel: () -> Void
 
+    @State private var showsShortSessionPrompt = false
+
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             VStack(alignment: .leading, spacing: 16) {
@@ -250,11 +252,11 @@ struct NursingTimerCard: View {
 
     private var stopAndSaveButton: some View {
         Button {
-            guard let result = timer.stopAndSave() else { return }
-            var fields = NativeFeedFields(feedKind: .breast)
-            fields.leftSeconds = result.leftSeconds
-            fields.rightSeconds = result.rightSeconds
-            onStopAndSave(result.kidID, result.startedAt, fields)
+            if timer.bankedSeconds() < 60 {
+                showsShortSessionPrompt = true
+            } else {
+                stopAndSave()
+            }
         } label: {
             Text("Stop & Save")
                 .font(.subheadline.weight(.bold))
@@ -263,6 +265,23 @@ struct NursingTimerCard: View {
         .buttonStyle(.borderedProminent)
         .tint(HubColor.sage)
         .accessibilityIdentifier("nursing-timer-stop")
+        .confirmationDialog("Discard this short session?", isPresented: $showsShortSessionPrompt, titleVisibility: .visible) {
+            Button("Discard", role: .destructive) {
+                timer.cancel()
+                onCancel()
+            }
+            Button("Save anyway") {
+                stopAndSave()
+            }
+        }
+    }
+
+    private func stopAndSave() {
+        guard let result = timer.stopAndSave() else { return }
+        var fields = NativeFeedFields(feedKind: .breast)
+        fields.leftSeconds = result.leftSeconds
+        fields.rightSeconds = result.rightSeconds
+        onStopAndSave(result.kidID, result.startedAt, fields)
     }
 
     private var cancelButton: some View {
