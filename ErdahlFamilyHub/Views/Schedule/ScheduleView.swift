@@ -44,7 +44,7 @@ struct ScheduleView: View {
                         // `.primaryAction` is its own placement bucket and
                         // doesn't reorder predictably against `.hubSettings()`'s
                         // own `.topBarTrailing` gear.
-                        ToolbarItem(placement: .topBarTrailing) {
+                        ToolbarItem(id: "schedule.add", placement: .topBarTrailing) {
                             Menu {
                                 Button {
                                     showingAdd = true

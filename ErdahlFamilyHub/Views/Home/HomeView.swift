@@ -118,17 +118,14 @@ struct HomeView: View {
             .background(HubBackground())
             .sageBrandToolbar(title: "Home")
             .toolbar {
-                // At most 2 visible trailing items (this Menu + the
-                // Settings gear) — a 3rd+ item gets collapsed by the
-                // system into a plain "…" that renders blank for custom
-                // `SageToolbarIcon` labels (TestFlight 8301 item 6).
-                // Settings is always the rightmost visible item across
-                // every tab, so it lives in its own gear button here
-                // rather than inside this overflow menu. Stable `id`s
-                // (matching Kids' `kids.export`/`kids.settings`) so the
-                // system never reorders these two within iOS 26's shared
-                // Liquid Glass capsule — without them the gear drifted off
-                // being the rightmost item, unlike every other tab.
+                // Overflow only here. The Settings gear comes from
+                // `.hubSettings(isPresented:)` below so it is the
+                // rightmost item in its own glass group on every tab
+                // (TestFlight 27101). Keep this menu to one visible
+                // trailing control — a 3rd+ item still gets collapsed
+                // by the system into a plain "…" that renders blank
+                // for custom `SageToolbarIcon` labels (TestFlight 8301
+                // item 6).
                 ToolbarItem(id: "home.more", placement: .topBarTrailing) {
                     Menu {
                         Button {
@@ -146,15 +143,6 @@ struct HomeView: View {
                     }
                     .accessibilityLabel("More")
                 }
-                ToolbarItem(id: "home.settings", placement: .topBarTrailing) {
-                    Button {
-                        showingSettings = true
-                    } label: {
-                        SageToolbarIcon(systemName: "gearshape")
-                    }
-                    .accessibilityLabel("Settings")
-                    .accessibilityIdentifier("nav-settings")
-                }
             }
             .sheet(isPresented: $showingHandoff) {
                 HandoffView()
@@ -165,7 +153,7 @@ struct HomeView: View {
             .sheet(isPresented: $showPredictionsPaywall) {
                 PaywallView()
             }
-            .hubSettingsSheet(isPresented: $showingSettings)
+            .hubSettings(isPresented: $showingSettings)
             .onChange(of: navigation.pendingOpenScreen) { _, _ in
                 consumePendingOpenScreen()
             }

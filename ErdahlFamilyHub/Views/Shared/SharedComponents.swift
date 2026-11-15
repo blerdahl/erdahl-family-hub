@@ -1,32 +1,64 @@
 import SwiftUI
 
+/// Adds the shared Settings gear as the rightmost trailing toolbar item,
+/// plus the Settings sheet. Every root tab should go through `hubSettings()`
+/// (or `hubSettings(isPresented:)`) rather than declaring its own gear, so
+/// the button lands at the same screen position on every tab.
+///
+/// On iOS 26, trailing `ToolbarItem`s share one Liquid Glass capsule, so a
+/// gear sitting next to "…" / Add / Share looks inset and sized differently
+/// than a gear that is alone (TestFlight 27101). `ToolbarSpacer(.fixed)`
+/// puts the gear in its own trailing group. iOS 17–25 have no grouping, so
+/// the spacer is omitted there. The item uses a stable `id` so the system
+/// does not reorder it against a tab's other trailing controls.
 struct SettingsSheetModifier: ViewModifier {
-    @State private var showSettings = false
+    @State private var internalShowSettings = false
+    var isPresented: Binding<Bool>? = nil
 
+    private var showSettings: Binding<Bool> {
+        isPresented ?? $internalShowSettings
+    }
+
+    @ViewBuilder
     func body(content: Content) -> some View {
-        content
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showSettings = true
-                    } label: {
-                        SageToolbarIcon(systemName: "gearshape")
-                    }
-                    .accessibilityLabel("Settings")
-                    .accessibilityIdentifier("nav-settings")
+        // Branch at the View level (where `ViewBuilder` supports
+        // `if #available`) rather than inside the `ToolbarContentBuilder`
+        // closure, matching `sageBrandToolbar`.
+        if #available(iOS 26, *) {
+            content
+                .toolbar {
+                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                    settingsItem
                 }
+                .hubSettingsSheet(isPresented: showSettings)
+        } else {
+            content
+                .toolbar {
+                    settingsItem
+                }
+                .hubSettingsSheet(isPresented: showSettings)
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var settingsItem: some ToolbarContent {
+        ToolbarItem(id: "hub.settings", placement: .topBarTrailing) {
+            Button {
+                showSettings.wrappedValue = true
+            } label: {
+                SageToolbarIcon(systemName: "gearshape")
             }
-            .hubSettingsSheet(isPresented: $showSettings)
+            .accessibilityLabel("Settings")
+            .accessibilityIdentifier("nav-settings")
+        }
     }
 }
 
 /// The Settings sheet itself (with its on-dismiss store refresh), without
-/// the gear toolbar button `hubSettings()` adds — for a tab that instead
-/// folds "Settings" into its own overflow `Menu` to keep its trailing
-/// toolbar at 2 visible items (a 3rd+ item gets collapsed by the system
-/// into a plain "…" that renders blank for custom `Label` icons like
-/// `SageToolbarIcon`, TestFlight 8301 item 6). The caller owns the
-/// `isPresented` binding and sets it from its own Menu button.
+/// the gear toolbar button `hubSettings()` adds — for a tab that already
+/// presents Settings from its own state (deep links, empty-state buttons)
+/// and just needs the sheet. Prefer `hubSettings(isPresented:)` when the
+/// tab also needs the shared gear, so position stays consistent.
 struct SettingsSheetContentModifier: ViewModifier {
     @Environment(ReminderStore.self) private var reminders
     @Environment(CalendarStore.self) private var schedule
@@ -55,6 +87,12 @@ struct SettingsSheetContentModifier: ViewModifier {
 extension View {
     func hubSettings() -> some View {
         modifier(SettingsSheetModifier())
+    }
+
+    /// Same as `hubSettings()`, but the caller owns presentation state —
+    /// used by Home and Kids so deep links can still open Settings.
+    func hubSettings(isPresented: Binding<Bool>) -> some View {
+        modifier(SettingsSheetModifier(isPresented: isPresented))
     }
 
     func hubSettingsSheet(isPresented: Binding<Bool>) -> some View {

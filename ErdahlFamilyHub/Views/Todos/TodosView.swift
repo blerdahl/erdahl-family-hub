@@ -35,7 +35,7 @@ struct TodosView: View {
                 .refreshable { await reminders.refresh() }
                 .infoAlert($infoMessage)
                 .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
+                    ToolbarItem(id: "todos.chore", placement: .topBarTrailing) {
                         Menu {
                             choreMenu
                         } label: {

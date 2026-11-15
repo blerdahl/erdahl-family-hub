@@ -30,7 +30,6 @@ struct GroceriesView: View {
                 GroceriesSegmentedBar(selection: $selection)
             }
             .sageBrandToolbar(title: selection == .groceries ? "Groceries" : "Pantry")
-            .hubSettings()
         }
     }
 
@@ -120,15 +119,17 @@ private struct GroceryListView: View {
         content
             .infoAlert($infoMessage)
             .toolbar {
-                // This tab already shows its own gear (`.hubSettings()`,
-                // on the parent `GroceriesView`), so a Menu here — rather
-                // than more standalone toolbar buttons — keeps the
-                // trailing toolbar at 2 visible items; a 3rd+ item gets
-                // collapsed by the system into a plain "…" that renders
-                // blank for custom `SageToolbarIcon` labels (TestFlight
-                // 8301 item 6). Always shown (not gated on `canEdit`) now
-                // that it also opens Insights, which is useful read-only.
-                ToolbarItem(placement: .topBarTrailing) {
+                // Overflow only here. `.hubSettings()` below supplies the
+                // shared Settings gear as the rightmost item in its own
+                // glass group, matching every other tab (TestFlight
+                // 27101). A Menu — rather than more standalone toolbar
+                // buttons — keeps the trailing toolbar at 2 visible
+                // items; a 3rd+ item gets collapsed by the system into
+                // a plain "…" that renders blank for custom
+                // `SageToolbarIcon` labels (TestFlight 8301 item 6).
+                // Always shown (not gated on `canEdit`) now that it
+                // also opens Insights, which is useful read-only.
+                ToolbarItem(id: "groceries.more", placement: .topBarTrailing) {
                     Menu {
                         Button {
                             showingInsights = true
@@ -154,6 +155,7 @@ private struct GroceryListView: View {
                     .accessibilityLabel("More")
                 }
             }
+            .hubSettings()
             .sheet(isPresented: $showingRecipe, onDismiss: {
                 if let recipeMessage {
                     infoMessage = recipeMessage

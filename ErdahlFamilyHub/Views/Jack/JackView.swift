@@ -124,17 +124,16 @@ struct JackView: View {
         .sageBrandToolbar(title: familyProfile.kidName)
         .hubCanvas()
         .hubReadableWidth()
-        .hubSettingsSheet(isPresented: $showingSettings)
         .toolbar {
-            // At most 2 visible trailing items (this export/overflow menu
-            // + the Settings gear) — a 3rd+ item gets collapsed by the
-            // system into a plain "…" that renders blank for custom
-            // `SageToolbarIcon` labels (TestFlight 8301 item 6). Settings
-            // is always the rightmost visible item across every tab, so
-            // it's its own gear button rather than living inside this
-            // menu. Stable `id`s so the system never confuses this
-            // screen's items with a pushed section screen's own
-            // (TestFlight 11501).
+            // Export/overflow only here. The Settings gear comes from
+            // `.hubSettings(isPresented:)` below so it is the rightmost
+            // item in its own glass group on every tab (TestFlight
+            // 27101). Keep this menu to one visible trailing control —
+            // a 3rd+ item still gets collapsed by the system into a
+            // plain "…" that renders blank for custom `SageToolbarIcon`
+            // labels (TestFlight 8301 item 6). Stable `id` so the
+            // system never confuses this screen's item with a pushed
+            // section screen's own (TestFlight 11501).
             ToolbarItem(id: "kids.export", placement: .topBarTrailing) {
                 Menu {
                     Menu {
@@ -192,16 +191,8 @@ struct JackView: View {
                 .accessibilityLabel("Share or export")
                 .accessibilityIdentifier("kids.export")
             }
-            ToolbarItem(id: "kids.settings", placement: .topBarTrailing) {
-                Button {
-                    showingSettings = true
-                } label: {
-                    SageToolbarIcon(systemName: "gearshape")
-                }
-                .accessibilityLabel("Settings")
-                .accessibilityIdentifier("nav-settings")
-            }
         }
+        .hubSettings(isPresented: $showingSettings)
         .sheet(isPresented: $showingHandoff) {
             HandoffView()
         }

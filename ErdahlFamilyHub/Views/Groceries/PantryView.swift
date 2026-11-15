@@ -85,7 +85,7 @@ struct PantryView: View {
         content
             .infoAlert($infoMessage)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(id: "pantry.scan", placement: .topBarTrailing) {
                     Button {
                         showingIntake = true
                     } label: {
@@ -95,6 +95,7 @@ struct PantryView: View {
                     .disabled(!canEdit)
                 }
             }
+            .hubSettings()
             .sheet(isPresented: $showingIntake) {
                 PantryIntakeSheet()
             }

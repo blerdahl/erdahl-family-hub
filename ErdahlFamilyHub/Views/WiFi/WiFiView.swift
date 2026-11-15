@@ -38,17 +38,21 @@ struct WiFiView: View {
             }
             .navigationTitle("Wi-Fi")
             .navigationBarTitleDisplayMode(.large)
-            .hubSettings()
             .toolbar {
-                ToolbarItem(placement: .primaryAction) {
+                ToolbarItem(id: "wifi.add", placement: .topBarTrailing) {
                     Button {
                         showingAdd = true
                     } label: {
-                        Image(systemName: "plus")
+                        SageToolbarIcon(systemName: "plus")
                     }
                     .accessibilityLabel("Add Wi-Fi network")
                 }
             }
+            // Applied last so the shared gear is the rightmost item,
+            // matching every other screen that shows Settings. This
+            // screen is presented from Settings, not as a root tab, so
+            // it keeps its large title rather than `sageBrandToolbar`.
+            .hubSettings()
             .sheet(isPresented: $showingAdd) {
                 WiFiEditorSheet(network: nil)
             }
