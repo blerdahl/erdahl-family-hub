@@ -100,6 +100,10 @@ struct MilestonesSection: View {
             .accessibilityIdentifier("milestones-add")
             .disabled(reminders.resolvedMilestones?.allowsModifications != true)
             .listRowBackground(Color.clear)
+            if !hasBirthday {
+                MissingBirthdayPrompt(kidName: familyProfile.kidName)
+                    .listRowBackground(Color.clear)
+            }
             if entries.isEmpty && upcomingItems.isEmpty {
                 Text("Nothing logged yet.")
                     .font(.subheadline)
@@ -247,7 +251,7 @@ struct MilestonesSection: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
-                Text(currentCheckpoint.ageLabel)
+                Text(currentCheckpoint?.ageLabel ?? "")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -266,14 +270,21 @@ struct MilestonesSection: View {
         return "\(entry.dateLabel) · \(ageLabel)"
     }
 
-    private var currentCheckpoint: JackMilestoneGuide.Checkpoint {
-        let birthdate = familyProfile.kidBirthday ?? jack.birthdate ?? JackInsightsData.fallbackBirthdate
+    /// `nil` when the birthday is unknown — "Coming up" is age-based and
+    /// must not run off a guessed date; `MissingBirthdayPrompt` asks for it
+    /// instead.
+    private var currentCheckpoint: JackMilestoneGuide.Checkpoint? {
+        guard let birthdate = familyProfile.kidBirthday ?? jack.birthdate else { return nil }
         let months = JackInsightsData.ageInMonths(birthdate: birthdate, now: jack.clock(), calendar: jack.calendar)
         return JackMilestoneGuide.upcoming(forAgeInMonths: months)
     }
 
     private var upcomingItems: [JackMilestoneGuideItem] {
-        currentCheckpoint.items
+        currentCheckpoint?.items ?? []
+    }
+
+    private var hasBirthday: Bool {
+        (familyProfile.kidBirthday ?? jack.birthdate) != nil
     }
 
     private func weightChart(_ points: [WeightPoint]) -> some View {

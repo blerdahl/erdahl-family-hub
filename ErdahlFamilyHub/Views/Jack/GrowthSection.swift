@@ -15,7 +15,7 @@ struct GrowthSection: View {
     @State private var metric: WHOGrowthMetric = .weight
     @State private var showingAdd = false
 
-    private var birthdate: Date { familyProfile.kidBirthday ?? jack.birthdate ?? JackInsightsData.fallbackBirthdate }
+    private var birthdate: Date? { familyProfile.kidBirthday ?? jack.birthdate }
 
     private var childName: String { familyProfile.kidName }
 
@@ -34,38 +34,43 @@ struct GrowthSection: View {
                 growthSummaryCard
             }
 
-            Picker("Measurement", selection: $metric) {
-                ForEach(WHOGrowthMetric.allCases) { metric in
-                    Text(metric.title).tag(metric)
+            if let birthdate {
+                Picker("Measurement", selection: $metric) {
+                    ForEach(WHOGrowthMetric.allCases) { metric in
+                        Text(metric.title).tag(metric)
+                    }
                 }
-            }
-            .pickerStyle(.segmented)
-            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 4, trailing: 16))
-            .listRowBackground(Color.clear)
-
-            chart(for: metric)
-                .frame(height: 220)
-                .listRowInsets(EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8))
+                .pickerStyle(.segmented)
+                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 4, trailing: 16))
                 .listRowBackground(Color.clear)
 
-            legend
-                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 4, trailing: 16))
-                .listRowBackground(Color.clear)
+                chart(for: metric, birthdate: birthdate)
+                    .frame(height: 220)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8))
+                    .listRowBackground(Color.clear)
 
-            if let percentileNote = percentileNote(for: metric) {
-                HStack(spacing: 8) {
-                    Image(systemName: "chart.line.uptrend.xyaxis")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(HubColor.sectionKids)
-                    Text(percentileNote)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(HubColor.ink)
+                legend
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 4, trailing: 16))
+                    .listRowBackground(Color.clear)
+
+                if let percentileNote = percentileNote(for: metric, birthdate: birthdate) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "chart.line.uptrend.xyaxis")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(HubColor.sectionKids)
+                        Text(percentileNote)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(HubColor.ink)
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(HubColor.sectionKids.opacity(0.12), in: RoundedRectangle(cornerRadius: SageMetrics.tileRadius, style: .continuous))
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 4, trailing: 16))
+                    .listRowBackground(Color.clear)
                 }
-                .padding(12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(HubColor.sectionKids.opacity(0.12), in: RoundedRectangle(cornerRadius: SageMetrics.tileRadius, style: .continuous))
-                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 4, trailing: 16))
-                .listRowBackground(Color.clear)
+            } else {
+                MissingBirthdayPrompt(kidName: childName)
+                    .listRowBackground(Color.clear)
             }
 
             Button {
@@ -203,7 +208,7 @@ struct GrowthSection: View {
     }
 
     @ViewBuilder
-    private func chart(for metric: WHOGrowthMetric) -> some View {
+    private func chart(for metric: WHOGrowthMetric, birthdate: Date) -> some View {
         let points: [GrowthChartPoint] = kidEntries.compactMap { $0.chartPoint(metric: metric, birthdate: birthdate) }
         let curves: [GrowthCurvePoint] = curvePoints(sex: sex, metric: metric)
         let domain: ClosedRange<Double> = 0...WHOGrowthStandards.maxAgeMonths
@@ -286,7 +291,7 @@ struct GrowthSection: View {
     /// A plain-language percentile sentence for the latest measurement of
     /// `metric`, or a note explaining why none is shown (no sex on file,
     /// or the entry falls outside the WHO table's 0–24 month range).
-    private func percentileNote(for metric: WHOGrowthMetric) -> String? {
+    private func percentileNote(for metric: WHOGrowthMetric, birthdate: Date) -> String? {
         guard let latest = kidEntries.last(where: { metric.tableValue(for: $0) != nil }) else { return nil }
         guard sex != nil else {
             return "Set \(childName)’s sex in Profile to see percentiles."
@@ -365,7 +370,7 @@ struct GrowthSection: View {
                     .foregroundStyle(HubColor.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                if let percentile = latestGrowthEntry(for: metric)?.percentileLabel(metric: metric, sex: sex, birthdate: birthdate) {
+                if let entry = latestGrowthEntry(for: metric), let percentile = percentileLabel(for: entry, metric: metric) {
                     Text(percentile)
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(tint)
@@ -384,19 +389,26 @@ struct GrowthSection: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// `nil` whenever `birthdate` is unknown, same as "no sex on file" —
+    /// age math never runs off a guessed date.
+    private func percentileLabel(for entry: GrowthEntry, metric: WHOGrowthMetric) -> String? {
+        guard let birthdate else { return nil }
+        return entry.percentileLabel(metric: metric, sex: sex, birthdate: birthdate)
+    }
+
     private func entryRow(_ entry: GrowthEntry) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(entry.date.formatted(date: .abbreviated, time: .omitted))
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(HubColor.sectionKids)
             if let ounces = entry.weightOunces {
-                measurementRow("Weight · \(GrowthUnits.weightText(ounces: ounces))", percentile: entry.percentileLabel(metric: .weight, sex: sex, birthdate: birthdate))
+                measurementRow("Weight · \(GrowthUnits.weightText(ounces: ounces))", percentile: percentileLabel(for: entry, metric: .weight))
             }
             if let inches = entry.lengthInches {
-                measurementRow("Length · \(GrowthUnits.lengthText(inches: inches))", percentile: entry.percentileLabel(metric: .length, sex: sex, birthdate: birthdate))
+                measurementRow("Length · \(GrowthUnits.lengthText(inches: inches))", percentile: percentileLabel(for: entry, metric: .length))
             }
             if let head = entry.headCircumferenceInches {
-                measurementRow("Head · \(GrowthUnits.headCircumferenceText(inches: head))", percentile: entry.percentileLabel(metric: .headCircumference, sex: sex, birthdate: birthdate))
+                measurementRow("Head · \(GrowthUnits.headCircumferenceText(inches: head))", percentile: percentileLabel(for: entry, metric: .headCircumference))
             }
             if let linkedTitle = linkedVisitTitle(entry) {
                 Text("Linked to \(linkedTitle)")

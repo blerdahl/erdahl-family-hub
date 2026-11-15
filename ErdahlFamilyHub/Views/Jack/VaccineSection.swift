@@ -10,10 +10,10 @@ struct VaccineSection: View {
 
     @State private var editingItem: VaccineScheduleItem?
 
-    private var birthdate: Date { familyProfile.kidBirthday ?? jack.birthdate ?? JackInsightsData.fallbackBirthdate }
+    private var birthdate: Date? { familyProfile.kidBirthday ?? jack.birthdate }
 
-    private var ageInMonths: Double {
-        WHOGrowthCurve.ageInMonths(birthdate: birthdate, date: jack.clock())
+    private var ageInMonths: Double? {
+        birthdate.map { WHOGrowthCurve.ageInMonths(birthdate: $0, date: jack.clock()) }
     }
 
     /// Only the selected kid's dose records, so switching the Kids tab's
@@ -23,12 +23,15 @@ struct VaccineSection: View {
         return vaccines.records(forKidID: kidID)
     }
 
-    private var rows: [VaccineChecklistRow] {
-        JackVaccineSchedule.rows(records: kidRecords, ageInMonths: ageInMonths)
+    /// `nil` until a birthday is on file — due/overdue status is age-based
+    /// and must not run off a guessed date.
+    private var rows: [VaccineChecklistRow]? {
+        guard let ageInMonths else { return nil }
+        return JackVaccineSchedule.rows(records: kidRecords, ageInMonths: ageInMonths)
     }
 
     private var overdueCount: Int {
-        rows.filter { $0.status == .overdue }.count
+        rows?.filter { $0.status == .overdue }.count ?? 0
     }
 
     var body: some View {
@@ -37,19 +40,23 @@ struct VaccineSection: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
-            if overdueCount > 0 {
-                Label("\(overdueCount) overdue", systemImage: "exclamationmark.circle.fill")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color.red)
-            }
-
-            ForEach(rows) { row in
-                Button {
-                    editingItem = row.item
-                } label: {
-                    vaccineRow(row)
+            if let rows {
+                if overdueCount > 0 {
+                    Label("\(overdueCount) overdue", systemImage: "exclamationmark.circle.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.red)
                 }
-                .buttonStyle(.plain)
+
+                ForEach(rows) { row in
+                    Button {
+                        editingItem = row.item
+                    } label: {
+                        vaccineRow(row)
+                    }
+                    .buttonStyle(.plain)
+                }
+            } else {
+                MissingBirthdayPrompt(kidName: familyProfile.kidName)
             }
         } header: {
             HStack {

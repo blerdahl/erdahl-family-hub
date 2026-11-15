@@ -12,14 +12,23 @@ struct MonthlyRecapSection: View {
     @State private var showingRecap = false
     @State private var showPaywall = false
 
-    private var birthdate: Date { familyProfile.kidBirthday ?? jack.birthdate ?? JackInsightsData.fallbackBirthdate }
+    private var birthdate: Date? { familyProfile.kidBirthday ?? jack.birthdate }
 
+    /// `0` when the birthday is unknown — there's no completed month to
+    /// recap off a guessed date.
     private var latestMonth: Int {
-        JackMonthlyRecapCalendar.latestCompletedMonth(birthdate: birthdate, now: jack.clock(), calendar: jack.calendar)
+        guard let birthdate else { return 0 }
+        return JackMonthlyRecapCalendar.latestCompletedMonth(birthdate: birthdate, now: jack.clock(), calendar: jack.calendar)
     }
 
     var body: some View {
-        if latestMonth >= 1 {
+        if birthdate == nil {
+            Section {
+                MissingBirthdayPrompt(kidName: familyProfile.kidName)
+            } header: {
+                Text("Monthly recap")
+            }
+        } else if latestMonth >= 1 {
             Section {
                 Button {
                     if entitlements.isUnlocked(.monthlyRecap) {
@@ -96,10 +105,11 @@ struct MonthlyRecapView: View {
         _monthNumber = State(initialValue: initialMonth)
     }
 
-    private var birthdate: Date { familyProfile.kidBirthday ?? jack.birthdate ?? JackInsightsData.fallbackBirthdate }
+    private var birthdate: Date? { familyProfile.kidBirthday ?? jack.birthdate }
 
     private var interval: DateInterval? {
-        JackMonthlyRecapCalendar.interval(forMonth: monthNumber, birthdate: birthdate, calendar: jack.calendar)
+        guard let birthdate else { return nil }
+        return JackMonthlyRecapCalendar.interval(forMonth: monthNumber, birthdate: birthdate, calendar: jack.calendar)
     }
 
     private var recap: JackMonthlyRecap? {

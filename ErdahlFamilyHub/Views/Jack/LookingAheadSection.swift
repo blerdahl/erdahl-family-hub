@@ -56,6 +56,10 @@ struct LookingAheadSection: View {
 
     private var unlocked: some View {
         Section {
+            if usesFirstKidData, familyProfile.kidBirthday == nil {
+                MissingBirthdayPrompt(kidName: familyProfile.kidName)
+            }
+
             if usesFirstKidData, let nextFeed = jack.summary?.nextFeed {
                 row(symbol: "clock.fill", tint: HubColor.jordyn, title: "Predicted next feed", value: nextFeed.displayText)
             }

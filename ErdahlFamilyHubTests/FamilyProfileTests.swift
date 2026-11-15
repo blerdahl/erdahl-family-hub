@@ -9,13 +9,31 @@ final class FamilyProfileTests: XCTestCase {
         XCTAssertEqual(profile.kids.map(\.name), ["Jack"])
         XCTAssertEqual(profile.kids.map(\.id), [FamilyProfile.seededJackKidID])
 
-        let components = Calendar(identifier: .gregorian).dateComponents(
-            [.year, .month, .day],
-            from: profile.kids[0].birthday
+        // No real birth date is kept in source, and no stand-in date is
+        // substituted either — the seeded kid has no birthday until a
+        // parent sets a real one.
+        XCTAssertNil(profile.kids[0].birthday)
+    }
+
+    func testMigratingPlaceholderBirthdaysClearsTheOldJanFirstSeed() {
+        let profile = FamilyProfile(
+            familyName: "",
+            adults: [],
+            kids: [FamilyKidProfile(id: "k1", name: "Jack", birthday: FamilyProfile.placeholderBirthday)]
         )
-        XCTAssertEqual(components.year, 2026)
-        XCTAssertEqual(components.month, 1)
-        XCTAssertEqual(components.day, 1)
+        let migrated = profile.migratingPlaceholderBirthdays()
+        XCTAssertNil(migrated.kids[0].birthday)
+    }
+
+    func testMigratingPlaceholderBirthdaysKeepsADeliberateRealBirthday() {
+        let realBirthday = FamilyProfile.date(year: 2024, month: 5, day: 3)
+        let profile = FamilyProfile(
+            familyName: "",
+            adults: [],
+            kids: [FamilyKidProfile(id: "k1", name: "Jack", birthday: realBirthday)]
+        )
+        let migrated = profile.migratingPlaceholderBirthdays()
+        XCTAssertEqual(migrated.kids[0].birthday, realBirthday)
     }
 
     func testProfileRoundTripsThroughJSON() throws {

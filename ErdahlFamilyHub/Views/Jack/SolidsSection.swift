@@ -3,7 +3,7 @@ import SwiftUI
 /// Jack's solid foods log: what he's tried, how it went, and which common
 /// allergens have been introduced. General guidance only, not medical
 /// advice — see the info button for the full disclaimer. Stays behind a
-/// "Starting solids" card until he's about 4 months old, unless a parent
+/// "Starting solids" card until he's about 6 months old, unless a parent
 /// opens it early.
 struct SolidsSection: View {
     @Environment(JackSolidsStore.self) private var solids
@@ -14,14 +14,18 @@ struct SolidsSection: View {
     @State private var showingAdd = false
     @State private var showHistoryPaywall = false
 
-    private var birthdate: Date { familyProfile.kidBirthday ?? jack.birthdate ?? JackInsightsData.fallbackBirthdate }
+    private var birthdate: Date? { familyProfile.kidBirthday ?? jack.birthdate }
 
-    private var ageInMonths: Double {
-        WHOGrowthCurve.ageInMonths(birthdate: birthdate, date: jack.clock())
+    /// `nil` when the birthday is unknown — readiness never runs off a
+    /// guessed age; a parent can still open the log early by hand below.
+    private var ageInMonths: Double? {
+        birthdate.map { WHOGrowthCurve.ageInMonths(birthdate: $0, date: jack.clock()) }
     }
 
     private var isUnlocked: Bool {
-        solids.isUnlockedManually || SolidsReadiness.isTypicallyReady(ageInMonths: ageInMonths)
+        if solids.isUnlockedManually { return true }
+        guard let ageInMonths else { return false }
+        return SolidsReadiness.isTypicallyReady(ageInMonths: ageInMonths)
     }
 
     /// Only the selected kid's foods, so switching the Kids tab's child
@@ -70,9 +74,16 @@ struct SolidsSection: View {
 
     private var teaser: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Most babies are ready to start solids around 4 months old. \(familyProfile.kidName) is \(ageLabel) old.")
+            Text("Most babies are ready around 6 months. Look for good head control and interest in food, and check with your pediatrician.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+            if let ageLabel {
+                Text("\(familyProfile.kidName) is \(ageLabel) old.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else {
+                MissingBirthdayPrompt(kidName: familyProfile.kidName)
+            }
             Button("Start the solids log now") {
                 Task { await solids.unlock() }
             }
@@ -80,7 +91,8 @@ struct SolidsSection: View {
         .padding(.vertical, 4)
     }
 
-    private var ageLabel: String {
+    private var ageLabel: String? {
+        guard let ageInMonths else { return nil }
         let months = Int(ageInMonths.rounded(.down))
         return months == 1 ? "1 month" : "\(months) months"
     }

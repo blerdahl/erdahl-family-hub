@@ -16,12 +16,19 @@ struct HealthSection: View {
     @State private var editingInterval: MedicineIntervalEdit?
     @State private var showHistoryPaywall = false
 
-    private var birthdate: Date { familyProfile.kidBirthday ?? jack.birthdate ?? JackInsightsData.fallbackBirthdate }
+    private var birthdate: Date? { familyProfile.kidBirthday ?? jack.birthdate }
 
     private var childName: String { familyProfile.kidName }
 
-    private var ageInMonths: Double {
-        WHOGrowthCurve.ageInMonths(birthdate: birthdate, date: jack.clock())
+    /// `nil` when the birthday is unknown — every age-gated warning in this
+    /// section (ibuprofen, acetaminophen) treats that the same as "too
+    /// young," the cautious direction, rather than guessing an age.
+    private var ageInMonths: Double? {
+        birthdate.map { WHOGrowthCurve.ageInMonths(birthdate: $0, date: jack.clock()) }
+    }
+
+    private var ageInWeeks: Double? {
+        birthdate.map { JackAgeMath.ageInWeeks(birthdate: $0, now: jack.clock()) }
     }
 
     /// Only the selected kid's doses/readings, so switching the Kids tab's
@@ -78,6 +85,10 @@ struct HealthSection: View {
                 Label("Log a temperature", systemImage: "thermometer.medium")
             }
 
+            if let callout = latestFeverCallout {
+                feverCalloutView(callout)
+            }
+
             ForEach(activeMedicineKeys, id: \.self) { key in
                 nextDoseRow(for: key)
             }
@@ -127,7 +138,7 @@ struct HealthSection: View {
                 Spacer()
                 InfoButton(
                     title: "Medicine & fevers",
-                    message: "General guidance, not medical advice. The app doesn’t suggest dosing amounts — log what \(childName)’s pediatrician or the package directed, and set the minimum time between doses yourself. Ibuprofen isn’t recommended for infants under 6 months; check with \(childName)’s pediatrician first."
+                    message: "General guidance, not medical advice. The app doesn’t suggest dosing amounts — log what \(childName)’s pediatrician or the package directed, and set the minimum time between doses yourself. Ibuprofen isn’t recommended for infants under 6 months (treated as under 6 months if the birthday isn’t set); for acetaminophen, ask a pediatrician first under 12 weeks. A fever of 100.4°F/38.0°C or higher under 3 months, or any reading over 104°F/40°C, calls for a call to the pediatrician now — call 911 for an emergency. Dose counts over 5/24h (acetaminophen) or 4/24h (ibuprofen) are a prompt to check with the pediatrician, not a hard limit."
                 )
             }
         }
@@ -135,7 +146,7 @@ struct HealthSection: View {
             PaywallView()
         }
         .sheet(isPresented: $showingDoseEditor) {
-            MedicineDoseEditorSheet(ageInMonths: ageInMonths)
+            MedicineDoseEditorSheet(ageInMonths: ageInMonths, ageInWeeks: ageInWeeks)
         }
         .sheet(isPresented: $showingTemperatureEditor) {
             TemperatureEditorSheet()
@@ -152,6 +163,8 @@ struct HealthSection: View {
         let title = medicineTitle(for: key)
         let intervalHours = health.minimumIntervalHours(forKey: key)
         let nextOK = familyProfile.selectedKid.flatMap { health.nextDoseOK(forKey: key, kidID: $0.id) }
+        let doseCount = JackMedicineDoseWarning.dosesInLast24Hours(kidDoses, medicineKey: key, asOf: jack.clock())
+        let warnDoseCount = JackMedicineDoseWarning.shouldWarn(count: doseCount, forKey: key)
         return Button {
             editingInterval = MedicineIntervalEdit(key: key, title: title)
         } label: {
@@ -168,6 +181,16 @@ struct HealthSection: View {
                     Text("Minimum \(intervalHours.formatted(.number.precision(.fractionLength(0...1))))h between doses")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
+                    if doseCount > 0 {
+                        Text(doseCount == 1 ? "1 dose in the last 24 hours" : "\(doseCount) doses in the last 24 hours")
+                            .font(.caption2)
+                            .foregroundStyle(warnDoseCount ? Color.red : .secondary)
+                        if warnDoseCount {
+                            Text("Check with \(childName)’s pediatrician before another dose.")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(Color.red)
+                        }
+                    }
                 }
                 Spacer()
                 Image(systemName: "slider.horizontal.3")
@@ -200,15 +223,76 @@ struct HealthSection: View {
     }
 
     private func temperatureRow(_ reading: TemperatureReading) -> some View {
-        HStack {
-            Text(TemperatureText.string(reading))
-                .font(.body.weight(.semibold))
-            Spacer()
-            Text(reading.date.formatted(date: .abbreviated, time: .shortened))
-                .font(.caption)
-                .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text(TemperatureText.string(reading))
+                    .font(.body.weight(.semibold))
+                Spacer()
+                Text(reading.date.formatted(date: .abbreviated, time: .shortened))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if let callout = feverCallout(for: FeverClassifier.classify(reading, ageInMonths: ageInMonths)) {
+                Text(callout.title)
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(callout.tint)
+            }
         }
         .padding(.vertical, 2)
+    }
+
+    /// Shown right under the Log buttons — recomputed from the most recent
+    /// reading, so it's visible immediately after logging one, not just
+    /// buried in history.
+    private var latestFeverCallout: FeverCallout? {
+        guard let latest = kidTemperatures.max(by: { $0.date < $1.date }) else { return nil }
+        return feverCallout(for: FeverClassifier.classify(latest, ageInMonths: ageInMonths))
+    }
+
+    private struct FeverCallout {
+        var title: String
+        var message: String
+        var tint: Color
+    }
+
+    /// `nil` for a normal reading. General guidance, not medical advice —
+    /// prompts a call, never a diagnosis.
+    private func feverCallout(for severity: FeverSeverity) -> FeverCallout? {
+        switch severity {
+        case .none:
+            return nil
+        case .callPediatricianNow:
+            return FeverCallout(
+                title: "Call your pediatrician now",
+                message: "A fever at this age is worth a call, even if \(childName) otherwise seems okay.",
+                tint: Color.red
+            )
+        case .emergency:
+            return FeverCallout(
+                title: "Call your pediatrician now",
+                message: "A fever this high is worth an urgent call. Call 911 for an emergency — trouble breathing, unresponsive, or not improving quickly.",
+                tint: Color.red
+            )
+        }
+    }
+
+    private func feverCalloutView(_ callout: FeverCallout) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "phone.fill")
+                .font(.body.weight(.bold))
+                .foregroundStyle(callout.tint)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(callout.title)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(callout.tint)
+                Text(callout.message)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(callout.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: SageMetrics.tileRadius, style: .continuous))
     }
 
     private func medicineTitle(for key: String) -> String {
@@ -230,7 +314,10 @@ struct MedicineDoseEditorSheet: View {
 
     private var childName: String { familyProfile.kidName }
 
-    let ageInMonths: Double
+    /// `nil` when the birthday is unknown — treated the same as "too
+    /// young" for both age-gated warnings below, the cautious direction.
+    let ageInMonths: Double?
+    let ageInWeeks: Double?
 
     @State private var selection: MedicineSelection = .acetaminophen
     @State private var customName = ""
@@ -273,7 +360,20 @@ struct MedicineDoseEditorSheet: View {
 
     private var showsIbuprofenWarning: Bool {
         guard selection == .ibuprofen, let minAge = JackMedicineCatalog.ibuprofen.minimumAgeMonths else { return false }
+        guard let ageInMonths else { return true }
         return ageInMonths < minAge
+    }
+
+    private var showsAcetaminophenWarning: Bool {
+        guard selection == .acetaminophen, let minWeeks = JackMedicineCatalog.acetaminophen.ageWarningThresholdWeeks else { return false }
+        guard let ageInWeeks else { return true }
+        return ageInWeeks < minWeeks
+    }
+
+    private var currentAgeWarning: String? {
+        if showsIbuprofenWarning { return JackMedicineCatalog.ibuprofen.ageWarning }
+        if showsAcetaminophenWarning { return JackMedicineCatalog.acetaminophen.ageWarning }
+        return nil
     }
 
     private var canSave: Bool {
@@ -293,7 +393,7 @@ struct MedicineDoseEditorSheet: View {
                     if selection == .other {
                         TextField("Medicine name", text: $customName)
                     }
-                    if showsIbuprofenWarning, let warning = JackMedicineCatalog.ibuprofen.ageWarning {
+                    if let warning = currentAgeWarning {
                         Label(warning, systemImage: "exclamationmark.triangle.fill")
                             .font(.caption)
                             .foregroundStyle(Color.red)

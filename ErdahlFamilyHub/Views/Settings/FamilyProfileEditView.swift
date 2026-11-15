@@ -36,7 +36,7 @@ struct FamilyProfileEditView: View {
         _familyName = State(initialValue: profile.familyName)
         _adults = State(initialValue: profile.adults)
         if startsWithNewChild {
-            let newKid = FamilyKidProfile.create(name: "", birthday: Date())
+            let newKid = FamilyKidProfile.create(name: "", birthday: nil)
             _kids = State(initialValue: profile.kids + [newKid])
             _pendingFocusKidID = State(initialValue: newKid.id)
         } else {
@@ -117,7 +117,7 @@ struct FamilyProfileEditView: View {
                 kidRow($kid)
             }
             Button {
-                kids.append(FamilyKidProfile.create(name: "", birthday: Date()))
+                kids.append(FamilyKidProfile.create(name: "", birthday: nil))
             } label: {
                 Label("Add child", systemImage: "plus.circle.fill")
             }
@@ -240,7 +240,17 @@ struct FamilyProfileEditView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Remove \(kid.wrappedValue.name)")
             }
-            DatePicker("Birthday", selection: kid.birthday, displayedComponents: .date)
+            if kid.wrappedValue.birthday != nil {
+                DatePicker("Birthday", selection: birthdayBinding(kid), displayedComponents: .date)
+                Button("Remove Birthday", role: .destructive) {
+                    kid.wrappedValue.birthday = nil
+                }
+                .font(.footnote)
+            } else {
+                Button("Add Birthday") {
+                    kid.wrappedValue.birthday = Date()
+                }
+            }
             Picker("Sex", selection: kid.sex) {
                 Text("Not set").tag(ChildSex?.none)
                 ForEach(ChildSex.allCases) { sex in
@@ -266,6 +276,13 @@ struct FamilyProfileEditView: View {
             }
             .font(.footnote)
         }
+    }
+
+    private func birthdayBinding(_ kid: Binding<FamilyKidProfile>) -> Binding<Date> {
+        Binding(
+            get: { kid.wrappedValue.birthday ?? Date() },
+            set: { kid.wrappedValue.birthday = $0 }
+        )
     }
 
     private var showingPhotosPicker: Binding<Bool> {

@@ -22,10 +22,14 @@ struct KidsSectionTilesSection: View {
         GridItem(.flexible(), spacing: 12)
     ]
 
-    private var birthdate: Date { familyProfile.kidBirthday ?? jack.birthdate ?? JackInsightsData.fallbackBirthdate }
+    private var birthdate: Date? { familyProfile.kidBirthday ?? jack.birthdate }
 
+    /// Only used for this grid's tile-ordering heuristic (is solids/teeth
+    /// currently age-relevant enough to stay pinned above the "More"
+    /// disclosure) — never shown to the user, so `0` (not age-relevant) is
+    /// a safe, non-guessing default when the birthday is unknown.
     private var ageInMonths: Double {
-        WHOGrowthCurve.ageInMonths(birthdate: birthdate, date: jack.clock())
+        birthdate.map { WHOGrowthCurve.ageInMonths(birthdate: $0, date: jack.clock()) } ?? 0
     }
 
     private var lastActivity: [JackSectionKind: Date?] {

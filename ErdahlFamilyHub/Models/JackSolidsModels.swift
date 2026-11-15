@@ -122,10 +122,10 @@ enum AllergenTracker {
     }
 }
 
-/// Babies are typically ready to start solids around 4 months old; the
+/// Babies are typically ready to start solids around 6 months old; the
 /// "Starting solids" card stays collapsed until then unless opened by hand.
 enum SolidsReadiness {
-    static let readyAgeMonths: Double = 4
+    static let readyAgeMonths: Double = 6
 
     static func isTypicallyReady(ageInMonths: Double) -> Bool {
         ageInMonths >= readyAgeMonths

@@ -27,7 +27,7 @@ struct MemoriesSection: View {
         GridItem(.flexible(), spacing: 8)
     ]
 
-    private var birthdate: Date { familyProfile.kidBirthday ?? jack.birthdate ?? JackInsightsData.fallbackBirthdate }
+    private var birthdate: Date? { familyProfile.kidBirthday ?? jack.birthdate }
 
     /// Only the selected kid's memories, so switching the Kids tab's child
     /// picker switches this journal too.
@@ -54,6 +54,10 @@ struct MemoriesSection: View {
                 }
                 .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
                 .listRowBackground(Color.clear)
+            }
+            if birthdate == nil {
+                MissingBirthdayPrompt(kidName: familyProfile.kidName)
+                    .listRowBackground(Color.clear)
             }
             Button {
                 showingAdd = true
@@ -228,7 +232,8 @@ struct MemoriesSection: View {
     }
 
     private func ageLabel(for entry: MemoryEntry) -> String {
-        MilestoneNote.ageLabel(from: birthdate, to: entry.date, calendar: jack.calendar) ?? entry.dateLabel
+        guard let birthdate else { return entry.dateLabel }
+        return MilestoneNote.ageLabel(from: birthdate, to: entry.date, calendar: jack.calendar) ?? entry.dateLabel
     }
 
     private func remove(_ entry: MemoryEntry) {

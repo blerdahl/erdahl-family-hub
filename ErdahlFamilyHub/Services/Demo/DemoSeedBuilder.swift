@@ -63,7 +63,7 @@ enum DemoSeedBuilder {
         log.append(.diaper(kidID: baby.id, start: hoursAgo(9.5, from: now), kind: .both))
 
         let growth = [
-            growthEntry(kidID: baby.id, date: baby.birthday, weightOunces: 112, lengthInches: 19.5),
+            growthEntry(kidID: baby.id, date: baby.birthday ?? now, weightOunces: 112, lengthInches: 19.5),
             growthEntry(kidID: baby.id, date: daysAgo(3, from: now), weightOunces: 122, lengthInches: 20.25)
         ]
 

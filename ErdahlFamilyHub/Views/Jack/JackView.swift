@@ -63,6 +63,13 @@ struct JackView: View {
                     }
                 }
         }
+        // Lets any pushed Kids section's `MissingBirthdayPrompt` open the
+        // same Family edit sheet this screen already owns, without each
+        // section presenting its own copy — see `openFamilyEdit`.
+        .environment(\.openFamilyEdit) {
+            familyEditStartsWithNewChild = false
+            showingFamilyEdit = true
+        }
         .task {
             await jack.restoreIfNeeded()
             await reminders.prepare()

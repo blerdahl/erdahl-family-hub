@@ -71,7 +71,7 @@ struct HearthNowCard: View {
 
     private func statusSummary(_ kid: FamilyKidProfile, now: Date) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let age = HearthAgeStamp.text(birthday: kid.birthday, now: now, calendar: jack.calendar) {
+            if let birthday = kid.birthday, let age = HearthAgeStamp.text(birthday: birthday, now: now, calendar: jack.calendar) {
                 Text(age)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
@@ -333,11 +333,14 @@ struct HearthNowCard: View {
         let now = jack.clock()
         return kids
             .filter { isEligible($0, now: now) }
-            .sorted { $0.birthday > $1.birthday }
+            .sorted { ($0.birthday ?? .distantPast) > ($1.birthday ?? .distantPast) }
     }
 
+    /// A kid with no birthday on file can't be judged "under 3" — rather
+    /// than guess, they're only eligible once they have an actual logged
+    /// entry.
     private func isEligible(_ kid: FamilyKidProfile, now: Date) -> Bool {
-        if WHOGrowthCurve.ageInMonths(birthdate: kid.birthday, date: now) < 36 {
+        if let birthday = kid.birthday, WHOGrowthCurve.ageInMonths(birthdate: birthday, date: now) < 36 {
             return true
         }
         return hasLoggingData(kid)

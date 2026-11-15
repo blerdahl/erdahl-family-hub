@@ -68,32 +68,25 @@ struct JackInsightsData: Equatable, Sendable {
     var upcomingMilestones: [JackMilestoneGuideItem]
     var nextVisit: JackUpcomingVisit?
 
-    /// Used only when the child's birthdate hasn't been recorded yet.
-    /// Neutral placeholder (Jan 1, 2026) — no real birth date is kept in source.
-    static let fallbackBirthdate: Date = {
-        var components = DateComponents()
-        components.year = 2026
-        components.month = 1
-        components.day = 1
-        components.hour = 12
-        return Calendar(identifier: .gregorian).date(from: components) ?? Date()
-    }()
-
+    /// `nil` when the child's birthdate hasn't been recorded yet — the
+    /// milestone checkpoint and well-child visit are both age-based, so
+    /// they're simply left empty/`nil` rather than guessed from any stand-in
+    /// date. `MissingBirthdayPrompt` is what asks for the real one.
     static func make(
         birthdate: Date?,
         dashboard: JackDashboardData,
         now: Date,
         calendar: Calendar
     ) -> JackInsightsData {
-        let effectiveBirthdate = birthdate ?? fallbackBirthdate
-        let months = ageInMonths(birthdate: effectiveBirthdate, now: now, calendar: calendar)
-        let checkpoint = JackMilestoneGuide.upcoming(forAgeInMonths: months)
+        let checkpoint = birthdate.map { bd in
+            JackMilestoneGuide.upcoming(forAgeInMonths: ageInMonths(birthdate: bd, now: now, calendar: calendar))
+        }
         return JackInsightsData(
             milkProjection: milkProjection(dashboard: dashboard, now: now, calendar: calendar),
             trends: trends(dashboard),
-            milestoneAgeLabel: checkpoint.ageLabel,
-            upcomingMilestones: checkpoint.items,
-            nextVisit: JackWellChildSchedule.nextVisit(birthdate: effectiveBirthdate, now: now, calendar: calendar)
+            milestoneAgeLabel: checkpoint?.ageLabel ?? "",
+            upcomingMilestones: checkpoint?.items ?? [],
+            nextVisit: birthdate.flatMap { JackWellChildSchedule.nextVisit(birthdate: $0, now: now, calendar: calendar) }
         )
     }
 

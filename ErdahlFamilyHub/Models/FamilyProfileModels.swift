@@ -57,12 +57,16 @@ enum ChildSex: String, Codable, CaseIterable, Identifiable, Hashable, Sendable {
 struct FamilyKidProfile: Codable, Equatable, Identifiable, Sendable {
     var id: String
     var name: String
-    var birthday: Date
+    /// `nil` until a parent sets a real birthday in Settings > Family.
+    /// Every age-based number in the app (Growth, Vaccines, Health, Solids,
+    /// Milestones, Looking ahead, PDFs) hides itself and shows a prompt to
+    /// add this instead of guessing — see `MissingBirthdayPrompt`.
+    var birthday: Date?
     /// Optional only so a profile synced before this field existed decodes;
     /// `GrowthSection` prompts to set it until it's filled in.
     var sex: ChildSex? = nil
 
-    static func create(name: String, birthday: Date) -> FamilyKidProfile {
+    static func create(name: String, birthday: Date?) -> FamilyKidProfile {
         FamilyKidProfile(id: UUID().uuidString, name: name, birthday: birthday)
     }
 }
@@ -91,8 +95,11 @@ struct FamilyProfile: Codable, Equatable, Sendable {
     /// shipped gets auto-seeded with, so it skips onboarding but still has a
     /// profile to see and edit in Settings.
     ///
-    /// The kid's birthday is a neutral placeholder (no real birth date is
-    /// kept in source); parents set the real one in Settings > Family.
+    /// The kid's birthday is left unset (no real birth date is kept in
+    /// source, and no stand-in date is substituted either) — every
+    /// age-based number stays hidden behind a "Add birthday" prompt
+    /// (`MissingBirthdayPrompt`) until a parent sets the real one in
+    /// Settings > Family.
     static let seededForExistingInstall = FamilyProfile(
         familyName: "",
         adults: [
@@ -100,12 +107,35 @@ struct FamilyProfile: Codable, Equatable, Sendable {
             FamilyAdultProfile(id: seededJordynAdultID, name: "Jordyn", color: .pink)
         ],
         kids: [
-            FamilyKidProfile(id: seededJackKidID, name: "Jack", birthday: FamilyProfile.date(year: 2026, month: 1, day: 1))
+            FamilyKidProfile(id: seededJackKidID, name: "Jack", birthday: nil)
         ]
     )
 
     static func date(year: Int, month: Int, day: Int) -> Date {
         Calendar(identifier: .gregorian).date(from: DateComponents(year: year, month: month, day: day)) ?? Date()
+    }
+
+    /// The exact neutral placeholder a kid's birthday used to be seeded
+    /// with (before `FamilyKidProfile.birthday` became optional). Decoded
+    /// data still carrying this exact date is a leftover placeholder, not a
+    /// real birth date — `migratingPlaceholderBirthdays()` clears it.
+    static let placeholderBirthday = FamilyProfile.date(year: 2026, month: 1, day: 1)
+
+    /// Migrates any kid still carrying the old Jan 1, 2026 placeholder
+    /// birthday to `nil`, so the "Add birthday" prompt appears until a
+    /// parent saves a real date. A parent who deliberately picks Jan 1,
+    /// 2026 afterward is saving a real birthday, not re-triggering this —
+    /// this migration only ever runs once, on load.
+    func migratingPlaceholderBirthdays() -> FamilyProfile {
+        var copy = self
+        copy.kids = kids.map { kid in
+            var kid = kid
+            if kid.birthday == FamilyProfile.placeholderBirthday {
+                kid.birthday = nil
+            }
+            return kid
+        }
+        return copy
     }
 }
 

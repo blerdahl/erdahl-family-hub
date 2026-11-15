@@ -291,7 +291,8 @@ final class FamilyProfileStore {
 
     private static func decode(_ payload: String?) -> FamilyProfile? {
         guard let payload, let data = payload.data(using: .utf8) else { return nil }
-        return try? JSONDecoder().decode(FamilyProfile.self, from: data)
+        guard let profile = try? JSONDecoder().decode(FamilyProfile.self, from: data) else { return nil }
+        return profile.migratingPlaceholderBirthdays()
     }
 }
 
