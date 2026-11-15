@@ -519,17 +519,11 @@ final class BrightDoorUATTests: XCTestCase {
         }
     }
 
+    /// Settings is always its own visible, rightmost toolbar gear now
+    /// (`nav-settings`) rather than buried in Home's "⋯" ("More") menu.
     private func openSettings(_ app: XCUIApplication) {
         tapTab(app, "tab-home")
-        let more = app.buttons["More"].firstMatch
-        XCTAssertTrue(more.waitForExistence(timeout: 6), "More button missing")
-        more.tap()
-        let settings = app.buttons["Settings"].firstMatch
-        if settings.waitForExistence(timeout: 3) {
-            settings.tap()
-        } else {
-            element(app, "nav-settings").tapIfExists(timeout: 3, fail: "Settings missing")
-        }
+        element(app, "nav-settings").tapIfExists(timeout: 6, fail: "Settings gear missing")
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 6)
                       || element(app, "nav-family").waitForExistence(timeout: 3),
                       "Settings should be visible")

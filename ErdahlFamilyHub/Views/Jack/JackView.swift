@@ -26,6 +26,7 @@ struct JackView: View {
     @Environment(JackGrowthStore.self) private var growth
     @Environment(JackMemoryStore.self) private var memories
     @Environment(JackVaccineStore.self) private var jackVaccines
+    @Environment(NursingTimerStore.self) private var nursingTimer
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var showingHandoff = false
@@ -118,13 +119,14 @@ struct JackView: View {
         .hubReadableWidth()
         .hubSettingsSheet(isPresented: $showingSettings)
         .toolbar {
-            // At most 2 visible trailing items (this export menu + the
-            // "…" menu below) — a 3rd+ item gets collapsed by the system
-            // into a plain "…" that renders blank for custom
-            // `SageToolbarIcon` labels (TestFlight 8301 item 6), so
-            // "On-duty shift" lives inside the "…" menu instead of as its
-            // own toolbar button. Stable `id`s so the system never confuses
-            // this screen's items with a pushed section screen's own
+            // At most 2 visible trailing items (this export/overflow menu
+            // + the Settings gear) — a 3rd+ item gets collapsed by the
+            // system into a plain "…" that renders blank for custom
+            // `SageToolbarIcon` labels (TestFlight 8301 item 6). Settings
+            // is always the rightmost visible item across every tab, so
+            // it's its own gear button rather than living inside this
+            // menu. Stable `id`s so the system never confuses this
+            // screen's items with a pushed section screen's own
             // (TestFlight 11501).
             ToolbarItem(id: "kids.export", placement: .topBarTrailing) {
                 Menu {
@@ -143,15 +145,7 @@ struct JackView: View {
                     ShareLink(item: todaySummaryText) {
                         Label("Share Summary", systemImage: "square.and.arrow.up")
                     }
-                } label: {
-                    SageToolbarIcon(systemName: "square.and.arrow.up")
-                        .coachAnchor("kids.export")
-                }
-                .accessibilityLabel("Share or export")
-                .accessibilityIdentifier("kids.export")
-            }
-            ToolbarItem(id: "kids.menu", placement: .topBarTrailing) {
-                Menu {
+                    Divider()
                     Button {
                         toggleNightMode()
                     } label: {
@@ -173,12 +167,6 @@ struct JackView: View {
                     }
                     Divider()
                     Button {
-                        showingSettings = true
-                    } label: {
-                        Label("Settings", systemImage: "gearshape")
-                    }
-                    .accessibilityIdentifier("nav-settings")
-                    Button {
                         familyEditStartsWithNewChild = false
                         showingFamilyEdit = true
                     } label: {
@@ -191,9 +179,20 @@ struct JackView: View {
                         Label("Add Child", systemImage: "person.badge.plus")
                     }
                 } label: {
-                    SageToolbarIcon(systemName: "ellipsis.circle")
+                    SageToolbarIcon(systemName: "square.and.arrow.up")
+                        .coachAnchor("kids.export")
                 }
-                .accessibilityLabel("More")
+                .accessibilityLabel("Share or export")
+                .accessibilityIdentifier("kids.export")
+            }
+            ToolbarItem(id: "kids.settings", placement: .topBarTrailing) {
+                Button {
+                    showingSettings = true
+                } label: {
+                    SageToolbarIcon(systemName: "gearshape")
+                }
+                .accessibilityLabel("Settings")
+                .accessibilityIdentifier("nav-settings")
             }
         }
         .sheet(isPresented: $showingHandoff) {
@@ -653,6 +652,11 @@ struct JackView: View {
             }
             .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
             .listRowBackground(Color.clear)
+            if nursingTimer.session != nil {
+                NursingProgressChip { showingFeedAmountSheet = true }
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
+                    .listRowBackground(Color.clear)
+            }
             if let pendingUndo {
                 QuickLogUndoBar(undo: pendingUndo, onUndo: undo)
                     .listRowBackground(Color.clear)
@@ -821,17 +825,16 @@ struct JackView: View {
     @ViewBuilder
     private var feedAmountSheet: some View {
         if let kid = familyProfile.selectedKid {
-            QuickFeedAmountSheet(kid: kid, lastFeed: lastFeed) { fields in
-                quickLogFeedAmount(fields)
+            QuickFeedAmountSheet(kid: kid, lastFeed: lastFeed, preferBreastTab: nursingTimer.session != nil) { kidID, startedAt, fields in
+                quickLogFeedAmount(kidID: kidID, startedAt: startedAt, fields: fields)
             }
         }
     }
 
     // MARK: - Right now actions
 
-    private func quickLogFeedAmount(_ fields: NativeFeedFields) {
-        guard let kidID else { return }
-        let entry = NativeLogEntry.feed(kidID: kidID, fields: fields)
+    private func quickLogFeedAmount(kidID: String, startedAt: Date, fields: NativeFeedFields) {
+        let entry = NativeLogEntry.feed(kidID: kidID, start: startedAt, fields: fields)
         Haptics.tap()
         Task {
             await nativeLog.save(entry)

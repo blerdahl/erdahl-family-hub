@@ -36,10 +36,15 @@ struct ScheduleView: View {
         NavigationStack {
             content
                 .sageBrandToolbar(title: "Schedule")
-                .hubSettings()
                 .toolbar {
                     if schedule.access == .granted {
-                        ToolbarItem(placement: .primaryAction) {
+                        // `.topBarTrailing`, not `.primaryAction` — matches
+                        // every other tab's trailing icon so modifier order
+                        // (below) reliably decides left-to-right position;
+                        // `.primaryAction` is its own placement bucket and
+                        // doesn't reorder predictably against `.hubSettings()`'s
+                        // own `.topBarTrailing` gear.
+                        ToolbarItem(placement: .topBarTrailing) {
                             Menu {
                                 Button {
                                     showingAdd = true
@@ -58,6 +63,12 @@ struct ScheduleView: View {
                         }
                     }
                 }
+                // Applied last so its gear lands to the right of "Add
+                // event" above — Settings is always the rightmost visible
+                // item on every tab. Still shown even when calendar access
+                // isn't granted (`schedule.access != .granted`), unlike the
+                // Add menu above.
+                .hubSettings()
                 .sheet(isPresented: $showingAdd) {
                     EventEditorSheet(draft: .create(on: selectedDay, calendarID: schedule.preferredCalendarID()))
                 }

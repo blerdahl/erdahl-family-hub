@@ -10,6 +10,7 @@ struct HearthNowCard: View {
     @Environment(JackNativeLogStore.self) private var nativeLog
     @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(HubNavigation.self) private var navigation
+    @Environment(NursingTimerStore.self) private var nursingTimer
 
     @State private var showingFeedSheet = false
     @State private var showingFeedAmountSheet = false
@@ -38,6 +39,9 @@ struct HearthNowCard: View {
                     }
                     .buttonStyle(.plain)
                     actionRow(kid, now: context.date)
+                    if nursingTimer.session != nil {
+                        NursingProgressChip { showingFeedAmountSheet = true }
+                    }
                     if let pendingUndo {
                         QuickLogUndoBar(undo: pendingUndo, onUndo: undo)
                     }
@@ -48,9 +52,10 @@ struct HearthNowCard: View {
         .sheet(isPresented: $showingFeedAmountSheet) {
             QuickFeedAmountSheet(
                 kid: kid,
-                lastFeed: feedEvents(for: kid).max(by: { $0.start < $1.start })
-            ) { fields in
-                quickLogFeedAmount(kid, fields: fields)
+                lastFeed: feedEvents(for: kid).max(by: { $0.start < $1.start }),
+                preferBreastTab: nursingTimer.session != nil
+            ) { kidID, startedAt, fields in
+                quickLogFeedAmount(kidID: kidID, startedAt: startedAt, fields: fields)
             }
         }
         .sheet(isPresented: $showingDiaperSheet) { DiaperLogEditorSheet() }
@@ -224,9 +229,9 @@ struct HearthNowCard: View {
         return JackSummary.shortTimeSince(from: last.start, to: now)
     }
 
-    private func quickLogFeedAmount(_ kid: FamilyKidProfile, fields: NativeFeedFields) {
-        selectChild(id: kid.id)
-        let entry = NativeLogEntry.feed(kidID: kid.id, fields: fields)
+    private func quickLogFeedAmount(kidID: String, startedAt: Date, fields: NativeFeedFields) {
+        selectChild(id: kidID)
+        let entry = NativeLogEntry.feed(kidID: kidID, start: startedAt, fields: fields)
         Haptics.tap()
         Task {
             await nativeLog.save(entry)
@@ -395,33 +400,38 @@ private enum HearthAgeStamp {
     }
 }
 
-enum QuickBreastSide: Equatable {
-    case left
-    case right
-}
-
 /// Compact amount-entry sheet for the "<Name> now" card's Feed button, so a
-/// bottle amount or nursing side/duration can be recorded without leaving
-/// Home. Saves through the same `NativeFeedFields`/`NativeLogEntry.feed`
-/// shape `FeedLogEditorSheet` (the Kids tab's full feed sheet) uses, so the
-/// entry shows up in the same history and charts either way. Shared with the
-/// Kids tab's own "Right now" Feed card.
+/// bottle amount can be recorded, or a nursing session started/controlled,
+/// without leaving Home. Bottle saves right away through the same
+/// `NativeFeedFields`/`NativeLogEntry.feed` shape `FeedLogEditorSheet` (the
+/// Kids tab's full feed sheet) uses; Breast hands off to the shared
+/// `NursingTimerCard`/`NursingTimerStore` so a real running timer — not a
+/// preset duration — is what gets logged. Shared with the Kids tab's own
+/// "Right now" Feed card and Ask's quick-log bar.
 struct QuickFeedAmountSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var kid: FamilyKidProfile
     var lastFeed: JackFeedEvent?
-    var onLog: (NativeFeedFields) -> Void
+    /// Opens straight to the Breast tab — set by callers when a nursing
+    /// session is already running, so reopening this sheet shows the timer
+    /// immediately instead of whichever tab `lastFeed.kind` would pick.
+    var preferBreastTab: Bool = false
+    var onLog: (_ kidID: String, _ startedAt: Date, _ fields: NativeFeedFields) -> Void
 
     @State private var feedKind: JackFeedKind
     @State private var bottleUnit: VolumeUnit
     @State private var bottleAmountText: String
-    @State private var breastSide: QuickBreastSide
-    @State private var breastMinutes: Double
 
-    init(kid: FamilyKidProfile, lastFeed: JackFeedEvent?, onLog: @escaping (NativeFeedFields) -> Void) {
+    init(
+        kid: FamilyKidProfile,
+        lastFeed: JackFeedEvent?,
+        preferBreastTab: Bool = false,
+        onLog: @escaping (_ kidID: String, _ startedAt: Date, _ fields: NativeFeedFields) -> Void
+    ) {
         self.kid = kid
         self.lastFeed = lastFeed
+        self.preferBreastTab = preferBreastTab
         self.onLog = onLog
 
         let unit = lastFeed?.bottleUnit ?? .oz
@@ -433,49 +443,41 @@ struct QuickFeedAmountSheet: View {
         }
         // Solids have no amount/duration to prefill in this quick sheet, so
         // they fall back to Bottle; the full Kids feed sheet still handles solids.
-        _feedKind = State(initialValue: lastFeed?.kind == .breast ? .breast : .bottle)
-
-        let lastLeft = lastFeed?.leftSeconds ?? 0
-        let lastRight = lastFeed?.rightSeconds ?? 0
-        _breastSide = State(initialValue: lastRight > lastLeft ? .right : .left)
-        let lastSeconds = max(lastLeft, lastRight)
-        _breastMinutes = State(initialValue: lastSeconds > 0 ? (lastSeconds / 60).rounded() : 10)
+        _feedKind = State(initialValue: (preferBreastTab || lastFeed?.kind == .breast) ? .breast : .bottle)
     }
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 20) {
-                Picker("Type", selection: $feedKind) {
-                    Text("Bottle").tag(JackFeedKind.bottle)
-                    Text("Breast").tag(JackFeedKind.breast)
-                }
-                .pickerStyle(.segmented)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    Picker("Type", selection: $feedKind) {
+                        Text("Bottle").tag(JackFeedKind.bottle)
+                        Text("Breast").tag(JackFeedKind.breast)
+                    }
+                    .pickerStyle(.segmented)
 
-                switch feedKind {
-                case .bottle:
-                    bottleSection
-                case .breast:
-                    breastSection
-                case .solids:
-                    EmptyView()
+                    switch feedKind {
+                    case .bottle:
+                        bottleSection
+                        logBottleButton
+                    case .breast:
+                        // A real running timer, not a preset duration — see
+                        // `NursingTimerCard`. Switching back to Bottle does
+                        // not cancel a session already running here.
+                        NursingTimerCard(
+                            kid: kid,
+                            onStopAndSave: { kidID, startedAt, fields in
+                                onLog(kidID, startedAt, fields)
+                                dismiss()
+                            },
+                            onCancel: { dismiss() }
+                        )
+                    case .solids:
+                        EmptyView()
+                    }
                 }
-
-                Spacer(minLength: 0)
-
-                Button {
-                    onLog(fields)
-                    dismiss()
-                } label: {
-                    Text("Log")
-                        .font(.headline.weight(.bold))
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(HubColor.amber)
-                .disabled(!canSave)
-                .accessibilityIdentifier("quick-feed-log")
+                .padding(20)
             }
-            .padding(20)
             .navigationTitle("Log a Feed for \(kid.name.nilIfBlank ?? "Child")")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -484,8 +486,23 @@ struct QuickFeedAmountSheet: View {
                 }
             }
         }
-        .presentationDetents([.height(340), .medium])
+        .presentationDetents([.height(340), .medium, .large])
         .presentationDragIndicator(.visible)
+    }
+
+    private var logBottleButton: some View {
+        Button {
+            onLog(kid.id, Date(), fields)
+            dismiss()
+        } label: {
+            Text("Log")
+                .font(.headline.weight(.bold))
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(HubColor.amber)
+        .disabled(!canSave)
+        .accessibilityIdentifier("quick-feed-log")
     }
 
     private var bottleSection: some View {
@@ -519,17 +536,6 @@ struct QuickFeedAmountSheet: View {
         }
     }
 
-    private var breastSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Picker("Side", selection: $breastSide) {
-                Text("Left").tag(QuickBreastSide.left)
-                Text("Right").tag(QuickBreastSide.right)
-            }
-            .pickerStyle(.segmented)
-            Stepper("\(Int(breastMinutes)) min", value: $breastMinutes, in: 0...60, step: 1)
-        }
-    }
-
     private func chipButton(_ amount: Double) -> some View {
         let isSelected = Double(bottleAmountText) == amount
         return Button {
@@ -551,32 +557,14 @@ struct QuickFeedAmountSheet: View {
     }
 
     private var canSave: Bool {
-        switch feedKind {
-        case .bottle:
-            guard let amount = Double(bottleAmountText) else { return false }
-            return amount.isFinite && amount > 0
-        case .breast:
-            return breastMinutes > 0
-        case .solids:
-            return false
-        }
+        guard let amount = Double(bottleAmountText) else { return false }
+        return amount.isFinite && amount > 0
     }
 
     private var fields: NativeFeedFields {
-        var fields = NativeFeedFields(feedKind: feedKind)
-        switch feedKind {
-        case .bottle:
-            fields.bottleAmount = Double(bottleAmountText)
-            fields.bottleUnit = bottleUnit
-        case .breast:
-            let seconds = breastMinutes * 60
-            switch breastSide {
-            case .left: fields.leftSeconds = seconds
-            case .right: fields.rightSeconds = seconds
-            }
-        case .solids:
-            break
-        }
+        var fields = NativeFeedFields(feedKind: .bottle)
+        fields.bottleAmount = Double(bottleAmountText)
+        fields.bottleUnit = bottleUnit
         return fields
     }
 
@@ -600,7 +588,8 @@ struct QuickFeedAmountSheet: View {
     QuickFeedAmountSheet(
         kid: FamilyKidProfile.create(name: "Kid", birthday: .now),
         lastFeed: nil
-    ) { _ in }
+    ) { _, _, _ in }
+    .hubPreview()
 }
 
 #Preview("Hearth Now") {

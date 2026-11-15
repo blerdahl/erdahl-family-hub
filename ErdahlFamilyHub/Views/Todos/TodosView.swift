@@ -33,7 +33,6 @@ struct TodosView: View {
                 .sageBrandToolbar(title: "To-Dos")
                 .searchable(text: $search, prompt: "Search")
                 .refreshable { await reminders.refresh() }
-                .hubSettings()
                 .infoAlert($infoMessage)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -45,6 +44,10 @@ struct TodosView: View {
                         .accessibilityLabel("New chore")
                     }
                 }
+                // Applied last so its gear lands to the right of "New
+                // chore" above — Settings is always the rightmost visible
+                // item on every tab.
+                .hubSettings()
                 .sheet(item: $editing) { item in
                     TodoEditorSheet(draft: TodoDraft(item: item))
                 }

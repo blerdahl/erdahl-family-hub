@@ -191,18 +191,12 @@ final class AppTourUATTests: XCTestCase {
         XCTAssertTrue(element(app, "app-tour").waitForExistence(timeout: 10), "App tour did not appear")
     }
 
+    /// Settings is always its own visible, rightmost toolbar gear now
+    /// (`nav-settings`) rather than buried in Home's "⋯" ("More") menu.
     private func openSettings(_ app: XCUIApplication) {
-        let moreButton = app.buttons["More"].firstMatch
-        XCTAssertTrue(moreButton.waitForExistence(timeout: 6), "More button missing")
-        moreButton.tap()
-        let settingsItem = app.buttons["Settings"].firstMatch
-        if settingsItem.waitForExistence(timeout: 3) {
-            settingsItem.tap()
-        } else {
-            let fallback = element(app, "nav-settings")
-            XCTAssertTrue(fallback.waitForExistence(timeout: 3), "Settings item missing")
-            fallback.tap()
-        }
+        let fallback = element(app, "nav-settings")
+        XCTAssertTrue(fallback.waitForExistence(timeout: 6), "Settings gear missing")
+        fallback.tap()
         // Show App Tour sits below the fold on a long Settings list.
         var attempts = 0
         let row = element(app, "nav-show-app-tour")

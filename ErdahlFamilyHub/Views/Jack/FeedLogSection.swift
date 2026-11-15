@@ -125,7 +125,33 @@ struct FeedLogEditorSheet: View {
         }
     }
 
+    /// A *new* feed hands off to the shared `NursingTimerCard`/
+    /// `NursingTimerStore` — the real running timer also used from
+    /// `QuickFeedAmountSheet` — so leaving and returning to this sheet
+    /// doesn't lose elapsed time. Editing an *already-saved* entry instead
+    /// keeps the plain manual left/right editor below: that entry's time
+    /// already happened, so there's nothing live to hijack, just two
+    /// durations to adjust.
+    @ViewBuilder
     private var breastSection: some View {
+        if existing == nil {
+            Section("Nursing") {
+                if let kid = familyProfile.selectedKid {
+                    NursingTimerCard(
+                        kid: kid,
+                        onStopAndSave: { kidID, startedAt, fields in
+                            saveNursingResult(kidID: kidID, startedAt: startedAt, fields: fields)
+                        },
+                        onCancel: { dismiss() }
+                    )
+                }
+            }
+        } else {
+            existingEntryBreastSection
+        }
+    }
+
+    private var existingEntryBreastSection: some View {
         Section("Nursing") {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 HStack(spacing: 16) {
@@ -214,6 +240,10 @@ struct FeedLogEditorSheet: View {
             guard let amount = Double(bottleAmountText) else { return false }
             return amount.isFinite && amount > 0
         case .breast:
+            // A *new* breast feed saves through `NursingTimerCard`'s own
+            // Stop & Save button instead — see `breastSection` — so this
+            // toolbar Save stays disabled for it.
+            guard existing != nil else { return false }
             return leftSeconds > 0 || rightSeconds > 0 || runningSide != nil
         case .solids:
             return solidFoodID != nil
@@ -240,6 +270,20 @@ struct FeedLogEditorSheet: View {
         }
 
         let entry = NativeLogEntry.feed(id: existing?.id ?? UUID().uuidString, kidID: kidID, start: start, fields: fields)
+        isSaving = true
+        Task {
+            await nativeLog.save(entry)
+            jack.recomputeFromCache()
+            isSaving = false
+            dismiss()
+        }
+    }
+
+    /// Save path for a brand-new breast feed, started and controlled
+    /// through `NursingTimerCard`/`NursingTimerStore` rather than this
+    /// sheet's own `@State` — see `breastSection`.
+    private func saveNursingResult(kidID: String, startedAt: Date, fields: NativeFeedFields) {
+        let entry = NativeLogEntry.feed(kidID: kidID, start: startedAt, fields: fields)
         isSaving = true
         Task {
             await nativeLog.save(entry)

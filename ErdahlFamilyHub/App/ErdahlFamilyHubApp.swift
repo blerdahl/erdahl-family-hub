@@ -32,6 +32,7 @@ final class AppGraph {
     let onDutyShift: OnDutyShiftStore
     let formulaSupply: FormulaSupplyStore
     let watchSync: PhoneWatchSessionManager
+    let nursingTimer: NursingTimerStore
 
     init(defaults: UserDefaults = .standard) {
         KeychainStore.cleanupHuckleberryCredentialIfNeeded(defaults: defaults)
@@ -65,6 +66,7 @@ final class AppGraph {
         jackSectionOrder = JackSectionOrderStore(familySync: familySync)
         entitlements = EntitlementStore(defaults: defaults)
         askUsage = AskUsageTracker(defaults: defaults)
+        nursingTimer = NursingTimerStore(defaults: defaults)
         watchSync = PhoneWatchSessionManager(jackNativeLog: jackNativeLog, familyProfile: familyProfile, entitlements: entitlements, jack: jack)
         #if DEBUG
         DemoSeed.applyIfNeeded(to: self)
@@ -229,6 +231,7 @@ struct RootView: View {
         .environment(graph.askUsage)
         .environment(graph.onDutyShift)
         .environment(graph.formulaSupply)
+        .environment(graph.nursingTimer)
         .environmentObject(graph.familySync)
         // Was `.terracotta` — the single biggest source of "red tones"
         // throughout the app (every default-tinted toggle, link, toolbar

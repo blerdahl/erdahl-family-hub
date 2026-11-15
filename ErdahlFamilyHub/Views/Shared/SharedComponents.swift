@@ -13,6 +13,7 @@ struct SettingsSheetModifier: ViewModifier {
                         SageToolbarIcon(systemName: "gearshape")
                     }
                     .accessibilityLabel("Settings")
+                    .accessibilityIdentifier("nav-settings")
                 }
             }
             .hubSettingsSheet(isPresented: $showSettings)

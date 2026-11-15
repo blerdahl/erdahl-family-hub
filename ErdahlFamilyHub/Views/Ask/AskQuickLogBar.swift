@@ -13,6 +13,7 @@ struct AskQuickLogBar: View {
     @Environment(JackNativeLogStore.self) private var nativeLog
     @Environment(JackStore.self) private var jack
     @Environment(FamilyProfileStore.self) private var familyProfile
+    @Environment(NursingTimerStore.self) private var nursingTimer
 
     @State private var showingFeedAmountSheet = false
     @State private var showingFeedSheet = false
@@ -53,8 +54,8 @@ struct AskQuickLogBar: View {
         }
         .sheet(isPresented: $showingFeedSheet) { FeedLogEditorSheet() }
         .sheet(isPresented: $showingFeedAmountSheet) {
-            QuickFeedAmountSheet(kid: kid, lastFeed: lastFeed(for: kid)) { fields in
-                quickLogFeed(kid, fields: fields)
+            QuickFeedAmountSheet(kid: kid, lastFeed: lastFeed(for: kid), preferBreastTab: nursingTimer.session != nil) { kidID, startedAt, fields in
+                quickLogFeed(kidID: kidID, startedAt: startedAt, fields: fields)
             }
         }
         .sheet(isPresented: $showingDiaperSheet) { DiaperLogEditorSheet() }
@@ -163,8 +164,8 @@ struct AskQuickLogBar: View {
 
     // MARK: - Actions
 
-    private func quickLogFeed(_ kid: FamilyKidProfile, fields: NativeFeedFields) {
-        let entry = NativeLogEntry.feed(kidID: kid.id, fields: fields)
+    private func quickLogFeed(kidID: String, startedAt: Date, fields: NativeFeedFields) {
+        let entry = NativeLogEntry.feed(kidID: kidID, start: startedAt, fields: fields)
         Haptics.tap()
         Task {
             await nativeLog.save(entry)

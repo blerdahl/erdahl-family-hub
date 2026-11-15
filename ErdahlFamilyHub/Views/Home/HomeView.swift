@@ -118,37 +118,38 @@ struct HomeView: View {
             .background(HubBackground())
             .sageBrandToolbar(title: "Home")
             .toolbar {
-                // At most 2 visible trailing items (On-duty + this Menu)
-                // — a 3rd+ item gets collapsed by the system into a
-                // plain "…" that renders blank for custom
-                // `SageToolbarIcon` labels (TestFlight 8301 item 6), so
-                // "Settings" and "Hand off" live in here instead of as
-                // their own toolbar buttons.
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showingOnDutyShift = true
-                    } label: {
-                        SageToolbarIcon(systemName: "moon.stars.fill")
-                    }
-                    .accessibilityLabel("On-duty shift")
-                }
+                // At most 2 visible trailing items (this Menu + the
+                // Settings gear) — a 3rd+ item gets collapsed by the
+                // system into a plain "…" that renders blank for custom
+                // `SageToolbarIcon` labels (TestFlight 8301 item 6).
+                // Settings is always the rightmost visible item across
+                // every tab, so it lives in its own gear button here
+                // rather than inside this overflow menu.
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
+                        Button {
+                            showingOnDutyShift = true
+                        } label: {
+                            Label("On-duty shift", systemImage: "moon.stars.fill")
+                        }
                         Button {
                             showingHandoff = true
                         } label: {
                             Label("Hand off", systemImage: "arrow.left.arrow.right.circle")
                         }
-                        Button {
-                            showingSettings = true
-                        } label: {
-                            Label("Settings", systemImage: "gearshape")
-                        }
-                        .accessibilityIdentifier("nav-settings")
                     } label: {
                         SageToolbarIcon(systemName: "ellipsis.circle")
                     }
                     .accessibilityLabel("More")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showingSettings = true
+                    } label: {
+                        SageToolbarIcon(systemName: "gearshape")
+                    }
+                    .accessibilityLabel("Settings")
+                    .accessibilityIdentifier("nav-settings")
                 }
             }
             .sheet(isPresented: $showingHandoff) {

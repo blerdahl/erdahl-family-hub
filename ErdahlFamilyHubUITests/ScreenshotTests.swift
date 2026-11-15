@@ -458,20 +458,12 @@ final class ScreenshotTests: XCTestCase {
         Thread.sleep(forTimeInterval: 0.4)
     }
 
-    /// Opens Settings from Home's "⋯" ("More") toolbar menu.
+    /// Opens Settings from its own visible, rightmost toolbar gear
+    /// (`nav-settings`) — no longer buried in Home's "⋯" ("More") menu.
     private func openSettings(app: XCUIApplication) {
-        let moreButton = app.buttons["More"].firstMatch
-        if moreButton.waitForExistence(timeout: 5) {
-            moreButton.tap()
-        }
-        let settingsItem = app.buttons["Settings"].firstMatch
-        if settingsItem.waitForExistence(timeout: 3) {
-            settingsItem.tap()
-        } else {
-            let fallback = element(app, "nav-settings")
-            if fallback.waitForExistence(timeout: 3) {
-                fallback.tap()
-            }
+        let fallback = element(app, "nav-settings")
+        if fallback.waitForExistence(timeout: 5) {
+            fallback.tap()
         }
     }
 
