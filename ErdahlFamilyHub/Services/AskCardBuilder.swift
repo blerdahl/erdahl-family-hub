@@ -34,6 +34,45 @@ enum AskCardTopic: Equatable {
     }
 }
 
+/// Short disclaimer shown under an Ask reply whose question touched
+/// anything health-adjacent — feeds/amounts, sleep as care, a diaper that
+/// reads as a health concern, medicine, fever, vaccines, solids/allergens,
+/// growth, or an "is this normal" question. Never shown for a plain
+/// grocery, to-do, or schedule reply. Applied the same way to a full-chat
+/// answer and a fallback command-parser answer, since both call
+/// `AskView.attachCardIfNeeded` with the same question text.
+enum AskHealthDisclaimer {
+    static let text = "General guidance, not medical advice. For concerns, contact the pediatrician — or call 911 for an emergency."
+
+    private static let healthWords = [
+        "medicine", "medication", "dose", "dosage", "tylenol", "motrin", "acetaminophen", "ibuprofen",
+        "fever", "temperature", "sick", "cough", "cold",
+        "vaccine", "vaccination", "shot", "immuniz",
+        "solid", "allergen", "allergy", "peanut", "reaction",
+        "growth", "percentile", "head circumference",
+        "is this normal", "is that normal", "is it normal", "normal for", "worried", "concern"
+    ]
+
+    private static let diaperHealthWords = ["rash", "blood", "bloody", "diarrhea", "constipat", "mucus", "green"]
+
+    static func applies(question: String, topic: AskCardTopic?) -> Bool {
+        let folded = fold(question)
+        if healthWords.contains(where: { folded.contains($0) }) { return true }
+        switch topic {
+        case .feed, .sleep:
+            return true
+        case .diaper:
+            return diaperHealthWords.contains { folded.contains($0) }
+        case .groceries, .todos, .schedule, nil:
+            return false
+        }
+    }
+
+    private static func fold(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+    }
+}
+
 /// One stat tile's worth of data for a rich Ask answer card. The tint comes
 /// from the card's own topic rather than being stored here, so this stays a
 /// plain, UI-agnostic value.

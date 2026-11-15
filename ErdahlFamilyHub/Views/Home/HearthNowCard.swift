@@ -340,7 +340,7 @@ struct HearthNowCard: View {
     /// than guess, they're only eligible once they have an actual logged
     /// entry.
     private func isEligible(_ kid: FamilyKidProfile, now: Date) -> Bool {
-        if let birthday = kid.birthday, WHOGrowthCurve.ageInMonths(birthdate: birthday, date: now) < 36 {
+        if let birthday = kid.birthday, WHOGrowthStandards.ageInMonths(birthdate: birthday, date: now) < 36 {
             return true
         }
         return hasLoggingData(kid)

@@ -127,6 +127,8 @@
 		EFG1000000000000000000006 /* GrowthSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG1000000000000000000005 /* GrowthSection.swift */; };
 		EFP100000000000000000001 /* MissingBirthdayPrompt.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFP100000000000000000002 /* MissingBirthdayPrompt.swift */; };
 		EFG1000000000000000000008 /* JackGrowthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG1000000000000000000007 /* JackGrowthTests.swift */; };
+		E9AAB737B6A42A29313D26B4 /* JackVaccineModelsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D5DFA8C7B7CBCA6E62ED209 /* JackVaccineModelsTests.swift */; };
+		7FA97F9A7F19A3624045AD2B /* AskHealthDisclaimerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C174B22229A2FE7386BBDC02 /* AskHealthDisclaimerTests.swift */; };
 		EFT100000000000000000002 /* WHOGrowthStandards.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFT100000000000000000001 /* WHOGrowthStandards.swift */; };
 		EFT100000000000000000004 /* WHOGrowthStandardsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFT100000000000000000003 /* WHOGrowthStandardsTests.swift */; };
 		EFP100000000000000000003 /* JackHealthAndSolidsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFP100000000000000000004 /* JackHealthAndSolidsTests.swift */; };
@@ -357,6 +359,8 @@
 		EFG1000000000000000000005 /* GrowthSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrowthSection.swift; sourceTree = "<group>"; };
 		EFP100000000000000000002 /* MissingBirthdayPrompt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MissingBirthdayPrompt.swift; sourceTree = "<group>"; };
 		EFG1000000000000000000007 /* JackGrowthTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackGrowthTests.swift; sourceTree = "<group>"; };
+		3D5DFA8C7B7CBCA6E62ED209 /* JackVaccineModelsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackVaccineModelsTests.swift; sourceTree = "<group>"; };
+		C174B22229A2FE7386BBDC02 /* AskHealthDisclaimerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskHealthDisclaimerTests.swift; sourceTree = "<group>"; };
 		EFT100000000000000000001 /* WHOGrowthStandards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WHOGrowthStandards.swift; sourceTree = "<group>"; };
 		EFT100000000000000000003 /* WHOGrowthStandardsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WHOGrowthStandardsTests.swift; sourceTree = "<group>"; };
 		EFP100000000000000000004 /* JackHealthAndSolidsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackHealthAndSolidsTests.swift; sourceTree = "<group>"; };
@@ -977,6 +981,8 @@
 				EFFD00000000000000000001 /* AllergenTrackerTests.swift */,
 				EFFE00000000000000000001 /* JackSleepPatternTests.swift */,
 				EFG1000000000000000000007 /* JackGrowthTests.swift */,
+				3D5DFA8C7B7CBCA6E62ED209 /* JackVaccineModelsTests.swift */,
+				C174B22229A2FE7386BBDC02 /* AskHealthDisclaimerTests.swift */,
 				EFDB00000000000000000001 /* OnDutyShiftTests.swift */,
 				EFDC00000000000000000001 /* FormulaSupplyTests.swift */,
 				EFT100000000000000000003 /* WHOGrowthStandardsTests.swift */,
@@ -1425,6 +1431,8 @@
 				EFF800000000000000000002 /* JackMonthlyRecapTests.swift in Sources */,
 				EFFB00000000000000000002 /* WeeklySummaryTests.swift in Sources */,
 				EFG1000000000000000000008 /* JackGrowthTests.swift in Sources */,
+				E9AAB737B6A42A29313D26B4 /* JackVaccineModelsTests.swift in Sources */,
+				7FA97F9A7F19A3624045AD2B /* AskHealthDisclaimerTests.swift in Sources */,
 				EFDB00000000000000000002 /* OnDutyShiftTests.swift in Sources */,
 				EFDC00000000000000000002 /* FormulaSupplyTests.swift in Sources */,
 				EFT100000000000000000004 /* WHOGrowthStandardsTests.swift in Sources */,

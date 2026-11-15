@@ -185,6 +185,9 @@ final class AskModelChat {
                 Also use a tool to log a feed, a diaper, or sleep, and to add a
                 reminder or a calendar event — do these right away rather than
                 just describing how to do them.
+                Don't give medical, dosing, feeding-amount, or diagnosis
+                advice; suggest contacting the pediatrician, or 911 for
+                emergencies.
                 Keep the answer to a few short sentences.
                 """
         )

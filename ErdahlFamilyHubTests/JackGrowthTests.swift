@@ -15,40 +15,12 @@ final class JackGrowthTests: XCTestCase {
     }
 
     func testAgeInMonthsIsZeroAtBirth() {
-        XCTAssertEqual(WHOGrowthCurve.ageInMonths(birthdate: birthdate, date: birthdate), 0)
+        XCTAssertEqual(WHOGrowthStandards.ageInMonths(birthdate: birthdate, date: birthdate), 0)
     }
 
     func testAgeInMonthsNeverGoesNegative() {
         let beforeBirth = birthdate.addingTimeInterval(-86400)
-        XCTAssertEqual(WHOGrowthCurve.ageInMonths(birthdate: birthdate, date: beforeBirth), 0)
-    }
-
-    func testRowInterpolatesBetweenWholeMonths() throws {
-        let halfMonth = try XCTUnwrap(WHOGrowthCurve.row(WHOBoysGrowthTable.weightKg, ageMonths: 0.5))
-        let birth = WHOBoysGrowthTable.weightKg[0]
-        let oneMonth = WHOBoysGrowthTable.weightKg[1]
-        XCTAssertEqual(halfMonth[2], (birth[2] + oneMonth[2]) / 2, accuracy: 0.0001)
-    }
-
-    func testRowIsNilOutsideTheChartRange() {
-        XCTAssertNil(WHOGrowthCurve.row(WHOBoysGrowthTable.weightKg, ageMonths: -1))
-        XCTAssertNil(WHOGrowthCurve.row(WHOBoysGrowthTable.weightKg, ageMonths: 25))
-    }
-
-    func testPercentileRankAtTheMedianIsFifty() throws {
-        let median = WHOBoysGrowthTable.weightKg[12][2]
-        let rank = try XCTUnwrap(WHOGrowthCurve.percentileRank(WHOBoysGrowthTable.weightKg, ageMonths: 12, value: median))
-        XCTAssertEqual(rank, 50, accuracy: 0.0001)
-    }
-
-    func testPercentileRankClampsBelowTheThirdCurve() {
-        let rank = WHOGrowthCurve.percentileRank(WHOBoysGrowthTable.weightKg, ageMonths: 12, value: 0.1)
-        XCTAssertEqual(rank, 3)
-    }
-
-    func testPercentileRankClampsAboveTheNinetySeventhCurve() {
-        let rank = WHOGrowthCurve.percentileRank(WHOBoysGrowthTable.weightKg, ageMonths: 12, value: 99)
-        XCTAssertEqual(rank, 97)
+        XCTAssertEqual(WHOGrowthStandards.ageInMonths(birthdate: birthdate, date: beforeBirth), 0)
     }
 
     func testWeightConversionRoundTrips() {

@@ -29,7 +29,7 @@ struct KidsSectionTilesSection: View {
     /// disclosure) — never shown to the user, so `0` (not age-relevant) is
     /// a safe, non-guessing default when the birthday is unknown.
     private var ageInMonths: Double {
-        birthdate.map { WHOGrowthCurve.ageInMonths(birthdate: $0, date: jack.clock()) } ?? 0
+        birthdate.map { WHOGrowthStandards.ageInMonths(birthdate: $0, date: jack.clock()) } ?? 0
     }
 
     private var lastActivity: [JackSectionKind: Date?] {

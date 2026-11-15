@@ -23,6 +23,10 @@ struct AskMessage: Identifiable, Equatable {
     /// button is replaced by a quiet "Undone" label instead of staying
     /// tappable a second time.
     var actionUndone = false
+    /// True when the question this reply answers was health-adjacent —
+    /// see `AskHealthDisclaimer`. Shows a short "not medical advice" line
+    /// under the reply.
+    var showsHealthDisclaimer = false
 }
 
 /// Reports `AskView`'s whole compact content column's natural height, so
@@ -166,6 +170,13 @@ struct AskView: View {
             .padding(.horizontal, 16)
             .padding(.top, 10)
             .padding(.bottom, 10)
+    }
+
+    private var healthDisclaimerRow: some View {
+        Text(AskHealthDisclaimer.text)
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 4)
     }
 
     private var modelFallbackNotice: some View {
@@ -318,6 +329,9 @@ struct AskView: View {
                                     onUndo: { performUndo(for: message.id, result: result) }
                                 )
                             }
+                            if message.role == .assistant, message.showsHealthDisclaimer, !message.text.isEmpty {
+                                healthDisclaimerRow
+                            }
                         }
                         .id(message.id)
                     }
@@ -442,10 +456,12 @@ struct AskView: View {
     /// an on-device tool call — both read/write through the same host.
     private func attachCardIfNeeded(to id: UUID, question: String) {
         guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
-        if let topic = AskCardTopic.detect(in: question) {
+        let topic = AskCardTopic.detect(in: question)
+        if let topic {
             messages[index].topic = topic
             messages[index].card = host?.answerCard(for: topic)
         }
+        messages[index].showsHealthDisclaimer = AskHealthDisclaimer.applies(question: question, topic: topic)
         messages[index].actionResult = host?.consumeLastActionResult()
     }
 

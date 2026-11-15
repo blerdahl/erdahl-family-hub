@@ -19,7 +19,7 @@ struct SolidsSection: View {
     /// `nil` when the birthday is unknown — readiness never runs off a
     /// guessed age; a parent can still open the log early by hand below.
     private var ageInMonths: Double? {
-        birthdate.map { WHOGrowthCurve.ageInMonths(birthdate: $0, date: jack.clock()) }
+        birthdate.map { WHOGrowthStandards.ageInMonths(birthdate: $0, date: jack.clock()) }
     }
 
     private var isUnlocked: Bool {

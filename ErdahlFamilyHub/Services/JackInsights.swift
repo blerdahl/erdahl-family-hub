@@ -316,7 +316,7 @@ enum JackWellChildSchedule {
         ),
         Visit(
             title: "1 month visit",
-            vaccines: [],
+            vaccines: ["Hepatitis B (dose 2)"],
             due: { birth, calendar in calendar.date(byAdding: .month, value: 1, to: birth) }
         ),
         Visit(
@@ -331,7 +331,7 @@ enum JackWellChildSchedule {
         ),
         Visit(
             title: "6 month visit",
-            vaccines: ["DTaP", "Hib", "Polio (IPV)", "Pneumococcal (PCV)", "Rotavirus", "Influenza (seasonal, 6mo+)"],
+            vaccines: ["DTaP", "Hib (depends on brand)", "Polio (IPV)", "Pneumococcal (PCV)", "Rotavirus (depends on brand)", "Hepatitis B (dose 3, by 18 months)", "Influenza (seasonal, 6mo+)"],
             due: { birth, calendar in calendar.date(byAdding: .month, value: 6, to: birth) }
         ),
         Visit(
@@ -353,6 +353,16 @@ enum JackWellChildSchedule {
             title: "18 month visit",
             vaccines: ["Hepatitis A (2nd dose)"],
             due: { birth, calendar in calendar.date(byAdding: .month, value: 18, to: birth) }
+        ),
+        Visit(
+            title: "24 month visit",
+            vaccines: [],
+            due: { birth, calendar in calendar.date(byAdding: .month, value: 24, to: birth) }
+        ),
+        Visit(
+            title: "30 month visit",
+            vaccines: [],
+            due: { birth, calendar in calendar.date(byAdding: .month, value: 30, to: birth) }
         )
     ]
 

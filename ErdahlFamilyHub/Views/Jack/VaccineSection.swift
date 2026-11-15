@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Jack's vaccine checklist against the CDC's 0–18 month schedule. General
+/// Jack's vaccine checklist against the CDC's 0–23 month schedule. General
 /// guidance only, not medical advice — see the info button for the full
 /// disclaimer. Tap a dose to record when it was given, or to add a note.
 struct VaccineSection: View {
@@ -13,7 +13,7 @@ struct VaccineSection: View {
     private var birthdate: Date? { familyProfile.kidBirthday ?? jack.birthdate }
 
     private var ageInMonths: Double? {
-        birthdate.map { WHOGrowthCurve.ageInMonths(birthdate: $0, date: jack.clock()) }
+        birthdate.map { WHOGrowthStandards.ageInMonths(birthdate: $0, date: jack.clock()) }
     }
 
     /// Only the selected kid's dose records, so switching the Kids tab's
@@ -64,7 +64,7 @@ struct VaccineSection: View {
                 Spacer()
                 InfoButton(
                     title: "Vaccines",
-                    message: "General guidance based on the CDC’s 0–18 month immunization schedule, not medical advice. Actual timing and dosing depend on the vaccine brand \(familyProfile.kidName)’s pediatrician uses — confirm with them."
+                    message: "General guidance based on the CDC’s 0–23 month immunization schedule, not medical advice. Actual timing and dosing depend on the vaccine brand \(familyProfile.kidName)’s pediatrician uses — confirm with them."
                 )
             }
         }

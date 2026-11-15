@@ -24,7 +24,7 @@ struct HealthSection: View {
     /// section (ibuprofen, acetaminophen) treats that the same as "too
     /// young," the cautious direction, rather than guessing an age.
     private var ageInMonths: Double? {
-        birthdate.map { WHOGrowthCurve.ageInMonths(birthdate: $0, date: jack.clock()) }
+        birthdate.map { WHOGrowthStandards.ageInMonths(birthdate: $0, date: jack.clock()) }
     }
 
     private var ageInWeeks: Double? {
