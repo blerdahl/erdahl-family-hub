@@ -65,8 +65,8 @@ jobs:
       - name: Map Codemagic variables to GitHub
         run: |
           set -euo pipefail
-          # The script appends KEY=value lines for later steps to CM_ENV.
-          echo "CM_ENV=$GITHUB_ENV" >> "$GITHUB_ENV"
+          # The script appends KEY=value lines for later steps to this
+          # step's GITHUB_ENV (it sets CM_ENV=$GITHUB_ENV itself).
           echo "BUILD_NUMBER_OVERRIDE=$(( 20000 + GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT ))" >> "$GITHUB_ENV"
 
       - name: Select Xcode 26.6 (same as Codemagic)

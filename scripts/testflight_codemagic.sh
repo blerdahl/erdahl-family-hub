@@ -21,6 +21,12 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ASC_PY="${ROOT}/scripts/asc_api.py"
 
+# GitHub Actions gives every step its own GITHUB_ENV file, so a CM_ENV
+# copied from an earlier step points at a stale file. Use this step's.
+if [ -n "${GITHUB_ENV:-}" ]; then
+  CM_ENV="$GITHUB_ENV"
+fi
+
 # Last build uploaded by the disabled GitHub Actions workflow.
 LAST_TESTFLIGHT_BUILD=6701
 # PROJECT_BUILD_NUMBER starts at 1 on a new Codemagic app, so
