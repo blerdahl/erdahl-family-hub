@@ -413,6 +413,7 @@ struct JackView: View {
                 SageKidSwitcher(kids: familyProfile.profile?.kids ?? [], selection: kidSelection)
                     .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 4, trailing: 16))
                     .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
             }
             if dynamicTypeSize.isAccessibilitySize {
                 accessibleNameHeader
@@ -446,6 +447,7 @@ struct JackView: View {
         }
         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
         .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
     }
 
     /// At accessibility Dynamic Type sizes, a long name ("Alexandra") plus
@@ -475,6 +477,7 @@ struct JackView: View {
         }
         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
         .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
     }
 
     /// Whole `Section` appears/disappears with the shift itself (rather than
@@ -487,6 +490,7 @@ struct JackView: View {
                 OnDutyShiftBanner(shift: shift) { showingOnDutyShift = true }
                     .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 4, trailing: 16))
                     .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
             }
         }
     }
@@ -522,6 +526,7 @@ struct JackView: View {
             }
             .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
             .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
         }
     }
 
@@ -652,14 +657,17 @@ struct JackView: View {
             }
             .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
             .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
             if nursingTimer.session != nil {
                 NursingProgressChip { showingFeedAmountSheet = true }
                     .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
                     .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
             }
             if let pendingUndo {
                 QuickLogUndoBar(undo: pendingUndo, onUndo: undo)
                     .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
             }
         } header: {
             SageSectionHeader("Latest")
@@ -671,6 +679,7 @@ struct JackView: View {
             FormulaSupplyCard()
                 .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
                 .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
         }
     }
 
@@ -983,6 +992,7 @@ struct JackView: View {
             }
             .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
             .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
             if !todayRows(now: Date()).isEmpty {
                 ForEach(todayRows(now: Date())) { row in
                     todayRowView(row)
@@ -1242,6 +1252,7 @@ struct JackView: View {
             .buttonStyle(.plain)
             .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
             .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
         }
         .id("kids.handoff")
     }
@@ -1331,29 +1342,18 @@ struct JackView: View {
     }
 
     private var weeklyTrendsScreen: some View {
-        List {
+        Group {
             if let dashboard = effectiveDashboard {
-                Section("Feeds") {
-                    feedChart(dashboard)
-                        .frame(height: 160)
-                }
-                if dashboard.showsMilk, let unit = dashboard.milkUnit {
-                    Section("Milk · \(unit.label)") {
-                        milkChart(dashboard, unit: unit)
-                            .frame(height: 160)
-                    }
-                }
-                Section("Diapers") {
-                    diaperChart(dashboard)
-                        .frame(height: 180)
-                }
+                WeeklyTrendsScreen(
+                    dashboard: dashboard,
+                    allFeeds: allFeeds,
+                    allDiapers: allDiapers,
+                    allSleeps: allSleeps,
+                    calendar: jack.calendar,
+                    now: jack.clock()
+                )
             }
-            SageBottomSpacer()
         }
-        .listStyle(.insetGrouped)
-        .navigationTitle("Weekly trends")
-        .navigationBarTitleDisplayMode(.inline)
-        .hubCanvas()
     }
 
     // MARK: - Memories
@@ -1524,108 +1524,10 @@ struct JackView: View {
             RoundedRectangle(cornerRadius: SageMetrics.tileRadius, style: .continuous)
                 .fill(tint.opacity(0.1))
         )
+        .listRowSeparator(.hidden)
         .accessibilityIdentifier(identifier ?? "")
     }
 
-    // MARK: - Weekly trend charts (the 7-day dashboard)
-
-    private func feedChart(_ data: JackDashboardData) -> some View {
-        let maxValue = max(data.days.map(\.feedCount).max() ?? 0, 1)
-        return Chart(data.days) { day in
-            BarMark(
-                x: .value("Day", day.start, unit: .day),
-                y: .value("Feeds", day.feedCount)
-            )
-            .foregroundStyle(HubColor.sectionKids)
-            .cornerRadius(4)
-            .annotation(position: .overlay, alignment: .top) {
-                if day.feedCount > 0, Double(day.feedCount) >= Double(maxValue) * 0.2 {
-                    Text("\(day.feedCount)")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .padding(.top, 3)
-                }
-            }
-        }
-        .chartLegend(.hidden)
-        .chartYScale(domain: 0.0...Double(maxValue))
-        .chartXAxis {
-            AxisMarks(values: .stride(by: .day)) { _ in
-                AxisValueLabel(format: .dateTime.weekday(.narrow), centered: true)
-            }
-        }
-        .chartYAxis(.hidden)
-        .accessibilityLabel("Feeds per day for the last 7 days")
-    }
-
-    private func milkChart(_ data: JackDashboardData, unit: VolumeUnit) -> some View {
-        let maxValue = max(data.days.map(\.milk).max() ?? 0, 1.0)
-        return Chart(data.days) { day in
-            BarMark(
-                x: .value("Day", day.start, unit: .day),
-                y: .value(unit.label, day.milk)
-            )
-            .foregroundStyle(Color("HubHoney"))
-            .cornerRadius(4)
-            .annotation(position: .overlay, alignment: .top) {
-                if day.milk > 0, day.milk >= maxValue * 0.2 {
-                    Text(VolumeText.bothUnits(day.milk, unit: unit))
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
-                        .padding(.top, 3)
-                }
-            }
-        }
-        .chartLegend(.hidden)
-        .chartYScale(domain: 0.0...maxValue)
-        .chartXAxis {
-            AxisMarks(values: .stride(by: .day)) { _ in
-                AxisValueLabel(format: .dateTime.weekday(.narrow), centered: true)
-            }
-        }
-        .chartYAxis(.hidden)
-        .accessibilityLabel("Bottle milk per day in \(unit.label)")
-    }
-
-    private func diaperChart(_ data: JackDashboardData) -> some View {
-        let peak = max(data.days.map { $0.wet + $0.dirty + $0.both + $0.dry }.max() ?? 0, 1)
-        return Chart(data.diaperBars) { bar in
-            BarMark(
-                x: .value("Day", bar.start, unit: .day),
-                y: .value("Diapers", bar.count)
-            )
-            .foregroundStyle(by: .value("Type", bar.type))
-            .cornerRadius(4)
-            .annotation(position: .overlay, alignment: .center) {
-                if bar.count > 0, Double(bar.count) >= Double(peak) * 0.15 {
-                    Text("\(bar.count)")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                }
-            }
-        }
-        .chartForegroundStyleScale([
-            "Wet": HubColor.sectionKids,
-            "Dirty": Color("HubHoney"),
-            "Both": HubColor.clay,
-            "Dry": Color.secondary
-        ])
-        .chartLegend(position: .bottom, alignment: .leading)
-        .chartYScale(domain: 0.0...Double(peak))
-        .chartXAxis {
-            AxisMarks(values: .stride(by: .day)) { _ in
-                AxisValueLabel(format: .dateTime.weekday(.narrow), centered: true)
-            }
-        }
-        .chartYAxis(.hidden)
-        .accessibilityLabel("Diapers per day by type")
-    }
 }
 
 /// One entry in the "Today" merged timeline.
@@ -1719,6 +1621,407 @@ private struct TodayTimelineRow: View {
         }
         .buttonStyle(.plain)
         .disabled(!isEditable)
+    }
+}
+
+/// One bar in a Weekly trends chart. `label` is the Dynamic-Type-safe
+/// readout shown in the card's callout above the chart — not squeezed onto
+/// the bar itself — and `detail` is an optional second line (diapers' wet/
+/// dirty/both breakdown).
+private struct WeeklyTrendBar: Identifiable, Equatable {
+    var date: Date
+    var value: Double
+    var label: String
+    var detail: String?
+    var id: Date { date }
+}
+
+/// The "Weekly trends" screen pushed from Growth & health — one compact
+/// Swift Charts bar per metric (feeds, sleep, diapers, and milk when there's
+/// bottle data), each with its own "Avg N/day" summary and a callout for the
+/// selected (or today's) bar instead of text squeezed onto short bars.
+private struct WeeklyTrendsScreen: View {
+    var dashboard: JackDashboardData
+    var allFeeds: [JackFeedEvent]
+    var allDiapers: [JackDiaperEvent]
+    var allSleeps: [JackSleepEvent]
+    var calendar: Calendar
+    var now: Date
+
+    @State private var selectedFeedDay: Date?
+    @State private var selectedSleepDay: Date?
+    @State private var selectedDiaperDay: Date?
+    @State private var selectedMilkDay: Date?
+
+    private var today: Date { calendar.startOfDay(for: now) }
+    private var windowStart: Date { dashboard.days.first?.start ?? today }
+    private var periodDays: Int { dashboard.days.count }
+
+    var body: some View {
+        List {
+            Section {
+                WeeklyTrendCard(
+                    bars: feedBars,
+                    color: HubColor.amber,
+                    today: today,
+                    calendar: calendar,
+                    summary: feedSummary,
+                    emptyText: "No feeds logged this week",
+                    accessibilityLabel: "Feeds per day for the last 7 days",
+                    selectedDay: $selectedFeedDay
+                )
+            } header: {
+                SageSectionHeader("Feeds")
+            }
+            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+
+            Section {
+                WeeklyTrendCard(
+                    bars: sleepBars,
+                    color: HubColor.sage,
+                    today: today,
+                    calendar: calendar,
+                    summary: sleepSummary,
+                    emptyText: "No sleep logged this week",
+                    accessibilityLabel: "Sleep hours per day for the last 7 days",
+                    selectedDay: $selectedSleepDay
+                )
+            } header: {
+                SageSectionHeader("Sleep")
+            }
+            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+
+            Section {
+                WeeklyTrendCard(
+                    bars: diaperBars,
+                    color: HubColor.plum,
+                    today: today,
+                    calendar: calendar,
+                    summary: diaperSummary,
+                    emptyText: "No diapers logged this week",
+                    accessibilityLabel: "Diapers per day for the last 7 days",
+                    selectedDay: $selectedDiaperDay
+                )
+            } header: {
+                SageSectionHeader("Diapers")
+            }
+            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+
+            if dashboard.showsMilk, let unit = dashboard.milkUnit {
+                Section {
+                    WeeklyTrendCard(
+                        bars: milkBars(unit: unit),
+                        color: Color("HubHoney"),
+                        today: today,
+                        calendar: calendar,
+                        summary: milkSummary(unit: unit),
+                        emptyText: "No bottles logged this week",
+                        accessibilityLabel: "Bottle milk per day in \(unit.label)",
+                        selectedDay: $selectedMilkDay
+                    )
+                } header: {
+                    SageSectionHeader("Milk · \(unit.label)")
+                }
+                .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+            }
+
+            SageBottomSpacer()
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle("Weekly trends")
+        .navigationBarTitleDisplayMode(.inline)
+        .hubCanvas()
+    }
+
+    // MARK: - Bars
+
+    private var feedBars: [WeeklyTrendBar] {
+        dashboard.days.map { day in
+            WeeklyTrendBar(
+                date: day.start,
+                value: Double(day.feedCount),
+                label: day.feedCount == 1 ? "1 feed" : "\(day.feedCount) feeds",
+                detail: nil
+            )
+        }
+    }
+
+    private var sleepBars: [WeeklyTrendBar] {
+        dashboard.days.map { day in
+            let hours = day.sleepMinutes / 60
+            return WeeklyTrendBar(date: day.start, value: hours, label: Self.sleepDurationLabel(hours: hours), detail: nil)
+        }
+    }
+
+    private var diaperBars: [WeeklyTrendBar] {
+        dashboard.days.map { day in
+            var parts: [String] = []
+            if day.wet > 0 { parts.append("\(day.wet) wet") }
+            if day.dirty > 0 { parts.append("\(day.dirty) dirty") }
+            if day.both > 0 { parts.append("\(day.both) both") }
+            return WeeklyTrendBar(
+                date: day.start,
+                value: Double(day.diaperCount),
+                label: day.diaperCount == 1 ? "1 diaper" : "\(day.diaperCount) diapers",
+                detail: parts.isEmpty ? nil : parts.joined(separator: " · ")
+            )
+        }
+    }
+
+    private func milkBars(unit: VolumeUnit) -> [WeeklyTrendBar] {
+        dashboard.days.map { day in
+            WeeklyTrendBar(date: day.start, value: day.milk, label: VolumeText.bothUnits(day.milk, unit: unit), detail: nil)
+        }
+    }
+
+    private static func sleepDurationLabel(hours: Double) -> String {
+        let minutes = Int((hours * 60).rounded())
+        guard minutes > 0 else { return "0m" }
+        let h = minutes / 60
+        let m = minutes % 60
+        if h == 0 { return "\(m)m" }
+        if m == 0 { return "\(h)h" }
+        return "\(h)h \(m)m"
+    }
+
+    // MARK: - Summaries ("Avg 8 feeds/day, up 1 vs last week")
+
+    private var feedSummary: String? {
+        WeeklyTrendSummary.line(
+            currentTotal: Double(dashboard.days.map(\.feedCount).reduce(0, +)),
+            periodDays: periodDays,
+            previousAverage: previousAverage(dates: allFeeds.map(\.start)),
+            noun: "feeds",
+            totalNoun: "feeds",
+            formatValue: WeeklyTrendSummary.countFormat
+        )
+    }
+
+    private var sleepSummary: String? {
+        WeeklyTrendSummary.line(
+            currentTotal: dashboard.days.map(\.sleepMinutes).reduce(0, +) / 60,
+            periodDays: periodDays,
+            previousAverage: previousSum(events: allSleeps.map { ($0.start, $0.durationSeconds / 3600) }),
+            noun: "hr",
+            totalNoun: "hr",
+            formatValue: WeeklyTrendSummary.decimalFormat
+        )
+    }
+
+    private var diaperSummary: String? {
+        WeeklyTrendSummary.line(
+            currentTotal: Double(dashboard.days.map(\.diaperCount).reduce(0, +)),
+            periodDays: periodDays,
+            previousAverage: previousAverage(dates: allDiapers.filter { $0.kind != .dry }.map(\.start)),
+            noun: "diapers",
+            totalNoun: "diapers",
+            formatValue: WeeklyTrendSummary.countFormat
+        )
+    }
+
+    private func milkSummary(unit: VolumeUnit) -> String? {
+        let bottleEvents: [(Date, Double)] = allFeeds.compactMap { feed in
+            guard feed.kind == .bottle, let amount = feed.bottleAmount, let source = feed.bottleUnit else { return nil }
+            return (feed.start, unit.amount(amount, convertedFrom: source))
+        }
+        return WeeklyTrendSummary.line(
+            currentTotal: dashboard.days.map(\.milk).reduce(0, +),
+            periodDays: periodDays,
+            previousAverage: previousSum(events: bottleEvents),
+            noun: unit.label,
+            totalNoun: unit.label,
+            formatValue: WeeklyTrendSummary.decimalFormat
+        )
+    }
+
+    /// Average count-per-day in the 7 days before `windowStart`, or nil if
+    /// no events fall in that prior window at all (typical when the free
+    /// 7-day history cap means there simply isn't a "last week" to compare
+    /// to) — callers then omit the "vs last week" clause entirely rather
+    /// than inventing a comparison.
+    private func previousAverage(dates: [Date]) -> Double? {
+        previousSum(events: dates.map { ($0, 1.0) })
+    }
+
+    private func previousSum(events: [(Date, Double)]) -> Double? {
+        guard periodDays > 0, let previousStart = calendar.date(byAdding: .day, value: -periodDays, to: windowStart) else { return nil }
+        let matching = events.filter { $0.0 >= previousStart && $0.0 < windowStart }
+        guard !matching.isEmpty else { return nil }
+        let total = matching.reduce(0.0) { $0 + $1.1 }
+        return total / Double(periodDays)
+    }
+}
+
+/// Shared "Avg N/day" phrasing for every Weekly trends summary line, pulled
+/// out of `WeeklyTrendsScreen` as plain logic with no SwiftUI dependency so
+/// it's unit-testable.
+enum WeeklyTrendSummary {
+    /// `currentTotal` is the metric's total over the `periodDays`-day
+    /// window; `previousAverage` is nil when the prior `periodDays` aren't
+    /// available (typical under the free history cap), which omits the
+    /// "vs last week" clause rather than inventing a comparison.
+    static func line(
+        currentTotal: Double,
+        periodDays: Int,
+        previousAverage: Double?,
+        noun: String,
+        totalNoun: String,
+        formatValue: (Double) -> String
+    ) -> String? {
+        guard periodDays > 0 else { return nil }
+        let currentAverage = currentTotal / Double(periodDays)
+        let formattedAverage = formatValue(currentAverage)
+        let zeroText = formatValue(0)
+        if formattedAverage == zeroText {
+            guard currentTotal > 0 else { return nil }
+            let count = Int(currentTotal.rounded())
+            let noun = (count == 1 && totalNoun.hasSuffix("s") && totalNoun != "hrs")
+                ? String(totalNoun.dropLast())
+                : totalNoun
+            return "\(formatValue(currentTotal)) \(noun) logged this week"
+        }
+        let base = "Avg \(formattedAverage) \(noun)/day"
+        guard let previousAverage else { return base }
+        let delta = currentAverage - previousAverage
+        let formattedDelta = formatValue(abs(delta))
+        if formattedDelta == zeroText { return "\(base) · about the same as last week" }
+        let direction = delta > 0 ? "up" : "down"
+        return "\(base) · \(direction) \(formattedDelta) vs last week"
+    }
+
+    static func countFormat(_ value: Double) -> String {
+        String(Int(value.rounded()))
+    }
+
+    static func decimalFormat(_ value: Double) -> String {
+        value.rounded() == value ? String(Int(value)) : String(format: "%.1f", value)
+    }
+}
+
+/// A single Weekly trends metric card: a Dynamic-Type-safe callout for the
+/// selected (or today's) day above a compact bar chart, instead of text
+/// squeezed onto short bars. Today's bar always reads at full strength;
+/// every other day sits at a lower opacity so "today" is obvious at a
+/// glance even before tapping anything.
+private struct WeeklyTrendCard: View {
+    @Environment(\.colorScheme) private var colorScheme
+    var bars: [WeeklyTrendBar]
+    var color: Color
+    var today: Date
+    var calendar: Calendar
+    var summary: String?
+    var emptyText: String
+    var accessibilityLabel: String
+    @Binding var selectedDay: Date?
+
+    private var hasData: Bool { bars.contains { $0.value > 0 } }
+
+    private var highlighted: WeeklyTrendBar? {
+        selectedDay.flatMap { nearestBar(to: $0) } ?? nearestBar(to: today) ?? bars.last
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let summary {
+                Text(summary)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(HubColor.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if hasData {
+                VStack(alignment: .leading, spacing: 10) {
+                    calloutText
+                    chart
+                        .frame(height: 150)
+                }
+            } else {
+                Text(emptyText)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(HubColor.muted)
+                    .frame(maxWidth: .infinity, minHeight: 80, alignment: .center)
+                    .multilineTextAlignment(.center)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity)
+        .sageCard()
+    }
+
+    @ViewBuilder
+    private var calloutText: some View {
+        if let bar = highlighted {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(dayLabel(bar.date))
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(HubColor.muted)
+                    Text(bar.label)
+                        .font(.title3.weight(.bold))
+                        .foregroundStyle(HubColor.ink)
+                }
+                if let detail = bar.detail {
+                    Text(detail)
+                        .font(.caption)
+                        .foregroundStyle(HubColor.muted)
+                }
+            }
+        }
+    }
+
+    private var chart: some View {
+        Chart(bars) { bar in
+            BarMark(
+                x: .value("Day", bar.date, unit: .day),
+                y: .value("Value", bar.value)
+            )
+            .foregroundStyle(fill(for: bar))
+            .cornerRadius(4)
+        }
+        .chartXSelection(value: selectionBinding)
+        .chartYScale(domain: 0...maxValue)
+        .chartXAxis {
+            AxisMarks(values: .stride(by: .day)) { _ in
+                AxisValueLabel(format: .dateTime.weekday(.narrow), centered: true)
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(HubColor.muted)
+            }
+        }
+        .chartYAxis(.hidden)
+        .chartLegend(.hidden)
+        .accessibilityLabel(accessibilityLabel)
+    }
+
+    private var selectionBinding: Binding<Date?> {
+        Binding(
+            get: { selectedDay },
+            set: { newValue in selectedDay = newValue.flatMap { nearestBar(to: $0) }?.date }
+        )
+    }
+
+    private var maxValue: Double {
+        max(bars.map(\.value).max() ?? 0, 1)
+    }
+
+    private func fill(for bar: WeeklyTrendBar) -> Color {
+        let isToday = calendar.isDate(bar.date, inSameDayAs: today)
+        let base = isToday ? color : color.opacity(0.55)
+        return colorScheme == .dark ? base.deepened(by: 0.12, scheme: .dark) : base
+    }
+
+    private func nearestBar(to date: Date) -> WeeklyTrendBar? {
+        bars.first { calendar.isDate($0.date, inSameDayAs: date) }
+    }
+
+    private func dayLabel(_ date: Date) -> String {
+        calendar.isDate(date, inSameDayAs: today) ? "Today" : date.formatted(.dateTime.weekday(.abbreviated))
     }
 }
 

@@ -500,6 +500,97 @@ final class JackDashboardDataTests: XCTestCase {
     }
 }
 
+final class WeeklyTrendSummaryTests: XCTestCase {
+    func testAverageWithNoPriorWeekOmitsComparison() {
+        let line = WeeklyTrendSummary.line(
+            currentTotal: 56,
+            periodDays: 7,
+            previousAverage: nil,
+            noun: "feeds",
+            totalNoun: "feeds",
+            formatValue: WeeklyTrendSummary.countFormat
+        )
+        XCTAssertEqual(line, "Avg 8 feeds/day")
+    }
+
+    func testAverageUpVersusLastWeek() {
+        let line = WeeklyTrendSummary.line(
+            currentTotal: 56,
+            periodDays: 7,
+            previousAverage: 7,
+            noun: "feeds",
+            totalNoun: "feeds",
+            formatValue: WeeklyTrendSummary.countFormat
+        )
+        XCTAssertEqual(line, "Avg 8 feeds/day · up 1 vs last week")
+    }
+
+    func testAverageDownVersusLastWeek() {
+        let line = WeeklyTrendSummary.line(
+            currentTotal: 35,
+            periodDays: 7,
+            previousAverage: 8,
+            noun: "feeds",
+            totalNoun: "feeds",
+            formatValue: WeeklyTrendSummary.countFormat
+        )
+        XCTAssertEqual(line, "Avg 5 feeds/day · down 3 vs last week")
+    }
+
+    func testAverageUnchangedReadsAsSame() {
+        let line = WeeklyTrendSummary.line(
+            currentTotal: 56,
+            periodDays: 7,
+            previousAverage: 8,
+            noun: "feeds",
+            totalNoun: "feeds",
+            formatValue: WeeklyTrendSummary.countFormat
+        )
+        XCTAssertEqual(line, "Avg 8 feeds/day · about the same as last week")
+    }
+
+    func testZeroDataReturnsNilSoCallerShowsEmptyState() {
+        let line = WeeklyTrendSummary.line(
+            currentTotal: 0,
+            periodDays: 7,
+            previousAverage: nil,
+            noun: "feeds",
+            totalNoun: "feeds",
+            formatValue: WeeklyTrendSummary.countFormat
+        )
+        XCTAssertNil(line)
+    }
+
+    func testSparseDataFallsBackToATotalInsteadOfAvgZero() {
+        let line = WeeklyTrendSummary.line(
+            currentTotal: 1,
+            periodDays: 7,
+            previousAverage: nil,
+            noun: "feeds",
+            totalNoun: "feeds",
+            formatValue: WeeklyTrendSummary.countFormat
+        )
+        XCTAssertEqual(line, "1 feed logged this week")
+    }
+
+    func testDecimalFormatUsedForSleepHours() {
+        let line = WeeklyTrendSummary.line(
+            currentTotal: 73.5,
+            periodDays: 7,
+            previousAverage: nil,
+            noun: "hr",
+            totalNoun: "hr",
+            formatValue: WeeklyTrendSummary.decimalFormat
+        )
+        XCTAssertEqual(line, "Avg 10.5 hr/day")
+    }
+
+    func testDecimalFormatDropsTrailingZero() {
+        XCTAssertEqual(WeeklyTrendSummary.decimalFormat(8.0), "8")
+        XCTAssertEqual(WeeklyTrendSummary.decimalFormat(8.4), "8.4")
+    }
+}
+
 final class HubInfoPlistTests: XCTestCase {
     func testInfoPlistDeclaresCaptureAndBackgroundRefresh() throws {
         let root = URL(fileURLWithPath: #filePath)

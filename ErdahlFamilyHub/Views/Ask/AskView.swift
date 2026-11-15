@@ -25,6 +25,35 @@ struct AskMessage: Identifiable, Equatable {
     var actionUndone = false
 }
 
+/// Reports `AskView`'s whole compact content column's natural height, so
+/// the sheet's detent can hug it instead of opening at a fixed `.medium`
+/// half-screen with empty space below the chips when there's no
+/// conversation yet. Only meaningful once `transcript`'s own greedy
+/// `ScrollView` has been pinned to `AskHintHeightKey`'s measured height
+/// (see `AskView.transcript`) — otherwise this would just report however
+/// much space the sheet happened to propose.
+private struct AskCompactHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        let next = nextValue()
+        if next > 0 { value = next }
+    }
+}
+
+/// Reports the empty-state hint row's own natural height — measured inside
+/// `transcript`'s `ScrollView`, which (unlike a plain `VStack`) always
+/// proposes its content a decoupled, generous height regardless of the
+/// `ScrollView`'s own ambient frame, so this is a reliable "how tall does
+/// the hint actually want to be" independent of whatever height the sheet
+/// currently happens to be. See `AskView.transcript`.
+private struct AskHintHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        let next = nextValue()
+        if next > 0 { value = next }
+    }
+}
+
 struct AskView: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(CalendarStore.self) private var schedule
@@ -36,6 +65,7 @@ struct AskView: View {
     @Environment(AskUsageTracker.self) private var askUsage
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var messages: [AskMessage] = []
     @State private var draft = ""
@@ -44,6 +74,20 @@ struct AskView: View {
     @State private var showPaywall = false
     @FocusState private var focused: Bool
 
+    /// Measured natural height of the hint row inside `transcript`, once
+    /// pinned (see `transcript`) — used to stop that `ScrollView` from
+    /// greedily filling the sheet when there's no conversation yet.
+    @State private var hintHeight: CGFloat = 0
+    /// Measured natural height of the whole compact column (header through
+    /// composer) once `transcript` is pinned to `hintHeight` — see
+    /// `AskCompactHeightKey`. Only trusted while `messages.isEmpty`.
+    @State private var compactHeight: CGFloat = 0
+    /// Starts generous (`.medium`, the sheet's old fixed starting detent)
+    /// so the very first measurement pass gets proposed plenty of room to
+    /// report `compactHeight` accurately, rather than being measured while
+    /// already squeezed into a too-small guess.
+    @State private var activeDetent: PresentationDetent = .medium
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
@@ -51,12 +95,7 @@ struct AskView: View {
                 AskQuickLogBar()
                 transcript
                 if !AskAvailability.modelIsReady {
-                    Text(AskAvailability.fallbackReason)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 16)
-                        .padding(.top, 8)
+                    modelFallbackNotice
                 }
                 if !busy {
                     AskChips(phrases: currentSuggestions) { phrase in
@@ -68,11 +107,36 @@ struct AskView: View {
                 }
                 composer
             }
+            .background(
+                GeometryReader { proxy in
+                    Color.clear.preference(key: AskCompactHeightKey.self, value: proxy.size.height)
+                }
+            )
             .background(HubBackground())
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showPaywall) {
                 PaywallView()
             }
+        }
+        .presentationDetents(sheetDetents, selection: $activeDetent)
+        .presentationDragIndicator(.visible)
+        .onPreferenceChange(AskCompactHeightKey.self) { height in
+            guard height > 0 else { return }
+            compactHeight = height
+            if messages.isEmpty, !focused {
+                activeDetent = .height(height)
+            }
+        }
+        .onChange(of: focused) { _, isFocused in
+            guard messages.isEmpty else { return }
+            activeDetent = isFocused ? .large : (compactHeight > 0 ? .height(compactHeight) : .medium)
+        }
+        .onChange(of: messages.isEmpty) { _, isEmpty in
+            guard isEmpty else {
+                if activeDetent != .large { activeDetent = .medium }
+                return
+            }
+            activeDetent = focused ? .large : (compactHeight > 0 ? .height(compactHeight) : .medium)
         }
         .task {
             await reminders.prepare()
@@ -83,16 +147,45 @@ struct AskView: View {
         }
     }
 
-    /// One compact header: the "Ask" title plus — only when there's more
-    /// than one kid, same rule `AskQuickLogBar` used to gate its own
-    /// "Logging for <name>" row — the switcher that used to live there.
+    /// The empty state (`.height(compactHeight)`) only once it's been
+    /// measured; `.medium`/`.large` otherwise (before the first measurement,
+    /// and always once there's a conversation) — matches whatever
+    /// `activeDetent` is currently set to in each case.
+    private var sheetDetents: Set<PresentationDetent> {
+        if messages.isEmpty, compactHeight > 0 {
+            return [.height(compactHeight), .large]
+        }
+        return [.medium, .large]
+    }
+
+    private var emptyHint: some View {
+        Text("Ask a question, or log a feed, diaper, or sleep right above.")
+            .font(.body)
+            .foregroundStyle(HubColor.ink)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.top, 10)
+            .padding(.bottom, 10)
+    }
+
+    private var modelFallbackNotice: some View {
+        Text(AskAvailability.fallbackReason)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+    }
+
+    /// One compact header: the "Ask" title plus the kid-selection chip —
+    /// shown for every kid count (not just when there's more than one), so
+    /// it always reads as "which kid this sheet is about", not just as a
+    /// switcher that appears once a household has more than one child.
     /// Moved up here so the word "Ask" only appears once on screen (it used
-    /// to also head the large nav title and the empty-state mark) and so
-    /// the switcher reads as "which kid the whole sheet is about" rather
-    /// than something buried under the quick-log pills.
+    /// to also head the large nav title and the empty-state mark).
     private var header: some View {
         Group {
-            if dynamicTypeSize.isAccessibilitySize, kids.count > 1 {
+            if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 8) {
                     askTitle
                     kidPicker
@@ -101,9 +194,7 @@ struct AskView: View {
                 HStack(spacing: 8) {
                     askTitle
                     Spacer(minLength: 8)
-                    if kids.count > 1 {
-                        kidPicker
-                    }
+                    kidPicker
                 }
             }
         }
@@ -139,15 +230,50 @@ struct AskView: View {
                     }
                 }
             } label: {
-                HStack(spacing: 4) {
-                    Text("Logging for \(displayName(current))")
-                        .font(.caption.weight(.bold))
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.caption2.weight(.bold))
-                }
-                .foregroundStyle(HubColor.muted)
+                kidPickerChip(for: current)
             }
+            .accessibilityLabel("Logging for \(displayName(current))")
         }
+    }
+
+    /// Filled sage capsule with an avatar initial, the kid's name, and a
+    /// down chevron — replaces the old small caption-sized gray text, which
+    /// read as low-contrast secondary copy rather than a tappable control
+    /// (Ben: "make the visual for selecting the kid easier to see"). Uses
+    /// the same selected-chip fill `SageKidSwitcher` uses (sage, deepened
+    /// in dark mode under white text) since `FamilyKidProfile` has no
+    /// stored accent color of its own.
+    private func kidPickerChip(for kid: FamilyKidProfile) -> some View {
+        HStack(spacing: 8) {
+            ZStack {
+                Circle().fill(Color.white.opacity(0.92))
+                Text(initial(kid))
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(kidChipFill)
+            }
+            .frame(width: 26, height: 26)
+            .accessibilityHidden(true)
+            Text(displayName(kid))
+                .font(.body.weight(.semibold))
+                .lineLimit(1)
+            Image(systemName: "chevron.down")
+                .font(.caption.weight(.bold))
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 12)
+        .frame(minHeight: 44)
+        .background(kidChipFill, in: Capsule())
+        .contentShape(Capsule())
+    }
+
+    private func initial(_ kid: FamilyKidProfile) -> String {
+        String(displayName(kid).prefix(1)).uppercased()
+    }
+
+    // Dark mode only — see `SageKidSwitcher`'s own doc comment for why a
+    // raw dark-mode sage token needs `deepened` under white text.
+    private var kidChipFill: Color {
+        colorScheme == .dark ? HubColor.sage.deepened(by: 0.2, scheme: .dark) : HubColor.sage
     }
 
     private func displayName(_ kid: FamilyKidProfile) -> String {
@@ -160,16 +286,21 @@ struct AskView: View {
         Task { await jack.refresh() }
     }
 
+    /// When there's a conversation, this is exactly the old behavior: a
+    /// `ScrollView` that fills whatever space the header/quick-log bar/
+    /// chips/footer/composer leave it, scrolling and auto-scrolling to the
+    /// newest message. When empty, `.frame(height:)` pins it to just
+    /// `emptyHint`'s own measured height instead of letting the (otherwise
+    /// greedy) `ScrollView` stretch to fill the rest of the sheet — that
+    /// stretch was the "big gap for no reason" Ben flagged, since the old
+    /// `.medium` sheet had nothing else to fill that space with once there
+    /// was no conversation yet.
     private var transcript: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 10) {
                     if messages.isEmpty {
-                        Text("Ask a question, or log a feed, diaper, or sleep right above.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.bottom, 8)
+                        emptyHint
                     }
                     ForEach(messages) { message in
                         VStack(alignment: .leading, spacing: 10) {
@@ -192,6 +323,16 @@ struct AskView: View {
                     }
                 }
                 .padding(16)
+                .background(
+                    GeometryReader { geo in
+                        Color.clear.preference(key: AskHintHeightKey.self, value: geo.size.height)
+                    }
+                )
+            }
+            .frame(height: messages.isEmpty ? max(hintHeight, 1) : nil)
+            .onPreferenceChange(AskHintHeightKey.self) { height in
+                guard messages.isEmpty, height > 0 else { return }
+                hintHeight = height
             }
             .onChange(of: messages) { _, next in
                 guard let last = next.last else { return }
@@ -204,7 +345,7 @@ struct AskView: View {
 
     private var askLimitFooter: some View {
         Text("\(askUsage.remaining) of \(Entitlements.freeAskDailyLimit) free today")
-            .font(.caption2.weight(.medium))
+            .font(.footnote.weight(.semibold))
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
@@ -215,7 +356,7 @@ struct AskView: View {
         HStack(spacing: 10) {
             TextField("Ask, or tell me what to log", text: $draft)
                 .textFieldStyle(.plain)
-                .font(.subheadline)
+                .font(.body)
                 .focused($focused)
                 .submitLabel(.send)
                 .onSubmit { send(draft) }
@@ -223,7 +364,7 @@ struct AskView: View {
                 .padding(.vertical, 9)
                 .background(HubColor.canvas, in: Capsule())
                 .overlay {
-                    Capsule().strokeBorder(HubColor.muted.opacity(0.18), lineWidth: 1)
+                    Capsule().strokeBorder(HubColor.muted.opacity(0.28), lineWidth: 1)
                 }
             Button {
                 send(draft)
@@ -358,13 +499,13 @@ private struct AskChips: View {
                         send(phrase)
                     } label: {
                         Text(phrase)
-                            .font(.caption.weight(.semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(HubColor.sectionAsk)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 8)
-                            .background(HubColor.sectionAsk.opacity(0.12), in: Capsule())
+                            .background(HubColor.sectionAsk.opacity(0.16), in: Capsule())
                             .overlay {
-                                Capsule().strokeBorder(HubColor.sectionAsk.opacity(0.35), lineWidth: 1)
+                                Capsule().strokeBorder(HubColor.sectionAsk.opacity(0.45), lineWidth: 1)
                             }
                     }
                     .buttonStyle(.plain)

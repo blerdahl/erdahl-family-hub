@@ -124,8 +124,12 @@ struct HomeView: View {
                 // `SageToolbarIcon` labels (TestFlight 8301 item 6).
                 // Settings is always the rightmost visible item across
                 // every tab, so it lives in its own gear button here
-                // rather than inside this overflow menu.
-                ToolbarItem(placement: .topBarTrailing) {
+                // rather than inside this overflow menu. Stable `id`s
+                // (matching Kids' `kids.export`/`kids.settings`) so the
+                // system never reorders these two within iOS 26's shared
+                // Liquid Glass capsule — without them the gear drifted off
+                // being the rightmost item, unlike every other tab.
+                ToolbarItem(id: "home.more", placement: .topBarTrailing) {
                     Menu {
                         Button {
                             showingOnDutyShift = true
@@ -142,7 +146,7 @@ struct HomeView: View {
                     }
                     .accessibilityLabel("More")
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(id: "home.settings", placement: .topBarTrailing) {
                     Button {
                         showingSettings = true
                     } label: {
