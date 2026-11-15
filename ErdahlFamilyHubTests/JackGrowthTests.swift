@@ -8,8 +8,8 @@ final class JackGrowthTests: XCTestCase {
         super.setUp()
         var components = DateComponents()
         components.year = 2026
-        components.month = 10
-        components.day = 23
+        components.month = 1
+        components.day = 1
         components.hour = 12
         birthdate = Calendar(identifier: .gregorian).date(from: components)
     }

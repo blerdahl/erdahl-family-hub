@@ -69,11 +69,12 @@ struct JackInsightsData: Equatable, Sendable {
     var nextVisit: JackUpcomingVisit?
 
     /// Used only when the child's birthdate hasn't been recorded yet.
+    /// Neutral placeholder (Jan 1, 2026) — no real birth date is kept in source.
     static let fallbackBirthdate: Date = {
         var components = DateComponents()
         components.year = 2026
-        components.month = 10
-        components.day = 23
+        components.month = 1
+        components.day = 1
         components.hour = 12
         return Calendar(identifier: .gregorian).date(from: components) ?? Date()
     }()
