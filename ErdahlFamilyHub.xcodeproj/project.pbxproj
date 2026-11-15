@@ -242,6 +242,7 @@
 		EFED00000000000000000007 /* PhoneWatchSessionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFED00000000000000000006 /* PhoneWatchSessionManager.swift */; };
 		EFED00000000000000000009 /* WatchLogRequestHandlerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFED00000000000000000008 /* WatchLogRequestHandlerTests.swift */; };
 		EFNT00000000000000000006 /* NursingTimerStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFNT00000000000000000005 /* NursingTimerStoreTests.swift */; };
+		EFNT00000000000000000007 /* BreastManualEntryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFNT00000000000000000008 /* BreastManualEntryTests.swift */; };
 		EFED0000000000000000000B /* BrightDoorWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFED0000000000000000000A /* BrightDoorWatchApp.swift */; };
 		EFED0000000000000000000D /* WatchConnectivityBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFED0000000000000000000C /* WatchConnectivityBridge.swift */; };
 		EFED0000000000000000000F /* WatchRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFED0000000000000000000E /* WatchRootView.swift */; };
@@ -489,6 +490,7 @@
 		EFED00000000000000000006 /* PhoneWatchSessionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneWatchSessionManager.swift; sourceTree = "<group>"; };
 		EFED00000000000000000008 /* WatchLogRequestHandlerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLogRequestHandlerTests.swift; sourceTree = "<group>"; };
 		EFNT00000000000000000005 /* NursingTimerStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NursingTimerStoreTests.swift; sourceTree = "<group>"; };
+		EFNT00000000000000000008 /* BreastManualEntryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreastManualEntryTests.swift; sourceTree = "<group>"; };
 		EFED0000000000000000000A /* BrightDoorWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorWatchApp.swift; sourceTree = "<group>"; };
 		EFED0000000000000000000C /* WatchConnectivityBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchConnectivityBridge.swift; sourceTree = "<group>"; };
 		EFED0000000000000000000E /* WatchRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchRootView.swift; sourceTree = "<group>"; };
@@ -987,6 +989,7 @@
 				EFTR00000000000000000005 /* CoachStepTests.swift */,
 				EFED00000000000000000008 /* WatchLogRequestHandlerTests.swift */,
 				EFNT00000000000000000005 /* NursingTimerStoreTests.swift */,
+				EFNT00000000000000000008 /* BreastManualEntryTests.swift */,
 			);
 			path = ErdahlFamilyHubTests;
 			sourceTree = "<group>";
@@ -1429,6 +1432,7 @@
 				EFTR00000000000000000006 /* CoachStepTests.swift in Sources */,
 				EFED00000000000000000009 /* WatchLogRequestHandlerTests.swift in Sources */,
 				EFNT00000000000000000006 /* NursingTimerStoreTests.swift in Sources */,
+				EFNT00000000000000000007 /* BreastManualEntryTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -14,13 +14,18 @@ final class NursingTimerStoreTests: XCTestCase {
         let defaults = makeDefaults()
         let store = NursingTimerStore(defaults: defaults)
 
-        let start = Date(timeIntervalSince1970: 1_000)
         store.start(kidID: "kid-1", side: .left)
+        // `start()` stamps `startedAt`/`segmentStartedAt` with the wall-clock
+        // `Date()`, so `now` has to be relative to that, not a fixed epoch
+        // instant — a fixed 1970 `now` is always before a 2026 `startedAt`,
+        // which `seconds(for:now:)`/`elapsedSeconds(now:)` clamp to 0 via
+        // `max(0, ...)`, same as a real clock never running backwards.
+        let startedAt = store.session!.startedAt
 
-        XCTAssertEqual(store.seconds(for: .left, now: start), 0, accuracy: 0.001)
-        XCTAssertEqual(store.seconds(for: .right, now: start), 0, accuracy: 0.001)
+        XCTAssertEqual(store.seconds(for: .left, now: startedAt), 0, accuracy: 0.001)
+        XCTAssertEqual(store.seconds(for: .right, now: startedAt), 0, accuracy: 0.001)
 
-        let later = Date(timeIntervalSince1970: 1_090)
+        let later = startedAt.addingTimeInterval(90)
         XCTAssertEqual(store.seconds(for: .left, now: later), 90, accuracy: 0.001)
         XCTAssertEqual(store.elapsedSeconds(now: later), 90, accuracy: 0.001)
     }

@@ -1,5 +1,138 @@
 import SwiftUI
 
+/// Which way a *new* breast feed is being logged: a live running timer
+/// (`NursingTimerCard`) or typed-in minutes (`BreastMinutesFields`) for a
+/// feed that already happened. Shared by `QuickFeedAmountSheet` and
+/// `FeedLogEditorSheet` so both sheets offer the same choice. Editing an
+/// already-saved entry skips this picker entirely and always shows the
+/// manual fields, since there's nothing left to time — see
+/// `FeedLogEditorSheet.existingEntryBreastSection`.
+enum BreastEntryMode: String, Equatable, Sendable {
+    case timer
+    case manual
+}
+
+/// New-feed breast UI: a Timer/Enter manually segmented control, then either
+/// the live `NursingTimerCard` or `BreastMinutesFields` plus a Save button.
+/// Switching to manual never touches `NursingTimerStore` — a session already
+/// running keeps running in the background and is still there if the user
+/// switches back to Timer. Used by `QuickFeedAmountSheet`'s Breast tab;
+/// `FeedLogEditorSheet` wires the same picker/fields up itself since it
+/// shares a single start-time `DatePicker` and toolbar Save across all three
+/// feed kinds.
+struct NewBreastFeedCard: View {
+    var kid: FamilyKidProfile
+    @Binding var mode: BreastEntryMode
+    var onLog: (_ kidID: String, _ startedAt: Date, _ fields: NativeFeedFields) -> Void
+    var onCancelTimer: () -> Void
+
+    @State private var leftMinutesText = ""
+    @State private var rightMinutesText = ""
+    @State private var start = Date()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Picker("Entry method", selection: $mode) {
+                Text("Timer").tag(BreastEntryMode.timer)
+                Text("Enter manually").tag(BreastEntryMode.manual)
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("nursing-mode-picker")
+
+            switch mode {
+            case .timer:
+                NursingTimerCard(kid: kid, onStopAndSave: onLog, onCancel: onCancelTimer)
+            case .manual:
+                BreastMinutesFields(leftMinutesText: $leftMinutesText, rightMinutesText: $rightMinutesText, start: $start)
+                manualSaveButton
+            }
+        }
+    }
+
+    private var manualEntry: BreastManualEntry {
+        BreastManualEntry(
+            leftMinutes: BreastManualEntry.minutes(fromText: leftMinutesText),
+            rightMinutes: BreastManualEntry.minutes(fromText: rightMinutesText),
+            start: start
+        )
+    }
+
+    private var manualSaveButton: some View {
+        Button {
+            guard let fields = manualEntry.fields else { return }
+            onLog(kid.id, manualEntry.start, fields)
+        } label: {
+            Text("Log")
+                .font(.headline.weight(.bold))
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(HubColor.sage)
+        .disabled(!manualEntry.isSavable)
+        .accessibilityIdentifier("nursing-manual-save")
+    }
+}
+
+/// Left/Right minutes entry, plus a start-time picker — the manual
+/// alternative to `NursingTimerCard`'s live clock. Also reused (with
+/// `showsStart: false`) by `FeedLogEditorSheet` for both a new manually-typed
+/// feed and editing an already-saved one, since that sheet already has its
+/// own shared start-time `DatePicker` above the kind picker.
+struct BreastMinutesFields: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    @Binding var leftMinutesText: String
+    @Binding var rightMinutesText: String
+    @Binding var start: Date
+    var showsStart: Bool = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(spacing: 10) {
+                    minutesField(title: "Left", text: $leftMinutesText, identifier: "nursing-manual-left")
+                    minutesField(title: "Right", text: $rightMinutesText, identifier: "nursing-manual-right")
+                }
+            } else {
+                HStack(spacing: 10) {
+                    minutesField(title: "Left", text: $leftMinutesText, identifier: "nursing-manual-left")
+                    minutesField(title: "Right", text: $rightMinutesText, identifier: "nursing-manual-right")
+                }
+            }
+            if showsStart {
+                DatePicker("Start", selection: $start)
+                    .accessibilityIdentifier("nursing-manual-start")
+            }
+        }
+    }
+
+    private func minutesField(title: String, text: Binding<String>, identifier: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                TextField("0", text: text)
+                    .keyboardType(.numberPad)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 60)
+                    .accessibilityIdentifier(identifier)
+                Text("min")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Stepper("", onIncrement: { adjust(text, by: 1) }, onDecrement: { adjust(text, by: -1) })
+                    .labelsHidden()
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func adjust(_ text: Binding<String>, by delta: Int) {
+        let current = BreastManualEntry.minutes(fromText: text.wrappedValue)
+        text.wrappedValue = String(max(0, current + delta))
+    }
+}
+
 /// Shared Sage-styled nursing timer: Left/Right tiles to start or switch
 /// sides, a big elapsed clock for the whole session, each side's running
 /// total, Switch Side, Stop & Save, and Cancel — the iPhone equivalent of

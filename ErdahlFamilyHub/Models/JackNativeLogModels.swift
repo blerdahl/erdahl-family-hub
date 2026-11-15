@@ -28,6 +28,50 @@ struct NativeFeedFields: Codable, Equatable, Sendable {
     var solidFoodID: String?
 }
 
+/// Typed-in left/right minutes for a breast feed, the alternative to running
+/// `NursingTimerCard`'s live timer — shared by `NewBreastFeedCard` (a new
+/// feed) and `FeedLogEditorSheet`'s `existingEntryBreastSection` (editing an
+/// already-saved one) so both build `NativeFeedFields` the same way. Whole
+/// minutes only — matches the stepper UI, and a typed fractional value (e.g.
+/// "8.5") is rejected to 0 by `minutes(fromText:)` rather than rounded, so a
+/// half-typed field never silently saves a number the parent didn't enter.
+struct BreastManualEntry: Equatable, Sendable {
+    var leftMinutes: Int
+    var rightMinutes: Int
+    var start: Date
+
+    init(leftMinutes: Int = 0, rightMinutes: Int = 0, start: Date = Date()) {
+        self.leftMinutes = leftMinutes
+        self.rightMinutes = rightMinutes
+        self.start = start
+    }
+
+    /// `nil`, not `0`, when a side wasn't fed on — mirrors
+    /// `NursingTimerStore.stopAndSave`'s "only banked time counts" rule.
+    var leftSeconds: Double? { leftMinutes > 0 ? Double(leftMinutes * 60) : nil }
+    var rightSeconds: Double? { rightMinutes > 0 ? Double(rightMinutes * 60) : nil }
+
+    /// Whether there's enough here to log — at least one side greater than zero.
+    var isSavable: Bool { leftMinutes > 0 || rightMinutes > 0 }
+
+    /// `NativeFeedFields` for this entry, or `nil` when `isSavable` is false
+    /// — the Save/Log button's disabled condition.
+    var fields: NativeFeedFields? {
+        guard isSavable else { return nil }
+        var fields = NativeFeedFields(feedKind: .breast)
+        fields.leftSeconds = leftSeconds
+        fields.rightSeconds = rightSeconds
+        return fields
+    }
+
+    /// Parses a typed minutes field: whole minutes only, clamped to zero or
+    /// above. An empty, fractional, or otherwise invalid string (e.g. "",
+    /// "8.5", "-1") parses to 0, the same as "nothing typed yet."
+    static func minutes(fromText text: String) -> Int {
+        max(0, Int(text) ?? 0)
+    }
+}
+
 /// Sleep-specific fields for a `NativeLogEntry` of kind `.sleep`. Mirrors
 /// `JackSleepEvent`'s shape so a native sleep converts into the same sleep
 /// charts and insights.

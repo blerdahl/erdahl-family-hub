@@ -21,11 +21,6 @@ struct FeedLogSection: View {
     }
 }
 
-private enum BreastSide: Equatable {
-    case left
-    case right
-}
-
 struct FeedLogEditorSheet: View {
     @Environment(JackNativeLogStore.self) private var nativeLog
     @Environment(JackStore.self) private var jack
@@ -42,10 +37,9 @@ struct FeedLogEditorSheet: View {
     @State private var start: Date
     @State private var bottleAmountText: String
     @State private var bottleUnit: VolumeUnit
-    @State private var leftSeconds: Double
-    @State private var rightSeconds: Double
-    @State private var runningSide: BreastSide?
-    @State private var runningSince: Date?
+    @State private var leftMinutesText: String
+    @State private var rightMinutesText: String
+    @State private var breastMode: BreastEntryMode = .timer
     @State private var solidFoodID: String?
     @State private var isSaving = false
 
@@ -60,9 +54,14 @@ struct FeedLogEditorSheet: View {
             _bottleAmountText = State(initialValue: "")
         }
         _bottleUnit = State(initialValue: fields?.bottleUnit ?? .oz)
-        _leftSeconds = State(initialValue: fields?.leftSeconds ?? 0)
-        _rightSeconds = State(initialValue: fields?.rightSeconds ?? 0)
+        _leftMinutesText = State(initialValue: Self.minutesText(fromSeconds: fields?.leftSeconds))
+        _rightMinutesText = State(initialValue: Self.minutesText(fromSeconds: fields?.rightSeconds))
         _solidFoodID = State(initialValue: fields?.solidFoodID)
+    }
+
+    private static func minutesText(fromSeconds seconds: Double?) -> String {
+        guard let seconds, seconds > 0 else { return "" }
+        return String(Int((seconds / 60).rounded()))
     }
 
     var body: some View {
@@ -125,25 +124,37 @@ struct FeedLogEditorSheet: View {
         }
     }
 
-    /// A *new* feed hands off to the shared `NursingTimerCard`/
+    /// A *new* feed offers a choice between the shared `NursingTimerCard`/
     /// `NursingTimerStore` — the real running timer also used from
-    /// `QuickFeedAmountSheet` — so leaving and returning to this sheet
-    /// doesn't lose elapsed time. Editing an *already-saved* entry instead
-    /// keeps the plain manual left/right editor below: that entry's time
+    /// `QuickFeedAmountSheet` — and typed-in minutes, via the shared
+    /// `BreastEntryMode` picker. Editing an *already-saved* entry instead
+    /// always shows the manual left/right/start editor: that entry's time
     /// already happened, so there's nothing live to hijack, just two
-    /// durations to adjust.
+    /// durations and a start time to adjust.
     @ViewBuilder
     private var breastSection: some View {
         if existing == nil {
             Section("Nursing") {
-                if let kid = familyProfile.selectedKid {
-                    NursingTimerCard(
-                        kid: kid,
-                        onStopAndSave: { kidID, startedAt, fields in
-                            saveNursingResult(kidID: kidID, startedAt: startedAt, fields: fields)
-                        },
-                        onCancel: { dismiss() }
-                    )
+                Picker("Entry method", selection: $breastMode) {
+                    Text("Timer").tag(BreastEntryMode.timer)
+                    Text("Enter manually").tag(BreastEntryMode.manual)
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("nursing-mode-picker")
+
+                switch breastMode {
+                case .timer:
+                    if let kid = familyProfile.selectedKid {
+                        NursingTimerCard(
+                            kid: kid,
+                            onStopAndSave: { kidID, startedAt, fields in
+                                saveNursingResult(kidID: kidID, startedAt: startedAt, fields: fields)
+                            },
+                            onCancel: { dismiss() }
+                        )
+                    }
+                case .manual:
+                    BreastMinutesFields(leftMinutesText: $leftMinutesText, rightMinutesText: $rightMinutesText, start: $start, showsStart: false)
                 }
             }
         } else {
@@ -153,36 +164,8 @@ struct FeedLogEditorSheet: View {
 
     private var existingEntryBreastSection: some View {
         Section("Nursing") {
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                HStack(spacing: 16) {
-                    breastTimerButton(.left, now: context.date)
-                    breastTimerButton(.right, now: context.date)
-                }
-            }
-            Text("Tap a side to start or stop its timer.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            BreastMinutesFields(leftMinutesText: $leftMinutesText, rightMinutesText: $rightMinutesText, start: $start, showsStart: false)
         }
-    }
-
-    private func breastTimerButton(_ side: BreastSide, now: Date) -> some View {
-        let isRunning = runningSide == side
-        return Button {
-            toggle(side)
-        } label: {
-            VStack(spacing: 6) {
-                Text(side == .left ? "Left" : "Right")
-                    .font(.subheadline.weight(.semibold))
-                Text(Self.timeText(displaySeconds(side, now: now)))
-                    .font(.title2.weight(.bold))
-                    .monospacedDigit()
-            }
-            .frame(maxWidth: .infinity, minHeight: 72)
-            .background(isRunning ? HubColor.sectionKids.opacity(0.18) : Color.secondary.opacity(0.1))
-            .foregroundStyle(isRunning ? HubColor.sectionKids : .primary)
-            .clipShape(RoundedRectangle(cornerRadius: 14))
-        }
-        .buttonStyle(.plain)
     }
 
     private var kidFoods: [SolidFoodEntry] {
@@ -207,31 +190,12 @@ struct FeedLogEditorSheet: View {
         }
     }
 
-    private func toggle(_ side: BreastSide) {
-        let now = Date()
-        commitRunningElapsed(until: now)
-        runningSide = (runningSide == side) ? nil : side
-        runningSince = runningSide == nil ? nil : now
-    }
-
-    private func commitRunningElapsed(until now: Date) {
-        guard let runningSide, let runningSince else { return }
-        let elapsed = max(0, now.timeIntervalSince(runningSince))
-        switch runningSide {
-        case .left: leftSeconds += elapsed
-        case .right: rightSeconds += elapsed
-        }
-    }
-
-    private func displaySeconds(_ side: BreastSide, now: Date) -> Double {
-        let base = side == .left ? leftSeconds : rightSeconds
-        guard runningSide == side, let runningSince else { return base }
-        return base + max(0, now.timeIntervalSince(runningSince))
-    }
-
-    private static func timeText(_ seconds: Double) -> String {
-        let total = Int(seconds.rounded())
-        return String(format: "%d:%02d", total / 60, total % 60)
+    private var manualEntry: BreastManualEntry {
+        BreastManualEntry(
+            leftMinutes: BreastManualEntry.minutes(fromText: leftMinutesText),
+            rightMinutes: BreastManualEntry.minutes(fromText: rightMinutesText),
+            start: start
+        )
     }
 
     private var canSave: Bool {
@@ -240,11 +204,11 @@ struct FeedLogEditorSheet: View {
             guard let amount = Double(bottleAmountText) else { return false }
             return amount.isFinite && amount > 0
         case .breast:
-            // A *new* breast feed saves through `NursingTimerCard`'s own
-            // Stop & Save button instead — see `breastSection` — so this
-            // toolbar Save stays disabled for it.
-            guard existing != nil else { return false }
-            return leftSeconds > 0 || rightSeconds > 0 || runningSide != nil
+            // A *new* breast feed in Timer mode saves through
+            // `NursingTimerCard`'s own Stop & Save button instead — see
+            // `breastSection` — so this toolbar Save stays disabled for it.
+            if existing == nil && breastMode == .timer { return false }
+            return manualEntry.isSavable
         case .solids:
             return solidFoodID != nil
         }
@@ -252,10 +216,6 @@ struct FeedLogEditorSheet: View {
 
     private func save() {
         guard let kidID = familyProfile.selectedKid?.id else { return }
-        let now = Date()
-        commitRunningElapsed(until: now)
-        runningSide = nil
-        runningSince = nil
 
         var fields = NativeFeedFields(feedKind: feedKind)
         switch feedKind {
@@ -263,8 +223,8 @@ struct FeedLogEditorSheet: View {
             fields.bottleAmount = Double(bottleAmountText)
             fields.bottleUnit = bottleUnit
         case .breast:
-            fields.leftSeconds = leftSeconds > 0 ? leftSeconds : nil
-            fields.rightSeconds = rightSeconds > 0 ? rightSeconds : nil
+            fields.leftSeconds = manualEntry.leftSeconds
+            fields.rightSeconds = manualEntry.rightSeconds
         case .solids:
             fields.solidFoodID = solidFoodID
         }

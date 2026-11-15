@@ -422,6 +422,7 @@ struct QuickFeedAmountSheet: View {
     @State private var feedKind: JackFeedKind
     @State private var bottleUnit: VolumeUnit
     @State private var bottleAmountText: String
+    @State private var breastMode: BreastEntryMode = .timer
 
     init(
         kid: FamilyKidProfile,
@@ -461,16 +462,19 @@ struct QuickFeedAmountSheet: View {
                         bottleSection
                         logBottleButton
                     case .breast:
-                        // A real running timer, not a preset duration — see
-                        // `NursingTimerCard`. Switching back to Bottle does
-                        // not cancel a session already running here.
-                        NursingTimerCard(
+                        // A real running timer, not a preset duration, or
+                        // typed-in minutes for a feed that already
+                        // happened — see `NewBreastFeedCard`. Switching
+                        // tabs or entry methods does not cancel a timer
+                        // session already running here.
+                        NewBreastFeedCard(
                             kid: kid,
-                            onStopAndSave: { kidID, startedAt, fields in
+                            mode: $breastMode,
+                            onLog: { kidID, startedAt, fields in
                                 onLog(kidID, startedAt, fields)
                                 dismiss()
                             },
-                            onCancel: { dismiss() }
+                            onCancelTimer: { dismiss() }
                         )
                     case .solids:
                         EmptyView()
@@ -486,7 +490,13 @@ struct QuickFeedAmountSheet: View {
                 }
             }
         }
-        .presentationDetents([.height(340), .medium, .large])
+        // Manual mode adds a DatePicker and Save button that won't fit in
+        // 340pt alongside the picker and fields — see `BreastMinutesFields`.
+        .presentationDetents(
+            feedKind == .breast && breastMode == .manual
+                ? [.medium, .large]
+                : [.height(340), .medium, .large]
+        )
         .presentationDragIndicator(.visible)
     }
 
