@@ -2,7 +2,8 @@
 # branch (usually main), workflow BrightDoor TestFlight.
 #
 # There is no triggering block. A push to main does not upload a build.
-# GitHub Actions (.github/workflows/testflight.yml) is disabled.
+# GitHub Actions (.github/workflows/testflight.yml) runs the same steps by hand
+# (workflow_dispatch) when the repo is briefly public for free macOS minutes.
 #
 # Signing matches that old workflow. scripts/asc_api.py creates a throwaway
 # Apple Distribution certificate and an App Store profile. The team has no

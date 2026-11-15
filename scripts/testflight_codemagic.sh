@@ -8,7 +8,10 @@
 #
 # The .p8 private key arrives as ASC_API_KEY_P8. This script never prints it.
 #
-# Temp files, instead of GitHub's RUNNER_TEMP and GITHUB_ENV:
+# The GitHub Actions workflow (.github/workflows/testflight.yml) runs these
+# same steps with CM_ENV=$GITHUB_ENV and CM_BUILD_DIR=$GITHUB_WORKSPACE.
+#
+# Temp files:
 #   $HOME/asc-private       API key, certificate, keychain, export options
 #   $CM_BUILD_DIR/build     archive, IPA, Swift package checkouts
 # Values the next step needs are appended to $CM_ENV.
@@ -79,7 +82,24 @@ persist_assignments() {
   done
 }
 
+# Last Codemagic TestFlight build before the GitHub path came back. A GitHub Actions run passes
+# BUILD_NUMBER_OVERRIDE (20000 + GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT)
+# and has to stay above it.
+LAST_CODEMAGIC_BUILD=12301
+
 compute_build_number() {
+  if [ -n "${BUILD_NUMBER_OVERRIDE:-}" ]; then
+    if ! [[ "$BUILD_NUMBER_OVERRIDE" =~ ^[0-9]+$ ]]; then
+      echo "BUILD_NUMBER_OVERRIDE must be a positive integer." >&2
+      exit 1
+    fi
+    build_number=$((10#$BUILD_NUMBER_OVERRIDE))
+    if [ "$build_number" -le "$LAST_CODEMAGIC_BUILD" ]; then
+      echo "Build number $build_number is not above the last Codemagic TestFlight build $LAST_CODEMAGIC_BUILD." >&2
+      exit 1
+    fi
+    return 0
+  fi
   if ! [[ "${PROJECT_BUILD_NUMBER:-}" =~ ^[0-9]+$ ]]; then
     echo "PROJECT_BUILD_NUMBER must be a positive integer. Codemagic sets it for each build." >&2
     exit 1

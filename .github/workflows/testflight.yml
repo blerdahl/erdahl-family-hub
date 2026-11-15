@@ -1,26 +1,30 @@
-# DISABLED. Codemagic is the active TestFlight path (codemagic.yaml, workflow
-# id testflight). This file is historical. Do not re-enable it and do not
-# spend GitHub Actions minutes on it. The job below is if: false.
+# BrightDoor TestFlight on a GitHub-hosted Mac.
 #
-# Builds a signed release IPA on a GitHub-hosted Mac and uploads it to TestFlight.
+# This runs the same steps as Codemagic (codemagic.yaml, workflow id
+# testflight) by calling scripts/testflight_codemagic.sh, so the two paths
+# cannot drift. Signing is scripts/asc_api.py prepare-app-store-signing: a
+# throwaway Apple Distribution certificate plus Manual App Store profiles for
+# the app, the widgets, and the watch app (com.erdahl.familyhub.watchkitapp),
+# exported with ci/ExportOptions.plist. No Xcode automatic signing, because the
+# team has no registered devices.
 #
-# Signing does not use Xcode automatic signing. Automatic signing asks Apple for
-# an iOS Development profile, and that profile cannot be created unless the team
-# has a registered device. This account has no devices. The job instead creates
-# an Apple Distribution certificate and an App Store provisioning profile through
-# the App Store Connect API. An App Store profile has no device list. The private
-# key is created on this runner, used to sign, and thrown away with the runner.
-# Old distribution certificates are revoked first so Apple's certificate limit
-# does not fill up.
+# Start it by hand only:
+#   gh workflow run testflight.yml --ref cursor/famwise-from-2601
+# There is no push or pull_request trigger, and never pull_request_target, so a
+# fork can't run this job or read the signing secrets. GitHub also withholds
+# repository secrets from fork pull requests.
 #
-# macos-15 is used instead of macos-latest. The macOS 26 pool has refused jobs
-# with "not acquired by Runner". macos-15 still has Xcode 26, which App Store
-# Connect requires for an iOS upload. If a run fails before it starts because no
-# runner was free, re-run the job. Nothing was built.
+# macos-26 has Xcode 26.6, the same Xcode Codemagic uses. App Store Connect
+# rejects an iOS upload built with an Xcode older than 26.
 #
-# A push to main does not upload. Merging should not send Jordyn a new build.
-# Run this workflow from the Actions tab when a change should go to TestFlight.
-# The schedule below refreshes the build before TestFlight's 90-day expiry.
+# Build number: 20000 + GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT.
+# That is always above the last Codemagic build (12301) and the Codemagic
+# formula (7000 + PROJECT_BUILD_NUMBER * 100 + 1) stays far below it for a
+# long time. A re-run of the same run bumps the attempt (…01, …02).
+# Marketing version stays 1.0.0.
+#
+# The schedule refreshes the build before TestFlight's 90-day expiry. GitHub
+# runs scheduled workflows from the default branch (main) only.
 
 name: TestFlight
 
@@ -40,52 +44,40 @@ permissions:
 jobs:
   testflight:
     name: Build and upload
-    # Hard off. Codemagic (codemagic.yaml) uploads to TestFlight.
-    # Leave this job skipped so a click in the Actions UI cannot spend minutes.
-    if: false
-    runs-on: macos-15
+    # Only the owner's repo, never a fork.
+    if: github.repository == 'blerdahl/erdahl-family-hub'
+    runs-on: macos-26
     timeout-minutes: 90
     env:
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_TEAM_ID: ${{ secrets.ASC_TEAM_ID }}
+      # The .p8 text. The script writes it to a 0600 file and never prints it.
       ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+      CM_BUILD_DIR: ${{ github.workspace }}
 
     steps:
       - name: Check out the repo
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
-      - name: Check the four signing secrets are set
+      - name: Map Codemagic variables to GitHub
         run: |
           set -euo pipefail
-          missing=0
-          for name in ASC_ISSUER_ID ASC_KEY_ID ASC_TEAM_ID ASC_API_KEY_P8; do
-            if [ -z "${!name}" ]; then
-              echo "Missing GitHub Actions secret: $name"
-              missing=1
-            fi
-          done
-          if [ "$missing" -ne 0 ]; then
-            echo "Add the secrets under Settings → Secrets and variables → Actions. The private key stays in ASC_API_KEY_P8."
-            exit 1
-          fi
+          # The script appends KEY=value lines for later steps to CM_ENV.
+          echo "CM_ENV=$GITHUB_ENV" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER_OVERRIDE=$(( 20000 + GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT ))" >> "$GITHUB_ENV"
 
-      - name: Select Xcode
+      - name: Select Xcode 26.6 (same as Codemagic)
         run: |
           set -euo pipefail
-          # Newest first. macos-15's newest is 26.3. macos-26 images have 26.6.
           selected=""
           for app in \
             /Applications/Xcode_26.6.app \
             /Applications/Xcode_26.5.app \
             /Applications/Xcode_26.4.1.app \
-            /Applications/Xcode_26.4.app \
-            /Applications/Xcode_26.3.app \
-            /Applications/Xcode_26.2.app \
-            /Applications/Xcode_26.1.1.app \
-            /Applications/Xcode_26.1.app \
-            /Applications/Xcode_26.0.1.app \
-            /Applications/Xcode_26.0.app
+            /Applications/Xcode_26.3.app
           do
             if [ -d "$app" ]; then
               selected="$app"
@@ -99,180 +91,53 @@ jobs:
           fi
           sudo xcode-select -s "$selected"
           echo "DEVELOPER_DIR=$selected/Contents/Developer" >> "$GITHUB_ENV"
-          export DEVELOPER_DIR="$selected/Contents/Developer"
-          xcodebuild -version
-          version=$(xcodebuild -version | awk 'NR==1 { print $2 }')
-          major=${version%%.*}
-          if [ "$major" -lt 26 ]; then
-            echo "App Store Connect requires an iOS build from Xcode 26 or later. This runner selected Xcode $version."
-            exit 1
-          fi
+
+      - name: Check the four signing secrets are set
+        run: bash scripts/testflight_codemagic.sh check-secrets
+
+      - name: Check Xcode is 26 or later
+        run: bash scripts/testflight_codemagic.sh verify-xcode
 
       - name: Check the project, the icon, and key repair
-        run: |
-          set -euo pipefail
-          python3 scripts/asc_api.py self-test
+        run: python3 scripts/asc_api.py self-test
 
       - name: Prepare a private directory for the API key
-        run: |
-          set -euo pipefail
-          umask 077
-          dir="$RUNNER_TEMP/asc-private"
-          mkdir -p "$dir"
-          chmod 700 "$dir"
-          echo "ASC_KEY_DIR=$dir" >> "$GITHUB_ENV"
+        run: bash scripts/testflight_codemagic.sh prepare-key-dir
 
       - name: Write the API key
-        run: |
-          set -euo pipefail
-          umask 077
-          python3 scripts/asc_api.py write-key >> "$GITHUB_ENV"
-          # Later steps sign with the file. Drop the PEM from the environment.
-          echo "ASC_API_KEY_P8=" >> "$GITHUB_ENV"
+        # write-key appends ASC_API_KEY_P8= to GITHUB_ENV, so later steps
+        # see an empty value instead of the PEM.
+        run: bash scripts/testflight_codemagic.sh write-key
 
       - name: Register the bundle ID
-        run: |
-          set -euo pipefail
-          unset ASC_API_KEY_P8
-          python3 scripts/asc_api.py register-bundle-id
+        run: bash scripts/testflight_codemagic.sh register-bundle-id
+
+      - name: Read App Store Connect subscription and capability setup (read-only)
+        continue-on-error: true
+        run: bash scripts/testflight_codemagic.sh report-store-setup
 
       - name: Revoke leftover distribution certificates
-        run: |
-          set -euo pipefail
-          unset ASC_API_KEY_P8
-          python3 scripts/asc_api.py revoke-distribution-certs
+        run: bash scripts/testflight_codemagic.sh revoke-distribution-certs
 
-      - name: Create the App Store certificate and profile
-        run: |
-          set -euo pipefail
-          unset ASC_API_KEY_P8
-          python3 scripts/asc_api.py prepare-app-store-signing >> "$GITHUB_ENV"
+      - name: Create the App Store certificate and profiles (prepare-app-store-signing)
+        run: bash scripts/testflight_codemagic.sh prepare-signing
 
-      - name: Resolve Swift packages
-        run: |
-          set -euo pipefail
-          unset ASC_API_KEY_P8
-          if grep -q "XCRemoteSwiftPackageReference" ErdahlFamilyHub.xcodeproj/project.pbxproj; then
-            echo "Resolving Swift packages."
-            xcodebuild -resolvePackageDependencies \
-              -project ErdahlFamilyHub.xcodeproj \
-              -scheme ErdahlFamilyHub \
-              -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
-              -skipPackagePluginValidation \
-              -skipMacroValidation
-          else
-            echo "No Swift packages in this revision. Resolution runs once a package dependency is added."
-          fi
+      - name: Resolve Swift packages (XCRemoteSwiftPackageReference)
+        run: bash scripts/testflight_codemagic.sh resolve-packages
+
+      - name: Run unit tests (informational, does not block upload)
+        continue-on-error: true
+        run: bash scripts/testflight_codemagic.sh unit-tests
 
       - name: Archive the release build
-        run: |
-          set -euo pipefail
-          # Run 4 attempt 1 was build 401. A new run has a higher run number
-          # (501, 601, ...). Re-running the same run has a higher attempt (402, 403, ...).
-          build_number=$(( GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT ))
-          echo "BUILD_NUMBER=$build_number" >> "$GITHUB_ENV"
-          echo "Marketing version stays 1.0.0. Build number is $build_number."
-          unset ASC_API_KEY_P8
-          security unlock-keychain -p "$(cat "$ASC_KEY_DIR/keychain.pass")" "$KEYCHAIN_PATH"
-          mkdir -p "$RUNNER_TEMP/SourcePackages"
-          # Signing settings stay in the app target. Putting them on this command
-          # would force Firebase and the other Swift packages to use the same
-          # profile. The App Store profile has no device list.
-          xcodebuild archive \
-            -project ErdahlFamilyHub.xcodeproj \
-            -scheme ErdahlFamilyHub \
-            -configuration Release \
-            -sdk iphoneos \
-            -destination "generic/platform=iOS" \
-            -archivePath "$RUNNER_TEMP/ErdahlFamilyHub.xcarchive" \
-            -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
-            -skipPackagePluginValidation \
-            -skipMacroValidation \
-            CURRENT_PROJECT_VERSION="$build_number"
-
-          app="$RUNNER_TEMP/ErdahlFamilyHub.xcarchive/Products/Applications/ErdahlFamilyHub.app"
-          if [ ! -d "$app" ]; then
-            echo "The archive does not contain ErdahlFamilyHub.app."
-            exit 1
-          fi
-          built_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
-          built_version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist")
-          if [ "$built_id" != "com.erdahl.familyhub" ]; then
-            echo "Archive bundle ID is $built_id, expected com.erdahl.familyhub."
-            exit 1
-          fi
-          if [ "$built_version" != "$build_number" ]; then
-            echo "Archive build number is $built_version, expected $build_number."
-            exit 1
-          fi
-          for key in NSCalendarsFullAccessUsageDescription NSRemindersFullAccessUsageDescription; do
-            if ! /usr/libexec/PlistBuddy -c "Print :$key" "$app/Info.plist" >/dev/null; then
-              echo "Built app is missing $key."
-              exit 1
-            fi
-          done
-          if ! /usr/libexec/PlistBuddy -c 'Print :ITSAppUsesNonExemptEncryption' "$app/Info.plist" >/dev/null; then
-            echo "Built app is missing ITSAppUsesNonExemptEncryption."
-            exit 1
-          fi
-          if [ ! -f "$app/Assets.car" ]; then
-            echo "The archive has no asset catalog, so the app icon did not get compiled in."
-            exit 1
-          fi
+        run: bash scripts/testflight_codemagic.sh archive
 
       - name: Export the IPA
-        run: |
-          set -euo pipefail
-          unset ASC_API_KEY_P8
-          security unlock-keychain -p "$(cat "$ASC_KEY_DIR/keychain.pass")" "$KEYCHAIN_PATH"
-          xcodebuild -exportArchive \
-            -archivePath "$RUNNER_TEMP/ErdahlFamilyHub.xcarchive" \
-            -exportPath "$RUNNER_TEMP/export" \
-            -exportOptionsPlist "$EXPORT_OPTIONS_PATH"
-          ipa=$(/usr/bin/find "$RUNNER_TEMP/export" -name '*.ipa' -type f)
-          if [ -z "$ipa" ]; then
-            echo "Export did not produce an IPA."
-            exit 1
-          fi
-          ipa=${ipa%%$'\n'*}
-          echo "IPA_PATH=$ipa" >> "$GITHUB_ENV"
-          bytes=$(stat -f%z "$ipa")
-          echo "Exported $(basename "$ipa") ($(( bytes / 1024 / 1024 )) MB)."
+        run: bash scripts/testflight_codemagic.sh export-ipa
 
       - name: Upload to TestFlight
-        run: |
-          set -euo pipefail
-          unset ASC_API_KEY_P8
-          # altool looks for AuthKey_<id>.p8 in this directory. The same file
-          # is also copied to ~/.appstoreconnect/private_keys when the key is written.
-          export API_PRIVATE_KEYS_DIR="$ASC_KEY_DIR"
-          log="$RUNNER_TEMP/upload.log"
-          set +o pipefail
-          xcrun altool --upload-app \
-            -f "$IPA_PATH" \
-            -t ios \
-            --apiKey "$ASC_KEY_ID" \
-            --apiIssuer "$ASC_ISSUER_ID" \
-            2>&1 | tee "$log"
-          code=${PIPESTATUS[0]}
-          set -o pipefail
-          if [ "$code" -ne 0 ]; then
-            if grep -q -i "No suitable application records" "$log"; then
-              echo "Create the app in App Store Connect before the next run: name Erdahl Family Hub, bundle ID com.erdahl.familyhub, SKU erdahl-family-hub, platform iOS."
-            fi
-            exit "$code"
-          fi
-          echo "Upload finished. Build number $BUILD_NUMBER will show in TestFlight after Apple finishes processing."
+        run: bash scripts/testflight_codemagic.sh upload
 
-      - name: Remove the API key from the runner
+      - name: Remove the API key and signing keychain
         if: always()
-        run: |
-          set +e
-          if [ -n "${KEYCHAIN_PATH:-}" ]; then
-            security delete-keychain "$KEYCHAIN_PATH" >/dev/null 2>&1 || true
-          fi
-          case "${ASC_KEY_DIR:-}" in
-            "$RUNNER_TEMP"/*) rm -rf "$ASC_KEY_DIR" ;;
-          esac
-          rm -rf "$HOME/.appstoreconnect/private_keys" "$HOME/.private_keys" "$HOME/private_keys"
-          exit 0
+        run: bash scripts/testflight_codemagic.sh cleanup

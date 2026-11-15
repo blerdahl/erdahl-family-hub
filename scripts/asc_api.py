@@ -947,19 +947,30 @@ def self_test() -> None:
         die("The app icon catalog should include AppIcon.png.")
 
     workflow = (root / ".github" / "workflows" / "testflight.yml").read_text()
+    # The GitHub Actions workflow runs the same steps as Codemagic through
+    # scripts/testflight_codemagic.sh. Those steps are checked further down.
     for needle in (
-        "macos-15",
+        "macos-26",
+        "Xcode_26.6",
         "workflow_dispatch",
         "1,3,5,7,9,11",
         "ASC_API_KEY_P8",
         "ASC_ISSUER_ID",
         "ASC_KEY_ID",
         "ASC_TEAM_ID",
-        "prepare-app-store-signing",
-        "XCRemoteSwiftPackageReference",
+        "testflight_codemagic.sh",
+        "CM_ENV=$GITHUB_ENV",
+        "20000 + GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT",
+        "BUILD_NUMBER_OVERRIDE",
+        "prepare-signing",
+        "export-ipa",
+        "testflight_codemagic.sh upload",
+        "testflight_codemagic.sh cleanup",
     ):
         if needle not in workflow:
             die(f"The TestFlight workflow is missing {needle}.")
+    if re.search(r"(?m)^\s*(pull_request_target|pull_request|push)\s*:", workflow):
+        die("The TestFlight workflow must start only by hand or on its schedule.")
     if "allowProvisioningUpdates" in workflow or "CODE_SIGN_STYLE=Automatic" in workflow:
         die("The workflow must not ask Xcode to create profiles. That path requires a registered device.")
     if "CODE_SIGN_STYLE = Manual" not in Path(__file__).read_text():
@@ -970,14 +981,8 @@ def self_test() -> None:
         die("The workflow must not print ASC_API_KEY_P8.")
     if "iTMSTransporter" in workflow:
         die("Upload must use altool. The iTMSTransporter command on Xcode 26 is a stub.")
-    if "xcrun altool --upload-app" not in workflow or 'API_PRIVATE_KEYS_DIR="$ASC_KEY_DIR"' not in workflow:
-        die("Upload must call altool with API_PRIVATE_KEYS_DIR pointing at the AuthKey file.")
-    if "No suitable application records" not in workflow:
-        die("The upload step should explain a missing App Store Connect app record.")
-    if "GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT" not in workflow:
-        die("Build numbers must keep increasing from the GitHub run number.")
-    if "codemagic.yaml" not in workflow or "if: false" not in workflow:
-        die("The GitHub Actions workflow should stay disabled and point at codemagic.yaml.")
+    if "-----BEGIN" in workflow:
+        die("The workflow must not contain a private key.")
 
     codemagic = (root / "codemagic.yaml").read_text()
     codemagic_script = (root / "scripts" / "testflight_codemagic.sh").read_text()
@@ -1048,6 +1053,21 @@ def self_test() -> None:
     second = run_build_number("2")
     if second.returncode != 0 or second.stdout.strip() != "7201":
         die("The second Codemagic build number should be 7201.")
+    def run_override(value: str) -> subprocess.CompletedProcess[str]:
+        env = {"PATH": os.environ.get("PATH", ""), "BUILD_NUMBER_OVERRIDE": value}
+        return subprocess.run(
+            ["bash", str(script_path), "print-build-number"],
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+
+    github_first = run_override("20101")
+    if github_first.returncode != 0 or github_first.stdout.strip() != "20101":
+        die("A GitHub Actions build number override of 20101 should be used as is.")
+    for bad in ("12301", "101", "abc"):
+        if run_override(bad).returncode == 0:
+            die(f"Build number override accepted {bad!r}.")
     for bad in ("", "0", "abc"):
         rejected = run_build_number(bad)
         if rejected.returncode == 0:
