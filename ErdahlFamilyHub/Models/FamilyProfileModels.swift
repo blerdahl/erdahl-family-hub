@@ -90,6 +90,9 @@ struct FamilyProfile: Codable, Equatable, Sendable {
     /// What an install that already had family data before this feature
     /// shipped gets auto-seeded with, so it skips onboarding but still has a
     /// profile to see and edit in Settings.
+    ///
+    /// The kid's birthday is a neutral placeholder (no real birth date is
+    /// kept in source); parents set the real one in Settings > Family.
     static let seededForExistingInstall = FamilyProfile(
         familyName: "",
         adults: [

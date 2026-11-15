@@ -14,7 +14,7 @@ final class JackMonthlyRecapTests: XCTestCase {
     }
 
     func testLatestCompletedMonthIsZeroBeforeTheFirstBoundary() {
-        let now = chicago(2026, 11, 20, 9, 0)
+        let now = chicago(2026, 10, 30, 9, 0)
         XCTAssertEqual(
             JackMonthlyRecapCalendar.latestCompletedMonth(birthdate: birthdate, now: now, calendar: calendar),
             0
@@ -22,13 +22,13 @@ final class JackMonthlyRecapTests: XCTestCase {
     }
 
     func testLatestCompletedMonthAdvancesOnTheMonthBirthday() {
-        let onBoundary = chicago(2026, 11, 23, 12, 0)
+        let onBoundary = chicago(2026, 11, 2, 12, 0)
         XCTAssertEqual(
             JackMonthlyRecapCalendar.latestCompletedMonth(birthdate: birthdate, now: onBoundary, calendar: calendar),
             1
         )
 
-        let twoMonthsLater = chicago(2027, 1, 1, 0, 0)
+        let twoMonthsLater = chicago(2026, 12, 11, 0, 0)
         XCTAssertEqual(
             JackMonthlyRecapCalendar.latestCompletedMonth(birthdate: birthdate, now: twoMonthsLater, calendar: calendar),
             2
@@ -38,7 +38,7 @@ final class JackMonthlyRecapTests: XCTestCase {
     func testIntervalForMonthCoversOneCalendarMonth() {
         let interval = JackMonthlyRecapCalendar.interval(forMonth: 1, birthdate: birthdate, calendar: calendar)
         XCTAssertEqual(interval?.start, birthdate)
-        XCTAssertEqual(interval?.end, chicago(2026, 11, 23, 12, 0))
+        XCTAssertEqual(interval?.end, chicago(2026, 11, 2, 12, 0))
     }
 
     func testIntervalForMonthZeroIsNil() {
@@ -46,9 +46,9 @@ final class JackMonthlyRecapTests: XCTestCase {
     }
 
     func testMakeFiltersMilestonesToTheMonthAndMarksPhotos() {
-        let interval = DateInterval(start: birthdate, end: chicago(2026, 11, 23, 12, 0))
-        let inMonth = milestone("in-month", date: chicago(2026, 10, 30, 10, 0), value: "8 lb 1 oz")
-        let outOfMonth = milestone("out-of-month", date: chicago(2026, 12, 1, 10, 0), value: "9 lb")
+        let interval = DateInterval(start: birthdate, end: chicago(2026, 11, 2, 12, 0))
+        let inMonth = milestone("in-month", date: chicago(2026, 10, 9, 10, 0), value: "8 lb 1 oz")
+        let outOfMonth = milestone("out-of-month", date: chicago(2026, 11, 10, 10, 0), value: "9 lb")
 
         let recap = JackMonthlyRecap.make(
             monthNumber: 1,
@@ -71,24 +71,24 @@ final class JackMonthlyRecapTests: XCTestCase {
 
     func testMakeComputesPerDayAverages() {
         let start = chicago(2026, 10, 2, 12, 0)
-        let end = chicago(2026, 11, 23, 12, 0)
+        let end = chicago(2026, 11, 2, 12, 0)
         let interval = DateInterval(start: start, end: end)
         let days = Double(calendar.dateComponents([.day], from: start, to: end).day ?? 31)
 
         let log = JackPeriodLog(
             feeds: [
-                feed("1", at: chicago(2026, 10, 24, 8, 0), amount: 4, units: "oz"),
-                feed("2", at: chicago(2026, 10, 24, 12, 0), amount: 4, units: "oz")
+                feed("1", at: chicago(2026, 10, 3, 8, 0), amount: 4, units: "oz"),
+                feed("2", at: chicago(2026, 10, 3, 12, 0), amount: 4, units: "oz")
             ],
             diapers: [
-                JackDiaperEvent(id: "d1", start: chicago(2026, 10, 24, 9, 0), kind: .pee)
+                JackDiaperEvent(id: "d1", start: chicago(2026, 10, 3, 9, 0), kind: .pee)
             ],
             pumps: [],
             sleeps: [
                 JackSleepEvent(
                     id: "s1",
-                    start: chicago(2026, 10, 24, 20, 0),
-                    end: chicago(2026, 10, 24, 21, 0)
+                    start: chicago(2026, 10, 3, 20, 0),
+                    end: chicago(2026, 10, 3, 21, 0)
                 )
             ],
             skippedRecords: 0

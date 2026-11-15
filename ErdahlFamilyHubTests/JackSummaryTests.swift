@@ -185,7 +185,7 @@ final class JackSummaryTests: XCTestCase {
     }
 
     func testAgeUsesTheLocalBirthday() {
-        let birth = chicago(2026, 10, 2, 0, 0)
+        let birth = calendar.date(byAdding: .day, value: -4, to: calendar.startOfDay(for: now))!
         let summary = summarize(birthdate: birth)
 
         XCTAssertEqual(summary.ageText, "4 days old")
