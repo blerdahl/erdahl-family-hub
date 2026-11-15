@@ -26,6 +26,7 @@ final class TaskNotificationScheduler {
         self.jackNativeLog = jackNativeLog
         bridge.owner = self
         UNUserNotificationCenter.current().delegate = bridge
+        BrightDoorKidLogCategory.register()
         TaskRefreshBox.scheduler = self
         guard !didRegister else { return }
         didRegister = true
@@ -300,6 +301,18 @@ private final class NotificationCenterBridge: NSObject, UNUserNotificationCenter
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
+        // A kid-log action identifier never collides with the system's
+        // default/dismiss action identifiers, so matching it here is enough
+        // to tell a "Log feed"/"Log diaper"/"Start sleep" tap apart from an
+        // ordinary tap on the notification body.
+        if let action = BrightDoorKidLogCategory.Action(rawValue: response.actionIdentifier) {
+            let child = BrightDoorKidLogCategory.child(fromUserInfo: response.notification.request.content.userInfo)
+            Task { @MainActor in
+                await BrightDoorKidLogCategory.perform(action, child: child)
+                completionHandler()
+            }
+            return
+        }
         let identifier = response.notification.request.identifier
         let opensTodos = identifier == TaskNotificationPlan.digestID
             || identifier.hasPrefix(TaskNotificationPlan.duePrefix)

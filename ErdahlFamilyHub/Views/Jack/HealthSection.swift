@@ -445,7 +445,7 @@ struct MedicineDoseEditorSheet: View {
             if notifyEnabled {
                 let intervalHours = health.minimumIntervalHours(forKey: key)
                 let nextOK = JackMedicineSchedule.nextDoseOK(lastDoseTime: time, intervalHours: intervalHours)
-                await JackMedicineNotifier.schedule(doseID: dose.id, medicineName: name, at: nextOK)
+                await JackMedicineNotifier.schedule(doseID: dose.id, medicineName: name, childID: dose.kidID, at: nextOK)
             }
             isSaving = false
             dismiss()

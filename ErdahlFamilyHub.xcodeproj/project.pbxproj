@@ -219,6 +219,8 @@
 		EFW6000000000000000000003 /* BrightDoorChildEntity.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFW6000000000000000000001 /* BrightDoorChildEntity.swift */; };
 		EFW7000000000000000000002 /* BrightDoorChildConfigurationIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFW7000000000000000000001 /* BrightDoorChildConfigurationIntent.swift */; };
 		EFW2000000000000000000002 /* BrightDoorQuickLogIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFW2000000000000000000001 /* BrightDoorQuickLogIntents.swift */; };
+		EFW9000000000000000000002 /* BrightDoorKidLogCategory.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFW9000000000000000000001 /* BrightDoorKidLogCategory.swift */; };
+		EFWA000000000000000000002 /* BrightDoorControlWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFWA000000000000000000001 /* BrightDoorControlWidgets.swift */; };
 		EFW2000000000000000000004 /* BrightDoorQuickLogIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFW2000000000000000000001 /* BrightDoorQuickLogIntents.swift */; };
 		EFW8000000000000000000002 /* BrightDoorLoggingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFW8000000000000000000001 /* BrightDoorLoggingTests.swift */; };
 		EFW3000000000000000000002 /* BrightDoorActionWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFW3000000000000000000001 /* BrightDoorActionWidgets.swift */; };
@@ -474,6 +476,8 @@
 		EFACE0000000000000000003 /* BrightDoorGroceryWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorGroceryWidget.swift; sourceTree = "<group>"; };
 		EFW6000000000000000000001 /* BrightDoorChildEntity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorChildEntity.swift; sourceTree = "<group>"; };
 		EFW7000000000000000000001 /* BrightDoorChildConfigurationIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorChildConfigurationIntent.swift; sourceTree = "<group>"; };
+		EFW9000000000000000000001 /* BrightDoorKidLogCategory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorKidLogCategory.swift; sourceTree = "<group>"; };
+		EFWA000000000000000000001 /* BrightDoorControlWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorControlWidgets.swift; sourceTree = "<group>"; };
 		EFS1000000000000000000001 /* NightModeSchedule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NightModeSchedule.swift; sourceTree = "<group>"; };
 		EFS2000000000000000000001 /* GroceryPurchaseHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroceryPurchaseHistory.swift; sourceTree = "<group>"; };
 		EFS3000000000000000000001 /* GrocerySuggestionEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrocerySuggestionEngine.swift; sourceTree = "<group>"; };
@@ -668,6 +672,7 @@
 				EFH100000000000000000003 /* FamilyProfileStore.swift */,
 				EFE7E728484C6646AD0B6700 /* LiveActivityManager.swift */,
 				EFG4000000000000000000005 /* JackMedicineNotifier.swift */,
+				EFW9000000000000000000001 /* BrightDoorKidLogCategory.swift */,
 				EFACE0000000000000000001 /* FeatureFlags.swift */,
 				EFF600000000000000000001 /* JackMonthlyRecap.swift */,
 				EFD000000000000000000007 /* RecipeJSONLD.swift */,
@@ -960,6 +965,7 @@
 				EFW4000000000000000000001 /* BrightDoorQuickLogWidget.swift */,
 				EFACE0000000000000000003 /* BrightDoorGroceryWidget.swift */,
 				EFW7000000000000000000001 /* BrightDoorChildConfigurationIntent.swift */,
+				EFWA000000000000000000001 /* BrightDoorControlWidgets.swift */,
 				EF5FF42475CA4E1B2BD12A76 /* Info.plist */,
 				EFB0000000000000000000A1 /* PrivacyInfo.xcprivacy */,
 			);
@@ -1393,6 +1399,7 @@
 				EFED00000000000000000002 /* BrightDoorWatchShared.swift in Sources */,
 				EFED00000000000000000005 /* WatchLogRequestHandler.swift in Sources */,
 				EFED00000000000000000007 /* PhoneWatchSessionManager.swift in Sources */,
+				EFW9000000000000000000002 /* BrightDoorKidLogCategory.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1412,6 +1419,7 @@
 				EFW5000000000000000000001 /* LiveActivityManager.swift in Sources */,
 				EFW6000000000000000000003 /* BrightDoorChildEntity.swift in Sources */,
 				EFW7000000000000000000002 /* BrightDoorChildConfigurationIntent.swift in Sources */,
+				EFWA000000000000000000002 /* BrightDoorControlWidgets.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

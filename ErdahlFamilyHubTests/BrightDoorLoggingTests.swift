@@ -1,3 +1,4 @@
+import UserNotifications
 import XCTest
 @testable import ErdahlFamilyHub
 
@@ -143,6 +144,23 @@ final class BrightDoorLoggingTests: XCTestCase {
         XCTAssertEqual(snapshot.todayFeedCount, 2)
         XCTAssertEqual(snapshot.todayDiaperCount, 0)
         XCTAssertNil(snapshot.groceryRemainingCount)
+    }
+
+    func testKidLogCategoryActionRawValuesMatchTheRegisteredActionIdentifiers() {
+        XCTAssertEqual(BrightDoorKidLogCategory.Action(rawValue: "BRIGHTDOOR_LOG_FEED"), .logFeed)
+        XCTAssertEqual(BrightDoorKidLogCategory.Action(rawValue: "BRIGHTDOOR_LOG_DIAPER"), .logDiaper)
+        XCTAssertEqual(BrightDoorKidLogCategory.Action(rawValue: "BRIGHTDOOR_START_SLEEP"), .startSleep)
+        XCTAssertNil(BrightDoorKidLogCategory.Action(rawValue: UNNotificationDefaultActionIdentifier))
+        XCTAssertNil(BrightDoorKidLogCategory.Action(rawValue: UNNotificationDismissActionIdentifier))
+    }
+
+    func testKidLogCategoryReadsChildIDFromUserInfoAndFallsBackToNilWhenMissing() {
+        let userInfo: [AnyHashable: Any] = [BrightDoorKidLogCategory.childIDKey: "kid-Ada"]
+        XCTAssertEqual(BrightDoorKidLogCategory.childID(fromUserInfo: userInfo), "kid-Ada")
+        XCTAssertEqual(BrightDoorKidLogCategory.child(fromUserInfo: userInfo)?.id, "kid-Ada")
+        XCTAssertNil(BrightDoorKidLogCategory.childID(fromUserInfo: [:]))
+        XCTAssertNil(BrightDoorKidLogCategory.child(fromUserInfo: [:]))
+        XCTAssertNil(BrightDoorKidLogCategory.childID(fromUserInfo: [BrightDoorKidLogCategory.childIDKey: ""]))
     }
 
     private func emptySnapshot(name: String) -> BrightDoorWidgetSnapshot {

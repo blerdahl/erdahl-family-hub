@@ -6,7 +6,11 @@ import UserNotifications
 /// `TaskNotificationScheduler`'s reconciled digest/due alerts, since this is
 /// a one-off reminder tied to a single dose rather than a recurring plan.
 enum JackMedicineNotifier {
-    static func schedule(doseID: String, medicineName: String, at date: Date) async {
+    /// `childID` lets the "Log feed"/"Log diaper"/"Start sleep" actions on
+    /// this notification (see `BrightDoorKidLogCategory`) log to the right
+    /// kid in a multi-kid family; `nil` falls back to the app's default
+    /// child the same way every other quick-log entry point does.
+    static func schedule(doseID: String, medicineName: String, childID: String?, at date: Date) async {
         guard date.timeIntervalSinceNow > 1 else { return }
         let center = UNUserNotificationCenter.current()
         let granted = try? await center.requestAuthorization(options: [.alert, .sound])
@@ -16,6 +20,10 @@ enum JackMedicineNotifier {
         content.title = "Next dose OK"
         content.body = "\(medicineName)'s next dose can be given now."
         content.sound = .default
+        content.categoryIdentifier = BrightDoorKidLogCategory.identifier
+        if let childID {
+            content.userInfo = [BrightDoorKidLogCategory.childIDKey: childID]
+        }
 
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: date.timeIntervalSinceNow, repeats: false)
         let request = UNNotificationRequest(identifier: identifier(doseID: doseID), content: content, trigger: trigger)
