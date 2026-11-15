@@ -46,6 +46,7 @@ final class PhoneWatchSessionManager: NSObject {
         let kids = familyProfile.profile?.kids ?? []
         let now = Date()
         let statuses = kids.map { kid -> BrightDoorWatchKidStatus in
+            let activeSleep = jackNativeLog.activeSleep(forKidID: kid.id)
             let summary = JackSummary.make(
                 childName: kid.name,
                 birthdate: kid.birthday,
@@ -54,11 +55,12 @@ final class PhoneWatchSessionManager: NSObject {
                 diapers: jackNativeLog.diaperEvents(forKidID: kid.id),
                 pumps: [],
                 sleeps: jackNativeLog.sleepEvents(forKidID: kid.id),
+                activeSleepStart: activeSleep?.start,
                 skippedRecords: 0,
                 now: now,
                 calendar: jack.calendar
             )
-            let isAsleep = jackNativeLog.activeSleep(forKidID: kid.id) != nil
+            let isAsleep = activeSleep != nil
             return BrightDoorWatchKidStatus(
                 id: kid.id,
                 name: kid.name.nilIfBlank ?? "Child",
@@ -66,7 +68,8 @@ final class PhoneWatchSessionManager: NSObject {
                 lastDiaperText: Self.combined(ago: summary.lastDiaperAgo, detail: summary.lastDiaperText),
                 isAsleep: isAsleep,
                 awakeOrAsleepText: isAsleep ? "Asleep" : "Awake",
-                nextFeedText: summary.nextFeed?.displayText
+                nextFeedText: summary.nextFeed?.displayText,
+                nextNapText: summary.nextNap?.displayText
             )
         }
         return BrightDoorWatchSnapshot(

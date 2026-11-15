@@ -8,6 +8,9 @@ struct SleepSection: View {
     @Environment(JackStore.self) private var jack
     @Environment(JackNativeLogStore.self) private var nativeLog
     @Environment(FamilyProfileStore.self) private var familyProfile
+    @Environment(EntitlementStore.self) private var entitlements
+
+    @State private var showingNapPaywall = false
 
     private let columns = [
         GridItem(.flexible(), spacing: 12),
@@ -41,6 +44,7 @@ struct SleepSection: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
+                nextNapRow
             } header: {
                 HStack {
                     Text("Sleep")
@@ -77,6 +81,65 @@ struct SleepSection: View {
         }
         .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
         .listRowBackground(Color.clear)
+    }
+
+    /// Next nap window (see `JackSummary.nextNapEstimate`), computed the
+    /// same way `pattern` is: the first kid reads `jack.summary`, every
+    /// other kid recomputes from their own native sleep log.
+    private var nextNap: JackNextNapEstimate? {
+        guard let kidID = familyProfile.selectedKid?.id else { return nil }
+        if familyProfile.isFirstKid(kidID) {
+            return jack.summary?.nextNap
+        }
+        return JackSummary.nextNapEstimate(
+            sleeps: nativeLog.sleepEvents(forKidID: kidID),
+            activeSleepStart: nativeLog.activeSleep(forKidID: kidID)?.start,
+            birthdate: familyProfile.selectedKid?.birthday,
+            now: jack.clock(),
+            calendar: jack.calendar
+        )
+    }
+
+    private var isAsleepNow: Bool {
+        guard let kidID = familyProfile.selectedKid?.id else { return false }
+        return nativeLog.activeSleep(forKidID: kidID) != nil
+    }
+
+    /// A quieter row under the sleep stats, not a second hero — "Asleep
+    /// now" while a nap/night sleep is running, the predicted window once
+    /// unlocked, or a one-line Premium teaser when locked and a prediction
+    /// would otherwise be available.
+    @ViewBuilder
+    private var nextNapRow: some View {
+        if isAsleepNow {
+            Text("Asleep now")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+        } else if entitlements.isUnlocked(.predictions) {
+            if let nextNap {
+                Text(nextNap.displayText)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+        } else if nextNap != nil {
+            Button {
+                showingNapPaywall = true
+            } label: {
+                HStack(spacing: 8) {
+                    Text("Next nap prediction — BrightDoor Premium")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    Spacer()
+                    Image(systemName: "lock.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .buttonStyle(.plain)
+            .sheet(isPresented: $showingNapPaywall) {
+                PaywallView()
+            }
+        }
     }
 
     private func statTile(symbol: String, tint: Color, value: String, label: String) -> some View {

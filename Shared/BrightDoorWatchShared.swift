@@ -50,6 +50,9 @@ struct BrightDoorWatchKidStatus: Codable, Equatable, Identifiable, Sendable {
     var isAsleep: Bool
     var awakeOrAsleepText: String
     var nextFeedText: String?
+    /// Absent from payloads encoded before this field existed, which decode
+    /// it to `nil` since it's `Optional`.
+    var nextNapText: String? = nil
 }
 
 struct BrightDoorWatchSnapshot: Codable, Equatable, Sendable, BrightDoorWatchPayload {

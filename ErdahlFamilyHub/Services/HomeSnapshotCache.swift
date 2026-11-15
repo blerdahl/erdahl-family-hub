@@ -26,6 +26,7 @@ struct HomeSnapshot: Codable, Equatable {
     var dueTodayCount: Int
     var groceryCount: Int
     var babyNextFeedText: String?
+    var babyNextNapText: String?
 }
 
 @MainActor

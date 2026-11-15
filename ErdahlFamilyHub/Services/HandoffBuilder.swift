@@ -18,6 +18,8 @@ enum HandoffBuilder {
         feeds: [JackFeedEvent],
         sleeps: [JackSleepEvent],
         diapers: [JackDiaperEvent],
+        birthdate: Date? = nil,
+        activeSleepStart: Date? = nil,
         calendar: Calendar,
         health: JackHealthStore,
         reminders: ReminderStore,
@@ -34,6 +36,7 @@ enum HandoffBuilder {
             lastSleep: lastSleepEvent(sleeps, windowStart: windowStart, now: now, calendar: calendar),
             lastDiaper: lastDiaperEvent(diapers, windowStart: windowStart, now: now, calendar: calendar),
             nextFeed: JackSummary.nextFeedEstimate(feeds: feeds, now: now, calendar: calendar),
+            nextNap: JackSummary.nextNapEstimate(sleeps: sleeps, activeSleepStart: activeSleepStart, birthdate: birthdate, now: now, calendar: calendar),
             dosesGiven: dosesGiven(doses, windowStart: windowStart, now: now),
             nextDoses: nextDoses(doses, health: health, kidID: kidID, windowStart: windowStart, now: now),
             todosDueToday: todosDueToday(reminders, now: now, calendar: calendar)

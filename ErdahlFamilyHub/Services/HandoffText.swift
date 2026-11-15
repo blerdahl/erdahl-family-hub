@@ -42,6 +42,10 @@ enum HandoffSummaryText {
             lines.append("Next feed estimated around \(nextFeed.timeText).")
         }
 
+        if let nextNap = snapshot.nextNap {
+            lines.append("Next nap estimated around \(nextNap.rangeText).")
+        }
+
         if snapshot.dosesGiven.isEmpty {
             lines.append("No medicine given in the last \(hours)h.")
         } else {
@@ -85,6 +89,9 @@ enum HandoffSummaryText {
         var line2 = ""
         if let nextFeed = snapshot.nextFeed {
             line2 += "Next feed ~\(nextFeed.timeText). "
+        }
+        if let nextNap = snapshot.nextNap {
+            line2 += "Next nap ~\(nextNap.rangeText). "
         }
         if snapshot.dosesGiven.isEmpty {
             line2 += "No meds given."

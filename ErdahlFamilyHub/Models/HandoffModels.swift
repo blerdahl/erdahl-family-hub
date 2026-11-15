@@ -38,6 +38,7 @@ struct HandoffSnapshot: Equatable, Sendable {
     var lastSleep: HandoffEvent?
     var lastDiaper: HandoffEvent?
     var nextFeed: JackNextFeedEstimate?
+    var nextNap: JackNextNapEstimate?
 
     var dosesGiven: [HandoffDose]
     var nextDoses: [HandoffNextDose]

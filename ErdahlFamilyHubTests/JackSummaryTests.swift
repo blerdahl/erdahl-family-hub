@@ -203,6 +203,63 @@ final class JackSummaryTests: XCTestCase {
         XCTAssertNil(summary.nextFeed)
     }
 
+    func testNextNapEstimateUsesAgeBasedWindowWithoutRecentHistory() {
+        let birthdate = calendar.date(byAdding: .month, value: -10, to: now)!
+        let summary = summarize(
+            birthdate: birthdate,
+            sleeps: [sleep("last", start: chicago(2026, 10, 27, 12, 0), end: chicago(2026, 10, 27, 13, 0))]
+        )
+
+        // 10 months old falls in the 10–14 month bucket: a 3–4 hour wake
+        // window, with no personalization since there's only one logged nap.
+        XCTAssertEqual(summary.nextNap?.windowStart, chicago(2026, 10, 27, 16, 0))
+        XCTAssertEqual(summary.nextNap?.windowEnd, chicago(2026, 10, 27, 17, 0))
+        XCTAssertEqual(summary.nextNap?.rangeText, "4:00–5:00 PM")
+        XCTAssertEqual(summary.nextNap?.displayText, "Next nap ~4:00–5:00 PM")
+    }
+
+    func testNextNapEstimateBlendsTowardRecentDaytimeWakeGaps() {
+        let birthdate = calendar.date(byAdding: .month, value: -6, to: now)!
+        let summary = summarize(
+            birthdate: birthdate,
+            sleeps: [
+                sleep("a", start: chicago(2026, 10, 23, 9, 0), end: chicago(2026, 10, 23, 9, 30)),
+                sleep("b", start: chicago(2026, 10, 23, 11, 0), end: chicago(2026, 10, 23, 11, 30)),
+                sleep("c", start: chicago(2026, 10, 23, 13, 10), end: chicago(2026, 10, 23, 13, 40)),
+                sleep("d", start: chicago(2026, 10, 23, 15, 30), end: chicago(2026, 10, 23, 16, 0)),
+                sleep("last", start: chicago(2026, 10, 27, 12, 0), end: chicago(2026, 10, 27, 13, 0))
+            ]
+        )
+
+        // Three daytime wake gaps (90, 100, 110 min) median to 100 min,
+        // blended halfway with the 6-month age range (120–180 min) to 95–155
+        // min — the far gap between "d" and "last" is days long and is
+        // excluded as implausible.
+        XCTAssertEqual(summary.nextNap?.windowStart, chicago(2026, 10, 27, 14, 35))
+        XCTAssertEqual(summary.nextNap?.windowEnd, chicago(2026, 10, 27, 15, 35))
+        XCTAssertEqual(summary.nextNap?.rangeText, "2:35–3:35 PM")
+    }
+
+    func testNextNapEstimateIsNilWhileAsleep() {
+        let birthdate = calendar.date(byAdding: .month, value: -10, to: now)!
+        let summary = summarize(
+            birthdate: birthdate,
+            sleeps: [sleep("last", start: chicago(2026, 10, 27, 12, 0), end: chicago(2026, 10, 27, 13, 0))],
+            activeSleepStart: chicago(2026, 10, 27, 14, 0)
+        )
+
+        XCTAssertNil(summary.nextNap)
+    }
+
+    func testNextNapEstimateIsNilWithoutABirthday() {
+        let summary = summarize(
+            birthdate: nil,
+            sleeps: [sleep("last", start: chicago(2026, 10, 27, 12, 0), end: chicago(2026, 10, 27, 13, 0))]
+        )
+
+        XCTAssertNil(summary.nextNap)
+    }
+
     func testReportingWindowIsSevenDaysThroughTomorrowInChicago() {
         let window = JackCalendar.reportingWindow(containing: now, calendar: calendar)
 
@@ -274,7 +331,9 @@ final class JackSummaryTests: XCTestCase {
         birthdate: Date? = nil,
         feeds: [JackFeedEvent] = [],
         diapers: [JackDiaperEvent] = [],
-        pumps: [JackPumpEvent] = []
+        pumps: [JackPumpEvent] = [],
+        sleeps: [JackSleepEvent] = [],
+        activeSleepStart: Date? = nil
     ) -> JackSummary {
         JackSummary.make(
             childName: "Jack",
@@ -283,11 +342,17 @@ final class JackSummaryTests: XCTestCase {
             feeds: feeds,
             diapers: diapers,
             pumps: pumps,
+            sleeps: sleeps,
+            activeSleepStart: activeSleepStart,
             skippedRecords: 0,
             now: now ?? self.now,
             calendar: calendar,
             locale: locale ?? calendar.locale!
         )
+    }
+
+    private func sleep(_ id: String, start: Date, end: Date) -> JackSleepEvent {
+        JackSleepEvent(id: id, start: start, end: end)
     }
 
     private func diaper(_ id: String, at date: Date, mode: String) -> JackDiaperEvent {

@@ -104,6 +104,11 @@ struct HandoffView: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
                 }
+                if let nextNap = snapshot.nextNap {
+                    Text(nextNap.displayText)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
             }
         }
     }
@@ -190,6 +195,7 @@ struct HandoffView: View {
         let feeds = usesFirstKidData ? jack.feedEvents : (kidID.map(nativeLog.feedEvents(forKidID:)) ?? [])
         let sleeps = usesFirstKidData ? jack.sleepEvents : (kidID.map(nativeLog.sleepEvents(forKidID:)) ?? [])
         let diapers = usesFirstKidData ? jack.diaperEvents : (kidID.map(nativeLog.diaperEvents(forKidID:)) ?? [])
+        let activeSleepStart = kidID.flatMap { nativeLog.activeSleep(forKidID: $0)?.start }
         let next = HandoffBuilder.make(
             childName: familyProfile.kidName,
             kidID: kidID,
@@ -197,6 +203,8 @@ struct HandoffView: View {
             feeds: feeds,
             sleeps: sleeps,
             diapers: diapers,
+            birthdate: familyProfile.kidBirthday,
+            activeSleepStart: activeSleepStart,
             calendar: jack.calendar,
             health: health,
             reminders: reminders

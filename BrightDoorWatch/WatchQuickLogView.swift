@@ -68,6 +68,11 @@ struct WatchQuickLogView: View {
                     .font(.caption2)
                     .foregroundStyle(sage.amber)
             }
+            if let nextNapText = kid.nextNapText {
+                Text(nextNapText)
+                    .font(.caption2)
+                    .foregroundStyle(sage.amber)
+            }
         }
     }
 

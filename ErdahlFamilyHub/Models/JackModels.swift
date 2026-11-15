@@ -162,6 +162,19 @@ struct JackNextFeedEstimate: Equatable, Sendable {
     }
 }
 
+/// Estimated next nap window: the end of the most recent sleep plus an
+/// age-appropriate wake window, personalized toward the child's own recent
+/// daytime wake gaps when there's enough history. General guidance only,
+/// not medical advice.
+struct JackNextNapEstimate: Equatable, Sendable {
+    var windowStart: Date
+    var windowEnd: Date
+    /// "1:40–2:10 PM", formatted at creation like `JackNextFeedEstimate.timeText`.
+    var rangeText: String
+
+    var displayText: String { "Next nap ~\(rangeText)" }
+}
+
 struct JackSummary: Equatable, Sendable {
     var childName: String
     var ageText: String?
@@ -173,6 +186,7 @@ struct JackSummary: Equatable, Sendable {
     var lastFeedText: String?
     var lastFeedAgo: String?
     var nextFeed: JackNextFeedEstimate?
+    var nextNap: JackNextNapEstimate?
     var recent: [JackTimelineEntry]
     var skippedRecords: Int
 
@@ -186,6 +200,7 @@ struct JackSummary: Equatable, Sendable {
         diapers: [JackDiaperEvent],
         pumps: [JackPumpEvent],
         sleeps: [JackSleepEvent] = [],
+        activeSleepStart: Date? = nil,
         skippedRecords: Int,
         now: Date,
         calendar: Calendar,
@@ -230,6 +245,7 @@ struct JackSummary: Equatable, Sendable {
             lastFeedText: lastFeed.map(feedTitle),
             lastFeedAgo: lastFeed.map { timeSince(from: $0.start, to: now) },
             nextFeed: nextFeedEstimate(feeds: feeds, now: now, calendar: calendar),
+            nextNap: nextNapEstimate(sleeps: sleeps, activeSleepStart: activeSleepStart, birthdate: birthdate, now: now, calendar: calendar),
             recent: recentEntries(
                 feeds: feedsToday,
                 diapers: diapersToday,
@@ -345,6 +361,126 @@ struct JackSummary: Equatable, Sendable {
             return (sorted[mid - 1] + sorted[mid]) / 2
         }
         return sorted[mid]
+    }
+
+    /// The end of the most recent sleep plus an age-appropriate wake window
+    /// (`ageWakeWindowMinutes`), personalized toward the child's own recent
+    /// daytime wake gaps when there's enough history
+    /// (`personalizedWakeWindowMinutes`). `nil` while asleep right now, with
+    /// no birthday on file, past the age naps are tracked for, if no sleep
+    /// has been logged in the last 24h, or if the window would land at or
+    /// after typical bedtime — better to say nothing than guess a bedtime.
+    static func nextNapEstimate(
+        sleeps: [JackSleepEvent],
+        activeSleepStart: Date?,
+        birthdate: Date?,
+        now: Date,
+        calendar: Calendar
+    ) -> JackNextNapEstimate? {
+        guard activeSleepStart == nil else { return nil }
+        guard let birthdate else { return nil }
+        guard let lastSleep = sleeps.filter({ $0.end <= now }).max(by: { $0.end < $1.end }) else { return nil }
+        guard now.timeIntervalSince(lastSleep.end) <= 24 * 60 * 60 else { return nil }
+
+        let ageInMonths = JackInsightsData.ageInMonths(birthdate: birthdate, now: now, calendar: calendar)
+        guard let ageRange = ageWakeWindowMinutes(ageInMonths: ageInMonths) else { return nil }
+
+        let personalizedMedian = personalizedWakeWindowMinutes(sleeps: sleeps, now: now, calendar: calendar)
+        let blended = blendedWakeWindow(ageRange: ageRange, personalizedMedianMinutes: personalizedMedian)
+
+        let windowStart = lastSleep.end.addingTimeInterval(blended.min * 60)
+        let windowEnd = lastSleep.end.addingTimeInterval(blended.max * 60)
+        // Once the whole window has passed, a stale past-tense range isn't useful.
+        guard windowEnd > now else { return nil }
+
+        // Past typical bedtime territory (the same evening cutoff
+        // `JackSleepPatternData` uses to split naps from night sleep) —
+        // keep this honest rather than guessing a bedtime.
+        guard calendar.component(.hour, from: windowStart) < 18,
+              calendar.component(.hour, from: windowEnd) < 18 else { return nil }
+
+        return JackNextNapEstimate(
+            windowStart: windowStart,
+            windowEnd: windowEnd,
+            rangeText: timeRangeText(windowStart, windowEnd, calendar: calendar)
+        )
+    }
+
+    /// General-guidance wake windows by whole months old, in minutes —
+    /// conservative ranges, not medical advice. `nil` past about 3 years,
+    /// when naps aren't expected to follow a predictable daily rhythm.
+    private static func ageWakeWindowMinutes(ageInMonths: Int) -> (min: Double, max: Double)? {
+        let table: [(upperMonthsExclusive: Int, min: Double, max: Double)] = [
+            (1, 35, 60),
+            (2, 45, 75),
+            (3, 60, 90),
+            (4, 75, 120),
+            (6, 105, 150),
+            (8, 120, 180),
+            (10, 150, 210),
+            (14, 180, 240),
+            (24, 240, 360),
+            (36, 300, 360)
+        ]
+        guard let entry = table.first(where: { ageInMonths < $0.upperMonthsExclusive }) else { return nil }
+        return (entry.min, entry.max)
+    }
+
+    /// Median of the last 7 days' daytime (nap-to-nap) wake gaps, in
+    /// minutes — `nil` with fewer than 3 plausible gaps. Night sleep is
+    /// excluded on both ends of a gap so an overnight stretch never counts
+    /// as "how long they stayed awake."
+    private static func personalizedWakeWindowMinutes(sleeps: [JackSleepEvent], now: Date, calendar: Calendar) -> Double? {
+        let cutoff = calendar.date(byAdding: .day, value: -7, to: now) ?? now.addingTimeInterval(-7 * 24 * 60 * 60)
+        let recent = sleeps
+            .filter { $0.start >= cutoff && $0.start <= now }
+            .sorted { $0.start < $1.start }
+
+        var gapsSeconds: [TimeInterval] = []
+        for (previous, current) in zip(recent, recent.dropFirst()) {
+            guard isDaytimeWakeSleep(previous, calendar: calendar), isDaytimeWakeSleep(current, calendar: calendar) else { continue }
+            let gap = current.start.timeIntervalSince(previous.end)
+            guard gap >= 5 * 60, gap <= 8 * 60 * 60 else { continue }
+            gapsSeconds.append(gap)
+        }
+        guard gapsSeconds.count >= 3 else { return nil }
+        return median(of: gapsSeconds) / 60
+    }
+
+    /// A sleep session starting between 6am and 6pm counts as a nap for
+    /// wake-gap personalization — the same clock-time split
+    /// `JackSleepPatternData` uses for naps vs. night sleep.
+    private static func isDaytimeWakeSleep(_ sleep: JackSleepEvent, calendar: Calendar) -> Bool {
+        let hour = calendar.component(.hour, from: sleep.start)
+        return hour >= 6 && hour < 18
+    }
+
+    /// Blends the age-based wake window toward `personalizedMedianMinutes`
+    /// (clamped to within 30% of the age range) by averaging each bound
+    /// with where that bound would land if the window were centered on the
+    /// personalized median. `nil` personalization just returns the age
+    /// range unchanged.
+    private static func blendedWakeWindow(
+        ageRange: (min: Double, max: Double),
+        personalizedMedianMinutes: Double?
+    ) -> (min: Double, max: Double) {
+        guard let personalizedMedianMinutes else { return ageRange }
+        let clampedMedian = min(max(personalizedMedianMinutes, ageRange.min * 0.7), ageRange.max * 1.3)
+        let width = ageRange.max - ageRange.min
+        let personalizedMin = clampedMedian - width / 2
+        let personalizedMax = clampedMedian + width / 2
+        return ((ageRange.min + personalizedMin) / 2, (ageRange.max + personalizedMax) / 2)
+    }
+
+    /// "1:40–2:10 PM" — both times via `timeLabel`, with a shared AM/PM
+    /// suffix shown once rather than on both ends.
+    private static func timeRangeText(_ start: Date, _ end: Date, calendar: Calendar) -> String {
+        let startText = timeLabel(start, calendar: calendar)
+        let endText = timeLabel(end, calendar: calendar)
+        for suffix in [" AM", " PM"] where endText.hasSuffix(suffix) && startText.hasSuffix(suffix) {
+            return "\(startText.dropLast(suffix.count))\u{2013}\(endText)"
+        }
+        return "\(startText)\u{2013}\(endText)"
     }
 
     /// "1h 20m" style, for the next-feed countdown.

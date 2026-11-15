@@ -22,6 +22,10 @@ final class JackStore {
     @ObservationIgnored var nativeSleepsProvider: (() -> [JackSleepEvent])?
     /// Native diaper log for the tracked kid (see `JackNativeLogStore`).
     @ObservationIgnored var nativeDiapersProvider: (() -> [JackDiaperEvent])?
+    /// Start of the tracked kid's ongoing sleep, if any (see
+    /// `JackNativeLogStore.activeSleep`) — lets `nextNapEstimate` know to
+    /// stay quiet while the kid is already asleep.
+    @ObservationIgnored var activeSleepStartProvider: (() -> Date?)?
     /// Called every time `recomputeFromCache()` runs, so `JackNativeLogStore`
     /// can refresh widget snapshots after a native log write.
     @ObservationIgnored var onDataChanged: (() -> Void)?
@@ -96,6 +100,7 @@ final class JackStore {
             diapers: diapers,
             pumps: [],
             sleeps: sleeps,
+            activeSleepStart: activeSleepStartProvider?(),
             skippedRecords: 0,
             now: now,
             calendar: calendar,

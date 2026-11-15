@@ -58,8 +58,18 @@ struct HomeView: View {
                                 } else if jack.summary == nil, let text = cache?.babyNextFeedText {
                                     nextFeedCard(text: text)
                                 }
-                            } else if jack.summary?.nextFeed != nil {
-                                nextFeedLockedCard
+                                if let nextNap = jack.summary?.nextNap {
+                                    nextNapCard(text: nextNap.displayText)
+                                } else if jack.summary == nil, let text = cache?.babyNextNapText {
+                                    nextNapCard(text: text)
+                                }
+                            } else {
+                                if jack.summary?.nextFeed != nil {
+                                    nextFeedLockedCard
+                                }
+                                if jack.summary?.nextNap != nil {
+                                    nextNapLockedCard
+                                }
                             }
                         }
                     }
@@ -212,7 +222,8 @@ struct HomeView: View {
             overdueCount: reminders.overdueCount,
             dueTodayCount: dueTodayCount,
             groceryCount: openGroceries.count,
-            babyNextFeedText: (showsFirstKidNextFeed && entitlements.isUnlocked(.predictions)) ? jack.summary?.nextFeed?.displayText : nil
+            babyNextFeedText: (showsFirstKidNextFeed && entitlements.isUnlocked(.predictions)) ? jack.summary?.nextFeed?.displayText : nil,
+            babyNextNapText: (showsFirstKidNextFeed && entitlements.isUnlocked(.predictions)) ? jack.summary?.nextNap?.displayText : nil
         )
         cache = snapshot
         HomeSnapshotCache.save(snapshot)
@@ -703,6 +714,47 @@ struct HomeView: View {
             HubSectionCard(icon: "fork.knife", title: familyProfile.kidName, tint: HubColor.jordyn) {
                 HStack(spacing: 12) {
                     Text("Next feed prediction — BrightDoor Premium")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    Spacer()
+                    Image(systemName: "lock.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// `nextFeedCard`'s sibling for the predicted next nap window — same
+    /// shell, a moon icon instead of a fork, and taps through to Kids too.
+    private func nextNapCard(text: String) -> some View {
+        Button {
+            navigation.tab = .kids
+        } label: {
+            HubSectionCard(icon: "moon.zzz.fill", title: familyProfile.kidName, tint: HubColor.jordyn) {
+                HStack(spacing: 12) {
+                    Text(text)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// `nextFeedLockedCard`'s sibling for the nap prediction.
+    private var nextNapLockedCard: some View {
+        Button {
+            showPredictionsPaywall = true
+        } label: {
+            HubSectionCard(icon: "moon.zzz.fill", title: familyProfile.kidName, tint: HubColor.jordyn) {
+                HStack(spacing: 12) {
+                    Text("Next nap prediction — BrightDoor Premium")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
                     Spacer()

@@ -108,6 +108,10 @@ final class AppGraph {
             guard let kidID = profile.firstKidID else { return [] }
             return nativeLog.diaperEvents(forKidID: kidID)
         }
+        jack.activeSleepStartProvider = {
+            guard let kidID = profile.firstKidID else { return nil }
+            return nativeLog.activeSleep(forKidID: kidID)?.start
+        }
         jack.onDataChanged = {
             nativeLog.scheduleWidgetSnapshotRefresh()
         }
