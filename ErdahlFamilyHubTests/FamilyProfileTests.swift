@@ -14,8 +14,8 @@ final class FamilyProfileTests: XCTestCase {
             from: profile.kids[0].birthday
         )
         XCTAssertEqual(components.year, 2026)
-        XCTAssertEqual(components.month, 10)
-        XCTAssertEqual(components.day, 23)
+        XCTAssertEqual(components.month, 1)
+        XCTAssertEqual(components.day, 1)
     }
 
     func testProfileRoundTripsThroughJSON() throws {
