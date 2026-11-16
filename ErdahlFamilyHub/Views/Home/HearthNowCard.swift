@@ -74,7 +74,10 @@ struct HearthNowCard: View {
             if let birthday = kid.birthday, let age = HearthAgeStamp.text(birthday: birthday, now: now, calendar: jack.calendar) {
                 Text(age)
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    // `HubColor.textSecondary`, not plain `.secondary` — Ben
+                    // (Nov 15) flagged this exact caption as dim in dark
+                    // mode; same light-mode look, brighter dark value.
+                    .foregroundStyle(HubColor.textSecondary)
             }
             statusLine(systemImage: "fork.knife", tint: HubColor.amber, text: feedStatusText(kid, now: now))
             statusLine(systemImage: "drop.fill", tint: HubColor.plum, text: diaperStatusText(kid, now: now))

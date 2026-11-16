@@ -126,7 +126,7 @@ struct TodayTimelineSection: View {
                         .padding(.top, 10)
                     }
                     .font(.subheadline.weight(.semibold))
-                    .tint(.secondary)
+                    .tint(HubColor.textSecondary)
                 }
 
                 nowMarker
@@ -137,7 +137,7 @@ struct TodayTimelineSection: View {
                 } else {
                     Text(earlierItems.isEmpty ? "Nothing on the list today 🎉" : "Nothing else today 🎉")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(HubColor.textSecondary)
                 }
             }
         }
@@ -182,7 +182,7 @@ struct TodayTimelineSection: View {
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(HubColor.textTertiary)
             }
             .contentShape(Rectangle())
             .onTapGesture(perform: onSelectEvent)
@@ -201,7 +201,7 @@ struct TodayTimelineSection: View {
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
                     .strikethrough(item.isCompleted)
-                    .foregroundStyle(item.isCompleted ? .secondary : .primary)
+                    .foregroundStyle(item.isCompleted ? HubColor.textSecondary : .primary)
                 Spacer(minLength: 8)
             }
             .contentShape(Rectangle())
@@ -220,7 +220,10 @@ struct TodayTimelineSection: View {
         if let label {
             Text(label)
                 .font(.caption.weight(.bold))
-                .foregroundStyle(.secondary)
+                // The "Fed"/event/task timeline rows' own time column — Ben
+                // (Nov 15) called out dim captions right next to this kind
+                // of row on Home.
+                .foregroundStyle(HubColor.textSecondary)
                 .frame(width: 72, alignment: .leading)
         }
     }

@@ -25,7 +25,7 @@ struct OnDutyShiftBanner: View {
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right")
                     .font(.caption2.weight(.bold))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(HubColor.textTertiary)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)

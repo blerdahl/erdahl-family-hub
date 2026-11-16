@@ -389,7 +389,7 @@ struct TodosView: View {
                                 .foregroundStyle(.secondary)
                             Image(systemName: showCompleted ? "chevron.up" : "chevron.down")
                                 .font(.caption.weight(.bold))
-                                .foregroundStyle(.tertiary)
+                                .foregroundStyle(HubColor.textTertiary)
                         }
                     }
                     .buttonStyle(.plain)

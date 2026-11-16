@@ -267,6 +267,7 @@
 		EFED00000000000000000009 /* WatchLogRequestHandlerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFED00000000000000000008 /* WatchLogRequestHandlerTests.swift */; };
 		EFNT00000000000000000006 /* NursingTimerStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFNT00000000000000000005 /* NursingTimerStoreTests.swift */; };
 		EFNT00000000000000000007 /* BreastManualEntryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFNT00000000000000000008 /* BreastManualEntryTests.swift */; };
+		EFFF00000000000000000002 /* DarkModeContrastTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFFF00000000000000000001 /* DarkModeContrastTests.swift */; };
 		EFED0000000000000000000B /* BrightDoorWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFED0000000000000000000A /* BrightDoorWatchApp.swift */; };
 		EFED0000000000000000000D /* WatchConnectivityBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFED0000000000000000000C /* WatchConnectivityBridge.swift */; };
 		EFED0000000000000000000F /* WatchRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFED0000000000000000000E /* WatchRootView.swift */; };
@@ -514,6 +515,7 @@
 		EFS7000000000000000000001 /* PantryRestockCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantryRestockCard.swift; sourceTree = "<group>"; };
 		EFS8000000000000000000001 /* SmartEventEntrySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmartEventEntrySheet.swift; sourceTree = "<group>"; };
 		EFS9000000000000000000001 /* NightModeScheduleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NightModeScheduleTests.swift; sourceTree = "<group>"; };
+		EFFF00000000000000000001 /* DarkModeContrastTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DarkModeContrastTests.swift; sourceTree = "<group>"; };
 		EFSA000000000000000000001 /* GrocerySuggestionEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrocerySuggestionEngineTests.swift; sourceTree = "<group>"; };
 		EFSB000000000000000000001 /* PantryRestockSuggestionsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantryRestockSuggestionsTests.swift; sourceTree = "<group>"; };
 		EFSC000000000000000000001 /* EventQuickEntryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventQuickEntryTests.swift; sourceTree = "<group>"; };
@@ -1062,6 +1064,7 @@
 				EFED00000000000000000008 /* WatchLogRequestHandlerTests.swift */,
 				EFNT00000000000000000005 /* NursingTimerStoreTests.swift */,
 				EFNT00000000000000000008 /* BreastManualEntryTests.swift */,
+				EFFF00000000000000000001 /* DarkModeContrastTests.swift */,
 			);
 			path = ErdahlFamilyHubTests;
 			sourceTree = "<group>";
@@ -1529,6 +1532,7 @@
 				EFED00000000000000000009 /* WatchLogRequestHandlerTests.swift in Sources */,
 				EFNT00000000000000000006 /* NursingTimerStoreTests.swift in Sources */,
 				EFNT00000000000000000007 /* BreastManualEntryTests.swift in Sources */,
+				EFFF00000000000000000002 /* DarkModeContrastTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -106,7 +106,7 @@ struct MealPlannerSheet: View {
                 Spacer()
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(HubColor.textTertiary)
             }
         }
         .buttonStyle(.plain)

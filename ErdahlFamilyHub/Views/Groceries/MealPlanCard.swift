@@ -28,7 +28,7 @@ struct MealPlanWeekCard: View {
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(HubColor.textTertiary)
             }
         }
         .buttonStyle(.plain)

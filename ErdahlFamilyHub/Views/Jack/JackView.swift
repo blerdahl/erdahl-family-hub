@@ -1440,7 +1440,7 @@ struct JackView: View {
             Spacer(minLength: 8)
             Image(systemName: "chevron.right")
                 .font(.caption.weight(.bold))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(HubColor.textTertiary)
                 .rotationEffect(.degrees(chevronRotation))
                 .accessibilityHidden(true)
         }
@@ -1622,14 +1622,14 @@ private struct TodayTimelineRow: View {
                 if let authorName {
                     Text(authorName)
                         .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(HubColor.textTertiary)
                         .lineLimit(1)
                 }
                 Spacer()
                 if isEditable {
                     Image(systemName: "chevron.right")
                         .font(.caption2.weight(.bold))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(HubColor.textTertiary)
                 }
             }
             .padding(.vertical, 6)

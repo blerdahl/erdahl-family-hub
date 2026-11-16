@@ -367,13 +367,13 @@ struct HomeView: View {
                 ProgressView()
                 Text("Checking weather…")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(HubColor.textSecondary)
             }
         } else if weather.failure == .locationDenied {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Turn on Location for BrightDoor to see weather")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(HubColor.textSecondary)
                 Button("Open Settings", action: openLocationSettings)
                     .font(.subheadline.weight(.semibold))
             }
@@ -381,7 +381,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Weather unavailable right now")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(HubColor.textSecondary)
                 Button("Retry") { weather.retry() }
                     .font(.subheadline.weight(.semibold))
             }
@@ -698,7 +698,7 @@ struct HomeView: View {
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(HubColor.textTertiary)
                 }
             }
         }
@@ -720,7 +720,7 @@ struct HomeView: View {
                     Spacer()
                     Image(systemName: "lock.fill")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(HubColor.textTertiary)
                 }
             }
         }
@@ -741,7 +741,7 @@ struct HomeView: View {
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(HubColor.textTertiary)
                 }
             }
         }
@@ -761,7 +761,7 @@ struct HomeView: View {
                     Spacer()
                     Image(systemName: "lock.fill")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(HubColor.textTertiary)
                 }
             }
         }
@@ -902,7 +902,7 @@ struct HomeView: View {
             } label: {
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(HubColor.textTertiary)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("See full schedule")
@@ -981,7 +981,7 @@ struct HomeView: View {
                     Spacer(minLength: 8)
                     Image(systemName: "chevron.right")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(HubColor.textTertiary)
                 }
             }
         }

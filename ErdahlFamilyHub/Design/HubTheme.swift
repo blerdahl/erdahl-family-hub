@@ -14,9 +14,38 @@ enum HearthPalette {
         )
     }
 
-    static func dynamic(light: UInt32, dark: UInt32) -> UIColor {
+    /// `darkHighContrast` is used in place of `dark` when the system
+    /// "Increase Contrast" accessibility setting is on (`accessibilityContrast
+    /// == .high`) — reading that trait here, inside the dynamic-color
+    /// closure UIKit already re-invokes on every trait change, means every
+    /// call site gets the boost for free instead of each view needing its
+    /// own `@Environment(\.colorSchemeContrast)` check. Light mode never
+    /// branches on it, matching Ben's "don't touch light mode" rule — only
+    /// dark has room to go brighter without blowing past the paper look.
+    static func dynamic(light: UInt32, dark: UInt32, darkHighContrast: UInt32? = nil) -> UIColor {
         UIColor { trait in
-            trait.userInterfaceStyle == .dark ? rgb(dark) : rgb(light)
+            guard trait.userInterfaceStyle == .dark else { return rgb(light) }
+            if trait.accessibilityContrast == .high, let darkHighContrast {
+                return rgb(darkHighContrast)
+            }
+            return rgb(dark)
+        }
+    }
+
+    /// A color whose *light* appearance passes through some other dynamic
+    /// `UIColor` untouched (e.g. a system label color, so a call site that
+    /// swaps in this token sees zero light-mode change) while dark mode gets
+    /// a fixed, contrast-checked value of our own — for replacing a raw
+    /// `.secondary`/`.tertiary` style whose system dark value doesn't clear
+    /// WCAG AA against our custom warm-charcoal canvas/card (TestFlight
+    /// dark-mode pass, Nov 2026: tertiary-style text measured ~2.4:1 against
+    /// `card`, well under the 4.5:1 bar).
+    static func dynamicText(systemLight: UIColor, dark: UInt32, darkHighContrast: UInt32) -> UIColor {
+        UIColor { trait in
+            guard trait.userInterfaceStyle == .dark else {
+                return systemLight.resolvedColor(with: trait)
+            }
+            return rgb(trait.accessibilityContrast == .high ? darkHighContrast : dark)
         }
     }
 
@@ -25,9 +54,14 @@ enum HearthPalette {
     /// near-black/espresso dark canvas too harsh for a late-night feed; this
     /// keeps the same warm family as the light paper instead of going cold.
     static let canvas = dynamic(light: 0xF7F1E8, dark: 0x1C1F1B)
-    /// Slightly lighter paper for cards / one step up from `canvas` so a
-    /// card still reads as a distinct surface without a hard edge.
-    static let card = dynamic(light: 0xFFFBF5, dark: 0x262A25)
+    /// Lighter paper for cards / one step up from `canvas` so a card still
+    /// reads as a distinct surface without a hard edge. Nudged up from
+    /// `0x262A25` (Ben, Nov 15: the kid card on Home "barely separates from
+    /// the page background" at night — the old value measured only ~1.14:1
+    /// against `canvas`, essentially invisible as a surface boundary); paired
+    /// with the new `cardStroke` hairline below rather than pushed further,
+    /// so the card still reads as a quiet step up, not a bright block.
+    static let card = dynamic(light: 0xFFFBF5, dark: 0x32362F)
     static let terracotta = dynamic(light: 0xC8553D, dark: 0xAF6B5B)
     static let sage = dynamic(light: 0x7A9E7E, dark: 0x7E9580)
     // Off-white cream rather than stark white — stays legible without the
@@ -46,7 +80,13 @@ enum HearthPalette {
     // mode; `NightModeHost`'s own pass was softened too (see its doc
     // comment) so together they land around ~3.8:1 at 3 AM instead of
     // ~1.8:1.
-    static let muted = dynamic(light: 0x6E6359, dark: 0xBFB6A9)
+    //
+    // Nudged brighter again (0xBFB6A9 → 0xC9C0B2) in the Nov 2026 pass — the
+    // weather "H:/L:" readout and kid-age caption on Home read fine on paper
+    // (~7-8:1) but Ben's screenshot still called them dim, so this adds
+    // headroom rather than sitting right at the old value; `darkHighContrast`
+    // goes brighter still under Increase Contrast.
+    static let muted = dynamic(light: 0x6E6359, dark: 0xC9C0B2, darkHighContrast: 0xE6DED1)
     /// Hearth accent set: warm, muted tones for tinting feature areas (see
     /// `HubColor`'s `section*` tokens) so each part of the app reads as part
     /// of the same cream/terracotta/sage world instead of mixing in system
@@ -71,6 +111,30 @@ enum HearthPalette {
     static let stitch = UIColor { trait in
         trait.userInterfaceStyle == .dark ? rgb(0xAF6B5B, alpha: 0.08) : rgb(0xC8553D, alpha: 0.28)
     }
+    /// Dark-only 1pt hairline for card surfaces (Ben, Nov 15: cards need a
+    /// visible edge at night, not just the faint `card`/`canvas` tone step).
+    /// Clear in light mode — every light-mode card keeps its existing
+    /// `stitch` dashed border or no border at all, unchanged. `ink` at ~45%
+    /// alpha over `card` measures ~3.35:1, clearing the 3:1 bar for a
+    /// decorative border; the Increase Contrast step goes to ~60% (~4.7:1).
+    static let cardStroke = UIColor { trait in
+        guard trait.userInterfaceStyle == .dark else { return .clear }
+        let alpha: CGFloat = trait.accessibilityContrast == .high ? 0.6 : 0.45
+        return rgb(0xECE8E1, alpha: alpha)
+    }
+    /// Replacement for a raw `.foregroundStyle(.secondary)`/`Color.secondary`
+    /// call site whose dark value is fine on paper (~5.3-5.85:1 against
+    /// `canvas`/`card`) but was still called out as dim (Ben, Nov 15, kid-age
+    /// caption on Home) — light passes through `UIColor.secondaryLabel`
+    /// untouched (zero light-mode change) while dark uses the same
+    /// contrast-checked value as `muted` for extra headroom.
+    static let textSecondary = dynamicText(systemLight: .secondaryLabel, dark: 0xC9C0B2, darkHighContrast: 0xE6DED1)
+    /// Replacement for a raw `.foregroundStyle(.tertiary)`/`Color.tertiary`
+    /// call site — unlike `.secondary`, `.tertiary`'s dark value measured
+    /// ~2.4:1 against `canvas`/`card`, well under even the 3:1 bar for
+    /// decorative icons (TestFlight dark-mode pass, Nov 2026). Light passes
+    /// through `UIColor.tertiaryLabel` untouched.
+    static let textTertiary = dynamicText(systemLight: .tertiaryLabel, dark: 0xA39D90, darkHighContrast: 0xC2BBAE)
     /// Warm amber accent for the Nordic Sage redesign (countdown rings,
     /// "Feed" tiles, hero highlights) — see `SageKit.swift`.
     static let amber = dynamic(light: 0xDE9B4C, dark: 0xB59064)
@@ -90,6 +154,9 @@ enum HubColor {
     static let ink = Color(uiColor: HearthPalette.ink)
     static let muted = Color(uiColor: HearthPalette.muted)
     static let stitch = Color(uiColor: HearthPalette.stitch)
+    static let cardStroke = Color(uiColor: HearthPalette.cardStroke)
+    static let textSecondary = Color(uiColor: HearthPalette.textSecondary)
+    static let textTertiary = Color(uiColor: HearthPalette.textTertiary)
     static let ochre = Color(uiColor: HearthPalette.ochre)
     static let dustyBlue = Color(uiColor: HearthPalette.dustyBlue)
     static let plum = Color(uiColor: HearthPalette.plum)
@@ -207,11 +274,24 @@ struct HearthCardModifier: ViewModifier {
         content
             .background(fill, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: max(cornerRadius - 5, 4), style: .continuous)
-                    .strokeBorder(HubColor.stitch, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                    .padding(5)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+                if colorScheme == .dark {
+                    // A crisp solid hairline right at the card's own edge,
+                    // not the light-mode dashed stitch inset by 5pt — Ben
+                    // (Nov 15) wanted dark cards to visibly separate from the
+                    // page, and the dashed stitch is intentionally
+                    // near-invisible at night (see `HubColor.stitch`'s own
+                    // doc comment). Light mode keeps its exact look below.
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .strokeBorder(HubColor.cardStroke, lineWidth: 1)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                } else {
+                    RoundedRectangle(cornerRadius: max(cornerRadius - 5, 4), style: .continuous)
+                        .strokeBorder(HubColor.stitch, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                        .padding(5)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
             }
             // A black drop shadow on an already-dark charcoal card reads as
             // mud, not depth — cards separate by the canvas/card tone step
@@ -672,6 +752,16 @@ struct HubCardModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background(HubColor.card, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .overlay {
+                // Dark-only hairline, same as `HearthCardModifier` — this
+                // plain card has no border at all otherwise, light or dark.
+                if colorScheme == .dark {
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .strokeBorder(HubColor.cardStroke, lineWidth: 1)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
             // See `HearthCardModifier` — same near-zero-in-dark reasoning.
             .shadow(
                 color: Color.black.opacity(colorScheme == .dark ? 0.03 : 0.07),
@@ -744,6 +834,7 @@ struct HubSectionCard<Content: View>: View {
 }
 
 struct SymbolBadge: View {
+    @Environment(\.colorScheme) private var colorScheme
     var systemName: String
     var tint: Color
     var size: CGFloat = 36
@@ -753,7 +844,10 @@ struct SymbolBadge: View {
             .font(.system(size: size * 0.42, weight: .semibold))
             .foregroundStyle(tint)
             .frame(width: size, height: size)
-            .background(tint.opacity(0.16), in: Circle())
+            // A touch stronger at night — the same faint wash read as a
+            // "muddy" smudge rather than a visible chip on the dark canvas
+            // (Ben, Nov 15).
+            .background(tint.opacity(colorScheme == .dark ? 0.22 : 0.16), in: Circle())
             .accessibilityHidden(true)
     }
 }

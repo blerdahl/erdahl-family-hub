@@ -23,7 +23,7 @@ struct MentalLoadBalanceCard: View {
                 } label: {
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(HubColor.textTertiary)
                 }
                 .buttonStyle(.plain)
             } content: {

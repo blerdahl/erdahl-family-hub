@@ -43,6 +43,17 @@ struct SageCardModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background(fill, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .overlay {
+                // Dark-only hairline so this card reads as a distinct
+                // surface at night instead of relying on the shadow alone
+                // (Ben, Nov 15) — see `HearthCardModifier`'s matching stroke.
+                if colorScheme == .dark {
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .strokeBorder(HubColor.cardStroke, lineWidth: 1)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
             // Near-zero in dark mode — see `HearthCardModifier`'s doc
             // comment; a black shadow on the dark charcoal canvas just
             // reads as a smudge, so cards separate by the canvas/card tone
@@ -233,7 +244,10 @@ struct SageToolbarIcon: View {
             .font(.system(size: size * 0.44, weight: .semibold))
             .foregroundStyle(tint)
             .frame(width: size, height: size)
-            .background(HubColor.sage.opacity(0.16), in: Circle())
+            // Stronger chip at night so the button reads as a clear tap
+            // target instead of a bare icon floating on the toolbar (Ben,
+            // Nov 15: gear/"…" buttons "look dim" in dark mode).
+            .background(HubColor.sage.opacity(colorScheme == .dark ? 0.26 : 0.16), in: Circle())
     }
 
     // `sageHeroStart` is a deep sage chosen for contrast against this
@@ -294,7 +308,7 @@ struct SageTileBackgroundModifier: ViewModifier {
             .background(fill, in: RoundedRectangle(cornerRadius: SageMetrics.tileRadius, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: SageMetrics.tileRadius, style: .continuous)
-                    .strokeBorder(tint.opacity(strokeOpacity), lineWidth: 1)
+                    .strokeBorder(strokeColor, lineWidth: 1)
             }
     }
 
@@ -310,7 +324,16 @@ struct SageTileBackgroundModifier: ViewModifier {
         colorScheme == .dark ? HubColor.card : tint.opacity(fillOpacity)
     }
     private var fillOpacity: Double { 0.12 }
-    private var strokeOpacity: Double { colorScheme == .dark ? 0 : 0.18 }
+    // Was a flat zero in dark mode — on the neutral `HubColor.card` fill
+    // above, that left the whole tile edge invisible, one more "doesn't
+    // separate from the page" complaint (Ben, Nov 15). A per-tint stroke
+    // never reliably clears 3:1 against `card` for every tint (mauve's
+    // dark value tops out well under it even at full strength), so this
+    // uses the same neutral `cardStroke` hairline every other dark-mode
+    // card gets instead of a colored one.
+    private var strokeColor: Color {
+        colorScheme == .dark ? HubColor.cardStroke : tint.opacity(0.18)
+    }
 }
 
 extension View {
@@ -337,10 +360,11 @@ struct SageTile<Content: View>: View {
                     .foregroundStyle(tint)
                     .frame(width: 34, height: 34)
                     // Icon keeps its tint even at night (item 6 — color
-                    // meaning can stay, just muted) — a touch fainter wash
-                    // than light mode's since the neutral card behind it
-                    // (`SageTileBackgroundModifier`) is darker than paper.
-                    .background(tint.opacity(colorScheme == .dark ? 0.14 : 0.18), in: Circle())
+                    // meaning can stay, just muted). Bumped from 0.14 — that
+                    // wash barely separated from the neutral card behind it
+                    // (`SageTileBackgroundModifier`), reading as a "muddy"
+                    // smudge rather than a visible chip (Ben, Nov 15).
+                    .background(tint.opacity(colorScheme == .dark ? 0.22 : 0.18), in: Circle())
                 Text(title)
                     .font(.caption.weight(.bold))
                     .foregroundStyle(HubColor.muted)
@@ -920,8 +944,12 @@ struct SageHillsHeader: View {
                 }
                 .frame(width: proxy.size.width, height: proxy.size.height)
                 // Dimmer hills at night (item 5) — the daytime palette at
-                // full strength read too lively for a 3 AM feed.
-                .opacity(colorScheme == .dark ? 0.55 : 1)
+                // full strength read too lively for a 3 AM feed. Raised from
+                // 0.55 — stacked on top of each hill's own 0.16-0.38 fill
+                // opacity, that left the hills reading as nearly invisible
+                // against the dark canvas rather than just "dimmer" (Ben,
+                // Nov 15: "the horizon hills blend into the background").
+                .opacity(colorScheme == .dark ? 0.85 : 1)
                 if colorScheme == .dark {
                     SageStarsOverlay()
                         .frame(width: proxy.size.width, height: proxy.size.height)
@@ -985,6 +1013,7 @@ struct SageScreenHeader: View {
 /// `SymbolBadge`'s circle, used as the leading glyph throughout the
 /// Sage-redesigned Settings tab.
 struct SageRowIcon: View {
+    @Environment(\.colorScheme) private var colorScheme
     var systemImage: String
     var tint: Color
     var size: CGFloat = 30
@@ -994,7 +1023,9 @@ struct SageRowIcon: View {
             .font(.system(size: size * 0.48, weight: .semibold))
             .foregroundStyle(tint)
             .frame(width: size, height: size)
-            .background(tint.opacity(0.16), in: RoundedRectangle(cornerRadius: size * 0.32, style: .continuous))
+            // Stronger at night — same "muddy" faint-wash issue as the
+            // Feed/Sleep/Diaper tile icons (Ben, Nov 15).
+            .background(tint.opacity(colorScheme == .dark ? 0.24 : 0.16), in: RoundedRectangle(cornerRadius: size * 0.32, style: .continuous))
             .accessibilityHidden(true)
     }
 }
@@ -1092,7 +1123,7 @@ struct SagePremiumLockedRow: View {
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(HubColor.textTertiary)
             }
         }
         .buttonStyle(.plain)
