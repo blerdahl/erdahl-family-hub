@@ -97,6 +97,7 @@ private struct GroceryListView: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(HubSettings.self) private var settings
     @Environment(FamilyProfileStore.self) private var familyProfile
+    @Environment(MealPlanStore.self) private var mealPlanStore
 
     var subtitle: String
 
@@ -111,6 +112,7 @@ private struct GroceryListView: View {
     @State private var infoMessage: String?
     @State private var showingStoreMode = false
     @State private var showingInsights = false
+    @State private var showingMealPlanner = false
     @State private var categoryFilter: GroceryAisle?
     @State private var pendingUndo: QuickLogUndo?
     @FocusState private var addFocused: Bool
@@ -168,6 +170,9 @@ private struct GroceryListView: View {
             }
             .fullScreenCover(isPresented: $showingStoreMode) {
                 StoreModeView()
+            }
+            .sheet(isPresented: $showingMealPlanner) {
+                MealPlannerSheet(week: mealPlanStore.week(containing: Date()))
             }
             .sheet(isPresented: $showingInsights) {
                 GroceriesInsightsSheet(
@@ -372,6 +377,15 @@ private struct GroceryListView: View {
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
+            }
+            Section {
+                MealPlanWeekCard(week: mealPlanStore.week(containing: Date())) {
+                    showingMealPlanner = true
+                }
+                .padding(14)
+                .sageCard()
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
             if reminders.resolvedGroceries?.allowsModifications == false {
                 Section {

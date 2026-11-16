@@ -121,6 +121,12 @@
 		EFF10000000000000000001D /* StoreModeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF10000000000000000001C /* StoreModeView.swift */; };
 		EFF300000000000000000002 /* MealIdeas.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF300000000000000000001 /* MealIdeas.swift */; };
 		EFF400000000000000000002 /* MealIdeasCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF400000000000000000001 /* MealIdeasCard.swift */; };
+		EFEA00000000000000000002 /* MealPlanModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFEA00000000000000000001 /* MealPlanModels.swift */; };
+		EFEA00000000000000000004 /* MealPlanLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFEA00000000000000000003 /* MealPlanLogic.swift */; };
+		EFEA00000000000000000006 /* MealPlanStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFEA00000000000000000005 /* MealPlanStore.swift */; };
+		EFEA00000000000000000008 /* MealPlanCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFEA00000000000000000007 /* MealPlanCard.swift */; };
+		EFEA0000000000000000000A /* MealPlannerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFEA00000000000000000009 /* MealPlannerSheet.swift */; };
+		EFEA0000000000000000000C /* MealPlanTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFEA0000000000000000000B /* MealPlanTests.swift */; };
 		EFF500000000000000000002 /* MilestonePhotoStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF500000000000000000001 /* MilestonePhotoStore.swift */; };
 		EFG1000000000000000000002 /* JackGrowthModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG1000000000000000000001 /* JackGrowthModels.swift */; };
 		EFG1000000000000000000004 /* JackGrowthStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFG1000000000000000000003 /* JackGrowthStore.swift */; };
@@ -358,6 +364,12 @@
 		EFF100000000000000000003 /* PantryLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantryLogic.swift; sourceTree = "<group>"; };
 		EFF300000000000000000001 /* MealIdeas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealIdeas.swift; sourceTree = "<group>"; };
 		EFF400000000000000000001 /* MealIdeasCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealIdeasCard.swift; sourceTree = "<group>"; };
+		EFEA00000000000000000001 /* MealPlanModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlanModels.swift; sourceTree = "<group>"; };
+		EFEA00000000000000000003 /* MealPlanLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlanLogic.swift; sourceTree = "<group>"; };
+		EFEA00000000000000000005 /* MealPlanStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlanStore.swift; sourceTree = "<group>"; };
+		EFEA00000000000000000007 /* MealPlanCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlanCard.swift; sourceTree = "<group>"; };
+		EFEA00000000000000000009 /* MealPlannerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlannerSheet.swift; sourceTree = "<group>"; };
+		EFEA0000000000000000000B /* MealPlanTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlanTests.swift; sourceTree = "<group>"; };
 		EFF500000000000000000001 /* MilestonePhotoStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MilestonePhotoStore.swift; sourceTree = "<group>"; };
 		EFG1000000000000000000001 /* JackGrowthModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackGrowthModels.swift; sourceTree = "<group>"; };
 		EFG1000000000000000000003 /* JackGrowthStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackGrowthStore.swift; sourceTree = "<group>"; };
@@ -629,6 +641,7 @@
 				EFCA00000000000000000001 /* OnDutyShiftModels.swift */,
 				EFCA00000000000000000003 /* HouseholdPremiumModels.swift */,
 				EFCD00000000000000000001 /* FormulaSupplyModels.swift */,
+				EFEA00000000000000000001 /* MealPlanModels.swift */,
 				EFH100000000000000000001 /* FamilyProfileModels.swift */,
 				EFHA00000000000000000001 /* HandoffModels.swift */,
 				EFJ1000000000000000000001 /* TonightPlanModels.swift */,
@@ -675,6 +688,8 @@
 				EFNT00000000000000000001 /* NursingTimerStore.swift */,
 				EFCE00000000000000000001 /* FormulaSupply.swift */,
 				EFCF00000000000000000001 /* FormulaSupplyStore.swift */,
+				EFEA00000000000000000003 /* MealPlanLogic.swift */,
+				EFEA00000000000000000005 /* MealPlanStore.swift */,
 				EFH100000000000000000003 /* FamilyProfileStore.swift */,
 				EFE7E728484C6646AD0B6700 /* LiveActivityManager.swift */,
 				EFG4000000000000000000005 /* JackMedicineNotifier.swift */,
@@ -793,6 +808,8 @@
 				EFF100000000000000000013 /* PantryIntakeSheet.swift */,
 				EFF100000000000000000011 /* PantryView.swift */,
 				EFF400000000000000000001 /* MealIdeasCard.swift */,
+				EFEA00000000000000000007 /* MealPlanCard.swift */,
+				EFEA00000000000000000009 /* MealPlannerSheet.swift */,
 				EFS6000000000000000000001 /* GrocerySuggestionsCard.swift */,
 				EFS7000000000000000000001 /* PantryRestockCard.swift */,
 				EFD000000000000000000013 /* RecipeImportSheet.swift */,
@@ -1014,6 +1031,7 @@
 				EFS9000000000000000000001 /* NightModeScheduleTests.swift */,
 				EFSA000000000000000000001 /* GrocerySuggestionEngineTests.swift */,
 				EFSB000000000000000000001 /* PantryRestockSuggestionsTests.swift */,
+				EFEA0000000000000000000B /* MealPlanTests.swift */,
 				EFSC000000000000000000001 /* EventQuickEntryTests.swift */,
 				EFSJ000000000000000000005 /* FlyerEventExtractorTests.swift */,
 				EFSE000000000000000000001 /* ScenarioLoggingTests.swift */,
@@ -1301,6 +1319,11 @@
 				EFF200000000000000000004 /* HomeSnapshotCache.swift in Sources */,
 				EFF300000000000000000002 /* MealIdeas.swift in Sources */,
 				EFF400000000000000000002 /* MealIdeasCard.swift in Sources */,
+				EFEA00000000000000000002 /* MealPlanModels.swift in Sources */,
+				EFEA00000000000000000004 /* MealPlanLogic.swift in Sources */,
+				EFEA00000000000000000006 /* MealPlanStore.swift in Sources */,
+				EFEA00000000000000000008 /* MealPlanCard.swift in Sources */,
+				EFEA0000000000000000000A /* MealPlannerSheet.swift in Sources */,
 				EFF500000000000000000002 /* MilestonePhotoStore.swift in Sources */,
 				EFG1000000000000000000002 /* JackGrowthModels.swift in Sources */,
 				EFG1000000000000000000004 /* JackGrowthStore.swift in Sources */,
@@ -1469,6 +1492,7 @@
 				EFS9000000000000000000002 /* NightModeScheduleTests.swift in Sources */,
 				EFSA000000000000000000002 /* GrocerySuggestionEngineTests.swift in Sources */,
 				EFSB000000000000000000002 /* PantryRestockSuggestionsTests.swift in Sources */,
+				EFEA0000000000000000000C /* MealPlanTests.swift in Sources */,
 				EFSC000000000000000000002 /* EventQuickEntryTests.swift in Sources */,
 				EFSJ000000000000000000006 /* FlyerEventExtractorTests.swift in Sources */,
 				EFSE000000000000000000002 /* ScenarioLoggingTests.swift in Sources */,

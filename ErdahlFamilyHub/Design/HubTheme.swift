@@ -970,6 +970,7 @@ private struct HubPreviewModifier: ViewModifier {
             .environment(graph.askUsage)
             .environment(graph.onDutyShift)
             .environment(graph.formulaSupply)
+            .environment(graph.mealPlan)
             .environment(graph.nursingTimer)
             .environmentObject(graph.familySync)
             .tint(.accentColor)
