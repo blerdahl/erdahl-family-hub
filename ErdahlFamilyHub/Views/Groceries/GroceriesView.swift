@@ -98,6 +98,7 @@ private struct GroceryListView: View {
     @Environment(HubSettings.self) private var settings
     @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(MealPlanStore.self) private var mealPlanStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var subtitle: String
 
@@ -288,7 +289,7 @@ private struct GroceryListView: View {
                         addBar
                     }
                 }
-                .animation(.spring(response: 0.32, dampingFraction: 0.86), value: pendingUndo?.id)
+                .hubAnimation(.spring(response: 0.32, dampingFraction: 0.86), value: pendingUndo?.id)
             }
     }
 
@@ -434,7 +435,7 @@ private struct GroceryListView: View {
         if !completed.isEmpty {
             Section {
                 Button {
-                    withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+                    hubWithAnimation(.spring(response: 0.32, dampingFraction: 0.86), reduceMotion: reduceMotion) {
                         showCompleted.toggle()
                     }
                 } label: {
@@ -450,6 +451,8 @@ private struct GroceryListView: View {
                     }
                 }
                 .buttonStyle(.plain)
+                .accessibilityValue(showCompleted ? "Expanded" : "Collapsed")
+                .accessibilityHint(showCompleted ? "Hides completed items" : "Shows completed items")
                 if showCompleted {
                     ForEach(completed) { item in
                         row(item, showsAisle: false)
@@ -468,6 +471,7 @@ private struct GroceryListView: View {
                 .foregroundStyle(aisleTint(group.aisle))
                 .frame(width: 22, height: 22)
                 .background(aisleTint(group.aisle).opacity(0.16), in: Circle())
+                .accessibilityHidden(true)
             Text(group.aisle.title)
             Text("\(group.items.count)")
                 .foregroundStyle(.secondary)

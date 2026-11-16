@@ -12,6 +12,7 @@ struct HomeView: View {
     @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(EntitlementStore.self) private var entitlements
     @Environment(OnDutyShiftStore.self) private var onDutyShift
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var quickAddText = ""
     @State private var quickAddKind: QuickAddKind = .grocery
@@ -436,7 +437,7 @@ struct HomeView: View {
                     .accessibilityLabel("Add item")
                 }
             }
-            .animation(.default, value: quickAddConfirmation)
+            .hubAnimation(.default, value: quickAddConfirmation)
         }
     }
 
@@ -904,6 +905,7 @@ struct HomeView: View {
                     .foregroundStyle(.tertiary)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("See full schedule")
         } content: {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 6) {
@@ -915,7 +917,7 @@ struct HomeView: View {
                             eventCount: events(on: day).count,
                             taskCount: tasks(on: day).count
                         ) {
-                            withAnimation(.snappy) { selectedWeekDay = day }
+                            hubWithAnimation(.snappy, reduceMotion: reduceMotion) { selectedWeekDay = day }
                         }
                     }
                 }

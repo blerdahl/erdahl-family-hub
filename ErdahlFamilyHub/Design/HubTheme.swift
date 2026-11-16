@@ -446,6 +446,34 @@ enum Haptics {
     }
 }
 
+private struct HubReduceMotionAnimationModifier<Value: Equatable>: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var animation: Animation?
+    var value: Value
+
+    func body(content: Content) -> some View {
+        content.animation(reduceMotion ? nil : animation, value: value)
+    }
+}
+
+extension View {
+    /// `animation(_:value:)` that turns itself off when Reduce Motion is
+    /// on — the change still happens, just without the transition — rather
+    /// than every card-insert/checkmark/ring animation in the app needing
+    /// its own `@Environment(\.accessibilityReduceMotion)` check.
+    func hubAnimation<Value: Equatable>(_ animation: Animation?, value: Value) -> some View {
+        modifier(HubReduceMotionAnimationModifier(animation: animation, value: value))
+    }
+}
+
+/// Imperative counterpart to `View.hubAnimation(_:value:)`, for a state
+/// change triggered from a button action (`withAnimation { ... }`) rather
+/// than a modifier — callers read `accessibilityReduceMotion` themselves
+/// since a free function can't read the environment on its own.
+func hubWithAnimation<Result>(_ animation: Animation, reduceMotion: Bool, _ body: () throws -> Result) rethrows -> Result {
+    try withAnimation(reduceMotion ? nil : animation, body)
+}
+
 /// A short-lived undo offer shown after a quick log action (feed/sleep/
 /// diaper), so a mistaken tap can be reverted within a few seconds. Shared
 /// by `HearthNowCard` and `JackView`'s "Right now" cards, which each own
@@ -782,7 +810,7 @@ struct ProgressRing: View {
                 .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
         }
-        .animation(.spring(response: 0.45, dampingFraction: 0.82), value: progress)
+        .hubAnimation(.spring(response: 0.45, dampingFraction: 0.82), value: progress)
         .accessibilityHidden(true)
     }
 }
@@ -832,7 +860,7 @@ struct HouseholdFilterBar: View {
         }
         .padding(3)
         .background(Color(.tertiarySystemFill), in: Capsule())
-        .animation(.easeInOut(duration: 0.18), value: filter)
+        .hubAnimation(.easeInOut(duration: 0.18), value: filter)
     }
 
     private func segmentButton(_ item: AssigneeFilter) -> some View {

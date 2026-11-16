@@ -512,6 +512,7 @@ private struct PantrySectionHeader: View {
                 .foregroundStyle(HubColor.sectionPantry)
                 .frame(width: 22, height: 22)
                 .background(HubColor.sectionPantry.opacity(0.16), in: Circle())
+                .accessibilityHidden(true)
             Text(aisle.title)
             Text("\(count)")
                 .foregroundStyle(.secondary)

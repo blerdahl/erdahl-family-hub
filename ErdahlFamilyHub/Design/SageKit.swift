@@ -755,7 +755,7 @@ struct SageCountdownRing: View {
                 .padding(6)
         }
         .frame(width: size, height: size)
-        .animation(.spring(response: 0.45, dampingFraction: 0.82), value: progress)
+        .hubAnimation(.spring(response: 0.45, dampingFraction: 0.82), value: progress)
         .accessibilityHidden(true)
     }
 }

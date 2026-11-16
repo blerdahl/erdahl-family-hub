@@ -440,6 +440,7 @@ struct MedicineDoseEditorSheet: View {
             notifyEnabled: notifyEnabled
         )
         isSaving = true
+        Haptics.tap()
         Task {
             await health.saveDose(dose)
             if notifyEnabled {

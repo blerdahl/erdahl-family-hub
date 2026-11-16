@@ -60,7 +60,7 @@ struct HearthNowCard: View {
         }
         .sheet(isPresented: $showingDiaperSheet) { DiaperLogEditorSheet() }
         .sheet(isPresented: $showingSleepSheet) { SleepLogEditorSheet() }
-        .animation(.default, value: pendingUndo != nil)
+        .hubAnimation(.default, value: pendingUndo != nil)
     }
 
     private func displayName(_ kid: FamilyKidProfile) -> String {

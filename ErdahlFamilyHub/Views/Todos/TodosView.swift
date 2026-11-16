@@ -5,6 +5,7 @@ struct TodosView: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(HubSettings.self) private var settings
     @Environment(FamilyProfileStore.self) private var familyProfile
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var listFilter: TodoFilter = .all
     @State private var assigneeFilter: AssigneeFilter = .all
@@ -129,7 +130,7 @@ struct TodosView: View {
                         addField
                     }
                 }
-                .animation(.spring(response: 0.32, dampingFraction: 0.86), value: pendingUndo?.id)
+                .hubAnimation(.spring(response: 0.32, dampingFraction: 0.86), value: pendingUndo?.id)
             }
     }
 
@@ -368,7 +369,7 @@ struct TodosView: View {
             if !completed.isEmpty {
                 Section {
                     Button {
-                        withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+                        hubWithAnimation(.spring(response: 0.32, dampingFraction: 0.86), reduceMotion: reduceMotion) {
                             showCompleted.toggle()
                         }
                     } label: {
@@ -385,6 +386,8 @@ struct TodosView: View {
                         }
                     }
                     .buttonStyle(.plain)
+                    .accessibilityValue(showCompleted ? "Expanded" : "Collapsed")
+                    .accessibilityHint(showCompleted ? "Hides completed items" : "Shows completed items")
                     if showCompleted {
                         ForEach(completed) { item in
                             taskRow(item)
@@ -405,7 +408,7 @@ struct TodosView: View {
         .hubCanvas()
         .hubReadableWidth()
         .scrollDismissesKeyboard(.interactively)
-        .animation(.spring(response: 0.34, dampingFraction: 0.86), value: incomplete.map(\.id))
+        .hubAnimation(.spring(response: 0.34, dampingFraction: 0.86), value: incomplete.map(\.id))
     }
 
     private var missingBoth: some View {

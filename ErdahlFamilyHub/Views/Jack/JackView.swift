@@ -28,6 +28,7 @@ struct JackView: View {
     @Environment(JackVaccineStore.self) private var jackVaccines
     @Environment(NursingTimerStore.self) private var nursingTimer
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var showingHandoff = false
     @State private var growthHealthExpanded = false
@@ -574,6 +575,7 @@ struct JackView: View {
                         .foregroundStyle(.white)
                         .frame(width: 56, height: 56)
                         .background(Color.white.opacity(0.22), in: Circle())
+                        .accessibilityHidden(true)
                 }
             }
             .buttonStyle(.plain)
@@ -1447,7 +1449,7 @@ struct JackView: View {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(250))
             guard isStillExpanded() else { return }
-            withAnimation {
+            hubWithAnimation(.default, reduceMotion: reduceMotion) {
                 proxy.scrollTo(id, anchor: .top)
             }
         }
@@ -1457,7 +1459,7 @@ struct JackView: View {
     /// the system `DisclosureGroup` look so these match the Handoff row.
     private func kidsExpandableHeader(title: String, systemName: String, tint: Color, isExpanded: Binding<Bool>, identifier: String) -> some View {
         Button {
-            withAnimation(.easeInOut(duration: 0.2)) { isExpanded.wrappedValue.toggle() }
+            hubWithAnimation(.easeInOut(duration: 0.2), reduceMotion: reduceMotion) { isExpanded.wrappedValue.toggle() }
         } label: {
             kidsCardRowLabel(title: title, systemName: systemName, tint: tint, chevronRotation: isExpanded.wrappedValue ? 90 : 0)
         }

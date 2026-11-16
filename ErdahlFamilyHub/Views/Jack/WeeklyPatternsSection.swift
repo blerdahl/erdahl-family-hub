@@ -132,6 +132,7 @@ struct WeeklyPatternsSection: View {
             }
             .font(.caption2)
             .foregroundStyle(.secondary)
+            .accessibilityHidden(true)
 
             ForEach(days) { day in
                 HStack(spacing: 8) {
@@ -152,7 +153,13 @@ struct WeeklyPatternsSection: View {
                         }
                     }
                     .frame(height: 16)
+                    .accessibilityHidden(true)
                 }
+                // The strip itself is a plain visual (hidden above); one
+                // combined row gives VoiceOver the same feed count/sleep
+                // duration the strip draws, instead of silence.
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(Self.dayAccessibilitySummary(day))
             }
 
             HStack {
@@ -165,6 +172,7 @@ struct WeeklyPatternsSection: View {
             .font(.caption2)
             .foregroundStyle(.secondary)
             .padding(.leading, 38)
+            .accessibilityHidden(true)
         }
     }
 
@@ -173,6 +181,23 @@ struct WeeklyPatternsSection: View {
             Circle().fill(color).frame(width: 7, height: 7)
             Text(label)
         }
+    }
+
+    /// "Monday: 3 feeds, 10 hr 15 min of sleep" — the VoiceOver label for one
+    /// row of the time-of-day strip, which otherwise only draws plain shapes.
+    private static func dayAccessibilitySummary(_ day: WeeklyPatternDay) -> String {
+        let weekday = day.date.formatted(.dateTime.weekday(.wide))
+        var parts: [String] = []
+        if day.feedCount > 0 {
+            parts.append("\(day.feedCount) feed\(day.feedCount == 1 ? "" : "s")")
+        }
+        if day.sleepHours > 0 {
+            parts.append("\(JackDashboardData.intervalText(day.sleepHours * 3600)) of sleep")
+        }
+        if parts.isEmpty {
+            parts.append("No feeds or sleep logged")
+        }
+        return "\(weekday): \(parts.joined(separator: ", "))"
     }
 
     private func fraction(of date: Date, dayStart: Date) -> CGFloat {
@@ -253,12 +278,20 @@ private struct WeeklyPatternsTrendScreen: View {
     var body: some View {
         List {
             Section("Feeds per day") {
-                trendChart(Self.trendPoints(weeks, value: { $0.averageFeedsPerDay }), color: HubColor.amber)
-                    .frame(height: 140)
+                trendChart(
+                    Self.trendPoints(weeks, value: { $0.averageFeedsPerDay }),
+                    color: HubColor.amber,
+                    unitLabel: "feeds a day"
+                )
+                .frame(height: 140)
             }
             Section("Sleep hours per day") {
-                trendChart(Self.trendPoints(weeks, value: { $0.averageSleepHoursPerDay }), color: HubColor.dustyBlue)
-                    .frame(height: 140)
+                trendChart(
+                    Self.trendPoints(weeks, value: { $0.averageSleepHoursPerDay }),
+                    color: HubColor.dustyBlue,
+                    unitLabel: "hours of sleep a day"
+                )
+                .frame(height: 140)
             }
             SageBottomSpacer()
         }
@@ -284,7 +317,7 @@ private struct WeeklyPatternsTrendScreen: View {
         return result
     }
 
-    private func trendChart(_ points: [TrendPoint], color: Color) -> some View {
+    private func trendChart(_ points: [TrendPoint], color: Color, unitLabel: String) -> some View {
         let tickDates: [Date] = points.map(\.id)
         return Chart(points) { point in
             BarMark(
@@ -299,5 +332,17 @@ private struct WeeklyPatternsTrendScreen: View {
                 AxisValueLabel(format: .dateTime.month(.abbreviated).day())
             }
         }
+        .accessibilityLabel(Self.trendAccessibilitySummary(points, unitLabel: unitLabel))
+    }
+
+    /// "Week of Oct 6: 5.2 feeds a day, …" — one VoiceOver summary for the
+    /// whole bar chart rather than per-bar values, since each `BarMark` here
+    /// has no `.accessibilityLabel` of its own.
+    private static func trendAccessibilitySummary(_ points: [TrendPoint], unitLabel: String) -> String {
+        points.map { point in
+            let week = point.id.formatted(.dateTime.month(.abbreviated).day())
+            let value = (point.value * 10).rounded() / 10
+            return "Week of \(week): \(value.formatted()) \(unitLabel)"
+        }.joined(separator: ", ")
     }
 }

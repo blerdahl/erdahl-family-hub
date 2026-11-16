@@ -92,6 +92,7 @@ struct StoreModeView: View {
                 Image(systemName: "circle")
                     .font(.system(size: 28))
                     .foregroundStyle(HubColor.sage)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.displayTitle)
                         .font(.title3.weight(.semibold))
@@ -109,6 +110,7 @@ struct StoreModeView: View {
         }
         .buttonStyle(.plain)
         .disabled(!canEdit)
+        .accessibilityHint("Mark as bought")
     }
 
     private func header(_ group: StoreAisleGroup) -> some View {
@@ -118,6 +120,7 @@ struct StoreModeView: View {
                 .foregroundStyle(HubColor.sectionGroceries)
                 .frame(width: 26, height: 26)
                 .background(HubColor.sectionGroceries.opacity(0.16), in: Circle())
+                .accessibilityHidden(true)
             Text(group.aisle.title)
             Text("\(group.items.count)")
                 .foregroundStyle(.secondary)

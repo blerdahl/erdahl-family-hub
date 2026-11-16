@@ -269,6 +269,8 @@ struct ScheduleView: View {
             VStack(spacing: 4) {
                 Text(day.formatted(.dateTime.day()))
                     .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                     .frame(width: 30, height: 30)
                     .background(monthDayBackground(day), in: Circle())
                     // "Today ringed in sage" per the mockup — only drawn
@@ -365,6 +367,8 @@ struct ScheduleView: View {
                     .foregroundStyle(.secondary)
                 Text(day.formatted(.dateTime.day()))
                     .font(.subheadline.weight(.bold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                     .frame(width: 32, height: 32)
                     .background(dayBackground(day), in: Circle())
                     .foregroundStyle(dayForeground(day))
@@ -768,6 +772,7 @@ struct EventEditorSheet: View {
     }
 
     private func save() {
+        Haptics.tap()
         Task {
             do {
                 try schedule.save(draft)

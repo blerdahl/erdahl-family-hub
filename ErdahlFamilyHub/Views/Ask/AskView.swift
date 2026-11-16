@@ -70,6 +70,7 @@ struct AskView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var messages: [AskMessage] = []
     @State private var draft = ""
@@ -350,7 +351,7 @@ struct AskView: View {
             }
             .onChange(of: messages) { _, next in
                 guard let last = next.last else { return }
-                withAnimation(.easeOut(duration: 0.2)) {
+                hubWithAnimation(.easeOut(duration: 0.2), reduceMotion: reduceMotion) {
                     proxy.scrollTo(last.id, anchor: .bottom)
                 }
             }
