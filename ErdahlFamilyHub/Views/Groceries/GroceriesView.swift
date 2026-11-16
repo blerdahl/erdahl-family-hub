@@ -95,7 +95,6 @@ struct GroceriesSegmentedBar: View {
 
 private struct GroceryListView: View {
     @Environment(ReminderStore.self) private var reminders
-    @Environment(HubSettings.self) private var settings
     @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(MealPlanStore.self) private var mealPlanStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -211,67 +210,16 @@ private struct GroceryListView: View {
             }
     }
 
+    /// Groceries lives in the app's own CloudKit-synced storage (see
+    /// `HouseholdListStore`), so there's no Reminders permission wall or
+    /// missing-list state to show — only a brief first load.
     @ViewBuilder
     private var content: some View {
-        switch reminders.access {
-        case .notDetermined:
-            LoadingState(title: "Waiting for Reminders")
-                .overlay(alignment: .bottom) {
-                    Button("Allow Reminders") {
-                        Task { await reminders.prepare() }
-                    }
-                    .buttonStyle(.sagePrimary)
-                    .padding(.horizontal, 48)
-                    .padding(.bottom, 32)
-                }
-        case .granted:
-            if !reminders.hasLoaded {
-                LoadingState(title: "Loading groceries")
-            } else if reminders.resolvedGroceries == nil {
-                missingList
-            } else {
-                groceryBrowser
-            }
-        case .denied:
-            AccessPrompt(
-                title: "Reminders Access Is Off",
-                systemImage: "cart",
-                message: "Turn on Reminders to update Groceries.",
-                access: reminders.access,
-                request: { Task { await reminders.prepare() } }
-            )
-        case .restricted:
-            AccessPrompt(
-                title: "Reminders Are Restricted",
-                systemImage: "cart",
-                message: "Reminders are restricted on this device.",
-                access: reminders.access,
-                request: {}
-            )
-        case .writeOnly:
-            AccessPrompt(
-                title: "Full Reminders Access",
-                systemImage: "cart",
-                message: "Full access is needed to show groceries.",
-                access: reminders.access,
-                request: {}
-            )
+        if !reminders.hasLoaded {
+            LoadingState(title: "Loading groceries")
+        } else {
+            groceryBrowser
         }
-    }
-
-    private var missingList: some View {
-        SageEmptyState(
-            systemImage: "cart",
-            title: "No Groceries list yet",
-            caption: nil,
-            tint: HubColor.sage,
-            actionTitle: "Create list"
-        ) {
-            provision(settings.groceriesListName) { id, name in
-                settings.setGroceriesList(id: id, name: name)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(HubBackground())
     }
 
@@ -748,17 +696,6 @@ private struct GroceryListView: View {
         Task {
             do { try await reminders.rename(target, to: title) }
             catch { reminders.report(error) }
-        }
-    }
-
-    private func provision(_ name: String, assign: @escaping (String, String) -> Void) {
-        do {
-            let result = try reminders.provisionList(named: name)
-            assign(result.id, result.name)
-            infoMessage = result.info
-            Task { await reminders.refresh() }
-        } catch {
-            reminders.report(error)
         }
     }
 }

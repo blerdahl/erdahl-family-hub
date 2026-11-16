@@ -62,7 +62,6 @@ struct UseByChip: View {
 
 struct PantryView: View {
     @Environment(ReminderStore.self) private var reminders
-    @Environment(HubSettings.self) private var settings
     @Environment(EntitlementStore.self) private var entitlements
 
     var subtitle: String
@@ -114,41 +113,15 @@ struct PantryView: View {
             .task(id: restockKey) { await loadRestockSuggestions() }
     }
 
+    /// Pantry lives in the app's own CloudKit-synced storage (see
+    /// `HouseholdListStore`), so there's no Reminders permission wall —
+    /// only a brief first load.
     @ViewBuilder
     private var content: some View {
-        switch reminders.access {
-        case .notDetermined:
-            LoadingState(title: "Waiting for Reminders")
-        case .granted:
-            if !reminders.hasLoaded && reminders.pantryItems.isEmpty && reminders.resolvedPantry == nil {
-                LoadingState(title: "Loading pantry")
-            } else {
-                pantryBrowser
-            }
-        case .denied:
-            AccessPrompt(
-                title: "Reminders Access Is Off",
-                systemImage: "archivebox",
-                message: "Turn on Reminders to update Pantry.",
-                access: reminders.access,
-                request: { Task { await reminders.prepare() } }
-            )
-        case .restricted:
-            AccessPrompt(
-                title: "Reminders Are Restricted",
-                systemImage: "archivebox",
-                message: "Reminders are restricted on this device.",
-                access: reminders.access,
-                request: {}
-            )
-        case .writeOnly:
-            AccessPrompt(
-                title: "Full Reminders Access",
-                systemImage: "archivebox",
-                message: "Full access is needed to show the pantry.",
-                access: reminders.access,
-                request: {}
-            )
+        if !reminders.hasLoaded && reminders.pantryItems.isEmpty {
+            LoadingState(title: "Loading pantry")
+        } else {
+            pantryBrowser
         }
     }
 
@@ -482,16 +455,6 @@ struct PantryView: View {
 
     private func openListIfNeeded() async {
         await reminders.prepare()
-        guard reminders.access == .granted else { return }
-        guard reminders.resolvedPantry == nil else { return }
-        do {
-            let result = try reminders.provisionList(named: settings.pantryListName)
-            settings.setPantryList(id: result.id, name: result.name)
-            infoMessage = result.info
-            await reminders.refresh()
-        } catch {
-            reminders.report(error)
-        }
     }
 }
 

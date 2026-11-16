@@ -5,7 +5,6 @@ import UIKit
 struct MilestonesSection: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(CalendarStore.self) private var schedule
-    @Environment(HubSettings.self) private var settings
     @Environment(JackStore.self) private var jack
     @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(MilestonePhotoStore.self) private var photos
@@ -67,21 +66,13 @@ struct MilestonesSection: View {
         }
     }
 
+    /// Milestones live in the app's own CloudKit-synced storage (see
+    /// `HouseholdListStore`), so there's no Reminders permission wall or
+    /// missing-list state to show — only a brief first load.
     @ViewBuilder
     private var milestoneRows: some View {
-        if reminders.access != .granted {
-            Text("Allow Reminders to log one.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            Button("Allow Reminders Access") {
-                Task { await reminders.prepare() }
-            }
-        } else if !reminders.hasLoaded {
+        if !reminders.hasLoaded {
             ProgressView()
-        } else if reminders.resolvedMilestones == nil {
-            Button("Create “\(settings.milestonesListName)”") {
-                createList()
-            }
         } else {
             if weightPoints.isEmpty {
                 Text("Log a weight to see the chart.")
@@ -348,17 +339,6 @@ struct MilestonesSection: View {
 
     private var weightPoints: [WeightPoint] {
         MilestoneNote.weightPoints(from: entries)
-    }
-
-    private func createList() {
-        do {
-            let result = try reminders.provisionList(named: settings.milestonesListName)
-            settings.setMilestonesList(id: result.id, name: result.name)
-            infoMessage = result.info
-            Task { await reminders.refresh() }
-        } catch {
-            reminders.report(error)
-        }
     }
 
     private func remove(_ entry: MilestoneEntry) {

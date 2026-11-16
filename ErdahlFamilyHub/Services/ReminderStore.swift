@@ -867,32 +867,6 @@ final class ReminderStore: HubErrorReporting {
         return (date, components.hour != nil)
     }
 
-    /// Still used by `ShortcutActions`, which talks to real Reminders
-    /// directly for Siri's add-grocery/add-task/overdue shortcuts (that
-    /// surface is unchanged in this pass — see part 2/3 notes).
-    static func item(from reminder: EKReminder, calendar: EKCalendar, bucket: ReminderBucket, adults: [FamilyAdultProfile]) -> ReminderItem {
-        let due = dueInfo(from: reminder)
-        let notes = reminder.notes ?? ""
-        return ReminderItem(
-            id: reminder.calendarItemIdentifier,
-            title: reminder.title ?? "",
-            notes: notes,
-            isCompleted: reminder.isCompleted,
-            dueDate: due?.date,
-            dueHasTime: due?.hasTime ?? false,
-            completionDate: reminder.completionDate,
-            createdAt: reminder.creationDate ?? .distantPast,
-            listID: calendar.calendarIdentifier,
-            listName: calendar.title,
-            bucket: bucket,
-            hasAlarm: reminder.hasAlarms,
-            choreFrequency: ChoreFrequency.from(rules: reminder.recurrenceRules, due: due?.date),
-            assignee: AssigneeTag.person(in: notes, adults: adults),
-            kidID: ChoreTag.kidID(in: notes),
-            starValue: ChoreTag.starValue(in: notes)
-        )
-    }
-
     private func resolveCalendar(id: String?, name: String, in calendars: [EKCalendar]? = nil) -> EKCalendar? {
         let calendars = calendars ?? eventStore.calendars(for: .reminder)
         if let id, let match = calendars.first(where: { $0.calendarIdentifier == id }) {

@@ -68,50 +68,15 @@ struct TodosView: View {
         }
     }
 
+    /// House/Tasks live in the app's own CloudKit-synced storage (see
+    /// `HouseholdListStore`), so there's no Reminders permission wall or
+    /// missing-list state to show — only a brief first load.
     @ViewBuilder
     private var content: some View {
-        switch reminders.access {
-        case .notDetermined:
-            LoadingState(title: "Waiting for Reminders")
-                .overlay(alignment: .bottom) {
-                    Button("Allow Reminders") {
-                        Task { await reminders.prepare() }
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .padding(.bottom, 32)
-                }
-        case .granted:
-            if !reminders.hasLoaded {
-                LoadingState(title: "Loading to-dos")
-            } else if bothListsMissing && reminders.todos.isEmpty {
-                missingBoth
-            } else {
-                browser
-            }
-        case .denied:
-            AccessPrompt(
-                title: "Reminders Access Is Off",
-                systemImage: "checklist",
-                message: "Turn on Reminders to update the house list and Tasks.",
-                access: reminders.access,
-                request: { Task { await reminders.prepare() } }
-            )
-        case .restricted:
-            AccessPrompt(
-                title: "Reminders Are Restricted",
-                systemImage: "checklist",
-                message: "Reminders are restricted on this device.",
-                access: reminders.access,
-                request: {}
-            )
-        case .writeOnly:
-            AccessPrompt(
-                title: "Full Reminders Access",
-                systemImage: "checklist",
-                message: "Full access is needed to show to-dos.",
-                access: reminders.access,
-                request: {}
-            )
+        if !reminders.hasLoaded {
+            LoadingState(title: "Loading to-dos")
+        } else {
+            browser
         }
     }
 
@@ -327,19 +292,6 @@ struct TodosView: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             }
-            if reminders.resolvedHouse == nil {
-                missingBanner(
-                    name: settings.houseListName,
-                    create: { provision(settings.houseListName) { settings.setHouseList(id: $0, name: $1) } }
-                )
-            }
-            if reminders.resolvedTasks == nil {
-                missingBanner(
-                    name: settings.tasksListName,
-                    create: { provision(settings.tasksListName) { settings.setTasksList(id: $0, name: $1) } }
-                )
-            }
-
             if incomplete.isEmpty && completed.isEmpty {
                 Section {
                     HubEmptyState(
@@ -416,36 +368,6 @@ struct TodosView: View {
         .hubReadableWidth()
         .scrollDismissesKeyboard(.interactively)
         .hubAnimation(.spring(response: 0.34, dampingFraction: 0.86), value: incomplete.map(\.id))
-    }
-
-    private var missingBoth: some View {
-        VStack(spacing: 12) {
-            HubEmptyState(
-                systemImage: "checklist",
-                message: "No to-do lists yet.",
-                actionTitle: "Create house list",
-                tint: HubColor.sectionTodos
-            ) {
-                provision(settings.houseListName) { settings.setHouseList(id: $0, name: $1) }
-            }
-            Button("Create Tasks list") {
-                provision(settings.tasksListName) { settings.setTasksList(id: $0, name: $1) }
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(HubBackground())
-    }
-
-    private func missingBanner(name: String, create: @escaping () -> Void) -> some View {
-        Section {
-            HStack {
-                Text("Missing “\(name)”")
-                    .font(.subheadline)
-                Spacer()
-                Button("Create", action: create)
-                    .font(.subheadline.weight(.semibold))
-            }
-        }
     }
 
     private func taskRow(_ item: ReminderItem) -> some View {
@@ -600,10 +522,6 @@ struct TodosView: View {
             return "Add a to-do"
         }
         return nil
-    }
-
-    private var bothListsMissing: Bool {
-        reminders.resolvedHouse == nil && reminders.resolvedTasks == nil
     }
 
     private var houseWritable: Bool {
@@ -799,17 +717,6 @@ struct TodosView: View {
         Task {
             do { try await reminders.delete(id: item.id) }
             catch { reminders.report(error) }
-        }
-    }
-
-    private func provision(_ name: String, assign: @escaping (String, String) -> Void) {
-        do {
-            let result = try reminders.provisionList(named: name)
-            assign(result.id, result.name)
-            infoMessage = result.info
-            Task { await reminders.refresh() }
-        } catch {
-            reminders.report(error)
         }
     }
 
