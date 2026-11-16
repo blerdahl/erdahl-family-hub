@@ -163,6 +163,26 @@ final class BrightDoorLoggingTests: XCTestCase {
         XCTAssertNil(BrightDoorKidLogCategory.childID(fromUserInfo: [BrightDoorKidLogCategory.childIDKey: ""]))
     }
 
+    func testMedicineNotifierTitleNamesTheKidAndMedicine() {
+        XCTAssertEqual(
+            JackMedicineNotifier.title(childName: "Jack", medicineName: "Acetaminophen"),
+            "Jack: Acetaminophen OK to give again"
+        )
+        XCTAssertEqual(
+            JackMedicineNotifier.title(childName: "Ada", medicineName: "Gripe water"),
+            "Ada: Gripe water OK to give again"
+        )
+    }
+
+    func testMedicineNotifierBodyStatesTheLastDoseTimeWithoutInventingAnAmount() {
+        let lastDose = now
+        let expectedTime = JackMedicineSchedule.timeLabel(lastDose)
+        XCTAssertEqual(
+            JackMedicineNotifier.body(lastDoseTime: lastDose),
+            "Last dose was at \(expectedTime). You can give the next one now."
+        )
+    }
+
     private func emptySnapshot(name: String) -> BrightDoorWidgetSnapshot {
         BrightDoorWidgetSnapshot(childName: name, childID: "kid-\(name)", updatedAt: now)
     }

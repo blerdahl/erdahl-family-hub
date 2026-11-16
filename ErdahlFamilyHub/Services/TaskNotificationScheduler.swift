@@ -260,6 +260,12 @@ final class TaskNotificationScheduler {
         content.body = alert.body
         content.sound = .default
         content.userInfo = [TaskNotificationPlan.fireTimestampKey: alert.fireDate.timeIntervalSince1970]
+        if let threadIdentifier = alert.threadIdentifier {
+            content.threadIdentifier = threadIdentifier
+        }
+        if let summaryArgument = alert.summaryArgument {
+            content.summaryArgument = summaryArgument
+        }
         let trigger: UNNotificationTrigger
         if alert.repeatsDaily {
             var components = DateComponents()
@@ -303,7 +309,7 @@ private final class NotificationCenterBridge: NSObject, UNUserNotificationCenter
     ) {
         // A kid-log action identifier never collides with the system's
         // default/dismiss action identifiers, so matching it here is enough
-        // to tell a "Log feed"/"Log diaper"/"Start sleep" tap apart from an
+        // to tell a "Log a feed"/"Log a diaper"/"Start sleep" tap apart from an
         // ordinary tap on the notification body.
         if let action = BrightDoorKidLogCategory.Action(rawValue: response.actionIdentifier) {
             let child = BrightDoorKidLogCategory.child(fromUserInfo: response.notification.request.content.userInfo)

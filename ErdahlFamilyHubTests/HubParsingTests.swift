@@ -217,8 +217,11 @@ final class TaskNotificationPlanTests: XCTestCase {
             task(id: "milk", title: "Buy milk", due: chicago(2026, 10, 29, 17, 0), hasTime: true, assignee: nil)
         ])
         XCTAssertEqual(alerts.map(\.id), ["hub-due-milk"])
-        XCTAssertEqual(alerts[0].title, "Buy milk")
-        XCTAssertTrue(alerts[0].body.contains("Unassigned"))
+        XCTAssertEqual(alerts[0].title, "Erdahl House To Do’s: Buy milk")
+        XCTAssertTrue(alerts[0].body.contains("Due now"))
+        XCTAssertTrue(alerts[0].body.contains("Not assigned to anyone yet"))
+        XCTAssertEqual(alerts[0].threadIdentifier, "Erdahl House To Do’s")
+        XCTAssertEqual(alerts[0].summaryArgument, "Erdahl House To Do’s")
         XCTAssertEqual(alerts[0].fireDate, chicago(2026, 10, 29, 17, 0))
         XCTAssertFalse(alerts[0].repeatsDaily)
     }
@@ -228,15 +231,33 @@ final class TaskNotificationPlanTests: XCTestCase {
             task(id: "call", title: "Call school", due: chicago(2026, 10, 29, 17, 0), hasTime: true, assignee: .seededBen)
         ])
         XCTAssertTrue(alerts.contains { $0.id == "hub-due-call" })
+        let due = alerts.first { $0.id == "hub-due-call" }
+        XCTAssertEqual(due?.title, "Erdahl House To Do’s: Call school")
+        XCTAssertFalse(due?.body.contains("Not assigned") ?? true)
         let digest = alerts.first { $0.id == TaskNotificationPlan.digestID }
         XCTAssertEqual(digest?.title, "Tasks for Ben")
         XCTAssertEqual(digest?.hour, 18)
         XCTAssertEqual(digest?.minute, 0)
         XCTAssertEqual(digest?.timeZoneIdentifier, "America/Chicago")
+        XCTAssertEqual(digest?.threadIdentifier, TaskNotificationPlan.digestID)
+        XCTAssertEqual(digest?.summaryArgument, "Ben")
         XCTAssertTrue(digest?.repeatsDaily == true)
         XCTAssertTrue(digest?.body.contains("Due today") == true)
-        XCTAssertTrue(digest?.body.contains("Call school") == true)
+        XCTAssertTrue(digest?.body.contains("Call school (Erdahl House To Do’s)") == true)
         XCTAssertEqual(digest?.fireDate, chicago(2026, 10, 29, 18, 0))
+    }
+
+    func testUseByAlertNamesThePantryAndFiresTheMorningBefore() {
+        let alerts = plan(
+            tasks: [],
+            useByItems: [NotifiableUseBy(id: "milk-carton", title: "Milk", useByDate: chicago(2026, 11, 1, 0, 0))]
+        )
+        let useBy = alerts.first { $0.id == "hub-useby-milk-carton" }
+        XCTAssertEqual(useBy?.title, "Pantry: Milk")
+        XCTAssertEqual(useBy?.body, "Use by tomorrow.")
+        XCTAssertEqual(useBy?.threadIdentifier, "Pantry")
+        XCTAssertEqual(useBy?.summaryArgument, "Pantry")
+        XCTAssertEqual(useBy?.fireDate, chicago(2026, 10, 31, 9, 0))
     }
 
     func testOverdueAssignedTaskIsOnlyInTheDigest() {

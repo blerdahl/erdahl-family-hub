@@ -2,7 +2,7 @@ import UserNotifications
 
 /// Actionable notification category that lets a parent log a feed, diaper,
 /// or sleep straight from the Lock Screen or Notification Center, without
-/// opening BrightDoor. Attached to the "Next dose OK" medicine reminder
+/// opening BrightDoor. Attached to the "next dose OK" medicine reminder
 /// (`JackMedicineNotifier`) — the only kid-related local notification
 /// BrightDoor schedules today — since giving a dose and logging a feed or
 /// diaper often happen in the same moment.
@@ -29,8 +29,8 @@ enum BrightDoorKidLogCategory {
     /// `setNotificationCategories` replaces BrightDoor's whole category set,
     /// and this is the only one BrightDoor defines today.
     static func register() {
-        let logFeed = UNNotificationAction(identifier: Action.logFeed.rawValue, title: "Log feed", options: [])
-        let logDiaper = UNNotificationAction(identifier: Action.logDiaper.rawValue, title: "Log diaper", options: [])
+        let logFeed = UNNotificationAction(identifier: Action.logFeed.rawValue, title: "Log a feed", options: [])
+        let logDiaper = UNNotificationAction(identifier: Action.logDiaper.rawValue, title: "Log a diaper", options: [])
         let startSleep = UNNotificationAction(identifier: Action.startSleep.rawValue, title: "Start sleep", options: [])
         let category = UNNotificationCategory(
             identifier: identifier,

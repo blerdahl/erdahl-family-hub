@@ -353,7 +353,8 @@ enum WeeklySummaryPlan {
             hour: hour,
             minute: minute,
             weekday: weekday,
-            timeZoneIdentifier: timeZone.identifier
+            timeZoneIdentifier: timeZone.identifier,
+            threadIdentifier: TaskNotificationPlan.weeklySummaryID
         )
     }
 

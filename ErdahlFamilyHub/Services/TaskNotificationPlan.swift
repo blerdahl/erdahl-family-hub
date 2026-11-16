@@ -33,6 +33,13 @@ struct PlannedAlert: Equatable, Identifiable {
     /// Set only for the weekly summary. `1` is Sunday, matching `Calendar`'s weekday component.
     var weekday: Int?
     var timeZoneIdentifier: String?
+    /// Groups related notifications (same list, same person) in Notification
+    /// Center so a run of due alerts collapses into one stack instead of
+    /// paving the Lock Screen.
+    var threadIdentifier: String? = nil
+    /// The name iOS shows for a collapsed thread, e.g. "3 more notifications
+    /// from Groceries".
+    var summaryArgument: String? = nil
 }
 
 /// Decides which local notifications to schedule. It does not talk to iOS.
@@ -157,23 +164,24 @@ enum TaskNotificationPlan {
             return nil
         }
         guard fireDate > now else { return nil }
-        var detail = [task.dueHasTime ? "Due now" : "Due today"]
+        let listName = task.listName.nilIfBlank
+        let title = listName.map { "\($0): \(task.title.nilIfBlank ?? "Untitled")" } ?? (task.title.nilIfBlank ?? "Untitled")
+        var bodyText = task.dueHasTime ? "Due now." : "Due today."
         if task.assignee == nil {
-            detail.append("Unassigned")
-        }
-        if !task.listName.isEmpty {
-            detail.append(task.listName)
+            bodyText += " Not assigned to anyone yet."
         }
         return PlannedAlert(
             id: duePrefix + task.id,
-            title: task.title.nilIfBlank ?? "Untitled",
-            body: detail.joined(separator: " · "),
+            title: title,
+            body: bodyText,
             fireDate: fireDate,
             repeatsDaily: false,
             hour: nil,
             minute: nil,
             weekday: nil,
-            timeZoneIdentifier: nil
+            timeZoneIdentifier: nil,
+            threadIdentifier: listName,
+            summaryArgument: listName
         )
     }
 
@@ -191,14 +199,16 @@ enum TaskNotificationPlan {
         guard fireDate > now else { return nil }
         return PlannedAlert(
             id: useByPrefix + item.id,
-            title: item.title.nilIfBlank ?? "Untitled",
-            body: "Use by tomorrow",
+            title: "Pantry: \(item.title.nilIfBlank ?? "Untitled")",
+            body: "Use by tomorrow.",
             fireDate: fireDate,
             repeatsDaily: false,
             hour: nil,
             minute: nil,
             weekday: nil,
-            timeZoneIdentifier: nil
+            timeZoneIdentifier: nil,
+            threadIdentifier: "Pantry",
+            summaryArgument: "Pantry"
         )
     }
 
@@ -226,16 +236,19 @@ enum TaskNotificationPlan {
             }
         }
         guard !overdue.isEmpty || !dueToday.isEmpty else { return nil }
+        let name = (identityName ?? "").nilIfBlank ?? "you"
         return PlannedAlert(
             id: digestID,
-            title: "Tasks for \((identityName ?? "").nilIfBlank ?? "you")",
+            title: "Tasks for \(name)",
             body: digestBody(overdue: overdue, dueToday: dueToday),
             fireDate: fireDate,
             repeatsDaily: true,
             hour: hour,
             minute: minute,
             weekday: nil,
-            timeZoneIdentifier: centralTimeZoneID
+            timeZoneIdentifier: centralTimeZoneID,
+            threadIdentifier: digestID,
+            summaryArgument: name
         )
     }
 
@@ -247,7 +260,7 @@ enum TaskNotificationPlan {
             lines.append("Overdue")
             for task in overdue {
                 guard shown < limit else { break }
-                lines.append("• \(task.title.nilIfBlank ?? "Untitled")")
+                lines.append("• \(digestLine(task))")
                 shown += 1
             }
         }
@@ -255,7 +268,7 @@ enum TaskNotificationPlan {
             lines.append("Due today")
             for task in dueToday {
                 guard shown < limit else { break }
-                lines.append("• \(task.title.nilIfBlank ?? "Untitled")")
+                lines.append("• \(digestLine(task))")
                 shown += 1
             }
         }
@@ -264,6 +277,14 @@ enum TaskNotificationPlan {
             lines.append("and \(extra) more")
         }
         return lines.joined(separator: "\n")
+    }
+
+    /// Names the list alongside the item, since the digest mixes to-dos and
+    /// grocery items and a bare title alone wouldn't say which list it's on.
+    private static func digestLine(_ task: NotifiableTask) -> String {
+        let title = task.title.nilIfBlank ?? "Untitled"
+        guard let list = task.listName.nilIfBlank else { return title }
+        return "\(title) (\(list))"
     }
 
     private static func clamp(_ value: Int, _ lower: Int, _ upper: Int) -> Int {
