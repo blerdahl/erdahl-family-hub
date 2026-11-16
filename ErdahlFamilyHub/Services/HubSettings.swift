@@ -77,6 +77,14 @@ final class HubSettings {
     /// after the first-run tour finished. Not reset when the tour is
     /// replayed from Settings, so the offer never nags a second time.
     private(set) var hasShownTrialOffer: Bool
+    /// Settings > Lists: per-device, off by default. On turns on the
+    /// one-way app -> Reminders mirror (see `ReminderStore`); off just
+    /// stops pushing further changes, without touching Reminders.
+    private(set) var remindersSyncEnabled: Bool
+    /// Per `ReminderBucket.rawValue`, the Reminders list this device mirrors
+    /// that bucket's items into. A bucket missing here has sync off for
+    /// that list even while `remindersSyncEnabled` is on.
+    private(set) var mirrorListIDs: [String: String]
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -164,6 +172,13 @@ final class HubSettings {
         formulaBrandName = defaults.string(forKey: Key.formulaBrandName) ?? ""
         hasSeenTour = defaults.bool(forKey: Key.hasSeenTour)
         hasShownTrialOffer = defaults.bool(forKey: Key.hasShownTrialOffer)
+        remindersSyncEnabled = defaults.bool(forKey: Key.remindersSyncEnabled)
+        if let data = defaults.data(forKey: Key.mirrorListIDs),
+           let decoded = try? JSONDecoder().decode([String: String].self, from: data) {
+            mirrorListIDs = decoded
+        } else {
+            mirrorListIDs = [:]
+        }
     }
 
     func setGroceriesList(id: String, name: String) {
@@ -372,6 +387,28 @@ final class HubSettings {
         defaults.set(shown, forKey: Key.hasShownTrialOffer)
     }
 
+    func setRemindersSyncEnabled(_ enabled: Bool) {
+        remindersSyncEnabled = enabled
+        defaults.set(enabled, forKey: Key.remindersSyncEnabled)
+    }
+
+    func mirrorListID(for bucket: ReminderBucket) -> String? {
+        mirrorListIDs[bucket.rawValue]
+    }
+
+    func setMirrorListID(_ id: String?, for bucket: ReminderBucket) {
+        if let id {
+            mirrorListIDs[bucket.rawValue] = id
+        } else {
+            mirrorListIDs.removeValue(forKey: bucket.rawValue)
+        }
+        if let data = try? JSONEncoder().encode(mirrorListIDs) {
+            defaults.set(data, forKey: Key.mirrorListIDs)
+        } else {
+            defaults.removeObject(forKey: Key.mirrorListIDs)
+        }
+    }
+
     /// Called from Settings' "Delete all my data", after the UserDefaults
     /// persistent domain has already been wiped, to put every published
     /// property back to its fresh-install value so the UI doesn't keep
@@ -397,6 +434,9 @@ final class HubSettings {
         setFormulaLowStockThresholdDays(FormulaSupply.defaultLowStockThresholdDays)
         setFormulaBrandName("")
         setHasSeenTour(false)
+        setRemindersSyncEnabled(false)
+        mirrorListIDs = [:]
+        defaults.removeObject(forKey: Key.mirrorListIDs)
     }
 
     private enum Key {
@@ -436,5 +476,7 @@ final class HubSettings {
         static let formulaBrandName = "formulaBrandName"
         static let hasSeenTour = "hasSeenTour"
         static let hasShownTrialOffer = "hasShownTrialOffer"
+        static let remindersSyncEnabled = "remindersSyncEnabled"
+        static let mirrorListIDs = "remindersMirrorListIDs"
     }
 }

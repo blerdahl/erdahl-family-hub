@@ -140,8 +140,13 @@ enum AllergenTracker {
         return result
     }
 
+    /// `s?` before the closing boundary so a simple plural ("eggs", "crabs")
+    /// still counts as the same whole word, without opening the door to a
+    /// compound word like "eggplant" or "crabapple" — those fail because
+    /// nothing follows the keyword there except more letters, not "s" then
+    /// a boundary.
     private static func containsWholeWord(_ keyword: String, in name: String) -> Bool {
-        let pattern = "\\b\(NSRegularExpression.escapedPattern(for: keyword))\\b"
+        let pattern = "\\b\(NSRegularExpression.escapedPattern(for: keyword))s?\\b"
         guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return false }
         let range = NSRange(name.startIndex..<name.endIndex, in: name)
         return regex.firstMatch(in: name, options: [], range: range) != nil

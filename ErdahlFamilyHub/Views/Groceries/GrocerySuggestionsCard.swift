@@ -2,8 +2,8 @@ import SwiftUI
 
 /// "Suggested" card at the top of the Groceries list: pantry items marked
 /// running low, and anything bought regularly that looks about due again,
-/// from `GrocerySuggestionEngine`. Apple Reminders stays the source of
-/// truth — tapping a suggestion just adds a normal grocery reminder.
+/// from `GrocerySuggestionEngine`. `HouseholdListStore` stays the source of
+/// truth — tapping a suggestion just adds a normal grocery item.
 struct GrocerySuggestionsCard: View {
     var suggestions: [GrocerySuggestion]
     var canAdd: Bool

@@ -70,7 +70,7 @@ struct CoachStep: Identifiable, Sendable {
             id: "groceries.addField",
             tab: .groceries,
             title: "Add a grocery item",
-            tip: "Type here and it's added to the list below — swipe any item to check it off. Everything stays in sync with Apple Reminders."
+            tip: "Type here and it's added to the list below — swipe any item to check it off. Synced automatically with the family you invite."
         ),
         CoachStep(
             id: "todos.addField",

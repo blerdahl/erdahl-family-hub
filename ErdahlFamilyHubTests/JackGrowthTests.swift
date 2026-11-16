@@ -49,7 +49,13 @@ final class JackGrowthTests: XCTestCase {
         entry.weightOunces = 192 // 12 lb
         let point = entry.chartPoint(metric: .weight, birthdate: birthdate)
         XCTAssertNotNil(point)
-        XCTAssertEqual(point?.ageMonths ?? 0, 2, accuracy: 0.05)
+        // `WHOGrowthStandards.ageInMonths` matches WHO's own age-for-growth-
+        // chart methodology: days since birth / 30.4368 (the average
+        // Gregorian month), not a calendar-month difference. Jan 1 -> Mar 1
+        // is only 59 days (a 28-day February), so it comes out to ~1.94
+        // months, not exactly 2 — 0.05 is tighter than any real two-calendar
+        // -month span (up to ~3 days short/long) can land within.
+        XCTAssertEqual(point?.ageMonths ?? 0, 2, accuracy: 0.1)
         XCTAssertEqual(point?.value ?? 0, GrowthUnits.kilograms(fromOunces: 192), accuracy: 0.0001)
     }
 

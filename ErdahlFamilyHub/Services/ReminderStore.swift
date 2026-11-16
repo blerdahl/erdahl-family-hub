@@ -11,10 +11,12 @@ import UIKit
 /// Kept as the class every existing view, Ask action, widget, and Siri
 /// intent already depends on — same name, same published properties, same
 /// method signatures, same `ReminderItem` model — so none of those callers
-/// needed to change for the storage swap. `eventStore` survives only for
-/// the one-time, read-only migration out of Reminders (`runMigrationIfNeeded`)
-/// and for `provisionList`/`createList`, kept compiling for `SettingsListsView`
-/// but no longer needed for core use now that every bucket exists on its own.
+/// needed to change for the storage swap. `eventStore` survives for the
+/// one-time, read-only migration out of Reminders (`runMigrationIfNeeded`),
+/// for `provisionList`/`createList` (kept for `SettingsListsView`'s "create
+/// a list to sync to" affordance), and for the optional one-way app ->
+/// Reminders mirror (`reconcileRemindersMirror`) — none of which core use
+/// needs, since every bucket already exists on its own.
 @MainActor
 @Observable
 final class ReminderStore: HubErrorReporting {
@@ -80,6 +82,14 @@ final class ReminderStore: HubErrorReporting {
         Self.appOwnedList(bucket: .pantry, name: settings.pantryListName)
     }
 
+    /// Real Reminders lists only — excludes the synthetic app-owned entries
+    /// `buildLists()` adds for `TodosView`'s section grouping — since the
+    /// optional sync picker in `SettingsListsView` needs an actual Reminders
+    /// list to mirror into.
+    var mirrorableLists: [ReminderListInfo] {
+        lists.filter { $0.allowsModifications && $0.source != "BrightDoor" }
+    }
+
     var todos: [ReminderItem] {
         var seen = Set<String>()
         return (houseItems + taskItems).filter { seen.insert($0.id).inserted }
@@ -114,6 +124,24 @@ final class ReminderStore: HubErrorReporting {
         #endif
         authorization = EKEventStore.authorizationStatus(for: .reminder)
         await refresh()
+    }
+
+    /// Requests Reminders access only when the optional sync toggle in
+    /// `SettingsListsView` is turned on — core use never calls this, and
+    /// `prepare()` never requests it either. Returns whether access ended
+    /// up granted; the caller decides what to show if it didn't.
+    func requestRemindersSyncAccess() async -> Bool {
+        authorization = EKEventStore.authorizationStatus(for: .reminder)
+        if AccessMapping.reminders(authorization) == .granted { return true }
+        if AccessMapping.reminders(authorization) == .notDetermined {
+            do {
+                _ = try await eventStore.requestFullAccessToReminders()
+            } catch {
+                report(error)
+            }
+            authorization = EKEventStore.authorizationStatus(for: .reminder)
+        }
+        return AccessMapping.reminders(authorization) == .granted
     }
 
     func refresh() async {
@@ -555,6 +583,7 @@ final class ReminderStore: HubErrorReporting {
         _ = await absorbCompletedGroceries(groceryItems)
 
         pantryItems = reminderItems(bucket: .pantry)
+        await reconcileRemindersMirror()
         isLoading = false
         hasLoaded = true
         revision += 1
@@ -693,6 +722,109 @@ final class ReminderStore: HubErrorReporting {
                 continuation.resume(returning: reminders ?? [])
             }
         }
+    }
+
+    // MARK: - Optional one-way app -> Reminders mirror
+
+    private static let remindersMirrorMappingsKey = "remindersMirrorMappingsV1"
+
+    /// Pushes Groceries/Pantry/House/Tasks/Milestones changes into whichever
+    /// existing Reminders list Settings has chosen for each one, when the
+    /// optional "Sync with Apple Reminders" toggle is on — never requests
+    /// access itself (see `requestRemindersSyncAccess()`), and never reads
+    /// from Reminders here. Runs after every reload so a change synced in
+    /// from the other phone's CloudKit write (chore rotation, a completed
+    /// grocery) mirrors out too, not just this device's own edits. Safe to
+    /// call when sync is off or access isn't granted — both just no-op.
+    private func reconcileRemindersMirror() async {
+        guard settings.remindersSyncEnabled else { return }
+        guard AccessMapping.reminders(authorization) == .granted else { return }
+        let buckets: [ReminderBucket] = [.groceries, .house, .tasks, .milestones, .pantry]
+        let enabledBuckets = Set(buckets.filter { settings.mirrorListID(for: $0) != nil })
+        guard !enabledBuckets.isEmpty else { return }
+
+        let records = household.freshItems
+        var mappings = Self.loadMirrorMappings()
+        let actions = RemindersMirrorPlanner.plan(records: records, mappings: mappings, enabledBuckets: enabledBuckets)
+        guard !actions.isEmpty else { return }
+
+        let recordsByID = Dictionary(uniqueKeysWithValues: records.map { ($0.id, $0) })
+        for action in actions {
+            switch action.kind {
+            case .create:
+                guard let record = recordsByID[action.appID],
+                      let listID = settings.mirrorListID(for: action.bucket),
+                      let calendar = eventStore.calendar(withIdentifier: listID) else { continue }
+                let reminder = EKReminder(eventStore: eventStore)
+                reminder.calendar = calendar
+                Self.apply(record, to: reminder)
+                do {
+                    try eventStore.save(reminder, commit: true)
+                    mappings.append(RemindersMirrorMapping(appID: record.id, bucket: record.bucket, reminderID: reminder.calendarItemIdentifier))
+                } catch {
+                    report(error)
+                }
+            case .sync(let reminderID):
+                guard let record = recordsByID[action.appID] else { continue }
+                guard let reminder = eventStore.calendarItem(withIdentifier: reminderID) as? EKReminder else {
+                    // Removed from Reminders outside the app — drop the
+                    // mapping so the next reconcile re-creates it.
+                    mappings.removeAll { $0.appID == action.appID }
+                    continue
+                }
+                if let listID = settings.mirrorListID(for: action.bucket), let calendar = eventStore.calendar(withIdentifier: listID) {
+                    reminder.calendar = calendar
+                }
+                Self.apply(record, to: reminder)
+                do {
+                    try eventStore.save(reminder, commit: true)
+                } catch {
+                    report(error)
+                }
+            case .delete(let reminderID):
+                mappings.removeAll { $0.appID == action.appID }
+                guard let reminder = eventStore.calendarItem(withIdentifier: reminderID) as? EKReminder else { continue }
+                do {
+                    try eventStore.remove(reminder, commit: true)
+                } catch {
+                    report(error)
+                }
+            }
+        }
+        Self.saveMirrorMappings(mappings)
+    }
+
+    private static func apply(_ record: HouseholdListRecord, to reminder: EKReminder) {
+        reminder.title = record.title
+        reminder.notes = record.notes.nilIfBlank
+        reminder.isCompleted = record.isCompleted
+        if let due = record.dueDate {
+            reminder.dueDateComponents = components(for: due, hasTime: record.dueHasTime)
+        } else {
+            reminder.dueDateComponents = nil
+        }
+    }
+
+    private static func components(for date: Date, hasTime: Bool) -> DateComponents {
+        var calendar = Calendar.current
+        calendar.timeZone = .current
+        let units: Set<Calendar.Component> = hasTime
+            ? [.year, .month, .day, .hour, .minute]
+            : [.year, .month, .day]
+        var components = calendar.dateComponents(units, from: date)
+        components.calendar = calendar
+        components.timeZone = hasTime ? .current : nil
+        return components
+    }
+
+    private static func loadMirrorMappings() -> [RemindersMirrorMapping] {
+        guard let data = UserDefaults.standard.data(forKey: remindersMirrorMappingsKey) else { return [] }
+        return (try? JSONDecoder().decode([RemindersMirrorMapping].self, from: data)) ?? []
+    }
+
+    private static func saveMirrorMappings(_ mappings: [RemindersMirrorMapping]) {
+        guard let data = try? JSONEncoder().encode(mappings) else { return }
+        UserDefaults.standard.set(data, forKey: remindersMirrorMappingsKey)
     }
 
     private func changePantry(_ transform: ([PantryStock]) -> [PantryStock]) async throws -> PantryChangeResult {

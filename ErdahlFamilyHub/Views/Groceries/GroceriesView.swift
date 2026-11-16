@@ -533,8 +533,8 @@ private struct GroceryListView: View {
 
     /// Pantry items marked running low, feeding `GrocerySuggestionEngine`
     /// alongside the on-device purchase-history log — see
-    /// `GroceryPurchaseHistory`. Apple Reminders stays the source of truth;
-    /// this only decides what to offer.
+    /// `GroceryPurchaseHistory`. `HouseholdListStore` stays the source of
+    /// truth; this only decides what to offer.
     private var lowPantryNames: [String] {
         reminders.pantryItems
             .filter { !$0.isCompleted && PantryTag.isLow(in: $0.notes) }

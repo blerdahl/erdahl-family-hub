@@ -11,9 +11,9 @@ struct GrocerySuggestion: Identifiable, Equatable {
 
 /// Suggests what to add to the Groceries list from two on-device signals:
 /// pantry items marked low, and repeat-purchase timing from
-/// `GroceryPurchaseHistory`. Apple Reminders stays the source of truth for
-/// the list — this only decides what to offer; adding still goes through
-/// the normal `ReminderStore` methods.
+/// `GroceryPurchaseHistory`. `HouseholdListStore` stays the source of truth
+/// for the list — this only decides what to offer; adding still goes
+/// through the normal `ReminderStore` methods.
 enum GrocerySuggestionEngine {
     /// A key needs at least this many purchases to estimate a rebuy interval.
     static let minimumPurchasesForPattern = 2

@@ -385,8 +385,12 @@ final class WeeklySummaryTests: XCTestCase {
 
         // Average over the 2 logged completed days (4oz each), not diluted
         // by the 5 other completed days with no feeds, and not inflated by
-        // today's partial 40oz.
-        XCTAssertEqual(summary.feedingAverageText, "4.0 oz/day")
+        // today's partial 40oz. `VolumeText.string` trims a whole-number
+        // average to no decimal place (`minimumFractionDigits = 0`), the
+        // same convention `JackInsightsTests` relies on for "1 oz" rather
+        // than "1.0 oz" — a non-whole average elsewhere in this file still
+        // shows one decimal (e.g. "18.0 oz/day" style values stay as-is).
+        XCTAssertEqual(summary.feedingAverageText, "4 oz/day")
     }
 
     func testSleepAverageExcludesTodayAndOnlyAveragesLoggedNights() {

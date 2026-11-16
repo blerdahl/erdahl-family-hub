@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Settings > Lists: which Reminders lists back Groceries, Pantry, House
-/// to-dos, Tasks, and Milestones, and which calendars the schedule uses.
+/// Settings > Lists: the optional, off-by-default one-way mirror of
+/// Groceries, Pantry, House to-dos, Tasks, and Milestones out into Apple
+/// Reminders, plus which calendars the schedule uses.
 struct SettingsListsView: View {
     @Environment(HubSettings.self) private var settings
     @Environment(ReminderStore.self) private var reminders
@@ -28,81 +29,100 @@ struct SettingsListsView: View {
         }
     }
 
+    /// Groceries, Pantry, House to-dos, Tasks, and Milestones already live
+    /// in the app's own shared storage (see `HouseholdListStore`) — this
+    /// section is only the optional, off-by-default, one-way mirror of
+    /// those lists out into Apple Reminders, not where they're stored.
     private var remindersSection: some View {
         Section {
-            if reminders.access == .granted {
-                listPicker(
-                    title: "Groceries",
-                    expectedName: settings.groceriesListName,
-                    selection: listBinding(
-                        id: settings.groceriesListID,
-                        resolved: reminders.resolvedGroceries,
-                        assign: { settings.setGroceriesList(id: $0, name: $1) }
-                    ),
-                    resolved: reminders.resolvedGroceries
-                )
-                listPicker(
-                    title: "Pantry",
-                    expectedName: settings.pantryListName,
-                    selection: listBinding(
-                        id: settings.pantryListID,
-                        resolved: reminders.resolvedPantry,
-                        assign: { settings.setPantryList(id: $0, name: $1) }
-                    ),
-                    resolved: reminders.resolvedPantry
-                )
-                listPicker(
-                    title: "House to-dos",
-                    expectedName: settings.houseListName,
-                    selection: listBinding(
-                        id: settings.houseListID,
-                        resolved: reminders.resolvedHouse,
-                        assign: { settings.setHouseList(id: $0, name: $1) }
-                    ),
-                    resolved: reminders.resolvedHouse
-                )
-                listPicker(
-                    title: "Tasks",
-                    expectedName: settings.tasksListName,
-                    selection: listBinding(
-                        id: settings.tasksListID,
-                        resolved: reminders.resolvedTasks,
-                        assign: { settings.setTasksList(id: $0, name: $1) }
-                    ),
-                    resolved: reminders.resolvedTasks
-                )
-                listPicker(
-                    title: "Milestones",
-                    expectedName: settings.milestonesListName,
-                    selection: listBinding(
-                        id: settings.milestonesListID,
-                        resolved: reminders.resolvedMilestones,
-                        assign: { settings.setMilestonesList(id: $0, name: $1) }
-                    ),
-                    resolved: reminders.resolvedMilestones
-                )
-                Button("Reset list names") {
-                    settings.resetListMappings()
-                    Task { await reminders.refresh() }
-                }
-            } else {
-                Button(reminders.access == .notDetermined ? "Allow Reminders Access" : "Open Settings") {
-                    if reminders.access == .notDetermined {
-                        Task { await reminders.prepare() }
-                    } else {
-                        openSystemSettings()
+            Toggle("Sync with Apple Reminders", isOn: remindersSyncBinding)
+            if settings.remindersSyncEnabled {
+                if reminders.access == .granted {
+                    mirrorPicker(title: "Groceries", bucket: .groceries, expectedName: settings.groceriesListName)
+                    mirrorPicker(title: "Pantry", bucket: .pantry, expectedName: settings.pantryListName)
+                    mirrorPicker(title: "House to-dos", bucket: .house, expectedName: settings.houseListName)
+                    mirrorPicker(title: "Tasks", bucket: .tasks, expectedName: settings.tasksListName)
+                    mirrorPicker(title: "Milestones", bucket: .milestones, expectedName: settings.milestonesListName)
+                } else {
+                    Button(reminders.access == .notDetermined ? "Allow Reminders Access" : "Open Settings") {
+                        if reminders.access == .notDetermined {
+                            Task {
+                                _ = await reminders.requestRemindersSyncAccess()
+                                await reminders.refresh()
+                            }
+                        } else {
+                            openSystemSettings()
+                        }
                     }
                 }
             }
         } header: {
             HStack {
-                SageSectionHeader("Reminders")
+                SageSectionHeader("Apple Reminders")
                 Spacer()
                 InfoButton(
-                    title: "Lists",
-                    message: "Until you pick a list, groceries, pantry, house to-dos, tasks, and milestones use their default names. The house name uses a curly apostrophe. A straight apostrophe still matches."
+                    title: "Apple Reminders sync",
+                    message: "Off by default. BrightDoor already keeps groceries, pantry, house to-dos, tasks, and milestones in its own shared storage either way — turning this on only pushes changes one-way into whichever existing Reminders list you pick for each one, so you can also see them in the Reminders app. Turning it off, or clearing a list below, stops pushing changes without touching anything already in Reminders."
                 )
             }
+        }
+    }
+
+    private var remindersSyncBinding: Binding<Bool> {
+        Binding(
+            get: { settings.remindersSyncEnabled },
+            set: { newValue in
+                settings.setRemindersSyncEnabled(newValue)
+                if newValue {
+                    Task {
+                        _ = await reminders.requestRemindersSyncAccess()
+                        await reminders.refresh()
+                    }
+                }
+            }
+        )
+    }
+
+    private func mirrorPicker(title: String, bucket: ReminderBucket, expectedName: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Picker(title, selection: mirrorBinding(for: bucket)) {
+                Text("Off").tag("")
+                ForEach(reminders.mirrorableLists) { list in
+                    Text(mirrorListLabel(list)).tag(list.id)
+                }
+            }
+            if settings.mirrorListID(for: bucket) == nil {
+                Button("Create “\(expectedName)”") {
+                    provisionMirror(expectedName, bucket: bucket)
+                }
+                .font(.footnote.weight(.semibold))
+            }
+        }
+    }
+
+    private func mirrorBinding(for bucket: ReminderBucket) -> Binding<String> {
+        Binding(
+            get: { settings.mirrorListID(for: bucket) ?? "" },
+            set: { newValue in
+                settings.setMirrorListID(newValue.isEmpty ? nil : newValue, for: bucket)
+                Task { await reminders.refresh() }
+            }
+        )
+    }
+
+    private func mirrorListLabel(_ list: ReminderListInfo) -> String {
+        let duplicate = reminders.mirrorableLists.filter { $0.title == list.title }.count > 1
+        return duplicate ? "\(list.title) · \(list.source)" : list.title
+    }
+
+    private func provisionMirror(_ name: String, bucket: ReminderBucket) {
+        do {
+            let result = try reminders.provisionList(named: name)
+            settings.setMirrorListID(result.id, for: bucket)
+            infoMessage = result.info
+            Task { await reminders.refresh() }
+        } catch {
+            reminders.report(error)
         }
     }
 
@@ -141,81 +161,6 @@ struct SettingsListsView: View {
         }
     }
 
-    private func listPicker(
-        title: String,
-        expectedName: String,
-        selection: Binding<String>,
-        resolved: ReminderListInfo?
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Picker(title, selection: selection) {
-                if selection.wrappedValue.isEmpty {
-                    Text("Choose a list").tag("")
-                }
-                ForEach(reminders.lists) { list in
-                    Text(listLabel(list)).tag(list.id)
-                }
-            }
-            if let resolved {
-                Text("Using \(resolved.title) · \(resolved.source)")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                if !resolved.allowsModifications {
-                    Text("This list is read-only.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-            } else if reminders.hasLoaded {
-                Text("No list matches “\(expectedName)” yet.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                Button("Create “\(expectedName)”") {
-                    provision(expectedName) { id, name in
-                        switch title {
-                        case "Groceries":
-                            settings.setGroceriesList(id: id, name: name)
-                        case "House to-dos":
-                            settings.setHouseList(id: id, name: name)
-                        case "Milestones":
-                            settings.setMilestonesList(id: id, name: name)
-                        case "Pantry":
-                            settings.setPantryList(id: id, name: name)
-                        default:
-                            settings.setTasksList(id: id, name: name)
-                        }
-                    }
-                }
-                .font(.footnote.weight(.semibold))
-            }
-        }
-    }
-
-    private func listLabel(_ list: ReminderListInfo) -> String {
-        let duplicate = reminders.lists.filter { $0.title == list.title }.count > 1
-        let base = duplicate ? "\(list.title) · \(list.source)" : list.title
-        return list.allowsModifications ? base : "\(base) (Read-only)"
-    }
-
-    private func listBinding(
-        id: String?,
-        resolved: ReminderListInfo?,
-        assign: @escaping (String, String) -> Void
-    ) -> Binding<String> {
-        Binding(
-            get: {
-                if let id, reminders.lists.contains(where: { $0.id == id }) {
-                    return id
-                }
-                return resolved?.id ?? ""
-            },
-            set: { newValue in
-                guard let list = reminders.lists.first(where: { $0.id == newValue }) else { return }
-                assign(list.id, list.title)
-                Task { await reminders.refresh() }
-            }
-        )
-    }
-
     private var calendarSelection: Binding<String> {
         Binding(
             get: {
@@ -227,17 +172,6 @@ struct SettingsListsView: View {
                 settings.setDefaultCalendar(id: newValue.isEmpty ? nil : newValue)
             }
         )
-    }
-
-    private func provision(_ name: String, assign: (String, String) -> Void) {
-        do {
-            let result = try reminders.provisionList(named: name)
-            assign(result.id, result.name)
-            infoMessage = result.info
-            Task { await reminders.refresh() }
-        } catch {
-            reminders.report(error)
-        }
     }
 }
 

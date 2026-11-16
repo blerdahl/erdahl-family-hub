@@ -172,7 +172,7 @@ struct AppTourView: View {
                 symbol: "icloud.fill",
                 tint: HubColor.plum,
                 title: "Always in sync, with a little help",
-                body: "Everything stays in sync between both parents automatically over iCloud. Lists and events are built right on Apple Reminders and Calendar, so they also work with Siri — and Ask BrightDoor is there for quick questions or logging by voice.",
+                body: "Everything stays in sync between both parents automatically over iCloud. Events are built right on your Calendar, so they also work with Siri — and Ask BrightDoor is there for quick questions or logging by voice.",
                 bullets: [
                     "Feed, sleep, and diaper logging for the baby",
                     "Groceries and to-dos you both can check off",
