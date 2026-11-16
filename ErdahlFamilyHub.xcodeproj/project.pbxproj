@@ -239,6 +239,9 @@
 		EFSA000000000000000000002 /* GrocerySuggestionEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSA000000000000000000001 /* GrocerySuggestionEngineTests.swift */; };
 		EFSB000000000000000000002 /* PantryRestockSuggestionsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSB000000000000000000001 /* PantryRestockSuggestionsTests.swift */; };
 		EFSC000000000000000000002 /* EventQuickEntryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSC000000000000000000001 /* EventQuickEntryTests.swift */; };
+		EFSJ000000000000000000002 /* FlyerEventExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSJ000000000000000000001 /* FlyerEventExtractor.swift */; };
+		EFSJ000000000000000000004 /* FlyerTextReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSJ000000000000000000003 /* FlyerTextReader.swift */; };
+		EFSJ000000000000000000006 /* FlyerEventExtractorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSJ000000000000000000005 /* FlyerEventExtractorTests.swift */; };
 		EFSD000000000000000000002 /* PDFViewerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSD000000000000000000001 /* PDFViewerSheet.swift */; };
 		EFSE000000000000000000002 /* ScenarioLoggingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSE000000000000000000001 /* ScenarioLoggingTests.swift */; };
 		EFSF000000000000000000002 /* ScenarioListsScheduleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSF000000000000000000001 /* ScenarioListsScheduleTests.swift */; };
@@ -490,6 +493,9 @@
 		EFSA000000000000000000001 /* GrocerySuggestionEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrocerySuggestionEngineTests.swift; sourceTree = "<group>"; };
 		EFSB000000000000000000001 /* PantryRestockSuggestionsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantryRestockSuggestionsTests.swift; sourceTree = "<group>"; };
 		EFSC000000000000000000001 /* EventQuickEntryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventQuickEntryTests.swift; sourceTree = "<group>"; };
+		EFSJ000000000000000000001 /* FlyerEventExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlyerEventExtractor.swift; sourceTree = "<group>"; };
+		EFSJ000000000000000000003 /* FlyerTextReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlyerTextReader.swift; sourceTree = "<group>"; };
+		EFSJ000000000000000000005 /* FlyerEventExtractorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlyerEventExtractorTests.swift; sourceTree = "<group>"; };
 		EFSE000000000000000000001 /* ScenarioLoggingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScenarioLoggingTests.swift; sourceTree = "<group>"; };
 		EFSF000000000000000000001 /* ScenarioListsScheduleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScenarioListsScheduleTests.swift; sourceTree = "<group>"; };
 		EFSG000000000000000000001 /* ScenarioGrowthFormulaDigestTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScenarioGrowthFormulaDigestTests.swift; sourceTree = "<group>"; };
@@ -710,6 +716,8 @@
 				EFS3000000000000000000001 /* GrocerySuggestionEngine.swift */,
 				EFS4000000000000000000001 /* PantryRestockSuggestions.swift */,
 				EFS5000000000000000000001 /* EventQuickEntry.swift */,
+				EFSJ000000000000000000001 /* FlyerEventExtractor.swift */,
+				EFSJ000000000000000000003 /* FlyerTextReader.swift */,
 				EFB000000000000000000052 /* JackStore.swift */,
 				EFB00000000000000000008C /* JackEventMerge.swift */,
 				EFED00000000000000000004 /* WatchLogRequestHandler.swift */,
@@ -1007,6 +1015,7 @@
 				EFSA000000000000000000001 /* GrocerySuggestionEngineTests.swift */,
 				EFSB000000000000000000001 /* PantryRestockSuggestionsTests.swift */,
 				EFSC000000000000000000001 /* EventQuickEntryTests.swift */,
+				EFSJ000000000000000000005 /* FlyerEventExtractorTests.swift */,
 				EFSE000000000000000000001 /* ScenarioLoggingTests.swift */,
 				EFSF000000000000000000001 /* ScenarioListsScheduleTests.swift */,
 				EFSG000000000000000000001 /* ScenarioGrowthFormulaDigestTests.swift */,
@@ -1393,6 +1402,8 @@
 				EFS6000000000000000000002 /* GrocerySuggestionsCard.swift in Sources */,
 				EFS7000000000000000000002 /* PantryRestockCard.swift in Sources */,
 				EFS8000000000000000000002 /* SmartEventEntrySheet.swift in Sources */,
+				EFSJ000000000000000000002 /* FlyerEventExtractor.swift in Sources */,
+				EFSJ000000000000000000004 /* FlyerTextReader.swift in Sources */,
 				EFSD000000000000000000002 /* PDFViewerSheet.swift in Sources */,
 				EFDM00000000000000000002 /* DemoSeed.swift in Sources */,
 				EFDM00000000000000000004 /* DemoSeedBuilder.swift in Sources */,
@@ -1459,6 +1470,7 @@
 				EFSA000000000000000000002 /* GrocerySuggestionEngineTests.swift in Sources */,
 				EFSB000000000000000000002 /* PantryRestockSuggestionsTests.swift in Sources */,
 				EFSC000000000000000000002 /* EventQuickEntryTests.swift in Sources */,
+				EFSJ000000000000000000006 /* FlyerEventExtractorTests.swift in Sources */,
 				EFSE000000000000000000002 /* ScenarioLoggingTests.swift in Sources */,
 				EFSF000000000000000000002 /* ScenarioListsScheduleTests.swift in Sources */,
 				EFSG000000000000000000002 /* ScenarioGrowthFormulaDigestTests.swift in Sources */,

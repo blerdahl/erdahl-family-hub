@@ -18,14 +18,23 @@ enum AskDateParser {
     }
 
     static func firstDate(in text: String) -> Match? {
-        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue) else { return nil }
+        allDates(in: text).first
+    }
+
+    /// Every date/time phrase in `text`, in reading order — used by Schedule's
+    /// photo-to-calendar flyer scan (`FlyerEventExtractor`), where a flyer can
+    /// name more than one date and each becomes its own candidate to pick from.
+    static func allDates(in text: String) -> [Match] {
+        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue) else { return [] }
         let ns = text as NSString
-        guard let result = detector.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)) else { return nil }
-        guard let date = result.date, let range = Range(result.range, in: text) else { return nil }
-        let matched = text[range]
-        let hasTime = matched.range(of: #"\d{1,2}(:\d{2})?\s*(am|pm)"#, options: [.regularExpression, .caseInsensitive]) != nil
-            || matched.contains(":")
-        return Match(date: date, range: range, hasTime: hasTime)
+        let results = detector.matches(in: text, range: NSRange(location: 0, length: ns.length))
+        return results.compactMap { result -> Match? in
+            guard let date = result.date, let range = Range(result.range, in: text) else { return nil }
+            let matched = text[range]
+            let hasTime = matched.range(of: #"\d{1,2}(:\d{2})?\s*(am|pm)"#, options: [.regularExpression, .caseInsensitive]) != nil
+                || matched.contains(":")
+            return Match(date: date, range: range, hasTime: hasTime)
+        }
     }
 
     /// `text` with the matched phrase, and any "at"/"on"/"by"/"for" left

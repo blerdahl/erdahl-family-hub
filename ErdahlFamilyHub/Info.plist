@@ -51,13 +51,13 @@
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Photos of recipes, barcodes, and shelves for Groceries and Pantry, and photos for your child's milestones. Photos stay on this phone.</string>
+	<string>Photos of recipes, barcodes, shelves, and flyers for Groceries, Pantry, and Schedule, and photos for your child's milestones. Photos stay on this phone.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Shows the calendars you turn on and saves events you add or edit, including doctor visits.</string>
 	<key>NSCalendarsUsageDescription</key>
 	<string>Shows the calendars you turn on and saves events you add or edit, including doctor visits.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Photos you pick for recipes and Pantry. Photos stay on this phone.</string>
+	<string>Photos you pick for recipes, Pantry, and Schedule flyers. Photos stay on this phone.</string>
 	<key>NSContactsUsageDescription</key>
 	<string>Shows the family contacts you choose, including doctors, so you can call or text them. Contacts stay on this phone.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
