@@ -233,10 +233,16 @@ enum ShortcutActions {
     /// `FamilySyncStore` underneath it) reads the same on-disk cache and
     /// CloudKit zone either way, so a second, independent instance here
     /// sees the same data without needing `AppGraph` to exist.
-    private static func makeReminderStore(settings: HubSettings = HubSettings()) -> ReminderStore {
+    ///
+    /// `HubSettings()` is constructed in the function body (this type is
+    /// `@MainActor`), not as a default argument — default-argument
+    /// expressions are evaluated in a nonisolated context and cannot call
+    /// a main-actor initializer.
+    private static func makeReminderStore(settings: HubSettings? = nil) -> ReminderStore {
+        let resolvedSettings = settings ?? HubSettings()
         let cloud = FamilyCloud()
         let sync = FamilySyncStore(familyCloud: cloud)
         let familyProfile = FamilyProfileStore(familySync: sync, familyCloud: cloud)
-        return ReminderStore(eventStore: EKEventStore(), settings: settings, familySync: sync, familyProfile: familyProfile)
+        return ReminderStore(eventStore: EKEventStore(), settings: resolvedSettings, familySync: sync, familyProfile: familyProfile)
     }
 }

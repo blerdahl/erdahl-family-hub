@@ -215,10 +215,12 @@ private struct GroceryListView: View {
     /// missing-list state to show — only a brief first load.
     @ViewBuilder
     private var content: some View {
-        if !reminders.hasLoaded {
-            LoadingState(title: "Loading groceries")
-        } else {
-            groceryBrowser
+        Group {
+            if !reminders.hasLoaded {
+                LoadingState(title: "Loading groceries")
+            } else {
+                groceryBrowser
+            }
         }
         .background(HubBackground())
     }
