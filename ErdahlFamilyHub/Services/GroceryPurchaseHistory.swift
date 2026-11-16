@@ -11,7 +11,7 @@ struct GroceryPurchaseRecord: Codable, Equatable {
 }
 
 /// Local, on-device log of completed grocery items, used only to notice
-/// repeat-purchase patterns for `GrocerySuggestionEngine`. Apple Reminders
+/// repeat-purchase patterns for `GrocerySuggestionEngine`. `HouseholdListStore`
 /// stays the source of truth for the grocery list itself; nothing here
 /// leaves the device or changes what's on that list.
 enum GroceryPurchaseHistory {
