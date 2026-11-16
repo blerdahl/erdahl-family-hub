@@ -71,6 +71,21 @@ struct FamilyKidProfile: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
+/// An expected baby, tracked by due date before birth — see
+/// `PregnancyTracker` for the week/trimester math. "Baby's here" converts
+/// this into a normal `FamilyKidProfile` and clears `FamilyProfile
+/// .expectedBaby`, so nothing duplicates.
+struct FamilyPregnancy: Codable, Equatable, Sendable {
+    var id: String
+    /// Optional name or nickname ("Bean"), shown instead of "the baby" once set.
+    var name: String
+    var dueDate: Date
+
+    static func create(dueDate: Date, name: String = "") -> FamilyPregnancy {
+        FamilyPregnancy(id: UUID().uuidString, name: name, dueDate: dueDate)
+    }
+}
+
 /// The whole-family profile set up in onboarding (or auto-seeded for an
 /// install that already had data before onboarding existed), persisted as a
 /// single `FamilySyncStore` record so either phone sees the same family
@@ -81,6 +96,10 @@ struct FamilyProfile: Codable, Equatable, Sendable {
     var familyName: String
     var adults: [FamilyAdultProfile]
     var kids: [FamilyKidProfile]
+    /// Optional only so a profile synced before this field existed decodes;
+    /// `nil` once there's no pregnancy being tracked (none yet, or "Baby's
+    /// here" already converted it into a kid).
+    var expectedBaby: FamilyPregnancy? = nil
 
     static let empty = FamilyProfile(familyName: "", adults: [], kids: [])
 

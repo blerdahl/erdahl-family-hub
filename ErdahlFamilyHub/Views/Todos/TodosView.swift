@@ -15,6 +15,7 @@ struct TodosView: View {
     @State private var editing: ReminderItem?
     @State private var choreEditor: ChoreDraft?
     @State private var showingNewChore = false
+    @State private var showingChoreStars = false
     @State private var infoMessage: String?
     @State private var statusFilter: TodoStatusFilter?
     @State private var pendingUndo: QuickLogUndo?
@@ -57,6 +58,9 @@ struct TodosView: View {
                 }
                 .sheet(isPresented: $showingNewChore) {
                     ChoreEditorSheet(draft: .create())
+                }
+                .sheet(isPresented: $showingChoreStars) {
+                    ChoreStarsView()
                 }
         }
         .onAppear {
@@ -305,6 +309,9 @@ struct TodosView: View {
                 addStarter(starter)
             }
             .disabled(houseWritable == false)
+        }
+        Button("Chore stars", systemImage: "star.fill") {
+            showingChoreStars = true
         }
     }
 

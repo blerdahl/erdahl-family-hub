@@ -197,6 +197,10 @@ struct ChoreDraft: Equatable, Identifiable {
     var weekday: Int
     var start: Date
     var hasTime: Bool
+    /// Which kid earns stars when this chore is completed, if any.
+    var kidID: String?
+    /// Stars earned per completion, for the optional "bigger chore" case.
+    var starValue: Int = 1
 
     var id: String { reminderID ?? choreID ?? "new-chore" }
 
@@ -243,7 +247,9 @@ extension ChoreDraft {
             weekly: weekly,
             weekday: weekday,
             start: item.dueDate ?? Date(),
-            hasTime: item.dueHasTime
+            hasTime: item.dueHasTime,
+            kidID: ChoreTag.kidID(in: item.notes),
+            starValue: ChoreTag.starValue(in: item.notes)
         )
     }
 }
@@ -298,6 +304,21 @@ enum ChoreTag {
         firstValue(prefix: "rotated-from:", in: notes)
     }
 
+    /// Which kid this chore's stars go to, if the chore is credited to one.
+    static func kidID(in notes: String) -> String? {
+        firstValue(prefix: "kid-id:", in: notes)
+    }
+
+    /// How many stars a completion of this chore earns its kid. Missing or
+    /// invalid values default to 1 so old chores (saved before stars
+    /// existed) still earn a star once a kid is assigned.
+    static func starValue(in notes: String) -> Int {
+        guard let raw = firstValue(prefix: "stars:", in: notes), let value = Int(raw), value > 0 else {
+            return 1
+        }
+        return value
+    }
+
     static func body(in notes: String) -> String {
         joined(lines(in: notes).filter { !isChoreLine($0) })
     }
@@ -307,10 +328,12 @@ enum ChoreTag {
         alternates: Bool,
         rotatedFrom: String?,
         assignee: HouseholdPerson?,
+        kidID: String? = nil,
+        starValue: Int = 1,
         body: String,
         adults: [FamilyAdultProfile]
     ) -> String {
-        let base = compose(id: id, alternates: alternates, rotatedFrom: rotatedFrom, body: body)
+        let base = compose(id: id, alternates: alternates, rotatedFrom: rotatedFrom, kidID: kidID, starValue: starValue, body: body)
         return AssigneeTag.notes(applying: assignee, to: base, adults: adults)
     }
 
@@ -321,6 +344,8 @@ enum ChoreTag {
             id: id,
             alternates: alternates(in: source),
             rotatedFrom: rotatedFrom(in: source),
+            kidID: kidID(in: source),
+            starValue: starValue(in: source),
             body: cleaned
         )
     }
@@ -338,7 +363,7 @@ enum ChoreTag {
         return kept.joined(separator: "\n")
     }
 
-    private static func compose(id: String, alternates: Bool, rotatedFrom: String?, body: String) -> String {
+    private static func compose(id: String, alternates: Bool, rotatedFrom: String?, kidID: String? = nil, starValue: Int = 1, body: String) -> String {
         var kept = trimmed(lines(in: body).filter { !isChoreLine($0) })
         kept.append("Chore-ID: \(id)")
         if alternates {
@@ -347,6 +372,12 @@ enum ChoreTag {
         if let rotatedFrom, !rotatedFrom.trimmingCharacters(in: .whitespaces).isEmpty {
             kept.append("Rotated-From: \(rotatedFrom)")
         }
+        if let kidID, !kidID.trimmingCharacters(in: .whitespaces).isEmpty {
+            kept.append("Kid-ID: \(kidID)")
+        }
+        if starValue != 1 {
+            kept.append("Stars: \(starValue)")
+        }
         return kept.joined(separator: "\n")
     }
 
@@ -354,6 +385,8 @@ enum ChoreTag {
         value(after: "chore-id:", in: line) != nil
             || value(after: "rotate:", in: line) != nil
             || value(after: "rotated-from:", in: line) != nil
+            || value(after: "kid-id:", in: line) != nil
+            || value(after: "stars:", in: line) != nil
     }
 
     private static func firstValue(prefix: String, in notes: String) -> String? {

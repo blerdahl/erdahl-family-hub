@@ -94,6 +94,7 @@ struct JackView: View {
         ScrollViewReader { proxy in
         List {
             headerSection
+            pregnancySection
             onDutySection
             heroSection
             rightNowSection
@@ -477,6 +478,21 @@ struct JackView: View {
         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
+    }
+
+    /// Whole `Section` appears/disappears with the pregnancy itself, the
+    /// same way `onDutySection` does for an active shift, so a `List` never
+    /// leaves a stray empty row behind once "Baby's here" clears it.
+    @ViewBuilder
+    private var pregnancySection: some View {
+        if let pregnancy = familyProfile.profile?.expectedBaby {
+            Section {
+                PregnancyCard(pregnancy: pregnancy)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            }
+        }
     }
 
     /// Whole `Section` appears/disappears with the shift itself (rather than

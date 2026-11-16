@@ -1000,6 +1000,7 @@ private struct HubPreviewModifier: ViewModifier {
             .environment(graph.formulaSupply)
             .environment(graph.mealPlan)
             .environment(graph.nursingTimer)
+            .environment(graph.choreStars)
             .environmentObject(graph.familySync)
             .tint(.accentColor)
     }

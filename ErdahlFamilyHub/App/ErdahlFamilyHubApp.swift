@@ -32,6 +32,7 @@ final class AppGraph {
     let onDutyShift: OnDutyShiftStore
     let formulaSupply: FormulaSupplyStore
     let mealPlan: MealPlanStore
+    let choreStars: ChoreStarsStore
     let watchSync: PhoneWatchSessionManager
     let nursingTimer: NursingTimerStore
 
@@ -60,6 +61,7 @@ final class AppGraph {
         onDutyShift = OnDutyShiftStore(familySync: familySync)
         formulaSupply = FormulaSupplyStore(familySync: familySync)
         mealPlan = MealPlanStore(familySync: familySync)
+        choreStars = ChoreStarsStore(familySync: familySync)
         jackNativeLog = JackNativeLogStore(familySync: familySync, familyProfile: familyProfile, onDutyShift: onDutyShift)
         jackVaccines = JackVaccineStore(familySync: familySync, familyProfile: familyProfile)
         jackHealth = JackHealthStore(familySync: familySync, familyProfile: familyProfile)
@@ -238,6 +240,7 @@ struct RootView: View {
         .environment(graph.onDutyShift)
         .environment(graph.formulaSupply)
         .environment(graph.mealPlan)
+        .environment(graph.choreStars)
         .environment(graph.nursingTimer)
         .environmentObject(graph.familySync)
         // Was `.terracotta` — the single biggest source of "red tones"

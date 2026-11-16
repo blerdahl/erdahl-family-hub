@@ -357,6 +357,8 @@ final class ReminderStore: HubErrorReporting {
                 alternates: draft.alternates,
                 rotatedFrom: ChoreTag.rotatedFrom(in: existingNotes),
                 assignee: assignee,
+                kidID: draft.kidID,
+                starValue: draft.starValue,
                 body: ChoreTag.body(in: AssigneeTag.body(in: existingNotes)),
                 adults: adults
             )
@@ -483,6 +485,8 @@ final class ReminderStore: HubErrorReporting {
             alternates: ChoreTag.alternates(in: notes),
             rotatedFrom: reminder.calendarItemIdentifier,
             assignee: nextPerson,
+            kidID: ChoreTag.kidID(in: notes),
+            starValue: ChoreTag.starValue(in: notes),
             body: body,
             adults: adults
         ).nilIfBlank
@@ -976,7 +980,9 @@ final class ReminderStore: HubErrorReporting {
             bucket: bucket,
             hasAlarm: reminder.hasAlarms,
             choreFrequency: ChoreFrequency.from(rules: reminder.recurrenceRules, due: due?.date),
-            assignee: AssigneeTag.person(in: notes, adults: adults)
+            assignee: AssigneeTag.person(in: notes, adults: adults),
+            kidID: ChoreTag.kidID(in: notes),
+            starValue: ChoreTag.starValue(in: notes)
         )
     }
 

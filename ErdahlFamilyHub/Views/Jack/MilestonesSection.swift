@@ -1,5 +1,6 @@
 import Charts
 import SwiftUI
+import UIKit
 
 struct MilestonesSection: View {
     @Environment(ReminderStore.self) private var reminders
@@ -16,6 +17,7 @@ struct MilestonesSection: View {
     @State private var showingPDFPaywall = false
     @State private var showingEmptyBabyBookAlert = false
     @State private var pdfTarget: PDFViewerTarget?
+    @State private var shareTarget: MilestoneEntry?
 
     var body: some View {
         Section {
@@ -35,6 +37,9 @@ struct MilestonesSection: View {
                 }
                 .sheet(isPresented: $showingPDFPaywall) {
                     PaywallView()
+                }
+                .sheet(item: $shareTarget) { entry in
+                    MilestoneShareSheet(entry: entry)
                 }
                 .fullScreenCover(item: $pdfTarget) { target in
                     PDFViewerSheet(target: target)
@@ -127,6 +132,22 @@ struct MilestonesSection: View {
                             remove(entry)
                         } label: {
                             Label("Delete", systemImage: "trash")
+                        }
+                    }
+                    .swipeActions(edge: .leading) {
+                        Button {
+                            shareTarget = entry
+                        } label: {
+                            Label("Share", systemImage: "square.and.arrow.up")
+                        }
+                        .tint(HubColor.sage)
+                    }
+                    .contextMenu {
+                        Button("Share card", systemImage: "square.and.arrow.up") {
+                            shareTarget = entry
+                        }
+                        Button("Delete", systemImage: "trash", role: .destructive) {
+                            remove(entry)
                         }
                     }
                 }
@@ -478,4 +499,127 @@ struct MilestoneEditorSheet: View {
             }
         }
     }
+}
+
+/// Renders one milestone into a Sage-styled card with `ImageRenderer`, then
+/// presents the system share sheet with the PNG — the same `ImageRenderer`
+/// + `ShareLink` pattern `MonthlyRecapView` uses. The rendered content (not
+/// this screen's own on-screen preview) is forced to light mode so the
+/// shared image reads the same regardless of the device's appearance
+/// setting.
+struct MilestoneShareSheet: View {
+    @Environment(JackStore.self) private var jack
+    @Environment(FamilyProfileStore.self) private var familyProfile
+    @Environment(MilestonePhotoStore.self) private var photos
+    @Environment(\.dismiss) private var dismiss
+
+    var entry: MilestoneEntry
+
+    @State private var shareImage: Image?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                MilestoneShareCardView(entry: entry, childName: familyProfile.kidName, ageLabel: ageLabel, photo: photos.thumbnail(for: entry.id))
+                    .padding(20)
+            }
+            .hubCanvas()
+            .navigationTitle("Share Milestone")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    if let shareImage {
+                        ShareLink(
+                            item: shareImage,
+                            preview: SharePreview("\(familyProfile.kidName) · \(entry.kind.title)", image: shareImage)
+                        )
+                    }
+                }
+            }
+            .task {
+                render()
+            }
+        }
+    }
+
+    private var ageLabel: String? {
+        guard let birthdate = familyProfile.kidBirthday ?? jack.birthdate else { return nil }
+        return MilestoneNote.ageLabel(from: birthdate, to: entry.date, calendar: jack.calendar)
+    }
+
+    private func render() {
+        let card = MilestoneShareCardView(
+            entry: entry,
+            childName: familyProfile.kidName,
+            ageLabel: ageLabel,
+            photo: photos.thumbnail(for: entry.id)
+        )
+        .environment(\.colorScheme, .light)
+        let renderer = ImageRenderer(content: card)
+        renderer.scale = 3
+        if let uiImage = renderer.uiImage {
+            shareImage = Image(uiImage: uiImage)
+        }
+    }
+}
+
+/// The card itself: cream background, the BrightDoor wordmark, a serif
+/// milestone title, the kid's name, age at the milestone, the date, and the
+/// milestone's photo when one was logged.
+struct MilestoneShareCardView: View {
+    var entry: MilestoneEntry
+    var childName: String
+    var ageLabel: String?
+    var photo: UIImage?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            SageBrandMark()
+            if let photo {
+                Image(uiImage: photo)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(height: 220)
+                    .frame(maxWidth: .infinity)
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text(entry.value.nilIfBlank ?? entry.kind.title)
+                    .font(.system(size: 26, weight: .bold, design: .serif))
+                    .foregroundStyle(HubColor.ink)
+                Text(childName)
+                    .font(.headline)
+                    .foregroundStyle(HubColor.sage)
+                HStack(spacing: 6) {
+                    if let ageLabel {
+                        Text(ageLabel)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        Text("·")
+                            .foregroundStyle(.secondary)
+                    }
+                    Text(entry.dateLabel)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                if let note = entry.note.nilIfBlank {
+                    Text(note)
+                        .font(.subheadline)
+                        .foregroundStyle(HubColor.ink)
+                        .padding(.top, 4)
+                }
+            }
+        }
+        .padding(24)
+        .frame(width: 340, alignment: .leading)
+        .background(HubColor.canvas)
+    }
+}
+
+#Preview("Milestone Share") {
+    MilestoneShareCardView(entry: MilestoneEntry(id: "1", kind: .first, date: Date(), includesTime: false, value: "First smile", note: "", eventID: nil, weightPounds: nil), childName: "Jack", ageLabel: "6 wks", photo: nil)
+        .padding()
 }

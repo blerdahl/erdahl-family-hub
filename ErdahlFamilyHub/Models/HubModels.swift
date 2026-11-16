@@ -138,6 +138,11 @@ struct ReminderItem: Identifiable, Hashable {
     /// Parsed from an `Assigned:` line in the notes against the adults known
     /// at load time, by `ReminderStore`. The title is not used.
     var assignee: HouseholdPerson?
+    /// Parsed from a `Kid-ID:` line in the notes — which kid earns stars
+    /// when this chore is completed. `nil` for a chore not credited to a kid.
+    var kidID: String?
+    /// Parsed from a `Stars:` line in the notes, defaulting to 1.
+    var starValue: Int = 1
 
     var displayTitle: String {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)

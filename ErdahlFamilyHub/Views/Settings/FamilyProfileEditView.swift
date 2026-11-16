@@ -16,6 +16,7 @@ struct FamilyProfileEditView: View {
     @State private var familyName: String
     @State private var adults: [FamilyAdultProfile]
     @State private var kids: [FamilyKidProfile]
+    @State private var expectedBaby: FamilyPregnancy?
     @State private var photoItem: PhotosPickerItem?
     @State private var photoTargetKidID: String?
     @State private var shareSetupError: String?
@@ -43,6 +44,7 @@ struct FamilyProfileEditView: View {
             _kids = State(initialValue: profile.kids)
             _pendingFocusKidID = State(initialValue: nil)
         }
+        _expectedBaby = State(initialValue: profile.expectedBaby)
     }
 
     var body: some View {
@@ -50,6 +52,7 @@ struct FamilyProfileEditView: View {
             familyNameSection
             adultsSection
             kidsSection
+            expectingSection
             partnerSection
         }
         .hubCanvas()
@@ -59,6 +62,7 @@ struct FamilyProfileEditView: View {
         .onChange(of: familyName) { _, _ in save() }
         .onChange(of: adults) { _, _ in save() }
         .onChange(of: kids) { _, _ in save() }
+        .onChange(of: expectedBaby) { _, _ in save() }
         .onChange(of: photoItem) { _, item in loadPickedPhoto(item) }
         .onAppear {
             if let pendingFocusKidID {
@@ -128,6 +132,43 @@ struct FamilyProfileEditView: View {
                 Text("Tap the circle next to a child's name to choose who Home and the Kids tab show.")
             }
         }
+    }
+
+    private var expectingSection: some View {
+        Section {
+            if let baby = expectedBaby {
+                TextField("Name or nickname", text: nameBinding(for: baby))
+                    .textInputAutocapitalization(.words)
+                DatePicker("Due date", selection: dueDateBinding(for: baby), displayedComponents: .date)
+                Button("Remove", role: .destructive) {
+                    expectedBaby = nil
+                }
+            } else {
+                Button {
+                    expectedBaby = FamilyPregnancy.create(dueDate: Date())
+                } label: {
+                    Label("Add expected baby", systemImage: "plus.circle.fill")
+                }
+            }
+        } header: {
+            Text("Expecting")
+        } footer: {
+            Text("Shows a week-by-week card on the Kids tab until you mark \"Baby's here.\"")
+        }
+    }
+
+    private func nameBinding(for baby: FamilyPregnancy) -> Binding<String> {
+        Binding(
+            get: { expectedBaby?.name ?? baby.name },
+            set: { expectedBaby?.name = $0 }
+        )
+    }
+
+    private func dueDateBinding(for baby: FamilyPregnancy) -> Binding<Date> {
+        Binding(
+            get: { expectedBaby?.dueDate ?? baby.dueDate },
+            set: { expectedBaby?.dueDate = $0 }
+        )
     }
 
     private func addAdult() {
@@ -312,7 +353,7 @@ struct FamilyProfileEditView: View {
     private func save() {
         Task {
             await familyProfileStore.save(
-                FamilyProfile(familyName: familyName, adults: adults, kids: kids)
+                FamilyProfile(familyName: familyName, adults: adults, kids: kids, expectedBaby: expectedBaby)
             )
             jackNativeLog.refreshWidgetSnapshots()
         }
