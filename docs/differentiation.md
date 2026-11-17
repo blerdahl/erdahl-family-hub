@@ -52,4 +52,4 @@ DON'T
 10. **Store mode and pantry without clutter.** Hint: aisle grouping through an on-device classifier or keyword map. Store mode as a full-screen `List` with large swipe-to-check, `.sensoryFeedback`, and screen-awake via `UIApplication.isIdleTimerDisabled`.
 
 ## Naming risk
-getfamwise.com is an existing "BrightDoor" family digital-safety and screen-time content site in an adjacent space. That creates trademark, SEO, and App Store confusion risk. Do a USPTO and App Store name search before launch, and consider a distinct suffix (for example "BrightDoor Home") or a rename. (Whether a registered trademark exists is unverified.)
+Before launch, check that the name "BrightDoor" isn't already used by another family or home app. Name overlap creates trademark, SEO, and App Store confusion risk. Do a USPTO and App Store name search before launch, and consider a distinct suffix (for example "BrightDoor Home") or a rename. (Whether a registered trademark exists is unverified.)

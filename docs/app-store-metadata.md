@@ -34,7 +34,7 @@ PARTNERS, NOT ONE SHARED LOGIN
 Each parent signs in with their own Apple ID. BrightDoor uses Apple's CloudKit sharing to keep both of you in sync — nobody has to share a password, and every item shows who added it or did it. A handoff card sums up the last few hours so the next parent on duty isn't starting from zero.
 
 BUILT ON APPS YOU ALREADY TRUST
-Groceries, pantry, chores, and milestones live in Apple Reminders. Your schedule lives in Apple Calendar. Baby logs, growth, and photos sync through your own iCloud account. There's no BrightDoor account to create and no BrightDoor server — it's your data, in your iCloud.
+Groceries, pantry, chores, milestones, and your own lists sync through your own iCloud account, with optional Apple Reminders sync. Your schedule lives in Apple Calendar. Baby logs, growth, and photos sync through your own iCloud account. There's no BrightDoor account to create, and BrightDoor doesn't keep your data on its own servers — it's your data, in your iCloud.
 
 A BABY LOG THAT KEEPS UP
 Log a feed, a diaper, or a nap in a couple of taps from the Home tab, a widget, a Live Activity, or Siri. Track growth and milestones, and keep a running memory book, all in the same place as the rest of your family's day.
@@ -48,7 +48,7 @@ No ads. No third-party analytics or trackers. No account required. Export your d
 ALWAYS FREE
 Logging, lists, the full calendar (not just 30 days), partner sharing, charts, milestones, and data export are free forever — no paywall on the daily habit.
 
-FAMWISE PREMIUM (OPTIONAL)
+BRIGHTDOOR PREMIUM (OPTIONAL)
 - Looking-ahead forecasts
 - Monthly recaps
 - A pediatrician-ready PDF
@@ -58,7 +58,7 @@ FAMWISE PREMIUM (OPTIONAL)
 - Unlimited Ask and meal ideas
 - Themes & app icons
 
-Scan a grocery barcode and BrightDoor looks up the product name for you using the free, open Open Food Facts database. Check the weather for your day right on the Home tab, powered by Apple WeatherKit.
+Scan a grocery barcode and BrightDoor looks up the product name for you using the free, open Open Food Facts database. Snap a photo of your pantry and BrightDoor picks out the food for you to add. Check the weather for your day right on the Home tab, powered by Apple WeatherKit.
 
 BrightDoor Premium is an auto-renewing subscription (monthly or yearly) managed through your Apple ID. See Terms of Use in the app for full subscription details.
 ```
@@ -80,12 +80,12 @@ Welcome to BrightDoor! This first release brings the shared Today view, grocery 
 
 | Field | Value |
 | --- | --- |
-| Support URL | `https://www.famwiseapp.com/support` |
-| Marketing URL | `https://www.famwiseapp.com` |
-| Privacy Policy URL | `https://www.famwiseapp.com/privacy` |
+| Support URL | `https://brightdoorapp.pages.dev/support` |
+| Marketing URL | `https://brightdoorapp.pages.dev` |
+| Privacy Policy URL | `https://brightdoorapp.pages.dev/privacy` |
 | Copyright | `© 2026 Ben Erdahl` |
 
-Support can also be reached directly at **support@famwiseapp.com**.
+Support can also be reached directly at **brightdoorapp@gmail.com**.
 
 ## App Review notes
 
@@ -97,6 +97,7 @@ BrightDoor has no account system and no login screen — there is nothing for th
 - The "Ask" tab uses Apple Intelligence (on-device Foundation Models) when available on the test device/OS. If Apple Intelligence is off or unavailable, Ask falls back automatically to a simple on-device command parser — this is expected, not a bug.
 - The Home tab's weather card requires Location (When In Use) and the WeatherKit entitlement; if location is denied, the card simply doesn't appear.
 - Grocery/Pantry barcode scanning calls the free, public Open Food Facts API to look up a product name; no API key is required and no personal data is sent.
+- Pantry photo intake sends the user's (downscaled) photo through BrightDoor's relay (a Cloudflare Worker at brightdoor-pantry-photo.brightdoor.workers.dev) to Google's Gemini API to identify food items. The relay holds the API key, doesn't store photos, and enforces a per-install daily limit using a random install ID. The app tells the user photos are sent online, and falls back to on-device recognition if the relay is unavailable.
 - Settings has an optional "Import from Huckleberry" toggle (off by default) for families who already track their baby in the Huckleberry app. It requires the reviewer's own Huckleberry account; it is not required to review any other part of BrightDoor and can be left off.
 - BrightDoor Premium uses StoreKit 2 with a monthly ($4.99) and yearly ($39.99) auto-renewing subscription in one subscription group; both are configured in the attached StoreKit testing setup for sandbox review. Free features (logging, lists, calendar, partner sharing, charts, milestones, export) are never gated.
 - Settings → "Export my data" and "Delete all my data" implement Apple's data access/deletion expectations without needing a server, since there is no BrightDoor account.

@@ -1,6 +1,6 @@
 # App Privacy (App Store "Privacy Nutrition Label") Worksheet
 
-Answers to use when filling out **App Store Connect → App Privacy** for BrightDoor. These reflect what the app actually does, based on `docs/privacy.md`. BrightDoor has no account system and no server: everything a user creates is stored in that user's own iCloud account (Reminders, Calendar, CloudKit), which Apple's guidance treats as **not collected by the developer**, since BrightDoor never has access to it.
+Answers to use when filling out **App Store Connect → App Privacy** for BrightDoor. These reflect what the app actually does, based on `docs/privacy.md`. BrightDoor has no account system and no data server (its only online piece is the pantry photo relay, covered below): everything a user creates is stored in that user's own iCloud account (Reminders, Calendar, CloudKit), which Apple's guidance treats as **not collected by the developer**, since BrightDoor never has access to it.
 
 This worksheet is a best-effort mapping to Apple's categories, not legal advice — re-check it against the current App Store Connect questionnaire (Apple updates the wording periodically) before submitting.
 
@@ -25,6 +25,7 @@ This worksheet is a best-effort mapping to Apple's categories, not legal advice 
 
 ## Edge cases worth a second look before submitting
 
+- **Pantry photos (Google Gemini via BrightDoor's relay).** A photo the user chooses for pantry intake, plus a random per-install ID, goes through BrightDoor's Cloudflare relay to Google's Gemini API (free tier). BrightDoor doesn't store the photo; the relay keeps only a daily count per random ID. But on Gemini's free tier Google may retain photos and use them to improve its products, so the photo is available to a third-party partner beyond the real-time request. The honest answer is likely: **User Content → Photos or Videos: Collected**, purpose **App Functionality**, **Not linked** to the user, **not used for tracking**. The random install ID is used only for rate limiting and isn't linked to identity; Apple may still count it as **Identifiers → Device ID (Not linked, App Functionality)**. Decide before submitting; moving to Gemini's paid tier (where Google doesn't use the data to improve products) would change the first answer.
 - **Open Food Facts barcode lookups.** The app sends only the scanned barcode number to the free Open Food Facts API to resolve a product name. A barcode number isn't a personal identifier and isn't one of Apple's listed data types, so no disclosure line is required for it — but note it in review notes (see `docs/app-store-metadata.md`) for transparency.
 - **Optional Huckleberry import.** If a user opts into Settings → "Import from Huckleberry," their Huckleberry email and password go directly from their device to Huckleberry's own servers (via the official Firebase SDK) to read their existing logs — not to BrightDoor. Because this is off by default and only activates with the user's explicit action and their own third-party account, BrightDoor does not store or receive these credentials. If Apple's current questionnaire asks about data shared with linked third-party SDKs, declare **Contact Info (email)** and **Identifiers**, purpose **App Functionality**, collection optional/user-initiated, not used for tracking. If in doubt, consult Apple's current App Privacy guidance for third-party SDK disclosures before submitting.
 - **WeatherKit.** Confirm the WeatherKit entitlement is attached to the App ID in App Store Connect; the Location disclosure above assumes it's in use.
@@ -39,6 +40,6 @@ BrightDoor has no advertising SDKs, no analytics SDKs, and does not share data w
 
 - **Data Used to Track You:** None.
 - **Data Linked to You:** None (no account exists to link data to).
-- **Data Not Linked to You:** Location (used only for App Functionality — the weather card).
+- **Data Not Linked to You:** Location (used only for App Functionality — the weather card); likely also Photos (pantry photo identification) and possibly Device ID (the random install ID used for the daily photo limit) — see the pantry photos edge case above.
 
 Re-verify this worksheet against the live App Privacy questionnaire in App Store Connect at submission time, since Apple occasionally renames or regroups categories.

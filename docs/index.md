@@ -4,8 +4,8 @@ Launch documentation for BrightDoor, the shared household + baby organizer for i
 
 ## Legal & App Store
 
-- [Privacy Policy](privacy.md) — what BrightDoor does and doesn't do with your data; also published at [famwiseapp.com/privacy](https://www.famwiseapp.com/privacy).
-- [Terms of Use](terms.md) — subscription terms for BrightDoor Premium and the health-content disclaimer; also published at [famwiseapp.com/terms](https://www.famwiseapp.com/terms).
+- [Privacy Policy](privacy.md) — what BrightDoor does and doesn't do with your data; also published at [brightdoorapp.pages.dev/privacy](https://brightdoorapp.pages.dev/privacy).
+- [Terms of Use](terms.md) — subscription terms for BrightDoor Premium and the health-content disclaimer; also published at [brightdoorapp.pages.dev/terms](https://brightdoorapp.pages.dev/terms).
 - [App Privacy Labels](privacy-labels.md) — worksheet for the App Store Connect "Privacy Nutrition Label" questionnaire.
 - [App Store Metadata](app-store-metadata.md) — name, subtitle, promotional text, description, keywords, What's New, URLs, and App Review notes.
 
@@ -15,4 +15,4 @@ Launch documentation for BrightDoor, the shared household + baby organizer for i
 
 ## Support
 
-Questions about BrightDoor: **support@famwiseapp.com**
+Questions about BrightDoor: **brightdoorapp@gmail.com**

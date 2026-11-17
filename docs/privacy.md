@@ -1,14 +1,15 @@
 # BrightDoor Privacy Policy
 
-**Effective date:** November 2, 2026
+**Effective date:** November 16, 2026
 
 BrightDoor ("the app") is built so your family's data stays yours. This policy explains what the app does and does not do with your information.
 
 ## The short version
 
-- BrightDoor has no servers of its own and no user accounts. There is nothing for BrightDoor to collect.
-- Your groceries, pantry, to-dos, chores, and milestones are stored as Apple Reminders. Your events are stored in Apple Calendar. Baby logs, measurements, and photos are stored with Apple CloudKit. All of it lives in **your own iCloud account**, synced only between devices and family members you invite.
+- BrightDoor has no user accounts and keeps no database of your information. Its only online piece is a small relay that passes pantry photos to Google to identify food (see below), and it doesn't save those photos.
+- Your groceries, pantry, to-dos, chores, milestones, and your own custom lists are stored with Apple CloudKit (and, only if you turn it on, copied to Apple Reminders). Your events are stored in Apple Calendar. Baby logs, measurements, and photos are stored with Apple CloudKit. All of it lives in **your own iCloud account**, synced only between devices and family members you invite.
 - Sharing with a partner uses Apple's CloudKit sharing. Each parent signs in with their own Apple ID — nobody shares a login or sends their data through a third-party account.
+- If you use a photo to add pantry items, that photo is sent to Google's Gemini service to pick out the food in it. That's the one time BrightDoor sends something you made to an AI provider.
 - The on-device "Ask" assistant runs locally using Apple Intelligence (the Foundation Models framework). Your questions and your family's data are processed on your iPhone and are never sent to BrightDoor, Anthropic, OpenAI, or any other AI provider.
 - BrightDoor does not show ads, does not use third-party analytics or advertising SDKs, and does not track you or your family across apps or websites.
 
@@ -16,16 +17,25 @@ BrightDoor ("the app") is built so your family's data stays yours. This policy e
 
 | Data | Where it lives | Who can see it |
 | --- | --- | --- |
-| Groceries, pantry, to-dos, chores, milestones | Apple Reminders, via your iCloud account | You and anyone you've shared that list with in Reminders |
+| Groceries, pantry, to-dos, chores, milestones, and custom lists | Apple CloudKit, via your iCloud account (copied to Apple Reminders only if you turn on Reminders sync) | You and the family members you invite through CloudKit sharing (and anyone you've shared a synced Reminders list with) |
 | Calendar events | Apple Calendar, via your iCloud account | You and anyone you've shared that calendar with |
 | Baby logs (feeds, sleep, diapers), growth measurements, memories, and photos | Apple CloudKit, in your private database | You and the co-parent(s) you invite through CloudKit sharing |
 | Settings, who uses this phone, appearance, and Wi‑Fi | This device only | Only this device |
 
-None of this is sent to a BrightDoor server, because BrightDoor doesn't have one.
+None of this is sent to or stored on a BrightDoor server.
 
 ## On-device AI
 
-BrightDoor's "Ask" feature and meal-idea suggestions use Apple's on-device Foundation Models (Apple Intelligence) when available on your iPhone. The model runs entirely on your device. Nothing you type, and none of your family's logs, calendar, or grocery data, leaves your phone to generate these answers. If Apple Intelligence isn't available or turned on, BrightDoor falls back to simple on-device matching and never substitutes a cloud AI service.
+BrightDoor's "Ask" feature and meal-idea suggestions use Apple's on-device Foundation Models (Apple Intelligence) when available on your iPhone. The model runs entirely on your device. Nothing you type, and none of your family's logs, calendar, or grocery data, leaves your phone to generate these answers. If Apple Intelligence isn't available or turned on, BrightDoor falls back to simple on-device matching and never substitutes a cloud AI service for these features.
+
+## Pantry photos
+
+When you take or pick a photo to add pantry items, BrightDoor shrinks the photo and sends it through BrightDoor's relay (a small service run on Cloudflare) to Google's Gemini API, which returns a list of the food it sees. You then choose which items to add.
+
+- **What's sent:** the photo itself, plus a random ID made on your phone when the app is installed. The ID is only used to count how many photos each install checks per day, so the free service isn't overused. It isn't tied to your name, Apple ID, or any account.
+- **What BrightDoor keeps:** nothing from the photo. The relay passes the photo along and doesn't save it. It keeps only a daily count per random ID, which is cleared each day.
+- **Google:** BrightDoor uses Gemini's free tier. Under Google's terms for the free tier, Google may keep the photos and use them to improve its products, and people at Google may review them. Google's handling is covered by the [Gemini API Additional Terms](https://ai.google.dev/gemini-api/terms) and [Google's Privacy Policy](https://policies.google.com/privacy). Avoid photographing anything you wouldn't want Google to see, such as people, mail, or documents.
+- **Your choice:** this only happens when you use a photo to add pantry items. You can always add items by typing or by scanning a barcode instead. If the photo can't be checked online, the app uses what your phone can find on its own.
 
 ## Location
 
@@ -63,6 +73,6 @@ If this policy changes, the updated version will be posted at the link below wit
 
 ## Contact
 
-Questions about this policy or your data: **support@famwiseapp.com**
+Questions about this policy or your data: **brightdoorapp@gmail.com**
 
-This policy is also published at [https://www.famwiseapp.com/privacy](https://www.famwiseapp.com/privacy).
+This policy is also published at [https://brightdoorapp.pages.dev/privacy](https://brightdoorapp.pages.dev/privacy).

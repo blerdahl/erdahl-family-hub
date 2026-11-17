@@ -1,0 +1,28 @@
+# BrightDoor pantry photo relay (Cloudflare Workers, free plan).
+# No secrets in this file. The Gemini key is stored with:
+#   wrangler secret put GEMINI_API_KEY
+name = "brightdoor-pantry-photo"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+# Not a secret: a fixed value the app sends so casual hits are turned away.
+APP_HEADER_VALUE = "brightdoor-ios-1"
+PRIMARY_MODEL = "gemini-3.5-flash-lite"
+FALLBACK_MODEL = "gemini-3.1-flash-lite"
+PER_USER_DAILY_LIMIT = "20"
+# Free tier allows 500 requests/day per model; stay well under on each.
+PER_MODEL_DAILY_CAP = "400"
+# Free tier allows 10 requests/minute per model.
+PER_MODEL_MINUTE_CAP = "8"
+MAX_IMAGE_BYTES = "1572864"
+
+[[durable_objects.bindings]]
+name = "QUOTA"
+class_name = "QuotaCounter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["QuotaCounter"]

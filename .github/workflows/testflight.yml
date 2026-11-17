@@ -9,7 +9,7 @@
 # team has no registered devices.
 #
 # Start it by hand only:
-#   gh workflow run testflight.yml --ref cursor/famwise-from-2601
+#   gh workflow run testflight.yml --ref cursor/brightdoor
 # There is no push or pull_request trigger, and never pull_request_target, so a
 # fork can't run this job or read the signing secrets. GitHub also withholds
 # repository secrets from fork pull requests.

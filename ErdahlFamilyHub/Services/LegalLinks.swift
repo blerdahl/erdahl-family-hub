@@ -1,16 +1,22 @@
 import Foundation
 
 /// Settings' Privacy Policy, Terms, and support links — the one place each
-/// lives, so a real domain or support inbox only needs to replace the
-/// placeholder here before submission.
+/// lives. The pages are hosted free on Cloudflare Pages from site/ in this repo.
 enum LegalLinks {
-    static let privacyPolicyURL = URL(string: "https://www.famwiseapp.com/privacy")!
-    static let termsOfServiceURL = URL(string: "https://www.famwiseapp.com/terms")!
+    static let siteURL = url("https://brightdoorapp.pages.dev")
+    static let privacyPolicyURL = url("https://brightdoorapp.pages.dev/privacy")
+    static let termsOfServiceURL = url("https://brightdoorapp.pages.dev/terms")
+    static let supportURL = url("https://brightdoorapp.pages.dev/support")
 
-    /// Placeholder support address — replace with the real inbox before shipping.
-    static let supportEmail = "support@famwiseapp.com"
+    static let supportEmail = "brightdoorapp@gmail.com"
 
     static var supportMailtoURL: URL {
-        URL(string: "mailto:\(supportEmail)")!
+        URL(string: "mailto:\(supportEmail)") ?? supportURL
+    }
+
+    /// The strings above are fixed and valid; the fallback only keeps this
+    /// free of force unwraps.
+    private static func url(_ string: String) -> URL {
+        URL(string: string) ?? URL(fileURLWithPath: "/")
     }
 }

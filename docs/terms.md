@@ -41,6 +41,7 @@ BrightDoor uses the following third-party services as part of its features:
 
 - **Apple WeatherKit** to show local weather on the Home tab, using your device's location.
 - **Open Food Facts**, a free, open product database, to look up product names when you scan a grocery barcode.
+- **Google Gemini**, through BrightDoor's relay, to identify food in pantry photos you choose to use. Results can be wrong, so check them before adding. Photo checks have a daily limit and may be unavailable at times.
 - **Huckleberry**, only if you choose to turn on the optional import feature using your own Huckleberry account.
 
 These services are provided by third parties and are not operated by BrightDoor. Your use of them through BrightDoor is also subject to the respective third party's own terms.
@@ -71,6 +72,6 @@ These Terms are governed by the laws applicable to the developer's home jurisdic
 
 ## 12. Contact
 
-Questions about these Terms: **support@famwiseapp.com**
+Questions about these Terms: **brightdoorapp@gmail.com**
 
-These Terms are also published at [https://www.famwiseapp.com/terms](https://www.famwiseapp.com/terms).
+These Terms are also published at [https://brightdoorapp.pages.dev/terms](https://brightdoorapp.pages.dev/terms).
