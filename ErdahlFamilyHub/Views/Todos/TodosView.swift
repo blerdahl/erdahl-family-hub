@@ -347,6 +347,7 @@ struct TodosView: View {
                     } header: {
                         sectionHeader(name: section.listName, icon: section.icon, target: section.target)
                     }
+                    .headerProminence(.increased)
                 }
 
                 Section {
@@ -406,23 +407,23 @@ struct TodosView: View {
     }
 
     private func sectionHeader(name: String, icon: String, target: TodoListTarget) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
             Image(systemName: icon)
-                .font(.caption.weight(.bold))
+                .font(.title3.weight(.semibold))
                 .foregroundStyle(HubColor.sage)
                 .accessibilityHidden(true)
             Text(name)
-                .font(.caption.weight(.bold))
-                .foregroundStyle(Color.secondary)
-            Spacer()
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(Color.primary)
+            Spacer(minLength: 8)
             Menu {
                 Button("Rename…", systemImage: "pencil") { renameTarget = target }
                 Button("Delete List…", systemImage: "trash", role: .destructive) { deleteTarget = target }
             } label: {
                 Image(systemName: "ellipsis")
-                    .font(.caption.weight(.bold))
+                    .font(.body.weight(.bold))
                     .foregroundStyle(.secondary)
-                    .frame(width: 22, height: 22)
+                    .frame(minWidth: 44, minHeight: 28)
                     .contentShape(Rectangle())
             }
             .accessibilityLabel("\(name) list options")
@@ -838,18 +839,14 @@ struct TodosView: View {
     }
 }
 
-/// All/House/Tasks + Unassigned/person filter, pinned under the nav bar by
-/// `TodosView`'s own `safeAreaInset(edge: .top)` (TestFlight 11501) — list
-/// scope used to live inside the circular "⋯" menu and the person filter in
-/// a full-width `HouseholdFilterBar` row, both of which scrolled away with
-/// the list. At accessibility Dynamic Type sizes (or once there are more
-/// than two lists plus "All") the segmented control falls back to a
-/// `.menu`-styled chip, same pattern as `GroceriesSegmentedBar`'s own
-/// accessibility-size fallback; the person filter stays a single compact
-/// `Menu` chip at every size (rather than `HouseholdFilterBar`'s full-width
-/// segmented row) so the two controls fit on one line together.
+/// All / House / Tasks / custom lists + Everyone/person filter, pinned under
+/// the nav bar by `TodosView`'s own `safeAreaInset(edge: .top)` (TestFlight
+/// 11501). List scope is a horizontally scrolling row of `FilterChip`s so
+/// every list stays visible in the bar — the old segmented control became a
+/// lone menu chip once there were more than two lists, which looked empty.
+/// The person filter stays a compact `Menu` chip on the right so the two
+/// controls fit on one line together.
 struct TodosFilterBar: View {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(ReminderStore.self) private var reminders
     @Binding var listFilter: TodoListSelection
@@ -858,7 +855,7 @@ struct TodosFilterBar: View {
     var body: some View {
         HStack(spacing: 10) {
             listPicker
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, alignment: .leading)
             personFilterMenu
         }
         .padding(.horizontal, 16)
@@ -871,64 +868,25 @@ struct TodosFilterBar: View {
         visibleTodoLists(reminders)
     }
 
-    @ViewBuilder
     private var listPicker: some View {
-        if dynamicTypeSize.isAccessibilitySize || lists.count > 2 {
-            Menu {
-                Button {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                FilterChip(title: "All", isSelected: listFilter == .all) {
                     listFilter = .all
-                } label: {
-                    listMenuLabel("All", selected: listFilter == .all)
                 }
                 ForEach(lists) { list in
-                    Button {
+                    FilterChip(title: list.name, isSelected: listFilter == list.selection) {
                         listFilter = list.selection
-                    } label: {
-                        listMenuLabel(list.name, selected: listFilter == list.selection)
                     }
                 }
-            } label: {
-                listPickerChipLabel
             }
-            .accessibilityIdentifier("todos.segment")
-        } else {
-            Picker("List", selection: $listFilter) {
-                Text("All").tag(TodoListSelection.all)
-                ForEach(lists) { list in
-                    Text(list.name).tag(list.selection)
-                }
-            }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("todos.segment")
         }
-    }
-
-    private var listPickerChipLabel: some View {
-        HStack(spacing: 4) {
-            Image(systemName: "list.bullet")
-                .font(.caption.weight(.bold))
-            Text(currentListFilterTitle)
-                .font(.caption.weight(.semibold))
-                .lineLimit(1)
-        }
-        .foregroundStyle(listFilter == .all ? Color.secondary : HubColor.sectionTodos)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
-        .background(listFilter == .all ? Color(.tertiarySystemFill) : HubColor.sectionTodos.opacity(0.14), in: Capsule())
-    }
-
-    private var currentListFilterTitle: String {
-        if listFilter == .all { return "All" }
-        return lists.first { $0.selection == listFilter }?.name ?? "All"
-    }
-
-    @ViewBuilder
-    private func listMenuLabel(_ title: String, selected: Bool) -> some View {
-        if selected {
-            Label(title, systemImage: "checkmark")
-        } else {
-            Text(title)
-        }
+        // Keep the bar's height to the chips; a horizontal ScrollView can
+        // otherwise stretch vertically inside the top safe-area inset.
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityIdentifier("todos.segment")
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("List filter")
     }
 
     private var adults: [FamilyAdultProfile] {
