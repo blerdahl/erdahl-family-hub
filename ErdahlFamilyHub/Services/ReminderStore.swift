@@ -41,6 +41,12 @@ final class ReminderStore: HubErrorReporting {
     /// `customListItems(for:)` for one list's own, sorted rows.
     private(set) var customLists: [HouseholdListDefinition] = []
     private(set) var customListItems: [HouseholdCustomListItem] = []
+    /// Display name/icon/hidden flag for House and Tasks — see
+    /// `BuiltInListMeta`. `HubSettings.houseListName`/`tasksListName` stay
+    /// the names used to find/mirror into an Apple Reminders list; these
+    /// are what the To-Dos tab actually displays.
+    private(set) var houseMeta = BuiltInListMeta(name: BuiltInListDefaults.name(for: .house), icon: BuiltInListDefaults.icon(for: .house))
+    private(set) var tasksMeta = BuiltInListMeta(name: BuiltInListDefaults.name(for: .tasks), icon: BuiltInListDefaults.icon(for: .tasks))
     private(set) var isLoading = false
     private(set) var hasLoaded = false
     /// Bumps after each reload so notifications can be rebuilt.
@@ -73,11 +79,33 @@ final class ReminderStore: HubErrorReporting {
     }
 
     var resolvedHouse: ReminderListInfo? {
-        Self.appOwnedList(bucket: .house, name: settings.houseListName)
+        Self.appOwnedList(bucket: .house, name: houseMeta.name)
     }
 
     var resolvedTasks: ReminderListInfo? {
-        Self.appOwnedList(bucket: .tasks, name: settings.tasksListName)
+        Self.appOwnedList(bucket: .tasks, name: tasksMeta.name)
+    }
+
+    /// Whether House currently shows in the To-Dos tab — hidden only once a
+    /// family has deleted it *and* it has no open items (see
+    /// `BuiltInListVisibility`), so it reappears on its own the moment Siri
+    /// or a chore adds something back to it.
+    var houseListVisible: Bool {
+        BuiltInListVisibility.isVisible(isHidden: houseMeta.isHidden, hasOpenItems: houseItems.contains { !$0.isCompleted })
+    }
+
+    var tasksListVisible: Bool {
+        BuiltInListVisibility.isVisible(isHidden: tasksMeta.isHidden, hasOpenItems: taskItems.contains { !$0.isCompleted })
+    }
+
+    /// Every custom-list item, converted to the same `ReminderItem` shape
+    /// House/Tasks rows use, so `TodosView` can render every list with the
+    /// exact same row/actions. Deliberately kept out of `todos`/
+    /// `overdueCount`/widgets/digests — those only ever read `houseItems`/
+    /// `taskItems`.
+    var customListReminderItems: [ReminderItem] {
+        let namesByID = Dictionary(uniqueKeysWithValues: customLists.map { ($0.id, $0.name) })
+        return customListItems.map { makeItem(from: $0, listName: namesByID[$0.listID] ?? "") }
     }
 
     var resolvedMilestones: ReminderListInfo? {
@@ -161,6 +189,10 @@ final class ReminderStore: HubErrorReporting {
     }
 
     func setCompleted(_ completed: Bool, id: String) async throws {
+        if household.freshCustomListItems.contains(where: { $0.id == id }) {
+            try await setCustomListItemCompleted(completed, id: id)
+            return
+        }
         try await mutate {
             guard let record = household.item(id: id) else {
                 throw HubError(message: "That item is no longer available.")
@@ -183,6 +215,10 @@ final class ReminderStore: HubErrorReporting {
     }
 
     func delete(id: String) async throws {
+        if household.freshCustomListItems.contains(where: { $0.id == id }) {
+            try await deleteCustomListItem(id: id)
+            return
+        }
         try await mutate {
             await household.delete(id: id)
         }
@@ -219,6 +255,10 @@ final class ReminderStore: HubErrorReporting {
     }
 
     func setAssignee(_ person: HouseholdPerson?, id: String) async throws {
+        if household.freshCustomListItems.contains(where: { $0.id == id }) {
+            try await setCustomListItemAssignee(person, id: id)
+            return
+        }
         try await mutate {
             guard var record = household.item(id: id) else {
                 throw HubError(message: "That item is no longer available.")
@@ -263,14 +303,26 @@ final class ReminderStore: HubErrorReporting {
         await refresh()
     }
 
+    /// Saves to `draft.customListID`'s list when set, otherwise to
+    /// `draft.bucket` — and if the id being edited currently lives in the
+    /// *other* storage (a custom item being moved to House/Tasks, or vice
+    /// versa), drops it from there first so the move doesn't leave a
+    /// duplicate behind. Both branches are plain in-place saves (bucket or
+    /// `listID` changes without a storage move) the rest of the time.
     @discardableResult
     func saveTodo(_ draft: TodoDraft) async throws -> String {
         let title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else {
             throw HubError(message: "Add a title first.")
         }
+        if let customListID = draft.customListID {
+            return try await saveCustomTodo(draft, title: title, listID: customListID)
+        }
         var savedID = ""
         try await mutate {
+            if let id = draft.id, household.freshCustomListItems.contains(where: { $0.id == id }) {
+                await household.deleteCustomListItem(id: id)
+            }
             var record = draft.id.flatMap { household.item(id: $0) } ?? HouseholdListRecord(bucket: draft.bucket, title: "")
             record.bucket = draft.bucket
             record.title = title
@@ -284,6 +336,31 @@ final class ReminderStore: HubErrorReporting {
             }
             savedID = record.id
             await household.save(record)
+        }
+        return savedID
+    }
+
+    @discardableResult
+    private func saveCustomTodo(_ draft: TodoDraft, title: String, listID: String) async throws -> String {
+        var savedID = ""
+        try await mutate {
+            if let id = draft.id, household.item(id: id) != nil {
+                await household.delete(id: id)
+            }
+            var item = draft.id.flatMap { id in household.freshCustomListItems.first { $0.id == id } }
+                ?? HouseholdCustomListItem(listID: listID, title: "")
+            item.listID = listID
+            item.title = title
+            item.notes = AssigneeTag.notes(applying: draft.assignee, to: draft.notes, adults: adults)
+            if draft.hasDueDate {
+                item.dueDate = draft.dueDate
+                item.dueHasTime = draft.dueHasTime
+            } else {
+                item.dueDate = nil
+                item.dueHasTime = false
+            }
+            savedID = item.id
+            await household.saveCustomListItem(item)
         }
         return savedID
     }
@@ -644,6 +721,60 @@ final class ReminderStore: HubErrorReporting {
         }
     }
 
+    func setCustomListItemAssignee(_ person: HouseholdPerson?, id: String) async throws {
+        try await mutate {
+            guard var item = household.freshCustomListItems.first(where: { $0.id == id }) else {
+                throw HubError(message: "That item is no longer available.")
+            }
+            item.notes = AssigneeTag.notes(applying: person, to: item.notes, adults: adults)
+            await household.saveCustomListItem(item)
+        }
+    }
+
+    // MARK: - Built-in list metadata (House/Tasks name, icon, hidden)
+
+    /// Renames/re-icons House or Tasks the same way a custom list can be —
+    /// checked against the *other* built-in list's name and every custom
+    /// list's name (see `HouseholdCustomListPlanner.validateBuiltInName`),
+    /// not against `bucket`'s own current name, so renaming it back to
+    /// what it's already called keeps working.
+    func renameBuiltInList(_ bucket: ReminderBucket, name: String, icon: String?) async throws {
+        let other: ReminderBucket = bucket == .house ? .tasks : .house
+        let otherName = household.freshBuiltInListMeta(bucket: other).name
+        let updatedName: String
+        switch HouseholdCustomListPlanner.validateBuiltInName(name, otherListNames: [otherName], existing: household.freshCustomListDefinitions) {
+        case .success(let value):
+            updatedName = value
+        case .failure(let conflict):
+            throw HubError(message: conflict.message)
+        }
+        var meta = household.freshBuiltInListMeta(bucket: bucket)
+        meta.name = updatedName
+        if let icon {
+            meta.icon = HouseholdCustomListIcon.sanitized(icon)
+        }
+        meta.updatedAt = Date()
+        try await mutate {
+            await household.saveBuiltInListMeta(meta, bucket: bucket)
+        }
+    }
+
+    /// Clears House's or Tasks's non-chore items and marks it hidden — chore
+    /// templates stay (they have their own recurrence, independent of the
+    /// list they're displayed under), and the list itself reappears
+    /// automatically once it has an open item again (see
+    /// `houseListVisible`/`tasksListVisible`).
+    func hideBuiltInList(_ bucket: ReminderBucket) async throws {
+        var meta = household.freshBuiltInListMeta(bucket: bucket)
+        meta.isHidden = true
+        meta.updatedAt = Date()
+        try await mutate {
+            let toDelete = household.freshItems.filter { $0.bucket == bucket && ChoreTag.choreID(in: $0.notes) == nil }
+            await household.deleteAll(ids: toDelete.map(\.id))
+            await household.saveBuiltInListMeta(meta, bucket: bucket)
+        }
+    }
+
     /// Runs a household-store write, then reloads either way so every
     /// published collection reflects it — including on failure, since a
     /// partial write (e.g. one `saveAll` in a batch) still needs a refresh.
@@ -670,6 +801,8 @@ final class ReminderStore: HubErrorReporting {
         await runMigrationIfNeeded()
         await reconcileChores()
 
+        houseMeta = household.freshBuiltInListMeta(bucket: .house)
+        tasksMeta = household.freshBuiltInListMeta(bucket: .tasks)
         lists = buildLists()
         groceryItems = reminderItems(bucket: .groceries).sortedForShopping()
         houseItems = reminderItems(bucket: .house).sortedForTodos()
@@ -699,12 +832,11 @@ final class ReminderStore: HubErrorReporting {
         BrightDoorWidgetStore.writeGroceryRemainingCount(incompleteGroceryCount)
     }
 
-    /// The app-owned entry for every bucket, always present (so
-    /// `TodosView`'s section grouping — keyed by `ReminderItem.listID` —
-    /// always finds a title and tint even though no Reminders permission
-    /// was ever granted), plus whatever real Reminders lists this device
-    /// can see — still surfaced for `SettingsListsView`'s pickers, though
-    /// core use needs none of them.
+    /// The app-owned entry for every bucket, always present, plus whatever
+    /// real Reminders lists this device can see — surfaced for
+    /// `SettingsListsView`'s pickers (via `mirrorableLists`), though core
+    /// use needs none of them; `TodosView` reads `houseMeta`/`tasksMeta`/
+    /// `customLists` directly rather than this synthetic list.
     private func buildLists() -> [ReminderListInfo] {
         let buckets: [ReminderBucket] = [.groceries, .house, .tasks, .milestones, .pantry]
         let synthetic = buckets.map { Self.appOwnedList(bucket: $0, name: listName(for: $0)) }
@@ -733,7 +865,7 @@ final class ReminderStore: HubErrorReporting {
             dueHasTime: record.dueHasTime,
             completionDate: record.completionDate,
             createdAt: record.createdAt,
-            listID: Self.appListID(record.bucket),
+            listID: record.bucket.appListID,
             listName: listName(for: record.bucket),
             bucket: record.bucket,
             hasAlarm: false,
@@ -744,20 +876,44 @@ final class ReminderStore: HubErrorReporting {
         )
     }
 
+    /// Same shape as `makeItem(from: HouseholdListRecord)`, for a custom
+    /// list's own item — `bucket` is `.tasks` as a placeholder (custom
+    /// items have no `ReminderBucket` of their own); `customListID` is what
+    /// every caller must check first.
+    private func makeItem(from item: HouseholdCustomListItem, listName: String) -> ReminderItem {
+        ReminderItem(
+            id: item.id,
+            title: item.title,
+            notes: item.notes,
+            isCompleted: item.isCompleted,
+            dueDate: item.dueDate,
+            dueHasTime: item.dueHasTime,
+            completionDate: item.completionDate,
+            createdAt: item.createdAt,
+            listID: TodoListID.custom(item.listID),
+            listName: listName,
+            bucket: .tasks,
+            hasAlarm: false,
+            choreFrequency: nil,
+            assignee: AssigneeTag.person(in: item.notes, adults: adults),
+            kidID: nil,
+            starValue: 1,
+            customListID: item.listID
+        )
+    }
+
     private func listName(for bucket: ReminderBucket) -> String {
         switch bucket {
         case .groceries: return settings.groceriesListName
-        case .house: return settings.houseListName
-        case .tasks: return settings.tasksListName
+        case .house: return houseMeta.name
+        case .tasks: return tasksMeta.name
         case .milestones: return settings.milestonesListName
         case .pantry: return settings.pantryListName
         }
     }
 
-    private static func appListID(_ bucket: ReminderBucket) -> String { "app:\(bucket.rawValue)" }
-
     private static func appOwnedList(bucket: ReminderBucket, name: String) -> ReminderListInfo {
-        ReminderListInfo(id: appListID(bucket), title: name, source: "BrightDoor", allowsModifications: true, tint: HubColor.sage)
+        ReminderListInfo(id: bucket.appListID, title: name, source: "BrightDoor", allowsModifications: true, tint: HubColor.sage)
     }
 
     // MARK: - One-time Reminders migration (read-only on Reminders)
@@ -966,7 +1122,13 @@ final class ReminderStore: HubErrorReporting {
 
     private static func apply(_ item: HouseholdCustomListItem, to reminder: EKReminder) {
         reminder.title = item.title
+        reminder.notes = item.notes.nilIfBlank
         reminder.isCompleted = item.isCompleted
+        if let due = item.dueDate {
+            reminder.dueDateComponents = components(for: due, hasTime: item.dueHasTime)
+        } else {
+            reminder.dueDateComponents = nil
+        }
     }
 
     private static func loadCustomListMirrorMappings() -> [CustomListMirrorMapping] {

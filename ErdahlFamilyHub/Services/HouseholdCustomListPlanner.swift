@@ -23,6 +23,11 @@ enum HouseholdCustomListIcon: String, CaseIterable {
     case tag = "tag.fill"
     case flag = "flag.fill"
     case mapPin = "mappin.circle.fill"
+    /// Defaults for the two built-in lists (`BuiltInListDefaults`) — listed
+    /// here, not just hardcoded strings, so the icon picker and `sanitized`
+    /// both accept them like any other option.
+    case house = "house"
+    case checklist = "checklist"
 
     static let defaultSymbolName = HouseholdCustomListIcon.listBullet.rawValue
 
@@ -97,6 +102,31 @@ enum HouseholdCustomListPlanner {
         return .success(trimmed)
     }
 
+    /// Name conflict check for renaming a built-in list (House/Tasks) —
+    /// same idea as `validateName`, but against the *other* built-in
+    /// list's current name and every custom list, rather than the fixed
+    /// `reservedNames` list, since a built-in list already owns one of
+    /// those names and renaming it back to its own current or default name
+    /// must stay allowed.
+    static func validateBuiltInName(
+        _ rawName: String,
+        otherListNames: [String],
+        existing: [HouseholdListDefinition]
+    ) -> Result<String, NameConflict> {
+        let trimmed = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            return .failure(NameConflict(message: "Give the list a name."))
+        }
+        let key = normalizedKey(trimmed)
+        if let conflictName = otherListNames.first(where: { normalizedKey($0) == key }) {
+            return .failure(NameConflict(message: "“\(conflictName)” is already one of BrightDoor’s lists."))
+        }
+        if let conflict = existing.first(where: { normalizedKey($0.name) == key }) {
+            return .failure(NameConflict(message: "A list named “\(conflict.name)” already exists."))
+        }
+        return .success(trimmed)
+    }
+
     static func create(
         name: String,
         icon: String?,
@@ -141,6 +171,13 @@ enum HouseholdCustomListPlanner {
 
     static func sortedLists(_ lists: [HouseholdListDefinition]) -> [HouseholdListDefinition] {
         lists.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    /// Oldest-created first — the order the To-Dos tab lists custom lists
+    /// in (after House/Tasks), distinct from `sortedLists`'s alphabetical
+    /// order used by Settings' mirror pickers and Siri's list suggestions.
+    static func orderedByCreation(_ lists: [HouseholdListDefinition]) -> [HouseholdListDefinition] {
+        lists.sorted { $0.createdAt < $1.createdAt }
     }
 
     /// Open items first, then completed — each group stable by creation

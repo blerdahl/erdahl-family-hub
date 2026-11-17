@@ -3,11 +3,10 @@ import SwiftUI
 struct TodosView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(ReminderStore.self) private var reminders
-    @Environment(HubSettings.self) private var settings
     @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var listFilter: TodoFilter = .all
+    @State private var listFilter: TodoListSelection = .all
     @State private var assigneeFilter: AssigneeFilter = .all
     @State private var search = ""
     @State private var newTitle = ""
@@ -20,8 +19,8 @@ struct TodosView: View {
     @State private var statusFilter: TodoStatusFilter?
     @State private var pendingUndo: QuickLogUndo?
     @State private var showingNewList = false
-    @State private var customListRenameTarget: HouseholdListDefinition?
-    @State private var customListDeleteTarget: HouseholdListDefinition?
+    @State private var renameTarget: TodoListTarget?
+    @State private var deleteTarget: TodoListTarget?
     @FocusState private var addFocused: Bool
 
     var body: some View {
@@ -66,24 +65,32 @@ struct TodosView: View {
                     ChoreStarsView()
                 }
                 .sheet(isPresented: $showingNewList) {
-                    CustomListEditorSheet(editing: nil)
+                    CustomListEditorSheet(target: .new)
                 }
-                .sheet(item: $customListRenameTarget) { target in
-                    CustomListEditorSheet(editing: target)
+                .sheet(item: $renameTarget) { target in
+                    renameSheet(for: target)
                 }
                 .confirmationDialog(
-                    "Delete “\(customListDeleteTarget?.name ?? "")”?",
-                    isPresented: customListDeletePresented,
+                    "Delete “\(deleteTargetName)”?",
+                    isPresented: deleteTargetPresented,
                     titleVisibility: .visible
                 ) {
-                    Button("Delete List", role: .destructive) { deleteCustomList() }
+                    Button("Delete List", role: .destructive) { performDelete() }
                     Button("Cancel", role: .cancel) {}
                 } message: {
-                    Text("Its items will be removed from BrightDoor. This cannot be undone.")
+                    Text(deleteTargetMessage)
                 }
         }
         .onAppear {
             Task { await reminders.prepare() }
+        }
+        // Resets back to "All" if the list currently filtered to disappears
+        // (its custom list is deleted, or House/Tasks is hidden) — otherwise
+        // the filter bar would stay stuck showing a list that's no longer there.
+        .onChange(of: visibleLists.map(\.selection)) { _, selections in
+            if listFilter != .all && !selections.contains(listFilter) {
+                listFilter = .all
+            }
         }
     }
 
@@ -311,38 +318,45 @@ struct TodosView: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             }
-            customListsSection
 
-            if incomplete.isEmpty && completed.isEmpty {
+            if visibleLists.isEmpty {
                 Section {
                     HubEmptyState(
                         systemImage: "checklist",
-                        message: emptyMessage,
-                        actionTitle: emptyActionTitle,
+                        message: "No lists yet.",
+                        actionTitle: "New list",
                         tint: HubColor.sectionTodos
                     ) {
-                        addFocused = true
+                        showingNewList = true
                     }
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                 }
-            }
+            } else {
+                ForEach(sections) { section in
+                    Section {
+                        if section.items.isEmpty {
+                            Text("Nothing here yet")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            ForEach(section.items) { item in
+                                taskRow(item)
+                            }
+                        }
+                    } header: {
+                        sectionHeader(name: section.listName, icon: section.icon, target: section.target)
+                    }
+                }
 
-            ForEach(sections) { section in
                 Section {
-                    ForEach(section.items) { item in
-                        taskRow(item)
+                    Button {
+                        showingNewList = true
+                    } label: {
+                        Label("New list", systemImage: "plus.circle.fill")
                     }
-                } header: {
-                    HStack(spacing: 6) {
-                        Circle()
-                            .fill(section.tint)
-                            .frame(width: 8, height: 8)
-                        Text(section.listName)
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(Color.secondary)
-                    }
-                    .textCase(nil)
+                    .foregroundStyle(HubColor.sage)
+                    .accessibilityIdentifier("customlists.new")
                 }
             }
 
@@ -391,84 +405,84 @@ struct TodosView: View {
         .hubAnimation(.spring(response: 0.34, dampingFraction: 0.86), value: incomplete.map(\.id))
     }
 
-    /// Ben and Jordyn's own lists on top of the five built-in buckets —
-    /// Costco, Target, Packing, etc. (see `HouseholdListDefinition`). Always
-    /// shown, even with zero lists, so "New list" stays discoverable rather
-    /// than hidden behind an empty section that never renders.
-    private var customListsSection: some View {
-        Section {
-            ForEach(reminders.customLists) { list in
-                NavigationLink {
-                    CustomListDetailView(list: list)
-                } label: {
-                    customListRow(list)
-                }
-                .swipeActions(edge: .trailing) {
-                    Button(role: .destructive) {
-                        customListDeleteTarget = list
-                    } label: {
-                        Label("Delete", systemImage: "trash")
-                    }
-                    Button {
-                        customListRenameTarget = list
-                    } label: {
-                        Label("Rename", systemImage: "pencil")
-                    }
-                    .tint(HubColor.sage)
-                }
-                .contextMenu {
-                    Button("Rename", systemImage: "pencil") { customListRenameTarget = list }
-                    Button("Delete", systemImage: "trash", role: .destructive) { customListDeleteTarget = list }
-                }
-            }
-            Button {
-                showingNewList = true
-            } label: {
-                Label("New list", systemImage: "plus.circle.fill")
-            }
-            .foregroundStyle(HubColor.sage)
-            .accessibilityIdentifier("customlists.new")
-            if reminders.customLists.isEmpty {
-                Text("Make your own list, like Costco, Packing or Projects.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        } header: {
-            SageSectionHeader("Your lists")
-        }
-    }
-
-    private func customListRow(_ list: HouseholdListDefinition) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: list.icon)
-                .font(.subheadline.weight(.semibold))
+    private func sectionHeader(name: String, icon: String, target: TodoListTarget) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: icon)
+                .font(.caption.weight(.bold))
                 .foregroundStyle(HubColor.sage)
-                .frame(width: 30, height: 30)
-                .background(HubColor.sage.opacity(0.16), in: Circle())
-            Text(list.name)
-                .foregroundStyle(.primary)
+                .accessibilityHidden(true)
+            Text(name)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(Color.secondary)
             Spacer()
-            let count = reminders.openCustomListItemCount(listID: list.id)
-            if count > 0 {
-                Text("\(count)")
-                    .font(.footnote.weight(.semibold))
+            Menu {
+                Button("Rename…", systemImage: "pencil") { renameTarget = target }
+                Button("Delete List…", systemImage: "trash", role: .destructive) { deleteTarget = target }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.caption.weight(.bold))
                     .foregroundStyle(.secondary)
+                    .frame(width: 22, height: 22)
+                    .contentShape(Rectangle())
             }
+            .accessibilityLabel("\(name) list options")
+        }
+        .textCase(nil)
+    }
+
+    @ViewBuilder
+    private func renameSheet(for target: TodoListTarget) -> some View {
+        switch target {
+        case .house:
+            CustomListEditorSheet(target: .builtIn(.house), currentName: reminders.houseMeta.name, currentIcon: reminders.houseMeta.icon)
+        case .tasks:
+            CustomListEditorSheet(target: .builtIn(.tasks), currentName: reminders.tasksMeta.name, currentIcon: reminders.tasksMeta.icon)
+        case .custom(let definition):
+            CustomListEditorSheet(target: .custom(definition), currentName: definition.name, currentIcon: definition.icon)
         }
     }
 
-    private var customListDeletePresented: Binding<Bool> {
+    private var deleteTargetPresented: Binding<Bool> {
         Binding(
-            get: { customListDeleteTarget != nil },
-            set: { if !$0 { customListDeleteTarget = nil } }
+            get: { deleteTarget != nil },
+            set: { if !$0 { deleteTarget = nil } }
         )
     }
 
-    private func deleteCustomList() {
-        guard let target = customListDeleteTarget else { return }
+    private var deleteTargetName: String {
+        guard let deleteTarget else { return "" }
+        switch deleteTarget {
+        case .house: return reminders.houseMeta.name
+        case .tasks: return reminders.tasksMeta.name
+        case .custom(let definition): return definition.name
+        }
+    }
+
+    private var deleteTargetMessage: String {
+        guard let deleteTarget else { return "" }
+        switch deleteTarget {
+        case .house, .tasks:
+            return "Its to-dos will be removed from BrightDoor. Repeating chores stay, so the list stays until its chores are deleted too. This cannot be undone."
+        case .custom:
+            return "Its items will be removed from BrightDoor. This cannot be undone."
+        }
+    }
+
+    private func performDelete() {
+        guard let deleteTarget else { return }
         Task {
-            do { try await reminders.deleteCustomList(id: target.id) }
-            catch { reminders.report(error) }
+            do {
+                switch deleteTarget {
+                case .house:
+                    try await reminders.hideBuiltInList(.house)
+                case .tasks:
+                    try await reminders.hideBuiltInList(.tasks)
+                case .custom(let definition):
+                    try await reminders.deleteCustomList(id: definition.id)
+                }
+            } catch {
+                reminders.report(error)
+            }
         }
     }
 
@@ -538,7 +552,8 @@ struct TodosView: View {
     @ViewBuilder
     private func meta(_ item: ReminderItem) -> some View {
         let chore = isChore(item)
-        if chore || item.dueDescription != nil || (listFilter == .all && item.bucket == .tasks) {
+        let showsListTag = listFilter == .all && item.customListID == nil && item.bucket == .tasks
+        if chore || item.dueDescription != nil || showsListTag {
             HStack(spacing: 6) {
                 if chore {
                     Image(systemName: "repeat")
@@ -560,8 +575,8 @@ struct TodosView: View {
                 if let due = item.dueDescription {
                     dueChip(due, item: item)
                 }
-                if listFilter == .all && item.bucket == .tasks {
-                    Text("Tasks")
+                if showsListTag {
+                    Text(reminders.tasksMeta.name)
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(Color("HubHoney"))
                 }
@@ -600,58 +615,67 @@ struct TodosView: View {
 
     private var addPrompt: String {
         switch listFilter {
-        case .tasks:
-            return "Add a task"
-        case .house:
-            return "Add a house to-do"
         case .all:
             return "Add a to-do"
+        case .bucket, .custom:
+            return addTargetList.map { "Add to \($0.name)" } ?? "Add a to-do"
         }
-    }
-
-    private var emptyMessage: String {
-        if search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return "Nothing to do."
-        }
-        return "No matches."
-    }
-
-    private var emptyActionTitle: String? {
-        if !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return nil
-        }
-        if canAdd {
-            return "Add a to-do"
-        }
-        return nil
     }
 
     private var houseWritable: Bool {
         reminders.resolvedHouse?.allowsModifications == true
     }
 
-    private var canAdd: Bool {
-        let house = reminders.resolvedHouse?.allowsModifications == true
-        let tasks = reminders.resolvedTasks?.allowsModifications == true
+    /// Every list currently visible in the To-Dos tab, in display order:
+    /// House, Tasks (unless hidden), then custom lists oldest-created first.
+    private var visibleLists: [VisibleList] {
+        visibleTodoLists(reminders)
+    }
+
+    /// `visibleLists`, narrowed to whichever one `listFilter` has selected
+    /// — every one of them when it's `.all`.
+    private var filteredVisibleLists: [VisibleList] {
         switch listFilter {
         case .all:
-            return house || tasks
-        case .house:
-            return house
-        case .tasks:
-            return tasks
+            return visibleLists
+        case .bucket, .custom:
+            return visibleLists.filter { $0.selection == listFilter }
         }
+    }
+
+    /// Where the bottom add field (and a quick-added chore starter) writes
+    /// to: the selected list, or the first visible one when `listFilter`
+    /// is `.all`.
+    private var addTargetList: VisibleList? {
+        switch listFilter {
+        case .all:
+            return visibleLists.first
+        case .bucket, .custom:
+            return visibleLists.first { $0.selection == listFilter }
+        }
+    }
+
+    private var canAdd: Bool {
+        addTargetList != nil
+    }
+
+    /// True once a search, status chip, or assignee filter actually narrows
+    /// the list — empty *sections* only hide themselves while one of these
+    /// is active; otherwise every visible list keeps showing with its own
+    /// "Nothing here yet" row.
+    private var isFilteringActive: Bool {
+        !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || statusFilter != nil || assigneeFilter != .all
     }
 
     private var pool: [ReminderItem] {
         let base: [ReminderItem]
         switch listFilter {
         case .all:
-            base = reminders.todos
-        case .house:
-            base = reminders.todos.filter { $0.bucket == .house }
-        case .tasks:
-            base = reminders.todos.filter { $0.bucket == .tasks }
+            base = reminders.todos + reminders.customListReminderItems
+        case .bucket(let bucket):
+            base = reminders.todos.filter { $0.bucket == bucket }
+        case .custom(let listID):
+            base = reminders.customListReminderItems.filter { $0.customListID == listID }
         }
         let assigned = base.filter { assigneeFilter.matches($0) }
         return matchingSearch(assigned)
@@ -669,17 +693,10 @@ struct TodosView: View {
 
     private var sections: [TodoSection] {
         let grouped = Dictionary(grouping: incomplete, by: \.listID)
-        let knownOrder = reminders.lists.map(\.id)
-        let extraOrder = grouped.keys.filter { !knownOrder.contains($0) }.sorted()
-        return (knownOrder + extraOrder).compactMap { listID in
-            guard let rows = grouped[listID], !rows.isEmpty else { return nil }
-            let info = reminders.lists.first { $0.id == listID }
-            return TodoSection(
-                listID: listID,
-                listName: info?.title ?? rows[0].listName,
-                tint: info?.tint ?? Color.secondary,
-                items: ordered(rows)
-            )
+        return filteredVisibleLists.compactMap { list in
+            let items = ordered(grouped[list.id] ?? [])
+            if items.isEmpty && isFilteringActive { return nil }
+            return TodoSection(listID: list.id, listName: list.name, icon: list.icon, target: list.target, items: items)
         }
     }
 
@@ -716,27 +733,13 @@ struct TodosView: View {
     }
 
     private var availableStarters: [ChoreStarter] {
-        guard listFilter != .tasks else { return [] }
+        guard listFilter != .bucket(.tasks) else { return [] }
         guard search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
         let openTitles = reminders.houseItems.filter { item in
             !item.isCompleted && isChore(item)
         }.map { folded($0.displayTitle) }
         return ChoreStarter.examples.filter { starter in
             openTitles.contains(folded(starter.title)) == false
-        }
-    }
-
-    private var defaultBucket: ReminderBucket {
-        switch listFilter {
-        case .tasks:
-            return .tasks
-        case .house:
-            return .house
-        case .all:
-            if reminders.resolvedHouse?.allowsModifications == true {
-                return .house
-            }
-            return .tasks
         }
     }
 
@@ -761,8 +764,16 @@ struct TodosView: View {
 
     private func addQuick() {
         let title = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty else { return }
-        var draft = TodoDraft.create(bucket: defaultBucket)
+        guard !title.isEmpty, let target = addTargetList else { return }
+        var draft: TodoDraft
+        switch target.selection {
+        case .bucket(let bucket):
+            draft = TodoDraft.create(bucket: bucket)
+        case .custom(let listID):
+            draft = TodoDraft.create(customListID: listID)
+        case .all:
+            draft = TodoDraft.create(bucket: .house)
+        }
         draft.title = title
         draft.assignee = quickAssignee
         let typed = newTitle
@@ -831,16 +842,17 @@ struct TodosView: View {
 /// `TodosView`'s own `safeAreaInset(edge: .top)` (TestFlight 11501) — list
 /// scope used to live inside the circular "⋯" menu and the person filter in
 /// a full-width `HouseholdFilterBar` row, both of which scrolled away with
-/// the list. At accessibility Dynamic Type sizes the segmented control
-/// falls back to a `.menu`-styled picker, same pattern as
-/// `GroceriesSegmentedBar`'s own accessibility-size fallback; the person
-/// filter stays a single compact `Menu` chip at every size (rather than
-/// `HouseholdFilterBar`'s full-width segmented row) so the two controls fit
-/// on one line together.
+/// the list. At accessibility Dynamic Type sizes (or once there are more
+/// than two lists plus "All") the segmented control falls back to a
+/// `.menu`-styled chip, same pattern as `GroceriesSegmentedBar`'s own
+/// accessibility-size fallback; the person filter stays a single compact
+/// `Menu` chip at every size (rather than `HouseholdFilterBar`'s full-width
+/// segmented row) so the two controls fit on one line together.
 struct TodosFilterBar: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(FamilyProfileStore.self) private var familyProfile
-    @Binding var listFilter: TodoFilter
+    @Environment(ReminderStore.self) private var reminders
+    @Binding var listFilter: TodoListSelection
     @Binding var assigneeFilter: AssigneeFilter
 
     var body: some View {
@@ -855,24 +867,67 @@ struct TodosFilterBar: View {
         .overlay(alignment: .bottom) { Divider() }
     }
 
+    private var lists: [VisibleList] {
+        visibleTodoLists(reminders)
+    }
+
     @ViewBuilder
     private var listPicker: some View {
-        if dynamicTypeSize.isAccessibilitySize {
-            Picker("List", selection: $listFilter) {
-                ForEach(TodoFilter.allCases) { filter in
-                    Text(filter.rawValue).tag(filter)
+        if dynamicTypeSize.isAccessibilitySize || lists.count > 2 {
+            Menu {
+                Button {
+                    listFilter = .all
+                } label: {
+                    listMenuLabel("All", selected: listFilter == .all)
                 }
+                ForEach(lists) { list in
+                    Button {
+                        listFilter = list.selection
+                    } label: {
+                        listMenuLabel(list.name, selected: listFilter == list.selection)
+                    }
+                }
+            } label: {
+                listPickerChipLabel
             }
-            .pickerStyle(.menu)
             .accessibilityIdentifier("todos.segment")
         } else {
             Picker("List", selection: $listFilter) {
-                ForEach(TodoFilter.allCases) { filter in
-                    Text(filter.rawValue).tag(filter)
+                Text("All").tag(TodoListSelection.all)
+                ForEach(lists) { list in
+                    Text(list.name).tag(list.selection)
                 }
             }
             .pickerStyle(.segmented)
             .accessibilityIdentifier("todos.segment")
+        }
+    }
+
+    private var listPickerChipLabel: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "list.bullet")
+                .font(.caption.weight(.bold))
+            Text(currentListFilterTitle)
+                .font(.caption.weight(.semibold))
+                .lineLimit(1)
+        }
+        .foregroundStyle(listFilter == .all ? Color.secondary : HubColor.sectionTodos)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background(listFilter == .all ? Color(.tertiarySystemFill) : HubColor.sectionTodos.opacity(0.14), in: Capsule())
+    }
+
+    private var currentListFilterTitle: String {
+        if listFilter == .all { return "All" }
+        return lists.first { $0.selection == listFilter }?.name ?? "All"
+    }
+
+    @ViewBuilder
+    private func listMenuLabel(_ title: String, selected: Bool) -> some View {
+        if selected {
+            Label(title, systemImage: "checkmark")
+        } else {
+            Text(title)
         }
     }
 
@@ -934,18 +989,71 @@ struct TodosFilterBar: View {
     }
 }
 
+/// One list currently shown in the To-Dos tab — House, Tasks, or a custom
+/// list — with everything `TodosView`/`TodosFilterBar` need to render and
+/// filter by it. Computed fresh from `ReminderStore` rather than cached, so
+/// a rename/hide/delete on either device is reflected immediately.
+private struct VisibleList: Identifiable {
+    var id: String
+    var name: String
+    var icon: String
+    var selection: TodoListSelection
+    var target: TodoListTarget
+}
+
+/// What a list section's header "⋯" menu (Rename…/Delete List…) acts on.
+private enum TodoListTarget: Identifiable {
+    case house
+    case tasks
+    case custom(HouseholdListDefinition)
+
+    var id: String {
+        switch self {
+        case .house: return "house"
+        case .tasks: return "tasks"
+        case .custom(let definition): return "custom:\(definition.id)"
+        }
+    }
+}
+
+/// House, Tasks (unless hidden), then every custom list oldest-created
+/// first — shared by `TodosView`'s section list and `TodosFilterBar`'s list
+/// picker so both always agree on what's currently visible.
+private func visibleTodoLists(_ reminders: ReminderStore) -> [VisibleList] {
+    var result: [VisibleList] = []
+    if reminders.houseListVisible {
+        result.append(VisibleList(id: ReminderBucket.house.appListID, name: reminders.houseMeta.name, icon: reminders.houseMeta.icon, selection: .bucket(.house), target: .house))
+    }
+    if reminders.tasksListVisible {
+        result.append(VisibleList(id: ReminderBucket.tasks.appListID, name: reminders.tasksMeta.name, icon: reminders.tasksMeta.icon, selection: .bucket(.tasks), target: .tasks))
+    }
+    for list in HouseholdCustomListPlanner.orderedByCreation(reminders.customLists) {
+        result.append(VisibleList(id: TodoListID.custom(list.id), name: list.name, icon: list.icon, selection: .custom(list.id), target: .custom(list)))
+    }
+    return result
+}
+
 private struct TodoSection: Identifiable {
     var listID: String
     var listName: String
-    var tint: Color
+    var icon: String
+    var target: TodoListTarget
     var items: [ReminderItem]
 
     var id: String { listID }
 }
 
+/// Where the editor's "List" picker writes a save to — `TodoDraft` only has
+/// `bucket`/`customListID`, not this three-way shape, so the picker's own
+/// binding translates between them.
+private enum TodoEditorListTarget: Hashable {
+    case house
+    case tasks
+    case custom(String)
+}
+
 struct TodoEditorSheet: View {
     @Environment(ReminderStore.self) private var reminders
-    @Environment(HubSettings.self) private var settings
     @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(\.dismiss) private var dismiss
 
@@ -976,9 +1084,12 @@ struct TodoEditorSheet: View {
                 }
 
                 Section {
-                    Picker("List", selection: $draft.bucket) {
-                        Text(reminders.resolvedHouse?.title ?? settings.houseListName).tag(ReminderBucket.house)
-                        Text(reminders.resolvedTasks?.title ?? settings.tasksListName).tag(ReminderBucket.tasks)
+                    Picker("List", selection: listTargetSelection) {
+                        Text(reminders.houseMeta.name).tag(TodoEditorListTarget.house)
+                        Text(reminders.tasksMeta.name).tag(TodoEditorListTarget.tasks)
+                        ForEach(reminders.customLists) { list in
+                            Text(list.name).tag(TodoEditorListTarget.custom(list.id))
+                        }
                     }
                 } footer: {
                     if !listReady {
@@ -1032,7 +1143,29 @@ struct TodoEditorSheet: View {
         }
     }
 
+    private var listTargetSelection: Binding<TodoEditorListTarget> {
+        Binding(
+            get: {
+                if let id = draft.customListID { return .custom(id) }
+                return draft.bucket == .tasks ? .tasks : .house
+            },
+            set: { newValue in
+                switch newValue {
+                case .house:
+                    draft.bucket = .house
+                    draft.customListID = nil
+                case .tasks:
+                    draft.bucket = .tasks
+                    draft.customListID = nil
+                case .custom(let id):
+                    draft.customListID = id
+                }
+            }
+        )
+    }
+
     private var listReady: Bool {
+        if draft.customListID != nil { return true }
         switch draft.bucket {
         case .house:
             return reminders.resolvedHouse?.allowsModifications == true

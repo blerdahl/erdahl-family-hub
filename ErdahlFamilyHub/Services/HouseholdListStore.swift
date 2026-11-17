@@ -122,6 +122,7 @@ final class HouseholdListStore {
     private static let migrationRecordKey = "houselist-migration-recorded"
     private static let customListDefinitionPrefix = "customlist-def:"
     private static let customListItemPrefix = "customlist-item:"
+    private static let builtInListMetaPrefix = "todolist-meta:"
 
     private let familySync: FamilySyncStore
     private var cancellable: AnyCancellable?
@@ -132,12 +133,16 @@ final class HouseholdListStore {
     /// never belong to a `ReminderBucket`.
     private(set) var customListDefinitions: [HouseholdListDefinition] = []
     private(set) var customListItems: [HouseholdCustomListItem] = []
+    private(set) var houseMeta: BuiltInListMeta = BuiltInListMeta(name: BuiltInListDefaults.name(for: .house), icon: BuiltInListDefaults.icon(for: .house))
+    private(set) var tasksMeta: BuiltInListMeta = BuiltInListMeta(name: BuiltInListDefaults.name(for: .tasks), icon: BuiltInListDefaults.icon(for: .tasks))
 
     init(familySync: FamilySyncStore) {
         self.familySync = familySync
         items = Self.parseItems(from: familySync.records)
         customListDefinitions = Self.parseCustomListDefinitions(from: familySync.records)
         customListItems = Self.parseCustomListItems(from: familySync.records)
+        houseMeta = Self.parseBuiltInListMeta(from: familySync.records, bucket: .house)
+        tasksMeta = Self.parseBuiltInListMeta(from: familySync.records, bucket: .tasks)
         cancellable = familySync.$records
             .receive(on: DispatchQueue.main)
             .sink { [weak self] records in
@@ -147,6 +152,8 @@ final class HouseholdListStore {
                 self?.items = Self.parseItems(from: records)
                 self?.customListDefinitions = Self.parseCustomListDefinitions(from: records)
                 self?.customListItems = Self.parseCustomListItems(from: records)
+                self?.houseMeta = Self.parseBuiltInListMeta(from: records, bucket: .house)
+                self?.tasksMeta = Self.parseBuiltInListMeta(from: records, bucket: .tasks)
             }
     }
 
@@ -267,6 +274,47 @@ final class HouseholdListStore {
 
     static func customListDefinitionKey(_ id: String) -> String { customListDefinitionPrefix + id }
     static func customListItemKey(_ id: String) -> String { customListItemPrefix + id }
+
+    // MARK: - Built-in list metadata (House/Tasks name, icon, hidden)
+
+    /// `houseMeta`/`tasksMeta`, recomputed directly from `familySync.records`
+    /// for the same back-to-back-edit reason as `freshItems`.
+    func freshBuiltInListMeta(bucket: ReminderBucket) -> BuiltInListMeta {
+        Self.parseBuiltInListMeta(from: familySync.records, bucket: bucket)
+    }
+
+    func saveBuiltInListMeta(_ meta: BuiltInListMeta, bucket: ReminderBucket) async {
+        guard let payload = Self.encodeBuiltInListMeta(meta) else { return }
+        await familySync.save(key: Self.builtInListMetaKey(bucket), payload: payload)
+    }
+
+    static func builtInListMetaKey(_ bucket: ReminderBucket) -> String { builtInListMetaPrefix + bucket.rawValue }
+
+    private static func parseBuiltInListMeta(from records: [String: FamilyExtraRecord], bucket: ReminderBucket) -> BuiltInListMeta {
+        let key = builtInListMetaKey(bucket)
+        guard let payload = records[key]?.payload, payload != deletedPayload, let decoded = decodeBuiltInListMeta(payload) else {
+            return BuiltInListMeta(name: BuiltInListDefaults.name(for: bucket), icon: BuiltInListDefaults.icon(for: bucket))
+        }
+        var meta = decoded
+        if meta.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            meta.name = BuiltInListDefaults.name(for: bucket)
+        }
+        return meta
+    }
+
+    private static func encodeBuiltInListMeta(_ meta: BuiltInListMeta) -> String? {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        guard let data = try? encoder.encode(meta) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    private static func decodeBuiltInListMeta(_ payload: String) -> BuiltInListMeta? {
+        guard let data = payload.data(using: .utf8) else { return nil }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try? decoder.decode(BuiltInListMeta.self, from: data)
+    }
 
     private static func parseCustomListDefinitions(from records: [String: FamilyExtraRecord]) -> [HouseholdListDefinition] {
         records.values.compactMap { record -> HouseholdListDefinition? in
@@ -392,6 +440,12 @@ struct HouseholdCustomListItem: Codable, Equatable, Identifiable {
     var isCompleted: Bool
     var createdAt: Date
     var completionDate: Date?
+    /// Plain note text plus an `Assigned:` tag line, parsed/written the same
+    /// way `AssigneeTag` already does for `HouseholdListRecord.notes` — lets
+    /// a custom list's rows carry an assignee like House/Tasks do.
+    var notes: String
+    var dueDate: Date?
+    var dueHasTime: Bool
 
     init(
         id: String = UUID().uuidString,
@@ -399,7 +453,10 @@ struct HouseholdCustomListItem: Codable, Equatable, Identifiable {
         title: String,
         isCompleted: Bool = false,
         createdAt: Date = Date(),
-        completionDate: Date? = nil
+        completionDate: Date? = nil,
+        notes: String = "",
+        dueDate: Date? = nil,
+        dueHasTime: Bool = false
     ) {
         self.id = id
         self.listID = listID
@@ -407,6 +464,9 @@ struct HouseholdCustomListItem: Codable, Equatable, Identifiable {
         self.isCompleted = isCompleted
         self.createdAt = createdAt
         self.completionDate = completionDate
+        self.notes = notes
+        self.dueDate = dueDate
+        self.dueHasTime = dueHasTime
     }
 }
 
@@ -419,6 +479,72 @@ extension HouseholdCustomListItem {
         isCompleted = try container.decodeIfPresent(Bool.self, forKey: .isCompleted) ?? false
         createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
         completionDate = try container.decodeIfPresent(Date.self, forKey: .completionDate)
+        notes = try container.decodeIfPresent(String.self, forKey: .notes) ?? ""
+        dueDate = try container.decodeIfPresent(Date.self, forKey: .dueDate)
+        dueHasTime = try container.decodeIfPresent(Bool.self, forKey: .dueHasTime) ?? false
+    }
+}
+
+/// Display name/icon/hidden flag for House and Tasks, letting a family
+/// rename, re-icon, or hide BrightDoor's two built-in to-do lists the same
+/// way they manage a list of their own, without disturbing
+/// `HubSettings.houseListName`/`tasksListName` (which stay the names used
+/// to find/mirror into an Apple Reminders list). Stored under its own key
+/// prefix (`HouseholdListStore.builtInListMetaPrefix`), decode-with-defaults
+/// like `HouseholdListDefinition`, so an older build that doesn't know
+/// about this record just ignores it.
+struct BuiltInListMeta: Codable, Equatable {
+    var name: String
+    var icon: String
+    var isHidden: Bool
+    var updatedAt: Date
+
+    init(name: String, icon: String, isHidden: Bool = false, updatedAt: Date = Date()) {
+        self.name = name
+        self.icon = icon
+        self.isHidden = isHidden
+        self.updatedAt = updatedAt
+    }
+}
+
+extension BuiltInListMeta {
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        name = try container.decodeIfPresent(String.self, forKey: .name) ?? ""
+        icon = HouseholdCustomListIcon.sanitized(try container.decodeIfPresent(String.self, forKey: .icon))
+        isHidden = try container.decodeIfPresent(Bool.self, forKey: .isHidden) ?? false
+        updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt) ?? Date()
+    }
+}
+
+/// `House`/`Tasks` before a family ever customizes them — generic wording
+/// rather than the old Reminders-era "Erdahl House To-Dos" default
+/// (`ListDefaults.house` stays only for Reminders list matching/mirroring).
+enum BuiltInListDefaults {
+    static func name(for bucket: ReminderBucket) -> String {
+        switch bucket {
+        case .house: return "House"
+        case .tasks: return "Tasks"
+        case .groceries, .milestones, .pantry: return bucket.rawValue.capitalized
+        }
+    }
+
+    static func icon(for bucket: ReminderBucket) -> String {
+        switch bucket {
+        case .house: return HouseholdCustomListIcon.house.rawValue
+        case .tasks: return HouseholdCustomListIcon.checklist.rawValue
+        case .groceries, .milestones, .pantry: return HouseholdCustomListIcon.defaultSymbolName
+        }
+    }
+}
+
+/// Pure visibility rule for a built-in list a family has hidden: it still
+/// shows back up on its own once something (Siri "Add a task", a chore)
+/// gives it an open item again, rather than staying hidden with no way to
+/// see what got added to it.
+enum BuiltInListVisibility {
+    static func isVisible(isHidden: Bool, hasOpenItems: Bool) -> Bool {
+        !isHidden || hasOpenItems
     }
 }
 

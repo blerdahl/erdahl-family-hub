@@ -59,14 +59,28 @@ enum ReminderBucket: String, Hashable, Codable {
     case tasks
     case milestones
     case pantry
+
+    /// The synthetic `ReminderItem.listID`/`ReminderListInfo.id` every
+    /// built-in bucket is always given, even before any Reminders
+    /// permission exists — `"app:<bucket>"`. Parallel to `TodoListID.custom`
+    /// for a user-created list's own synthetic id.
+    var appListID: String { "app:\(rawValue)" }
 }
 
-enum TodoFilter: String, CaseIterable, Identifiable {
-    case all = "All"
-    case house = "House"
-    case tasks = "Tasks"
+/// Where a row in the To-Dos tab's `taskRow` ultimately belongs: one of the
+/// two built-in buckets, or a user-created list. Replaces the old fixed
+/// `TodoFilter` (All/House/Tasks) now that the filter bar and section list
+/// also include however many custom lists exist.
+enum TodoListSelection: Hashable {
+    case all
+    case bucket(ReminderBucket)
+    case custom(String)
+}
 
-    var id: String { rawValue }
+/// The synthetic `ReminderItem.listID` for a custom list's items/section —
+/// `"custom:<listID>"`, parallel to `ReminderBucket.appListID`.
+enum TodoListID {
+    static func custom(_ listID: String) -> String { "custom:\(listID)" }
 }
 
 enum ScheduleMode: String, CaseIterable, Identifiable {
@@ -143,6 +157,11 @@ struct ReminderItem: Identifiable, Hashable {
     var kidID: String?
     /// Parsed from a `Stars:` line in the notes, defaulting to 1.
     var starValue: Int = 1
+    /// Set when this row is a custom list's item (see
+    /// `HouseholdCustomListItem`) rather than a House/Tasks to-do — `bucket`
+    /// is `.tasks` as a placeholder in that case, so any check for "is this
+    /// a Tasks row" must also check this is `nil` first.
+    var customListID: String? = nil
 
     var displayTitle: String {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -236,6 +255,9 @@ struct TodoDraft: Equatable {
     var hasDueDate: Bool
     var dueDate: Date
     var dueHasTime: Bool
+    /// Non-nil when this draft targets a custom list instead of `bucket` —
+    /// see `HouseholdCustomListItem`.
+    var customListID: String? = nil
 
     static func create(bucket: ReminderBucket) -> TodoDraft {
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date()
@@ -250,6 +272,12 @@ struct TodoDraft: Equatable {
             dueHasTime: false
         )
     }
+
+    static func create(customListID: String) -> TodoDraft {
+        var draft = TodoDraft.create(bucket: .house)
+        draft.customListID = customListID
+        return draft
+    }
 }
 
 extension TodoDraft {
@@ -263,7 +291,8 @@ extension TodoDraft {
             bucket: item.bucket == .groceries || item.bucket == .milestones || item.bucket == .pantry ? .house : item.bucket,
             hasDueDate: item.dueDate != nil,
             dueDate: item.dueDate ?? Date(),
-            dueHasTime: item.dueHasTime
+            dueHasTime: item.dueHasTime,
+            customListID: item.customListID
         )
     }
 }

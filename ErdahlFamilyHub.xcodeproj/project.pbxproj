@@ -52,7 +52,7 @@
 		30877432D1026706D7E805DA /* RemindersMirrorPlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 846A32C3BB81E3C29B621792 /* RemindersMirrorPlanner.swift */; };
 		5B2E0F3C7D4091B6C3D4E5F6 /* HouseholdCustomListPlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A1D9E2B6C3F8057A1C2D3E4 /* HouseholdCustomListPlanner.swift */; };
 		7D4021B5E6F103D8E5F60718 /* FamilyListEntity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C3F1A4D8E5092C7D4E5F607 /* FamilyListEntity.swift */; };
-		9F624D8E7C2315F007182930 /* CustomListDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E51327C6D1204E9F6071829 /* CustomListDetailView.swift */; };
+		AC51DE2F7B3304C9E6071845 /* CustomListEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC51DE2F7B3304C9E6071846 /* CustomListEditorSheet.swift */; };
 		EFB00000000000000000001B /* WiFiCredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB00000000000000000001A /* WiFiCredentialStore.swift */; };
 		EFB00000000000000000008A /* FamilySyncStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB00000000000000000008B /* FamilySyncStore.swift */; };
 		EF0733A91FB0F8BB462F08DD /* JackSleepPattern.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFD7F340B0C86302A559B5E4 /* JackSleepPattern.swift */; };
@@ -330,7 +330,7 @@
 		846A32C3BB81E3C29B621792 /* RemindersMirrorPlanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemindersMirrorPlanner.swift; sourceTree = "<group>"; };
 		4A1D9E2B6C3F8057A1C2D3E4 /* HouseholdCustomListPlanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HouseholdCustomListPlanner.swift; sourceTree = "<group>"; };
 		6C3F1A4D8E5092C7D4E5F607 /* FamilyListEntity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyListEntity.swift; sourceTree = "<group>"; };
-		8E51327C6D1204E9F6071829 /* CustomListDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomListDetailView.swift; sourceTree = "<group>"; };
+		AC51DE2F7B3304C9E6071846 /* CustomListEditorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomListEditorSheet.swift; sourceTree = "<group>"; };
 		EFB00000000000000000001A /* WiFiCredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiCredentialStore.swift; sourceTree = "<group>"; };
 		EFB00000000000000000008B /* FamilySyncStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilySyncStore.swift; sourceTree = "<group>"; };
 		EFD7F340B0C86302A559B5E4 /* JackSleepPattern.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackSleepPattern.swift; sourceTree = "<group>"; };
@@ -856,7 +856,6 @@
 				EFS7000000000000000000001 /* PantryRestockCard.swift */,
 				EFD000000000000000000013 /* RecipeImportSheet.swift */,
 				EFF10000000000000000001C /* StoreModeView.swift */,
-				8E51327C6D1204E9F6071829 /* CustomListDetailView.swift */,
 			);
 			path = Groceries;
 			sourceTree = "<group>";
@@ -922,6 +921,7 @@
 			children = (
 				EFB00000000000000000002D /* TodosView.swift */,
 				EFE00000000000000000000D /* ChoresView.swift */,
+				AC51DE2F7B3304C9E6071846 /* CustomListEditorSheet.swift */,
 			);
 			path = Todos;
 			sourceTree = "<group>";
@@ -1312,7 +1312,7 @@
 				30877432D1026706D7E805DA /* RemindersMirrorPlanner.swift in Sources */,
 				5B2E0F3C7D4091B6C3D4E5F6 /* HouseholdCustomListPlanner.swift in Sources */,
 				7D4021B5E6F103D8E5F60718 /* FamilyListEntity.swift in Sources */,
-				9F624D8E7C2315F007182930 /* CustomListDetailView.swift in Sources */,
+				AC51DE2F7B3304C9E6071845 /* CustomListEditorSheet.swift in Sources */,
 				EFB00000000000000000001B /* WiFiCredentialStore.swift in Sources */,
 				EFB00000000000000000008A /* FamilySyncStore.swift in Sources */,
 				EF0733A91FB0F8BB462F08DD /* JackSleepPattern.swift in Sources */,

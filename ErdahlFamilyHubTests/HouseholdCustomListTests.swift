@@ -47,6 +47,25 @@ final class HouseholdCustomListDecodingTests: XCTestCase {
         XCTAssertEqual(item?.title, "")
         XCTAssertEqual(item?.listID, "")
         XCTAssertFalse(item?.isCompleted ?? true)
+        XCTAssertEqual(item?.notes, "")
+        XCTAssertNil(item?.dueDate)
+        XCTAssertFalse(item?.dueHasTime ?? true)
+    }
+
+    /// A `customlist-item:` payload written before notes/due date support —
+    /// no `notes`/`dueDate`/`dueHasTime` keys at all — must still decode
+    /// instead of losing the row.
+    func testItemDecodesOldPayloadWithoutNotesOrDueDate() {
+        let data = Data(#"{"id":"item-1","listID":"list-1","title":"Milk","isCompleted":false}"#.utf8)
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let item = try? decoder.decode(HouseholdCustomListItem.self, from: data)
+        XCTAssertEqual(item?.id, "item-1")
+        XCTAssertEqual(item?.listID, "list-1")
+        XCTAssertEqual(item?.title, "Milk")
+        XCTAssertEqual(item?.notes, "")
+        XCTAssertNil(item?.dueDate)
+        XCTAssertFalse(item?.dueHasTime ?? true)
     }
 
     func testItemRoundTripsThroughEncodeAndDecode() {
@@ -62,6 +81,30 @@ final class HouseholdCustomListDecodingTests: XCTestCase {
         XCTAssertEqual(decoded.id, original.id)
         XCTAssertEqual(decoded.listID, original.listID)
         XCTAssertEqual(decoded.title, original.title)
+    }
+
+    /// Notes (an `Assigned:` line, same as House/Tasks) and a due date are
+    /// new fields on `HouseholdCustomListItem` — both must round-trip.
+    func testItemWithNotesAndDueDateRoundTripsThroughEncodeAndDecode() {
+        let due = Date()
+        let original = HouseholdCustomListItem(
+            listID: "list-1",
+            title: "Milk",
+            notes: "Assigned: adult-1",
+            dueDate: due,
+            dueHasTime: true
+        )
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        guard let data = try? encoder.encode(original),
+              let decoded = try? decoder.decode(HouseholdCustomListItem.self, from: data) else {
+            return XCTFail("expected round-trip to succeed")
+        }
+        XCTAssertEqual(decoded.notes, original.notes)
+        XCTAssertTrue(decoded.dueHasTime)
+        XCTAssertNotNil(decoded.dueDate)
     }
 
     /// An existing `houselist:` payload — a plain `HouseholdListRecord`
@@ -189,5 +232,97 @@ final class HouseholdCustomListPlannerTests: XCTestCase {
         let all = [itemA, itemB]
         XCTAssertEqual(all.filter { $0.listID == "A" }.map(\.id), [itemA.id])
         XCTAssertEqual(all.filter { $0.listID == "B" }.map(\.id), [itemB.id])
+    }
+
+    /// The To-Dos tab lists custom lists oldest-created first, not
+    /// alphabetically like `sortedLists` (used by Settings/Siri).
+    func testOrderedByCreationSortsOldestFirstRegardlessOfName() {
+        let older = definition(name: "Target")
+        let newer = definition(name: "Costco")
+        var olderAged = older
+        olderAged.createdAt = Date(timeIntervalSince1970: 0)
+        var newerAged = newer
+        newerAged.createdAt = Date(timeIntervalSince1970: 1000)
+        let ordered = HouseholdCustomListPlanner.orderedByCreation([newerAged, olderAged])
+        XCTAssertEqual(ordered.map(\.name), ["Target", "Costco"])
+    }
+
+    func testValidateBuiltInNameRejectsBlankName() {
+        let result = HouseholdCustomListPlanner.validateBuiltInName("   ", otherListNames: ["Tasks"], existing: [])
+        switch result {
+        case .success: XCTFail("expected a name conflict")
+        case .failure: break
+        }
+    }
+
+    /// Unlike `validateName` (used for *creating* a custom list), renaming
+    /// a built-in list back to its own current/default name must stay
+    /// allowed — only the *other* built-in list's name and existing custom
+    /// list names are off-limits.
+    func testValidateBuiltInNameAllowsItsOwnDefaultName() {
+        let result = HouseholdCustomListPlanner.validateBuiltInName("House", otherListNames: ["Tasks"], existing: [])
+        switch result {
+        case .success(let name): XCTAssertEqual(name, "House")
+        case .failure: XCTFail("renaming House back to \"House\" must succeed")
+        }
+    }
+
+    func testValidateBuiltInNameRejectsTheOtherBuiltInListsName() {
+        let result = HouseholdCustomListPlanner.validateBuiltInName("Tasks", otherListNames: ["Tasks"], existing: [])
+        switch result {
+        case .success: XCTFail("expected a conflict with the other built-in list")
+        case .failure: break
+        }
+    }
+
+    func testValidateBuiltInNameRejectsAnExistingCustomListsName() {
+        let costco = definition(name: "Costco")
+        let result = HouseholdCustomListPlanner.validateBuiltInName("Costco", otherListNames: ["Tasks"], existing: [costco])
+        switch result {
+        case .success: XCTFail("expected a conflict with the custom list's name")
+        case .failure: break
+        }
+    }
+}
+
+final class BuiltInListMetaTests: XCTestCase {
+    func testDecodesWithEveryFieldMissing() {
+        let data = Data("{}".utf8)
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let meta = try? decoder.decode(BuiltInListMeta.self, from: data)
+        XCTAssertNotNil(meta)
+        XCTAssertEqual(meta?.name, "")
+        XCTAssertEqual(meta?.icon, HouseholdCustomListIcon.defaultSymbolName)
+        XCTAssertFalse(meta?.isHidden ?? true)
+    }
+
+    func testRoundTripsThroughEncodeAndDecode() {
+        let original = BuiltInListMeta(name: "Chores", icon: HouseholdCustomListIcon.star.rawValue, isHidden: true)
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        guard let data = try? encoder.encode(original),
+              let decoded = try? decoder.decode(BuiltInListMeta.self, from: data) else {
+            return XCTFail("expected round-trip to succeed")
+        }
+        XCTAssertEqual(decoded.name, "Chores")
+        XCTAssertEqual(decoded.icon, HouseholdCustomListIcon.star.rawValue)
+        XCTAssertTrue(decoded.isHidden)
+    }
+
+    func testDefaultsAreHouseAndTasksNotTheOldRemindersWording() {
+        XCTAssertEqual(BuiltInListDefaults.name(for: .house), "House")
+        XCTAssertEqual(BuiltInListDefaults.name(for: .tasks), "Tasks")
+        XCTAssertTrue(HouseholdCustomListIcon.isAllowed(BuiltInListDefaults.icon(for: .house)))
+        XCTAssertTrue(HouseholdCustomListIcon.isAllowed(BuiltInListDefaults.icon(for: .tasks)))
+    }
+
+    func testVisibilityStaysHiddenOnlyWhenHiddenAndEmpty() {
+        XCTAssertFalse(BuiltInListVisibility.isVisible(isHidden: true, hasOpenItems: false))
+        XCTAssertTrue(BuiltInListVisibility.isVisible(isHidden: true, hasOpenItems: true))
+        XCTAssertTrue(BuiltInListVisibility.isVisible(isHidden: false, hasOpenItems: false))
+        XCTAssertTrue(BuiltInListVisibility.isVisible(isHidden: false, hasOpenItems: true))
     }
 }
