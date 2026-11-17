@@ -97,6 +97,63 @@ final class JackEventMergeTests: XCTestCase {
         XCTAssertEqual(deduped.count, 2)
     }
 
+    /// A plain one-tap quick log (no details) and a detailed log of the
+    /// same real-world diaper change, logged by two different people within
+    /// the dedup window, must still collapse into one — nil on one side is
+    /// compatible with a value on the other.
+    func testDedupedAcrossDevicesCollapsesPlainQuickLogWithDetailedDiaperOfSameKind() {
+        let plain = nativeDiaper("alex", at: base, kind: .poo, loggedBy: "alex")
+        var detailed = nativeDiaper("sam", at: base.addingTimeInterval(60), kind: .poo, loggedBy: "sam")
+        detailed.diaper?.stoolColor = .brown
+        detailed.diaper?.consistency = .soft
+
+        let deduped = JackEventMerge.dedupedAcrossDevices([plain, detailed])
+        XCTAssertEqual(deduped.count, 1)
+        // The richer (detailed) entry wins even though the plain one was
+        // logged first.
+        XCTAssertEqual(deduped.first?.id, "sam")
+        XCTAssertEqual(deduped.first?.diaper?.stoolColor, .brown)
+    }
+
+    /// Two diaper logs of the same kind but with conflicting non-nil
+    /// details (different stool colors) are two different real-world
+    /// events, not a cross-device duplicate of the same one.
+    func testDedupedAcrossDevicesKeepsBothWhenDiaperDetailsConflict() {
+        var a = nativeDiaper("alex", at: base, kind: .poo, loggedBy: "alex")
+        a.diaper?.stoolColor = .yellow
+        var b = nativeDiaper("sam", at: base.addingTimeInterval(60), kind: .poo, loggedBy: "sam")
+        b.diaper?.stoolColor = .green
+
+        let deduped = JackEventMerge.dedupedAcrossDevices([a, b])
+        XCTAssertEqual(deduped.count, 2)
+    }
+
+    /// When both sides set the same non-nil detail, they still collapse —
+    /// agreement isn't a conflict.
+    func testDedupedAcrossDevicesCollapsesDiaperWithMatchingDetails() {
+        var a = nativeDiaper("alex", at: base, kind: .poo, loggedBy: "alex")
+        a.diaper?.stoolColor = .yellow
+        a.diaper?.hasRash = false
+        var b = nativeDiaper("sam", at: base.addingTimeInterval(60), kind: .poo, loggedBy: "sam")
+        b.diaper?.stoolColor = .yellow
+        b.diaper?.hasRash = false
+
+        let deduped = JackEventMerge.dedupedAcrossDevices([a, b])
+        XCTAssertEqual(deduped.count, 1)
+    }
+
+    /// When collapsing two diaper logs with equally rich (here, equally
+    /// empty) details, the earlier-kept entry wins, same as before details
+    /// existed.
+    func testDedupedAcrossDevicesKeepsEarlierDiaperWhenDetailRichnessIsTied() {
+        let deduped = JackEventMerge.dedupedAcrossDevices([
+            nativeDiaper("alex", at: base, kind: .poo, loggedBy: "alex"),
+            nativeDiaper("sam", at: base.addingTimeInterval(60), kind: .poo, loggedBy: "sam")
+        ])
+        XCTAssertEqual(deduped.count, 1)
+        XCTAssertEqual(deduped.first?.id, "alex")
+    }
+
     func testDedupedAcrossDevicesCollapsesSleepMatchingOnStartAlone() {
         let deduped = JackEventMerge.dedupedAcrossDevices([
             nativeSleep("alex", at: base, loggedBy: "alex"),

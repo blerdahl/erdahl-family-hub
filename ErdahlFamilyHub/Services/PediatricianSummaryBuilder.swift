@@ -87,6 +87,44 @@ struct PediatricianDiaperSummary: Equatable, Sendable {
     var isEmpty: Bool { total == 0 && dry == 0 }
 }
 
+/// One diaper in the window that has an optional Huckleberry-style detail
+/// set — used for the pediatrician PDF's "Stool details" entry list. A
+/// diaper with no optional details (the common one-tap quick log) never
+/// appears here.
+struct PediatricianDiaperDetailEntry: Equatable, Sendable, Identifiable {
+    var id: String
+    var dateText: String
+    var kindTitle: String
+    var detailsText: String
+    var note: String?
+}
+
+/// Rollup of the optional Huckleberry-style diaper details logged in a
+/// window, for the pediatrician PDF's "Stool details" section. Built
+/// separately from `PediatricianDiaperSummary` (which only ever counts
+/// wet/dirty/both/dry) so a window with no optional details adds nothing
+/// extra to the PDF.
+struct PediatricianDiaperDetailSummary: Equatable, Sendable {
+    var colorsLogged: [String]
+    var consistenciesLogged: [String]
+    var rashNotedCount: Int
+    /// Whether a red, black, or white-or-gray stool color was logged in the
+    /// window — when true, the PDF repeats the same gentle mention the
+    /// editor shows for those colors.
+    var includesPediatricianColorMention: Bool
+    var entries: [PediatricianDiaperDetailEntry]
+
+    static let empty = PediatricianDiaperDetailSummary(
+        colorsLogged: [],
+        consistenciesLogged: [],
+        rashNotedCount: 0,
+        includesPediatricianColorMention: false,
+        entries: []
+    )
+
+    var isEmpty: Bool { entries.isEmpty }
+}
+
 enum PediatricianSummaryBuilder {
     /// Picks the unit to total bottles in: the explicit preferred-units
     /// setting if there is one, else the most recently logged bottle's
@@ -158,6 +196,66 @@ enum PediatricianSummaryBuilder {
         // `total` matches the dashboard's `diaperCount` — wet + dirty +
         // both, not counting dry checks as a diaper change.
         return PediatricianDiaperSummary(total: wet + dirty + both, wetOnly: wet, dirtyOnly: dirty, both: both, dry: dry)
+    }
+
+    /// Optional-details rollup for the window, or `.empty` when nothing in
+    /// the window has a color, consistency, amount, rash note, or note set
+    /// — a window of only plain quick logs adds nothing to the PDF.
+    static func diaperDetailSummary(diapers: [JackDiaperEvent], start: Date?, end: Date) -> PediatricianDiaperDetailSummary {
+        let windowed = diapers
+            .filter { $0.start <= end && (start == nil || $0.start >= start!) && $0.hasAnyDetails }
+            .sorted { $0.start < $1.start }
+        guard !windowed.isEmpty else { return .empty }
+
+        var colors: [DiaperStoolColor] = []
+        var consistencies: [DiaperStoolConsistency] = []
+        var rashCount = 0
+        var includesPediatricianColorMention = false
+
+        for diaper in windowed {
+            if let color = diaper.stoolColor {
+                if !colors.contains(color) { colors.append(color) }
+                if color.isPediatricianFlag { includesPediatricianColorMention = true }
+            }
+            if let consistency = diaper.consistency, !consistencies.contains(consistency) {
+                consistencies.append(consistency)
+            }
+            if diaper.hasRash == true { rashCount += 1 }
+        }
+
+        let dateFormatter = DateFormatter()
+        dateFormatter.dateStyle = .short
+        dateFormatter.timeStyle = .short
+
+        let entries = windowed.map { diaper in
+            PediatricianDiaperDetailEntry(
+                id: diaper.id,
+                dateText: dateFormatter.string(from: diaper.start),
+                kindTitle: diaperKindTitle(diaper.kind),
+                detailsText: diaper.compactDetailsText ?? "—",
+                note: diaper.note?.nilIfBlank
+            )
+        }
+
+        return PediatricianDiaperDetailSummary(
+            colorsLogged: colors.map(\.title),
+            consistenciesLogged: consistencies.map(\.title),
+            rashNotedCount: rashCount,
+            includesPediatricianColorMention: includesPediatricianColorMention,
+            entries: entries
+        )
+    }
+
+    /// Wet / Dirty / Both / Dry — same wording as the PDF's "Diapers by
+    /// type" chart, not `JackDiaperKind.title` ("Pee"/"Poo"), so the
+    /// detail list and the counts section agree.
+    private static func diaperKindTitle(_ kind: JackDiaperKind) -> String {
+        switch kind {
+        case .pee: "Wet"
+        case .poo: "Dirty"
+        case .both: "Both"
+        case .dry: "Dry"
+        }
     }
 
     /// "1 hr 20 min" style, for the nursing total — distinct from

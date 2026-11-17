@@ -87,6 +87,21 @@ struct NativeSleepFields: Codable, Equatable, Sendable {
 /// diaper chart and insights.
 struct NativeDiaperFields: Codable, Equatable, Sendable {
     var kind: JackDiaperKind
+    /// Optional Huckleberry-style details — all nil for a one-tap quick log.
+    /// Every field defaults to nil so an entry encoded before these existed
+    /// (missing keys) still decodes.
+    var stoolColor: DiaperStoolColor? = nil
+    var consistency: DiaperStoolConsistency? = nil
+    var wetAmount: DiaperAmount? = nil
+    var dirtyAmount: DiaperAmount? = nil
+    var hasRash: Bool? = nil
+    var note: String? = nil
+
+    /// Same rule as `JackDiaperEvent.hasAnyDetails` — used by the editor to
+    /// decide whether "Add details" should start expanded.
+    var hasAnyDetails: Bool {
+        stoolColor != nil || consistency != nil || wetAmount != nil || dirtyAmount != nil || hasRash != nil || !(note ?? "").isEmpty
+    }
 }
 
 /// One feed, sleep, or diaper event logged for a kid, stored and synced
@@ -130,9 +145,24 @@ struct NativeLogEntry: Codable, Equatable, Identifiable, Sendable {
         id: String = UUID().uuidString,
         kidID: String,
         start: Date = Date(),
-        kind: JackDiaperKind
+        kind: JackDiaperKind,
+        stoolColor: DiaperStoolColor? = nil,
+        consistency: DiaperStoolConsistency? = nil,
+        wetAmount: DiaperAmount? = nil,
+        dirtyAmount: DiaperAmount? = nil,
+        hasRash: Bool? = nil,
+        note: String? = nil
     ) -> NativeLogEntry {
-        NativeLogEntry(id: id, kidID: kidID, kind: .diaper, start: start, source: .native, feed: nil, diaper: NativeDiaperFields(kind: kind))
+        let fields = NativeDiaperFields(
+            kind: kind,
+            stoolColor: stoolColor,
+            consistency: consistency,
+            wetAmount: wetAmount,
+            dirtyAmount: dirtyAmount,
+            hasRash: hasRash,
+            note: note
+        )
+        return NativeLogEntry(id: id, kidID: kidID, kind: .diaper, start: start, source: .native, feed: nil, diaper: fields)
     }
 }
 
@@ -168,7 +198,17 @@ extension NativeLogEntry {
     /// dashboards and insights read.
     var asJackDiaperEvent: JackDiaperEvent? {
         guard kind == .diaper, let diaper else { return nil }
-        return JackDiaperEvent(id: id, start: start, kind: diaper.kind)
+        return JackDiaperEvent(
+            id: id,
+            start: start,
+            kind: diaper.kind,
+            stoolColor: diaper.stoolColor,
+            consistency: diaper.consistency,
+            wetAmount: diaper.wetAmount,
+            dirtyAmount: diaper.dirtyAmount,
+            hasRash: diaper.hasRash,
+            note: diaper.note
+        )
     }
 }
 

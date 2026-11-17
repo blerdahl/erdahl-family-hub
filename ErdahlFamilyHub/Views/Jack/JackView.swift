@@ -1171,7 +1171,9 @@ struct JackView: View {
             symbolName: symbolName(for: row),
             tint: tint(for: row),
             isEditable: target != nil,
-            authorName: authorName(for: row)
+            authorName: authorName(for: row),
+            detailsText: detailsText(for: row),
+            detailsColor: detailsColor(for: row)
         ) {
             if let target { editingEntry = target }
         }
@@ -1192,6 +1194,21 @@ struct JackView: View {
         case .diaper(let diaper): diaperLabel(diaper.kind)
         case .sleep(let sleep): JackSummary.sleepTitle(sleep)
         }
+    }
+
+    /// Compact optional-details caption for a diaper row, e.g. "Yellow ·
+    /// Seedy · Rash" — `nil` for every other row kind, and for a diaper with
+    /// no optional details, so a plain quick log still looks as it does today.
+    private func detailsText(for row: TodayRowKind) -> String? {
+        guard case .diaper(let diaper) = row else { return nil }
+        return diaper.compactDetailsText
+    }
+
+    /// The small color dot shown alongside `detailsText` when a stool color
+    /// was logged.
+    private func detailsColor(for row: TodayRowKind) -> Color? {
+        guard case .diaper(let diaper) = row, let stoolColor = diaper.stoolColor else { return nil }
+        return stoolColor.swatchColor
     }
 
     private func symbolName(for row: TodayRowKind) -> String {
@@ -1598,6 +1615,12 @@ private struct TodayTimelineRow: View {
     /// shown as a small caption next to the title. Nil most of the time
     /// (no shift was active, or there's nothing native to attribute).
     var authorName: String?
+    /// Compact optional-details caption (diapers only, e.g. "Yellow ·
+    /// Seedy · Rash") shown on a second line — `nil` leaves the row exactly
+    /// as it looked before diaper details existed.
+    var detailsText: String? = nil
+    /// Small stool-color dot shown next to `detailsText`, when set.
+    var detailsColor: Color? = nil
     var onTap: () -> Void
 
     var body: some View {
@@ -1615,15 +1638,32 @@ private struct TodayTimelineRow: View {
                         .foregroundStyle(tint)
                 }
                 .frame(width: 28, height: 28)
-                Text(title)
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                if let authorName {
-                    Text(authorName)
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(HubColor.textTertiary)
-                        .lineLimit(1)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(title)
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                        if let authorName {
+                            Text(authorName)
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(HubColor.textTertiary)
+                                .lineLimit(1)
+                        }
+                    }
+                    if let detailsText {
+                        HStack(spacing: 4) {
+                            if let detailsColor {
+                                Circle()
+                                    .fill(detailsColor)
+                                    .frame(width: 8, height: 8)
+                            }
+                            Text(detailsText)
+                                .font(.caption2)
+                                .foregroundStyle(HubColor.textTertiary)
+                                .lineLimit(1)
+                        }
+                    }
                 }
                 Spacer()
                 if isEditable {

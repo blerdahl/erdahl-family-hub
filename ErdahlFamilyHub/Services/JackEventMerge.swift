@@ -43,6 +43,15 @@ enum JackEventMerge {
                     && loggedByDiffers(existing, entry)
                     && sameNativeDetails(existing, entry) {
                     isDuplicate = true
+                    // For diapers, keep whichever of the two has more
+                    // filled-in optional details — a one-tap quick log from
+                    // one phone shouldn't win over a detailed log of the
+                    // same change from the other. Tied (including the
+                    // all-nil case both quick logs hit), keep the earlier
+                    // one already in `kept`, as before.
+                    if entry.kind == .diaper, diaperDetailScore(entry.diaper) > diaperDetailScore(existing.diaper) {
+                        kept[index] = entry
+                    }
                     break
                 }
                 index -= 1
@@ -62,7 +71,8 @@ enum JackEventMerge {
     private static func sameNativeDetails(_ a: NativeLogEntry, _ b: NativeLogEntry) -> Bool {
         switch (a.kind, b.kind) {
         case (.diaper, .diaper):
-            return a.diaper?.kind == b.diaper?.kind
+            guard let aDiaper = a.diaper, let bDiaper = b.diaper, aDiaper.kind == bDiaper.kind else { return false }
+            return diaperDetailsCompatible(aDiaper, bDiaper)
         case (.sleep, .sleep):
             return true
         case (.feed, .feed):
@@ -78,5 +88,39 @@ enum JackEventMerge {
         default:
             return false
         }
+    }
+
+    /// Two diaper logs of the same kind are compatible — and so can still
+    /// collapse as one cross-device duplicate — as long as no optional
+    /// detail they both set disagrees. A detail set on only one side (nil
+    /// on the other, e.g. a plain quick log alongside a detailed log of the
+    /// same change) is compatible; two different non-nil values for the
+    /// same detail (e.g. different stool colors) are not.
+    private static func diaperDetailsCompatible(_ a: NativeDiaperFields, _ b: NativeDiaperFields) -> Bool {
+        fieldsCompatible(a.stoolColor, b.stoolColor)
+            && fieldsCompatible(a.consistency, b.consistency)
+            && fieldsCompatible(a.wetAmount, b.wetAmount)
+            && fieldsCompatible(a.dirtyAmount, b.dirtyAmount)
+            && fieldsCompatible(a.hasRash, b.hasRash)
+            && fieldsCompatible(a.note, b.note)
+    }
+
+    private static func fieldsCompatible<T: Equatable>(_ a: T?, _ b: T?) -> Bool {
+        guard let a, let b else { return true }
+        return a == b
+    }
+
+    /// How many optional diaper details are filled in — used to pick which
+    /// of two colliding cross-device diaper logs to keep.
+    private static func diaperDetailScore(_ fields: NativeDiaperFields?) -> Int {
+        guard let fields else { return 0 }
+        var score = 0
+        if fields.stoolColor != nil { score += 1 }
+        if fields.consistency != nil { score += 1 }
+        if fields.wetAmount != nil { score += 1 }
+        if fields.dirtyAmount != nil { score += 1 }
+        if fields.hasRash != nil { score += 1 }
+        if let note = fields.note, !note.isEmpty { score += 1 }
+        return score
     }
 }

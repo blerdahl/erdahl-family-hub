@@ -324,6 +324,39 @@ final class JackSummaryTests: XCTestCase {
         XCTAssertEqual(JackSummary.hourOfDay(event, dayStart: dayStart, calendar: calendar), 9.25, accuracy: 0.001)
     }
 
+    // MARK: - Diaper optional details (compactDetailsText / hasAnyDetails)
+
+    func testCompactDetailsTextIsNilWhenNoOptionalDetailIsSet() {
+        let plain = JackDiaperEvent(id: "d1", start: now, kind: .pee)
+        XCTAssertNil(plain.compactDetailsText)
+        XCTAssertFalse(plain.hasAnyDetails)
+    }
+
+    func testCompactDetailsTextOmitsUnsetFieldsAndJoinsSetOnes() {
+        let diaper = JackDiaperEvent(id: "d1", start: now, kind: .poo, stoolColor: .yellow, consistency: .seedy, dirtyAmount: .medium, hasRash: true)
+        XCTAssertEqual(diaper.compactDetailsText, "Yellow · Seedy · Medium · Rash")
+        XCTAssertTrue(diaper.hasAnyDetails)
+    }
+
+    func testCompactDetailsTextSkipsRashWhenExplicitlyNotedFalse() {
+        let diaper = JackDiaperEvent(id: "d1", start: now, kind: .pee, wetAmount: .small, hasRash: false)
+        XCTAssertEqual(diaper.compactDetailsText, "Small")
+        // An explicit "no rash" is still a logged detail even though it
+        // doesn't show up in the compact text.
+        XCTAssertTrue(diaper.hasAnyDetails)
+    }
+
+    func testCompactDetailsTextLabelsBothWetAndDirtyAmountsForBothKind() {
+        let diaper = JackDiaperEvent(id: "d1", start: now, kind: .both, wetAmount: .large, dirtyAmount: .small)
+        XCTAssertEqual(diaper.compactDetailsText, "Wet Large · Dirty Small")
+    }
+
+    func testCompactDetailsTextIsNilForNoteOnlyDiaperSinceNoteIsExcludedFromTheCompactText() {
+        let diaper = JackDiaperEvent(id: "d1", start: now, kind: .pee, note: "Smells different today")
+        XCTAssertNil(diaper.compactDetailsText)
+        XCTAssertTrue(diaper.hasAnyDetails)
+    }
+
     private func summarize(
         now: Date? = nil,
         preferredUnits: String? = "oz",

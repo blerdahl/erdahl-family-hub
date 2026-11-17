@@ -39,6 +39,7 @@ final class ScenarioSyncThemeTests: XCTestCase {
             feedingDiaperPeriodLabel: "Last 7 days",
             feedingSummary: PediatricianSummaryBuilder.feedingSummary(feeds: [], start: base, end: base, unit: .oz),
             diaperSummary: PediatricianSummaryBuilder.diaperSummary(diapers: [], start: base, end: base),
+            diaperDetailSummary: PediatricianSummaryBuilder.diaperDetailSummary(diapers: [], start: base, end: base),
             feedingDiaperSourceNote: "Logged in BrightDoor only."
         )
         let emptyURLValue = try XCTUnwrap(emptyURL, "Expected the empty-data pediatrician PDF to write a file")
@@ -61,6 +62,7 @@ final class ScenarioSyncThemeTests: XCTestCase {
             feedingDiaperPeriodLabel: "All time",
             feedingSummary: PediatricianSummaryBuilder.feedingSummary(feeds: [], start: nil, end: base, unit: .oz),
             diaperSummary: PediatricianSummaryBuilder.diaperSummary(diapers: [], start: nil, end: base),
+            diaperDetailSummary: PediatricianSummaryBuilder.diaperDetailSummary(diapers: [], start: nil, end: base),
             feedingDiaperSourceNote: "Logged in BrightDoor only."
         )
         let largeURLValue = try XCTUnwrap(largeURL, "Expected the large-data pediatrician PDF to write a file")
@@ -121,6 +123,71 @@ final class ScenarioSyncThemeTests: XCTestCase {
         XCTAssertEqual(decoded.growthEntries.count, 1000)
         XCTAssertEqual(decoded.nativeLogs.count, 1000)
         XCTAssertEqual(decoded.memories.count, 1000)
+    }
+
+    /// A diaper logged with every optional Huckleberry-style detail set
+    /// round-trips through the same iso8601 JSON encoding
+    /// `JackNativeLogStore` uses, matching `JackNativeLogStore.encoder`/
+    /// `.decoder`.
+    func testDiaperWithAllOptionalDetailsRoundTripsThroughJSON() throws {
+        let base = Date(timeIntervalSince1970: 1_700_000_000)
+        let entry = NativeLogEntry.diaper(
+            id: "d1",
+            kidID: "kid-1",
+            start: base,
+            kind: .both,
+            stoolColor: .green,
+            consistency: .formed,
+            wetAmount: .medium,
+            dirtyAmount: .large,
+            hasRash: true,
+            note: "A little more than usual"
+        )
+
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let data = try encoder.encode(entry)
+
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let decoded = try decoder.decode(NativeLogEntry.self, from: data)
+
+        XCTAssertEqual(decoded.diaper?.kind, .both)
+        XCTAssertEqual(decoded.diaper?.stoolColor, .green)
+        XCTAssertEqual(decoded.diaper?.consistency, .formed)
+        XCTAssertEqual(decoded.diaper?.wetAmount, .medium)
+        XCTAssertEqual(decoded.diaper?.dirtyAmount, .large)
+        XCTAssertEqual(decoded.diaper?.hasRash, true)
+        XCTAssertEqual(decoded.diaper?.note, "A little more than usual")
+    }
+
+    /// A payload saved before any of the optional detail fields existed —
+    /// just `kind`, no `loggedBy` either — must still decode, with every
+    /// new field nil, so an older record (or one written by a Watch/Siri/
+    /// widget quick log, which never sets these) keeps working.
+    func testOldDiaperPayloadWithOnlyKindDecodesNewFieldsAsNil() throws {
+        let json = """
+        {
+            "id": "legacy-1",
+            "kidID": "kid-1",
+            "kind": "diaper",
+            "start": "2023-11-14T12:00:00Z",
+            "source": "native",
+            "diaper": { "kind": "poo" }
+        }
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let decoded = try decoder.decode(NativeLogEntry.self, from: Data(json.utf8))
+
+        XCTAssertEqual(decoded.diaper?.kind, .poo)
+        XCTAssertNil(decoded.diaper?.stoolColor)
+        XCTAssertNil(decoded.diaper?.consistency)
+        XCTAssertNil(decoded.diaper?.wetAmount)
+        XCTAssertNil(decoded.diaper?.dirtyAmount)
+        XCTAssertNil(decoded.diaper?.hasRash)
+        XCTAssertNil(decoded.diaper?.note)
+        XCTAssertNil(decoded.loggedBy)
     }
 
     // MARK: - 15. CloudKit sync pure helpers (FamilySyncStore's offline-safe surface)

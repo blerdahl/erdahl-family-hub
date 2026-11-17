@@ -161,6 +161,71 @@ final class PediatricianSummaryBuilderTests: XCTestCase {
         XCTAssertFalse(summary.isEmpty)
     }
 
+    // MARK: - Diaper optional details
+
+    func testDiaperDetailSummaryIsEmptyWhenNoDiaperInWindowHasAnyDetail() {
+        let diapers = [
+            diaper("d1", at: 0, kind: .pee),
+            diaper("d2", at: 60, kind: .poo)
+        ]
+        let summary = PediatricianSummaryBuilder.diaperDetailSummary(diapers: diapers, start: base, end: base.addingTimeInterval(3600))
+        XCTAssertTrue(summary.isEmpty)
+        XCTAssertTrue(summary.entries.isEmpty)
+        XCTAssertFalse(summary.includesPediatricianColorMention)
+    }
+
+    /// A plain quick log mixed into the same window as a detailed entry
+    /// must not show up in `entries` — only diapers with a detail set appear.
+    func testDiaperDetailSummaryOnlyIncludesEntriesThatHaveDetailsSet() {
+        var detailed = JackDiaperEvent(id: "d1", start: base.addingTimeInterval(0), kind: .poo)
+        detailed.stoolColor = .brown
+        detailed.consistency = .soft
+        let plain = JackDiaperEvent(id: "d2", start: base.addingTimeInterval(60), kind: .pee)
+
+        let summary = PediatricianSummaryBuilder.diaperDetailSummary(diapers: [detailed, plain], start: base, end: base.addingTimeInterval(3600))
+        XCTAssertFalse(summary.isEmpty)
+        XCTAssertEqual(summary.entries.count, 1)
+        XCTAssertEqual(summary.entries.first?.id, "d1")
+        XCTAssertEqual(summary.colorsLogged, ["Brown"])
+        XCTAssertEqual(summary.consistenciesLogged, ["Soft"])
+        XCTAssertFalse(summary.includesPediatricianColorMention)
+        XCTAssertEqual(summary.rashNotedCount, 0)
+    }
+
+    /// Red, black, and white-or-gray are the pediatrician-flag colors — any
+    /// one of them in the window should surface the same gentle mention the
+    /// editor shows, without alarming language.
+    func testDiaperDetailSummaryFlagsRedBlackOrWhiteGrayColors() {
+        for flaggedColor in [DiaperStoolColor.red, .black, .whiteGray] {
+            var entry = JackDiaperEvent(id: "flagged", start: base, kind: .poo)
+            entry.stoolColor = flaggedColor
+            let summary = PediatricianSummaryBuilder.diaperDetailSummary(diapers: [entry], start: base, end: base.addingTimeInterval(3600))
+            XCTAssertTrue(summary.includesPediatricianColorMention, "expected \(flaggedColor) to flag the pediatrician mention")
+        }
+
+        var unflagged = JackDiaperEvent(id: "ok", start: base, kind: .poo)
+        unflagged.stoolColor = .yellow
+        let okSummary = PediatricianSummaryBuilder.diaperDetailSummary(diapers: [unflagged], start: base, end: base.addingTimeInterval(3600))
+        XCTAssertFalse(okSummary.includesPediatricianColorMention)
+    }
+
+    func testDiaperDetailSummaryCountsRashAndDedupesRepeatedColorsAndConsistencies() {
+        var d1 = JackDiaperEvent(id: "d1", start: base.addingTimeInterval(0), kind: .poo)
+        d1.stoolColor = .yellow
+        d1.consistency = .seedy
+        d1.hasRash = true
+        var d2 = JackDiaperEvent(id: "d2", start: base.addingTimeInterval(60), kind: .poo)
+        d2.stoolColor = .yellow
+        d2.consistency = .seedy
+        d2.hasRash = true
+
+        let summary = PediatricianSummaryBuilder.diaperDetailSummary(diapers: [d1, d2], start: base, end: base.addingTimeInterval(3600))
+        XCTAssertEqual(summary.colorsLogged, ["Yellow"])
+        XCTAssertEqual(summary.consistenciesLogged, ["Seedy"])
+        XCTAssertEqual(summary.rashNotedCount, 2)
+        XCTAssertEqual(summary.entries.count, 2)
+    }
+
     // MARK: - Report period
 
     func testLast7DaysIntervalIsSevenDaysBeforeEnd() {

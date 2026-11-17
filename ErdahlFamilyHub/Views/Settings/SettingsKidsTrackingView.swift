@@ -143,6 +143,7 @@ struct SettingsKidsTrackingView: View {
             feedingDiaperPeriodLabel: reportPeriod.title,
             feedingSummary: PediatricianSummaryBuilder.feedingSummary(feeds: kidFeedEvents(kidID), start: start, end: end, unit: unit),
             diaperSummary: PediatricianSummaryBuilder.diaperSummary(diapers: kidDiaperEvents(kidID), start: start, end: end),
+            diaperDetailSummary: PediatricianSummaryBuilder.diaperDetailSummary(diapers: kidDiaperEvents(kidID), start: start, end: end),
             feedingDiaperSourceNote: feedingDiaperSourceNote
         )
     }

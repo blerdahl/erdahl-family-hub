@@ -111,10 +111,126 @@ enum JackDiaperKind: String, Equatable, Codable, Sendable {
     }
 }
 
+/// Stool color for a dirty diaper, optional Huckleberry-style detail on top
+/// of the always-on wet/dirty/both quick log. `isPediatricianFlag` colors
+/// aren't an emergency on their own — just the ones worth a gentle mention,
+/// shown in the editor and pediatrician PDF via `pediatricianMentionText`.
+enum DiaperStoolColor: String, Equatable, Codable, Sendable, CaseIterable, Identifiable {
+    case yellow
+    case green
+    case brown
+    case black
+    case orange
+    case red
+    case whiteGray
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .yellow: "Yellow"
+        case .green: "Green"
+        case .brown: "Brown"
+        case .black: "Black"
+        case .orange: "Orange"
+        case .red: "Red"
+        case .whiteGray: "White or gray"
+        }
+    }
+
+    var isPediatricianFlag: Bool {
+        switch self {
+        case .red, .black, .whiteGray: true
+        case .yellow, .green, .brown, .orange: false
+        }
+    }
+
+    /// Gentle, non-alarming wording shared by the diaper editor and the
+    /// pediatrician PDF whenever a flagged color is logged.
+    static let pediatricianMentionText = "Red, black, or white or gray stool can be worth mentioning to a pediatrician."
+}
+
+enum DiaperStoolConsistency: String, Equatable, Codable, Sendable, CaseIterable, Identifiable {
+    case runny
+    case seedy
+    case soft
+    case formed
+    case hard
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .runny: "Runny"
+        case .seedy: "Seedy"
+        case .soft: "Soft"
+        case .formed: "Formed"
+        case .hard: "Hard"
+        }
+    }
+}
+
+enum DiaperAmount: String, Equatable, Codable, Sendable, CaseIterable, Identifiable {
+    case small
+    case medium
+    case large
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .small: "Small"
+        case .medium: "Medium"
+        case .large: "Large"
+        }
+    }
+}
+
 struct JackDiaperEvent: Equatable, Identifiable, Sendable {
     var id: String
     var start: Date
     var kind: JackDiaperKind
+    /// Optional Huckleberry-style details — all nil for a one-tap quick log
+    /// from the widgets, Watch, Siri, or Control Center, which never set them.
+    var stoolColor: DiaperStoolColor? = nil
+    var consistency: DiaperStoolConsistency? = nil
+    var wetAmount: DiaperAmount? = nil
+    var dirtyAmount: DiaperAmount? = nil
+    /// `nil` = not noted, `true`/`false` = an explicit yes/no.
+    var hasRash: Bool? = nil
+    var note: String? = nil
+}
+
+extension JackDiaperEvent {
+    /// Whether any optional detail beyond kind/time was ever set — used to
+    /// decide whether a history row or PDF entry has anything extra to show.
+    var hasAnyDetails: Bool {
+        stoolColor != nil || consistency != nil || wetAmount != nil || dirtyAmount != nil || hasRash != nil || !(note ?? "").isEmpty
+    }
+
+    /// Compact summary of whatever optional details are set, e.g. "Yellow ·
+    /// Seedy · Medium · Rash" — omits any field that wasn't set, and omits
+    /// the note (too long for a compact row; the PDF detail list shows it
+    /// in full). `nil` when nothing optional was logged.
+    var compactDetailsText: String? {
+        var parts: [String] = []
+        if let stoolColor { parts.append(stoolColor.title) }
+        if let consistency { parts.append(consistency.title) }
+        switch kind {
+        case .pee:
+            if let wetAmount { parts.append(wetAmount.title) }
+        case .poo:
+            if let dirtyAmount { parts.append(dirtyAmount.title) }
+        case .both:
+            if let wetAmount { parts.append("Wet \(wetAmount.title)") }
+            if let dirtyAmount { parts.append("Dirty \(dirtyAmount.title)") }
+        case .dry:
+            break
+        }
+        if hasRash == true { parts.append("Rash") }
+        guard !parts.isEmpty else { return nil }
+        return parts.joined(separator: " · ")
+    }
 }
 
 struct JackPumpEvent: Equatable, Identifiable, Sendable {

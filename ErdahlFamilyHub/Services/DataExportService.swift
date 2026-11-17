@@ -122,6 +122,7 @@ enum DataExportService {
         feedingDiaperPeriodLabel: String,
         feedingSummary: PediatricianFeedingSummary,
         diaperSummary: PediatricianDiaperSummary,
+        diaperDetailSummary: PediatricianDiaperDetailSummary,
         feedingDiaperSourceNote: String
     ) -> URL? {
         let pageRect = CGRect(x: 0, y: 0, width: 612, height: 792)
@@ -255,6 +256,21 @@ enum DataExportService {
                 spacing: 2,
                 context: context
             )
+
+            if !diaperDetailSummary.isEmpty {
+                page.sectionHeader("Stool details", accent: BrandPDF.mauve, context: context)
+                page.keyValueRows(diaperDetailRows(diaperDetailSummary), context: context)
+                page.table(
+                    headers: ["Date", "Kind", "Details", "Note"],
+                    rows: diaperDetailSummary.entries.map { entry in
+                        [entry.dateText, entry.kindTitle, entry.detailsText, entry.note ?? "—"]
+                    },
+                    colFractions: [0.22, 0.16, 0.32, 0.3],
+                    accent: BrandPDF.mauve,
+                    emptyText: "No diaper details logged.",
+                    context: context
+                )
+            }
         }
 
         do {
@@ -306,6 +322,7 @@ enum DataExportService {
             feedingDiaperPeriodLabel: period.title,
             feedingSummary: PediatricianSummaryBuilder.feedingSummary(feeds: feeds, start: start, end: end, unit: unit),
             diaperSummary: PediatricianSummaryBuilder.diaperSummary(diapers: diapers, start: start, end: end),
+            diaperDetailSummary: PediatricianSummaryBuilder.diaperDetailSummary(diapers: diapers, start: start, end: end),
             feedingDiaperSourceNote: sourceNote
         )
     }
@@ -371,6 +388,25 @@ enum DataExportService {
                 "Diapers logged",
                 "\(diaperSummary.total) diaper\(diaperSummary.total == 1 ? "" : "s") — \(diaperSummary.wetOnly) wet, \(diaperSummary.dirtyOnly) dirty, \(diaperSummary.both) both, \(diaperSummary.dry) dry."
             ))
+        }
+        return rows
+    }
+
+    /// The colors/consistencies/rash counts above `diaperDetailSummary.entries`
+    /// in the PDF's "Stool details" section, reshaped for `keyValueRows`.
+    private static func diaperDetailRows(_ summary: PediatricianDiaperDetailSummary) -> [(label: String, value: String)] {
+        var rows: [(label: String, value: String)] = []
+        if !summary.colorsLogged.isEmpty {
+            rows.append(("Colors logged", summary.colorsLogged.joined(separator: ", ")))
+        }
+        if !summary.consistenciesLogged.isEmpty {
+            rows.append(("Consistencies logged", summary.consistenciesLogged.joined(separator: ", ")))
+        }
+        if summary.rashNotedCount > 0 {
+            rows.append(("Rash noted", "\(summary.rashNotedCount) entr\(summary.rashNotedCount == 1 ? "y" : "ies")"))
+        }
+        if summary.includesPediatricianColorMention {
+            rows.append(("Note", DiaperStoolColor.pediatricianMentionText))
         }
         return rows
     }

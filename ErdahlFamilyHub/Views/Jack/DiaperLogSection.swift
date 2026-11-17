@@ -21,6 +21,100 @@ struct DiaperLogSection: View {
     }
 }
 
+/// Tri-state diaper rash choice — a plain toggle can't express "checked and
+/// no rash" vs. "wasn't checked," so this gives the editor an explicit
+/// "Not noted" option alongside Yes/No.
+private enum DiaperRashChoice: String, CaseIterable, Identifiable, Equatable {
+    case notNoted
+    case no
+    case yes
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .notNoted: "Not noted"
+        case .no: "No"
+        case .yes: "Yes"
+        }
+    }
+
+    var boolValue: Bool? {
+        switch self {
+        case .notNoted: nil
+        case .no: false
+        case .yes: true
+        }
+    }
+
+    init(bool: Bool?) {
+        switch bool {
+        case .none: self = .notNoted
+        case .some(true): self = .yes
+        case .some(false): self = .no
+        }
+    }
+}
+
+/// Real-world stool-color swatches for the diaper editor's color row. Kept
+/// here (not on the Foundation-only `DiaperStoolColor` model) since it's a
+/// SwiftUI `Color`.
+extension DiaperStoolColor {
+    var swatchColor: Color {
+        switch self {
+        case .yellow: Color(red: 0.93, green: 0.78, blue: 0.3)
+        case .green: Color(red: 0.42, green: 0.62, blue: 0.35)
+        case .brown: Color(red: 0.55, green: 0.38, blue: 0.22)
+        case .black: Color.black
+        case .orange: Color(red: 0.92, green: 0.56, blue: 0.24)
+        case .red: Color(red: 0.8, green: 0.25, blue: 0.22)
+        case .whiteGray: Color(white: 0.82)
+        }
+    }
+}
+
+/// A horizontally-scrolling row of stool-color swatches. Tapping the
+/// already-selected swatch clears it, since the color is always optional.
+private struct DiaperColorSwatchRow: View {
+    @Binding var selection: DiaperStoolColor?
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 14) {
+                ForEach(DiaperStoolColor.allCases) { color in
+                    swatchButton(color)
+                }
+            }
+            .padding(.vertical, 2)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func swatchButton(_ color: DiaperStoolColor) -> some View {
+        let isSelected = selection == color
+        return Button {
+            selection = isSelected ? nil : color
+        } label: {
+            VStack(spacing: 4) {
+                Circle()
+                    .fill(color.swatchColor)
+                    .frame(width: 28, height: 28)
+                    .overlay(Circle().strokeBorder(Color.secondary.opacity(0.3), lineWidth: 1))
+                    .overlay(Circle().strokeBorder(HubColor.plum, lineWidth: isSelected ? 3 : 0))
+                Text(color.title)
+                    .font(.caption2)
+                    .foregroundStyle(isSelected ? HubColor.plum : Color.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .frame(width: 56)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(color.title)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
 struct DiaperLogEditorSheet: View {
     @Environment(JackNativeLogStore.self) private var nativeLog
     @Environment(JackStore.self) private var jack
@@ -36,10 +130,28 @@ struct DiaperLogEditorSheet: View {
     @State private var start: Date
     @State private var isSaving = false
 
+    // Optional Huckleberry-style details — all nil/empty by default, never
+    // required to save a diaper.
+    @State private var detailsExpanded: Bool
+    @State private var stoolColor: DiaperStoolColor?
+    @State private var consistency: DiaperStoolConsistency?
+    @State private var wetAmount: DiaperAmount?
+    @State private var dirtyAmount: DiaperAmount?
+    @State private var rashChoice: DiaperRashChoice
+    @State private var note: String
+
     init(existing: NativeLogEntry? = nil) {
         self.existing = existing
-        _kind = State(initialValue: existing?.diaper?.kind ?? .pee)
+        let diaper = existing?.diaper
+        _kind = State(initialValue: diaper?.kind ?? .pee)
         _start = State(initialValue: existing?.start ?? Date())
+        _stoolColor = State(initialValue: diaper?.stoolColor)
+        _consistency = State(initialValue: diaper?.consistency)
+        _wetAmount = State(initialValue: diaper?.wetAmount)
+        _dirtyAmount = State(initialValue: diaper?.dirtyAmount)
+        _rashChoice = State(initialValue: DiaperRashChoice(bool: diaper?.hasRash))
+        _note = State(initialValue: diaper?.note ?? "")
+        _detailsExpanded = State(initialValue: diaper?.hasAnyDetails ?? false)
     }
 
     var body: some View {
@@ -53,6 +165,12 @@ struct DiaperLogEditorSheet: View {
                     }
                     .pickerStyle(.segmented)
                     DatePicker("Time", selection: $start)
+                }
+
+                Section {
+                    DisclosureGroup("Add details", isExpanded: $detailsExpanded) {
+                        detailsContent
+                    }
                 }
             }
             .hubCanvas()
@@ -75,9 +193,120 @@ struct DiaperLogEditorSheet: View {
         }
     }
 
+    private var showsStoolDetails: Bool { kind == .poo || kind == .both }
+    private var showsWetAmount: Bool { kind == .pee || kind == .both }
+    private var showsDirtyAmount: Bool { kind == .poo || kind == .both }
+
+    @ViewBuilder
+    private var detailsContent: some View {
+        if showsStoolDetails {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Color")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                DiaperColorSwatchRow(selection: $stoolColor)
+                if let stoolColor, stoolColor.isPediatricianFlag {
+                    Text(DiaperStoolColor.pediatricianMentionText)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.vertical, 4)
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Consistency")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                consistencyChipRow
+            }
+            .padding(.vertical, 4)
+        }
+
+        if showsWetAmount {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Wet amount")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                amountChipRow(selection: $wetAmount)
+            }
+            .padding(.vertical, 4)
+        }
+
+        if showsDirtyAmount {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Dirty amount")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                amountChipRow(selection: $dirtyAmount)
+            }
+            .padding(.vertical, 4)
+        }
+
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Diaper rash")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            Picker("Diaper rash", selection: $rashChoice) {
+                ForEach(DiaperRashChoice.allCases) { choice in
+                    Text(choice.title).tag(choice)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+        }
+        .padding(.vertical, 4)
+
+        TextField("Note", text: $note, axis: .vertical)
+            .lineLimit(2...4)
+    }
+
+    /// Tapping the already-selected chip clears it, since consistency is
+    /// always optional.
+    private var consistencyChipRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(DiaperStoolConsistency.allCases) { option in
+                    FilterChip(title: option.title, isSelected: consistency == option) {
+                        consistency = (consistency == option) ? nil : option
+                    }
+                }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Shared row for the wet/dirty amount pickers — tapping the already
+    /// selected chip clears it, since amount is always optional.
+    private func amountChipRow(selection: Binding<DiaperAmount?>) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(DiaperAmount.allCases) { option in
+                    FilterChip(title: option.title, isSelected: selection.wrappedValue == option) {
+                        selection.wrappedValue = (selection.wrappedValue == option) ? nil : option
+                    }
+                }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
     private func save() {
         guard let kidID = familyProfile.selectedKid?.id else { return }
-        let entry = NativeLogEntry.diaper(id: existing?.id ?? UUID().uuidString, kidID: kidID, start: start, kind: kind)
+        let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        let entry = NativeLogEntry.diaper(
+            id: existing?.id ?? UUID().uuidString,
+            kidID: kidID,
+            start: start,
+            kind: kind,
+            // Poop-only details don't make sense to keep when the kind no
+            // longer includes a dirty change, and vice versa for wet amount.
+            stoolColor: showsStoolDetails ? stoolColor : nil,
+            consistency: showsStoolDetails ? consistency : nil,
+            wetAmount: showsWetAmount ? wetAmount : nil,
+            dirtyAmount: showsDirtyAmount ? dirtyAmount : nil,
+            hasRash: rashChoice.boolValue,
+            note: trimmedNote.isEmpty ? nil : trimmedNote
+        )
         isSaving = true
         Task {
             await nativeLog.save(entry)
