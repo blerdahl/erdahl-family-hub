@@ -1019,6 +1019,7 @@ private enum TodoListTarget: Identifiable {
 /// House, Tasks (unless hidden), then every custom list oldest-created
 /// first — shared by `TodosView`'s section list and `TodosFilterBar`'s list
 /// picker so both always agree on what's currently visible.
+@MainActor
 private func visibleTodoLists(_ reminders: ReminderStore) -> [VisibleList] {
     var result: [VisibleList] = []
     if reminders.houseListVisible {
