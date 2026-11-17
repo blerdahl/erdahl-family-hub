@@ -72,3 +72,57 @@ final class RemindersMirrorPlannerTests: XCTestCase {
         ]))
     }
 }
+
+final class HouseholdCustomListMirrorPlannerTests: XCTestCase {
+    private func item(id: String = UUID().uuidString, listID: String, title: String = "Item") -> HouseholdCustomListItem {
+        HouseholdCustomListItem(id: id, listID: listID, title: title)
+    }
+
+    private func mapping(appID: String, listID: String, reminderID: String) -> CustomListMirrorMapping {
+        CustomListMirrorMapping(appID: appID, listID: listID, reminderID: reminderID)
+    }
+
+    func testNoActionsWhenNoListsAreEnabled() {
+        let items = [item(id: "i1", listID: "list-1")]
+        let actions = HouseholdCustomListMirrorPlanner.plan(items: items, mappings: [], enabledListIDs: [])
+        XCTAssertTrue(actions.isEmpty)
+    }
+
+    func testUnmappedItemInAnEnabledListCreates() {
+        let items = [item(id: "i1", listID: "list-1", title: "Milk")]
+        let actions = HouseholdCustomListMirrorPlanner.plan(items: items, mappings: [], enabledListIDs: ["list-1"])
+        XCTAssertEqual(actions, [.init(appID: "i1", listID: "list-1", kind: .create)])
+    }
+
+    func testMappedItemStillPresentSyncsToItsExistingReminder() {
+        let items = [item(id: "i1", listID: "list-1", title: "Milk")]
+        let mappings = [mapping(appID: "i1", listID: "list-1", reminderID: "rem-1")]
+        let actions = HouseholdCustomListMirrorPlanner.plan(items: items, mappings: mappings, enabledListIDs: ["list-1"])
+        XCTAssertEqual(actions, [.init(appID: "i1", listID: "list-1", kind: .sync(reminderID: "rem-1"))])
+    }
+
+    func testMappedItemNoLongerPresentDeletes() {
+        let mappings = [mapping(appID: "i1", listID: "list-1", reminderID: "rem-1")]
+        let actions = HouseholdCustomListMirrorPlanner.plan(items: [], mappings: mappings, enabledListIDs: ["list-1"])
+        XCTAssertEqual(actions, [.init(appID: "i1", listID: "list-1", kind: .delete(reminderID: "rem-1"))])
+    }
+
+    /// Turning sync off for one list (its id drops out of `enabledListIDs`)
+    /// must not clean up what's already mirrored there — no create/sync
+    /// for its still-open items, and no delete for its existing mapping.
+    func testDisablingAListProducesNoActionsForItAtAll() {
+        let items = [item(id: "i1", listID: "list-1", title: "Milk")]
+        let mappings = [mapping(appID: "i1", listID: "list-1", reminderID: "rem-1")]
+        let actions = HouseholdCustomListMirrorPlanner.plan(items: items, mappings: mappings, enabledListIDs: ["list-2"])
+        XCTAssertTrue(actions.isEmpty)
+    }
+
+    func testOnlyEnabledListsAreActedOn() {
+        let items = [
+            item(id: "i1", listID: "list-1", title: "Milk"),
+            item(id: "i2", listID: "list-2", title: "Rope")
+        ]
+        let actions = HouseholdCustomListMirrorPlanner.plan(items: items, mappings: [], enabledListIDs: ["list-1"])
+        XCTAssertEqual(actions, [.init(appID: "i1", listID: "list-1", kind: .create)])
+    }
+}

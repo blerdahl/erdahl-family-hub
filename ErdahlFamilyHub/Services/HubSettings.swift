@@ -85,6 +85,11 @@ final class HubSettings {
     /// that bucket's items into. A bucket missing here has sync off for
     /// that list even while `remindersSyncEnabled` is on.
     private(set) var mirrorListIDs: [String: String]
+    /// Same idea as `mirrorListIDs`, keyed by `HouseholdListDefinition.id`
+    /// instead of `ReminderBucket.rawValue` — a custom list has no bucket to
+    /// key off of. A custom list missing here has sync off for that list
+    /// even while `remindersSyncEnabled` is on.
+    private(set) var customMirrorListIDs: [String: String]
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -178,6 +183,12 @@ final class HubSettings {
             mirrorListIDs = decoded
         } else {
             mirrorListIDs = [:]
+        }
+        if let data = defaults.data(forKey: Key.customMirrorListIDs),
+           let decoded = try? JSONDecoder().decode([String: String].self, from: data) {
+            customMirrorListIDs = decoded
+        } else {
+            customMirrorListIDs = [:]
         }
     }
 
@@ -409,6 +420,23 @@ final class HubSettings {
         }
     }
 
+    func customMirrorListID(for listID: String) -> String? {
+        customMirrorListIDs[listID]
+    }
+
+    func setCustomMirrorListID(_ id: String?, for listID: String) {
+        if let id {
+            customMirrorListIDs[listID] = id
+        } else {
+            customMirrorListIDs.removeValue(forKey: listID)
+        }
+        if let data = try? JSONEncoder().encode(customMirrorListIDs) {
+            defaults.set(data, forKey: Key.customMirrorListIDs)
+        } else {
+            defaults.removeObject(forKey: Key.customMirrorListIDs)
+        }
+    }
+
     /// Called from Settings' "Delete all my data", after the UserDefaults
     /// persistent domain has already been wiped, to put every published
     /// property back to its fresh-install value so the UI doesn't keep
@@ -437,6 +465,8 @@ final class HubSettings {
         setRemindersSyncEnabled(false)
         mirrorListIDs = [:]
         defaults.removeObject(forKey: Key.mirrorListIDs)
+        customMirrorListIDs = [:]
+        defaults.removeObject(forKey: Key.customMirrorListIDs)
     }
 
     private enum Key {
@@ -478,5 +508,6 @@ final class HubSettings {
         static let hasShownTrialOffer = "hasShownTrialOffer"
         static let remindersSyncEnabled = "remindersSyncEnabled"
         static let mirrorListIDs = "remindersMirrorListIDs"
+        static let customMirrorListIDs = "remindersCustomMirrorListIDs"
     }
 }

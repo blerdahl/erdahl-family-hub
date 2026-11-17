@@ -120,15 +120,24 @@ final class HouseholdListStore {
     private static let keyPrefix = "houselist:"
     private static let deletedPayload = "deleted"
     private static let migrationRecordKey = "houselist-migration-recorded"
+    private static let customListDefinitionPrefix = "customlist-def:"
+    private static let customListItemPrefix = "customlist-item:"
 
     private let familySync: FamilySyncStore
     private var cancellable: AnyCancellable?
 
     private(set) var items: [HouseholdListRecord] = []
+    /// User-created lists on top of the five built-in buckets — see
+    /// `HouseholdListDefinition`. Kept separate from `items` since these
+    /// never belong to a `ReminderBucket`.
+    private(set) var customListDefinitions: [HouseholdListDefinition] = []
+    private(set) var customListItems: [HouseholdCustomListItem] = []
 
     init(familySync: FamilySyncStore) {
         self.familySync = familySync
         items = Self.parseItems(from: familySync.records)
+        customListDefinitions = Self.parseCustomListDefinitions(from: familySync.records)
+        customListItems = Self.parseCustomListItems(from: familySync.records)
         cancellable = familySync.$records
             .receive(on: DispatchQueue.main)
             .sink { [weak self] records in
@@ -136,6 +145,8 @@ final class HouseholdListStore {
                 if DemoSeed.isActive { return }
                 #endif
                 self?.items = Self.parseItems(from: records)
+                self?.customListDefinitions = Self.parseCustomListDefinitions(from: records)
+                self?.customListItems = Self.parseCustomListItems(from: records)
             }
     }
 
@@ -209,6 +220,96 @@ final class HouseholdListStore {
 
     static func key(_ id: String) -> String { keyPrefix + id }
 
+    // MARK: - Custom lists
+
+    /// Looks the definition up in `freshCustomListDefinitions` rather than
+    /// the cached array, for the same back-to-back-edit reason as `item(id:)`.
+    func customListDefinition(id: String) -> HouseholdListDefinition? {
+        freshCustomListDefinitions.first { $0.id == id }
+    }
+
+    /// Mirrors `freshItems` — recomputed directly from `familySync.records`
+    /// rather than the cached `customListDefinitions`, which the `$records`
+    /// sink above updates one run-loop turn later.
+    var freshCustomListDefinitions: [HouseholdListDefinition] {
+        Self.parseCustomListDefinitions(from: familySync.records)
+    }
+
+    var freshCustomListItems: [HouseholdCustomListItem] {
+        Self.parseCustomListItems(from: familySync.records)
+    }
+
+    func saveCustomListDefinition(_ definition: HouseholdListDefinition) async {
+        guard let payload = Self.encodeDefinition(definition) else { return }
+        await familySync.save(key: Self.customListDefinitionKey(definition.id), payload: payload)
+    }
+
+    func deleteCustomListDefinition(id: String) async {
+        await familySync.save(key: Self.customListDefinitionKey(id), payload: Self.deletedPayload)
+    }
+
+    func saveCustomListItem(_ item: HouseholdCustomListItem) async {
+        guard let payload = Self.encodeItem(item) else { return }
+        await familySync.save(key: Self.customListItemKey(item.id), payload: payload)
+    }
+
+    func deleteCustomListItem(id: String) async {
+        await familySync.save(key: Self.customListItemKey(id), payload: Self.deletedPayload)
+    }
+
+    func deleteCustomListItems(ids: [String]) async {
+        await withTaskGroup(of: Void.self) { group in
+            for id in ids {
+                group.addTask { @MainActor in await self.deleteCustomListItem(id: id) }
+            }
+        }
+    }
+
+    static func customListDefinitionKey(_ id: String) -> String { customListDefinitionPrefix + id }
+    static func customListItemKey(_ id: String) -> String { customListItemPrefix + id }
+
+    private static func parseCustomListDefinitions(from records: [String: FamilyExtraRecord]) -> [HouseholdListDefinition] {
+        records.values.compactMap { record -> HouseholdListDefinition? in
+            guard record.key.hasPrefix(customListDefinitionPrefix), record.payload != deletedPayload else { return nil }
+            return decodeDefinition(record.payload)
+        }
+    }
+
+    private static func parseCustomListItems(from records: [String: FamilyExtraRecord]) -> [HouseholdCustomListItem] {
+        records.values.compactMap { record -> HouseholdCustomListItem? in
+            guard record.key.hasPrefix(customListItemPrefix), record.payload != deletedPayload else { return nil }
+            return decodeItem(record.payload)
+        }
+    }
+
+    private static func encodeDefinition(_ definition: HouseholdListDefinition) -> String? {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        guard let data = try? encoder.encode(definition) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    private static func decodeDefinition(_ payload: String) -> HouseholdListDefinition? {
+        guard let data = payload.data(using: .utf8) else { return nil }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try? decoder.decode(HouseholdListDefinition.self, from: data)
+    }
+
+    private static func encodeItem(_ item: HouseholdCustomListItem) -> String? {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        guard let data = try? encoder.encode(item) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    private static func decodeItem(_ payload: String) -> HouseholdCustomListItem? {
+        guard let data = payload.data(using: .utf8) else { return nil }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try? decoder.decode(HouseholdCustomListItem.self, from: data)
+    }
+
     private static func parseItems(from records: [String: FamilyExtraRecord]) -> [HouseholdListRecord] {
         records.values.compactMap { record -> HouseholdListRecord? in
             guard record.key.hasPrefix(keyPrefix), record.payload != deletedPayload else { return nil }
@@ -228,6 +329,96 @@ final class HouseholdListStore {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         return try? decoder.decode(HouseholdListRecord.self, from: data)
+    }
+}
+
+/// A user-created list on top of the five built-in buckets — "Costco",
+/// "Packing", etc. Stored through `FamilySyncStore` the same way
+/// `HouseholdListRecord` is, under its own key prefix
+/// (`HouseholdListStore.customListDefinitionPrefix`) so older builds that
+/// don't know about custom lists simply never see these keys. Deliberately
+/// not a `ReminderBucket` case — an older build decodes an unknown bucket
+/// raw value as `.house` (see `HouseholdListRecord.init(from:)`), which
+/// would leak custom-list items into House to-dos, grocery alerts, and the
+/// digest on a phone still running that build.
+struct HouseholdListDefinition: Codable, Equatable, Identifiable {
+    var id: String
+    var name: String
+    var icon: String
+    var createdAt: Date
+    var updatedAt: Date
+
+    init(
+        id: String = UUID().uuidString,
+        name: String,
+        icon: String,
+        createdAt: Date = Date(),
+        updatedAt: Date = Date()
+    ) {
+        self.id = id
+        self.name = name
+        self.icon = icon
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+}
+
+extension HouseholdListDefinition {
+    /// Same decode-with-defaults pattern as `HouseholdListRecord.init(from:)`
+    /// — every field falls back rather than failing the whole decode, so a
+    /// payload from an older or newer build still loads. An unrecognized
+    /// icon name falls back to `HouseholdCustomListIcon.defaultSymbolName`
+    /// rather than failing or storing an arbitrary string Siri/SwiftUI might
+    /// not render.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decodeIfPresent(String.self, forKey: .id) ?? UUID().uuidString
+        name = try container.decodeIfPresent(String.self, forKey: .name) ?? ""
+        icon = HouseholdCustomListIcon.sanitized(try container.decodeIfPresent(String.self, forKey: .icon))
+        createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
+        updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt) ?? createdAt
+    }
+}
+
+/// One checklist row on a `HouseholdListDefinition` — just a title and
+/// completion state, no aisles/assignees/due dates/pantry fields, matching
+/// the "just title + checked state" scope of custom lists. Stored under its
+/// own prefix (`HouseholdListStore.customListItemPrefix`), distinct from
+/// both `houselist:` and the definition prefix.
+struct HouseholdCustomListItem: Codable, Equatable, Identifiable {
+    var id: String
+    var listID: String
+    var title: String
+    var isCompleted: Bool
+    var createdAt: Date
+    var completionDate: Date?
+
+    init(
+        id: String = UUID().uuidString,
+        listID: String,
+        title: String,
+        isCompleted: Bool = false,
+        createdAt: Date = Date(),
+        completionDate: Date? = nil
+    ) {
+        self.id = id
+        self.listID = listID
+        self.title = title
+        self.isCompleted = isCompleted
+        self.createdAt = createdAt
+        self.completionDate = completionDate
+    }
+}
+
+extension HouseholdCustomListItem {
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decodeIfPresent(String.self, forKey: .id) ?? UUID().uuidString
+        listID = try container.decodeIfPresent(String.self, forKey: .listID) ?? ""
+        title = try container.decodeIfPresent(String.self, forKey: .title) ?? ""
+        isCompleted = try container.decodeIfPresent(Bool.self, forKey: .isCompleted) ?? false
+        createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
+        completionDate = try container.decodeIfPresent(Date.self, forKey: .completionDate)
     }
 }
 

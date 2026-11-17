@@ -43,6 +43,9 @@ struct SettingsListsView: View {
                     mirrorPicker(title: "House to-dos", bucket: .house, expectedName: settings.houseListName)
                     mirrorPicker(title: "Tasks", bucket: .tasks, expectedName: settings.tasksListName)
                     mirrorPicker(title: "Milestones", bucket: .milestones, expectedName: settings.milestonesListName)
+                    ForEach(reminders.customLists) { list in
+                        customListMirrorPicker(list)
+                    }
                 } else {
                     Button(reminders.access == .notDetermined ? "Allow Reminders Access" : "Open Settings") {
                         if reminders.access == .notDetermined {
@@ -62,7 +65,7 @@ struct SettingsListsView: View {
                 Spacer()
                 InfoButton(
                     title: "Apple Reminders sync",
-                    message: "Off by default. BrightDoor already keeps groceries, pantry, house to-dos, tasks, and milestones in its own shared storage either way — turning this on only pushes changes one-way into whichever existing Reminders list you pick for each one, so you can also see them in the Reminders app. Turning it off, or clearing a list below, stops pushing changes without touching anything already in Reminders."
+                    message: "Off by default. BrightDoor already keeps groceries, pantry, house to-dos, tasks, milestones, and any lists you've made yourself in its own shared storage either way — turning this on only pushes changes one-way into whichever existing Reminders list you pick for each one, so you can also see them in the Reminders app. Turning it off, or clearing a list below, stops pushing changes without touching anything already in Reminders."
                 )
             }
         }
@@ -119,6 +122,48 @@ struct SettingsListsView: View {
         do {
             let result = try reminders.provisionList(named: name)
             settings.setMirrorListID(result.id, for: bucket)
+            infoMessage = result.info
+            Task { await reminders.refresh() }
+        } catch {
+            reminders.report(error)
+        }
+    }
+
+    /// Same Off / existing-Reminders-list / "Create <Name>" picker as the
+    /// five built-in buckets, for one of Ben and Jordyn's own lists — keyed
+    /// by `HouseholdListDefinition.id` (`HubSettings.customMirrorListIDs`)
+    /// rather than a `ReminderBucket`.
+    private func customListMirrorPicker(_ list: HouseholdListDefinition) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Picker(list.name, selection: customListMirrorBinding(for: list.id)) {
+                Text("Off").tag("")
+                ForEach(reminders.mirrorableLists) { remindersList in
+                    Text(mirrorListLabel(remindersList)).tag(remindersList.id)
+                }
+            }
+            if settings.customMirrorListID(for: list.id) == nil {
+                Button("Create “\(list.name)”") {
+                    provisionCustomListMirror(list)
+                }
+                .font(.footnote.weight(.semibold))
+            }
+        }
+    }
+
+    private func customListMirrorBinding(for listID: String) -> Binding<String> {
+        Binding(
+            get: { settings.customMirrorListID(for: listID) ?? "" },
+            set: { newValue in
+                settings.setCustomMirrorListID(newValue.isEmpty ? nil : newValue, for: listID)
+                Task { await reminders.refresh() }
+            }
+        )
+    }
+
+    private func provisionCustomListMirror(_ list: HouseholdListDefinition) {
+        do {
+            let result = try reminders.provisionList(named: list.name)
+            settings.setCustomMirrorListID(result.id, for: list.id)
             infoMessage = result.info
             Task { await reminders.refresh() }
         } catch {

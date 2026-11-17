@@ -50,6 +50,9 @@
 		EFB000000000000000000019 /* ReminderStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000018 /* ReminderStore.swift */; };
 		A257C366F66691F4AA534F8C /* HouseholdListStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3C69F1B4E19CB2795668804 /* HouseholdListStore.swift */; };
 		30877432D1026706D7E805DA /* RemindersMirrorPlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 846A32C3BB81E3C29B621792 /* RemindersMirrorPlanner.swift */; };
+		5B2E0F3C7D4091B6C3D4E5F6 /* HouseholdCustomListPlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A1D9E2B6C3F8057A1C2D3E4 /* HouseholdCustomListPlanner.swift */; };
+		7D4021B5E6F103D8E5F60718 /* FamilyListEntity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C3F1A4D8E5092C7D4E5F607 /* FamilyListEntity.swift */; };
+		9F624D8E7C2315F007182930 /* CustomListDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E51327C6D1204E9F6071829 /* CustomListDetailView.swift */; };
 		EFB00000000000000000001B /* WiFiCredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB00000000000000000001A /* WiFiCredentialStore.swift */; };
 		EFB00000000000000000008A /* FamilySyncStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB00000000000000000008B /* FamilySyncStore.swift */; };
 		EF0733A91FB0F8BB462F08DD /* JackSleepPattern.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFD7F340B0C86302A559B5E4 /* JackSleepPattern.swift */; };
@@ -122,6 +125,7 @@
 		EFF10000000000000000001A /* PantryFeatureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF100000000000000000019 /* PantryFeatureTests.swift */; };
 		75079E5D84EC08E2EDFB12E1 /* HouseholdListMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8974C30CA1D2EEE9854E912 /* HouseholdListMigrationTests.swift */; };
 		73C8EB5BB682575EC87A171A /* RemindersMirrorPlannerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C826A6FCE48478DCB74F2134 /* RemindersMirrorPlannerTests.swift */; };
+		B184269EAF4537122930415B /* HouseholdCustomListTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A073158D9E3426011829304A /* HouseholdCustomListTests.swift */; };
 		EFF10000000000000000001D /* StoreModeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF10000000000000000001C /* StoreModeView.swift */; };
 		EFF300000000000000000002 /* MealIdeas.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF300000000000000000001 /* MealIdeas.swift */; };
 		EFF400000000000000000002 /* MealIdeasCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF400000000000000000001 /* MealIdeasCard.swift */; };
@@ -322,6 +326,9 @@
 		EFB000000000000000000018 /* ReminderStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderStore.swift; sourceTree = "<group>"; };
 		C3C69F1B4E19CB2795668804 /* HouseholdListStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HouseholdListStore.swift; sourceTree = "<group>"; };
 		846A32C3BB81E3C29B621792 /* RemindersMirrorPlanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemindersMirrorPlanner.swift; sourceTree = "<group>"; };
+		4A1D9E2B6C3F8057A1C2D3E4 /* HouseholdCustomListPlanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HouseholdCustomListPlanner.swift; sourceTree = "<group>"; };
+		6C3F1A4D8E5092C7D4E5F607 /* FamilyListEntity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyListEntity.swift; sourceTree = "<group>"; };
+		8E51327C6D1204E9F6071829 /* CustomListDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomListDetailView.swift; sourceTree = "<group>"; };
 		EFB00000000000000000001A /* WiFiCredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiCredentialStore.swift; sourceTree = "<group>"; };
 		EFB00000000000000000008B /* FamilySyncStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilySyncStore.swift; sourceTree = "<group>"; };
 		EFD7F340B0C86302A559B5E4 /* JackSleepPattern.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackSleepPattern.swift; sourceTree = "<group>"; };
@@ -471,6 +478,7 @@
 		EFF100000000000000000019 /* PantryFeatureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantryFeatureTests.swift; sourceTree = "<group>"; };
 		E8974C30CA1D2EEE9854E912 /* HouseholdListMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HouseholdListMigrationTests.swift; sourceTree = "<group>"; };
 		C826A6FCE48478DCB74F2134 /* RemindersMirrorPlannerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemindersMirrorPlannerTests.swift; sourceTree = "<group>"; };
+		A073158D9E3426011829304A /* HouseholdCustomListTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HouseholdCustomListTests.swift; sourceTree = "<group>"; };
 		EFF10000000000000000001C /* StoreModeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreModeView.swift; sourceTree = "<group>"; };
 		EFP1000000000000000000001 /* Entitlements.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Entitlements.swift; sourceTree = "<group>"; };
 		EFP1000000000000000000003 /* EntitlementStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntitlementStore.swift; sourceTree = "<group>"; };
@@ -633,6 +641,7 @@
 			children = (
 				EFE00000000000000000000B /* HubShortcuts.swift */,
 				EFE000000000000000000014 /* BabyStatusIntents.swift */,
+				6C3F1A4D8E5092C7D4E5F607 /* FamilyListEntity.swift */,
 			);
 			path = Intents;
 			sourceTree = "<group>";
@@ -726,6 +735,7 @@
 				EFB000000000000000000018 /* ReminderStore.swift */,
 				C3C69F1B4E19CB2795668804 /* HouseholdListStore.swift */,
 				846A32C3BB81E3C29B621792 /* RemindersMirrorPlanner.swift */,
+				4A1D9E2B6C3F8057A1C2D3E4 /* HouseholdCustomListPlanner.swift */,
 				EFC000000000000000000001 /* ScheduleMerge.swift */,
 				EFE000000000000000000009 /* ShortcutActions.swift */,
 				EFD00000000000000000000B /* TaskNotificationPlan.swift */,
@@ -841,6 +851,7 @@
 				EFS7000000000000000000001 /* PantryRestockCard.swift */,
 				EFD000000000000000000013 /* RecipeImportSheet.swift */,
 				EFF10000000000000000001C /* StoreModeView.swift */,
+				8E51327C6D1204E9F6071829 /* CustomListDetailView.swift */,
 			);
 			path = Groceries;
 			sourceTree = "<group>";
@@ -1035,6 +1046,7 @@
 				EFF100000000000000000019 /* PantryFeatureTests.swift */,
 				E8974C30CA1D2EEE9854E912 /* HouseholdListMigrationTests.swift */,
 				C826A6FCE48478DCB74F2134 /* RemindersMirrorPlannerTests.swift */,
+				A073158D9E3426011829304A /* HouseholdCustomListTests.swift */,
 				EFC000000000000000000013 /* ScheduleCalendarSettingsTests.swift */,
 				EFF800000000000000000001 /* JackMonthlyRecapTests.swift */,
 				EFFB00000000000000000001 /* WeeklySummaryTests.swift */,
@@ -1292,6 +1304,9 @@
 				EFB000000000000000000019 /* ReminderStore.swift in Sources */,
 				A257C366F66691F4AA534F8C /* HouseholdListStore.swift in Sources */,
 				30877432D1026706D7E805DA /* RemindersMirrorPlanner.swift in Sources */,
+				5B2E0F3C7D4091B6C3D4E5F6 /* HouseholdCustomListPlanner.swift in Sources */,
+				7D4021B5E6F103D8E5F60718 /* FamilyListEntity.swift in Sources */,
+				9F624D8E7C2315F007182930 /* CustomListDetailView.swift in Sources */,
 				EFB00000000000000000001B /* WiFiCredentialStore.swift in Sources */,
 				EFB00000000000000000008A /* FamilySyncStore.swift in Sources */,
 				EF0733A91FB0F8BB462F08DD /* JackSleepPattern.swift in Sources */,
@@ -1511,6 +1526,7 @@
 				EFF10000000000000000001A /* PantryFeatureTests.swift in Sources */,
 				75079E5D84EC08E2EDFB12E1 /* HouseholdListMigrationTests.swift in Sources */,
 				73C8EB5BB682575EC87A171A /* RemindersMirrorPlannerTests.swift in Sources */,
+				B184269EAF4537122930415B /* HouseholdCustomListTests.swift in Sources */,
 				EFF800000000000000000002 /* JackMonthlyRecapTests.swift in Sources */,
 				EFFB00000000000000000002 /* WeeklySummaryTests.swift in Sources */,
 				EFG1000000000000000000008 /* JackGrowthTests.swift in Sources */,

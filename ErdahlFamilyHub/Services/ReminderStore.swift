@@ -35,6 +35,12 @@ final class ReminderStore: HubErrorReporting {
     private(set) var taskItems: [ReminderItem] = []
     private(set) var milestoneItems: [ReminderItem] = []
     private(set) var pantryItems: [ReminderItem] = []
+    /// User-created lists on top of the five built-in buckets — see
+    /// `HouseholdListDefinition`. Sorted by name; `customListItems` is every
+    /// custom-list item across every list, unsorted — use
+    /// `customListItems(for:)` for one list's own, sorted rows.
+    private(set) var customLists: [HouseholdListDefinition] = []
+    private(set) var customListItems: [HouseholdCustomListItem] = []
     private(set) var isLoading = false
     private(set) var hasLoaded = false
     /// Bumps after each reload so notifications can be rebuilt.
@@ -547,6 +553,97 @@ final class ReminderStore: HubErrorReporting {
         return result
     }
 
+    // MARK: - Custom lists
+
+    /// Sorted, open-then-completed rows for one custom list — what the
+    /// detail screen shows. Reads `customListItems` (refreshed on every
+    /// `reload`) rather than `household.freshCustomListItems`, matching how
+    /// the view already observes this store for the built-in buckets.
+    func customListItems(for listID: String) -> [HouseholdCustomListItem] {
+        HouseholdCustomListPlanner.sortedItems(customListItems.filter { $0.listID == listID })
+    }
+
+    func openCustomListItemCount(listID: String) -> Int {
+        HouseholdCustomListPlanner.openItemCount(listID: listID, items: customListItems)
+    }
+
+    @discardableResult
+    func createCustomList(name: String, icon: String) async throws -> HouseholdListDefinition {
+        let definition: HouseholdListDefinition
+        switch HouseholdCustomListPlanner.create(name: name, icon: icon, existing: household.freshCustomListDefinitions) {
+        case .success(let value):
+            definition = value
+        case .failure(let conflict):
+            throw HubError(message: conflict.message)
+        }
+        try await mutate {
+            await household.saveCustomListDefinition(definition)
+        }
+        return definition
+    }
+
+    func renameCustomList(id: String, to newName: String, icon: String?) async throws {
+        guard let definition = household.customListDefinition(id: id) else {
+            throw HubError(message: "That list is no longer available.")
+        }
+        let updated: HouseholdListDefinition
+        switch HouseholdCustomListPlanner.rename(definition, to: newName, icon: icon, existing: household.freshCustomListDefinitions) {
+        case .success(let value):
+            updated = value
+        case .failure(let conflict):
+            throw HubError(message: conflict.message)
+        }
+        try await mutate {
+            await household.saveCustomListDefinition(updated)
+        }
+    }
+
+    /// Tombstones the list definition and every item that belongs to it.
+    func deleteCustomList(id: String) async throws {
+        try await mutate {
+            let itemIDs = HouseholdCustomListPlanner.itemIDsToDelete(forListID: id, items: household.freshCustomListItems)
+            await household.deleteCustomListItems(ids: itemIDs)
+            await household.deleteCustomListDefinition(id: id)
+        }
+    }
+
+    func addCustomListItem(title rawTitle: String, listID: String) async throws {
+        let title = rawTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { return }
+        try await mutate {
+            await household.saveCustomListItem(HouseholdCustomListItem(listID: listID, title: title))
+        }
+    }
+
+    func setCustomListItemCompleted(_ completed: Bool, id: String) async throws {
+        try await mutate {
+            guard var item = household.freshCustomListItems.first(where: { $0.id == id }) else {
+                throw HubError(message: "That item is no longer available.")
+            }
+            item.isCompleted = completed
+            item.completionDate = completed ? (item.completionDate ?? Date()) : nil
+            await household.saveCustomListItem(item)
+        }
+    }
+
+    func renameCustomListItem(_ item: HouseholdCustomListItem, to newTitle: String) async throws {
+        let title = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { return }
+        try await mutate {
+            guard var current = household.freshCustomListItems.first(where: { $0.id == item.id }) else {
+                throw HubError(message: "That item is no longer available.")
+            }
+            current.title = title
+            await household.saveCustomListItem(current)
+        }
+    }
+
+    func deleteCustomListItem(id: String) async throws {
+        try await mutate {
+            await household.deleteCustomListItem(id: id)
+        }
+    }
+
     /// Runs a household-store write, then reloads either way so every
     /// published collection reflects it — including on failure, since a
     /// partial write (e.g. one `saveAll` in a batch) still needs a refresh.
@@ -583,7 +680,10 @@ final class ReminderStore: HubErrorReporting {
         _ = await absorbCompletedGroceries(groceryItems)
 
         pantryItems = reminderItems(bucket: .pantry)
+        customLists = HouseholdCustomListPlanner.sortedLists(household.freshCustomListDefinitions)
+        customListItems = household.freshCustomListItems
         await reconcileRemindersMirror()
+        await reconcileCustomListRemindersMirror()
         isLoading = false
         hasLoaded = true
         revision += 1
@@ -792,6 +892,86 @@ final class ReminderStore: HubErrorReporting {
             }
         }
         Self.saveMirrorMappings(mappings)
+    }
+
+    // MARK: - Optional one-way app -> Reminders mirror (custom lists)
+
+    private static let customListMirrorMappingsKey = "customListMirrorMappingsV1"
+
+    /// Same idea as `reconcileRemindersMirror()`, for custom lists — a
+    /// separate pass (rather than folding into that one) since custom
+    /// lists have no `ReminderBucket` to key off of; see
+    /// `HouseholdCustomListMirrorPlanner`/`CustomListMirrorMapping`.
+    private func reconcileCustomListRemindersMirror() async {
+        guard settings.remindersSyncEnabled else { return }
+        guard AccessMapping.reminders(authorization) == .granted else { return }
+        let enabledListIDs = Set(
+            household.freshCustomListDefinitions.compactMap { settings.customMirrorListID(for: $0.id) != nil ? $0.id : nil }
+        )
+        guard !enabledListIDs.isEmpty else { return }
+
+        let items = household.freshCustomListItems
+        var mappings = Self.loadCustomListMirrorMappings()
+        let actions = HouseholdCustomListMirrorPlanner.plan(items: items, mappings: mappings, enabledListIDs: enabledListIDs)
+        guard !actions.isEmpty else { return }
+
+        let itemsByID = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
+        for action in actions {
+            switch action.kind {
+            case .create:
+                guard let item = itemsByID[action.appID],
+                      let listID = settings.customMirrorListID(for: action.listID),
+                      let calendar = eventStore.calendar(withIdentifier: listID) else { continue }
+                let reminder = EKReminder(eventStore: eventStore)
+                reminder.calendar = calendar
+                Self.apply(item, to: reminder)
+                do {
+                    try eventStore.save(reminder, commit: true)
+                    mappings.append(CustomListMirrorMapping(appID: item.id, listID: item.listID, reminderID: reminder.calendarItemIdentifier))
+                } catch {
+                    report(error)
+                }
+            case .sync(let reminderID):
+                guard let item = itemsByID[action.appID] else { continue }
+                guard let reminder = eventStore.calendarItem(withIdentifier: reminderID) as? EKReminder else {
+                    mappings.removeAll { $0.appID == action.appID }
+                    continue
+                }
+                if let listID = settings.customMirrorListID(for: action.listID), let calendar = eventStore.calendar(withIdentifier: listID) {
+                    reminder.calendar = calendar
+                }
+                Self.apply(item, to: reminder)
+                do {
+                    try eventStore.save(reminder, commit: true)
+                } catch {
+                    report(error)
+                }
+            case .delete(let reminderID):
+                mappings.removeAll { $0.appID == action.appID }
+                guard let reminder = eventStore.calendarItem(withIdentifier: reminderID) as? EKReminder else { continue }
+                do {
+                    try eventStore.remove(reminder, commit: true)
+                } catch {
+                    report(error)
+                }
+            }
+        }
+        Self.saveCustomListMirrorMappings(mappings)
+    }
+
+    private static func apply(_ item: HouseholdCustomListItem, to reminder: EKReminder) {
+        reminder.title = item.title
+        reminder.isCompleted = item.isCompleted
+    }
+
+    private static func loadCustomListMirrorMappings() -> [CustomListMirrorMapping] {
+        guard let data = UserDefaults.standard.data(forKey: customListMirrorMappingsKey) else { return [] }
+        return (try? JSONDecoder().decode([CustomListMirrorMapping].self, from: data)) ?? []
+    }
+
+    private static func saveCustomListMirrorMappings(_ mappings: [CustomListMirrorMapping]) {
+        guard let data = try? JSONEncoder().encode(mappings) else { return }
+        UserDefaults.standard.set(data, forKey: customListMirrorMappingsKey)
     }
 
     private static func apply(_ record: HouseholdListRecord, to reminder: EKReminder) {

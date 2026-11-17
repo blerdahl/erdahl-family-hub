@@ -71,6 +71,36 @@ struct AddTaskIntent: AppIntent {
     }
 }
 
+/// "Add milk to Costco" — targets a user-created list by name (see
+/// `FamilyListEntity`/`FamilyListEntityQuery`), distinct from
+/// `AddGroceryIntent`'s fixed Groceries bucket.
+struct AddToListIntent: AppIntent {
+    static var title: LocalizedStringResource = "Add to a List"
+    static var description = IntentDescription("Adds an item to one of your BrightDoor lists and skips obvious duplicates.")
+    static var openAppWhenRun = false
+
+    @Parameter(
+        title: "Item",
+        requestValueDialog: IntentDialog("What do you want to add?")
+    )
+    var item: String
+
+    @Parameter(
+        title: "List",
+        requestValueDialog: IntentDialog("Which list?")
+    )
+    var list: FamilyListEntity
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Add \(\.$item) to \(\.$list)")
+    }
+
+    func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<String> {
+        let message = try await ShortcutActions.addToCustomList(title: item, listName: list.name)
+        return .result(value: message, dialog: IntentDialog(stringLiteral: message))
+    }
+}
+
 struct LastFeedIntent: AppIntent {
     static var title: LocalizedStringResource = "When Was the Last Feed"
     static var description = IntentDescription("Reads the latest feed for the selected child, or a chosen child. Uses the same feeds the Kids tab shows.")
@@ -166,6 +196,15 @@ struct ErdahlShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "What's Overdue for Me",
             systemImageName: "person.crop.circle.badge.exclamationmark"
+        )
+        AppShortcut(
+            intent: AddToListIntent(),
+            phrases: [
+                "Add to a list in \(.applicationName)",
+                "Add \(\.$item) to \(\.$list) in \(.applicationName)"
+            ],
+            shortTitle: "Add to a List",
+            systemImageName: "list.bullet"
         )
         AppShortcut(
             intent: AddTaskIntent(),

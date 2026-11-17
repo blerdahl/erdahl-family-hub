@@ -155,6 +155,51 @@ enum ShortcutActions {
         return sentence
     }
 
+    /// Every custom list this device currently knows about, for
+    /// `FamilyListEntityQuery` to offer/match by name — a fresh
+    /// `ReminderStore` read the same way every other Siri action here reads
+    /// the app's own CloudKit-synced storage.
+    static func currentCustomLists() async -> [HouseholdListDefinition] {
+        let reminders = makeReminderStore()
+        await reminders.refresh()
+        return reminders.customLists
+    }
+
+    /// "Add milk to Costco" — adds `rawTitle` to the custom list named
+    /// `rawListName`, skipping an obvious duplicate the same way
+    /// `addGrocery` does, and never touching the Groceries bucket.
+    static func addToCustomList(title rawTitle: String, listName rawListName: String) async throws -> String {
+        let listName = rawListName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !listName.isEmpty else {
+            return "Say which list to add to."
+        }
+        let title = rawTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else {
+            return "Say what to add to \(listName)."
+        }
+        let reminders = makeReminderStore()
+        await reminders.refresh()
+        guard let list = matchList(named: listName, in: reminders.customLists) else {
+            return "I couldn’t find a list named \(listName) in BrightDoor."
+        }
+        if HouseholdCustomListPlanner.isDuplicate(title: title, listID: list.id, items: reminders.customListItems) {
+            return "\(title) is already on \(list.name)."
+        }
+        try await reminders.addCustomListItem(title: title, listID: list.id)
+        return "Added \(title) to \(list.name)."
+    }
+
+    private static func matchList(named rawName: String, in lists: [HouseholdListDefinition]) -> HouseholdListDefinition? {
+        let query = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return nil }
+        if let exact = lists.first(where: { $0.name.compare(query, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }) {
+            return exact
+        }
+        return lists.first {
+            $0.name.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+        }
+    }
+
     private static func resolvedSnapshot(childID: String?) -> BrightDoorWidgetSnapshot? {
         if let childID {
             return BrightDoorWidgetStore.readExact(childID: childID)
