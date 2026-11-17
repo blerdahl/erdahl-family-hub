@@ -4,7 +4,8 @@ enum PhotoCandidateSource: Int, Equatable, Comparable {
     case label = 0
     case ocr = 1
     case model = 2
-    case barcode = 3
+    case relay = 3
+    case barcode = 4
 
     static func < (lhs: PhotoCandidateSource, rhs: PhotoCandidateSource) -> Bool {
         lhs.rawValue < rhs.rawValue
@@ -20,10 +21,14 @@ struct PhotoCandidate: Equatable {
 /// Combines barcode names, package text, and coarse food labels into one list.
 /// A barcode name wins over cleaned text, which wins over a food label.
 enum PhotoCandidates {
-    /// Food labels below this confidence are dropped. Kept low on purpose: a
-    /// cluttered fridge shot rarely earns a high score, and a wrong guess here
-    /// is just an unchecked row the person can ignore.
-    static let minimumLabelConfidence: Double = 0.1
+    /// Food labels below this confidence are dropped. The on-device classifier
+    /// is only a fallback now that the photo relay does the real recognition,
+    /// so this stays high enough to cut the "a bunch of things" guesses.
+    static let minimumLabelConfidence: Double = 0.5
+
+    /// Cap on OCR-derived names used only when the on-device language model
+    /// (Apple Intelligence) isn't available to clean the package text.
+    static let maxOCRFallbackNames = 12
 
     static func assemble(
         barcodeNames: [String],
@@ -46,6 +51,14 @@ enum PhotoCandidates {
         }
         items.append(contentsOf: foodLabels(from: labels))
         return dedupe(items)
+    }
+
+    /// When the online relay answered: barcode products plus the relay's food
+    /// items only. The on-device text and labels are skipped so the list
+    /// doesn't fill up with guesses.
+    static func combine(barcodeNames: [String], relay: [PhotoCandidate]) -> [PhotoCandidate] {
+        let barcodes = barcodeNames.map { PhotoCandidate(name: $0, source: .barcode, confidence: 1) }
+        return dedupe(barcodes + relay)
     }
 
     static func dedupe(_ items: [PhotoCandidate]) -> [PhotoCandidate] {
@@ -90,7 +103,7 @@ enum PhotoCandidates {
             let key = PantryName.matchKey(name)
             guard !key.isEmpty, seen.insert(key).inserted else { continue }
             names.append(name)
-            if names.count == 40 {
+            if names.count == maxOCRFallbackNames {
                 break
             }
         }
@@ -108,7 +121,7 @@ enum PhotoCandidates {
         var line = raw.replacingOccurrences(of: "\n", with: " ")
         line = line.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         line = line.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard line.count >= 3, line.count <= 60 else { return nil }
+        guard line.count >= 3, line.count <= 40 else { return nil }
         let folded = line.folding(
             options: [.caseInsensitive, .diacriticInsensitive],
             locale: Locale(identifier: "en_US_POSIX")
@@ -126,13 +139,14 @@ enum PhotoCandidates {
     }
 
     private static let noise: [String] = [
-        "nutrition", "ingredients", "serving size", "calories", "daily value",
+        "nutrition", "ingredients", "serving", "calories", "daily value",
         "keep refrigerated", "best by", "best before", "net wt", "net weight",
         "distributed by", "manufactured", "percent daily", "amount per serving",
         "total fat", "saturated", "trans fat", "cholesterol", "sodium",
         "total carbohydrate", "dietary fiber", "total sugars", "added sugars",
         "protein", "vitamin", "calcium", "iron", "potassium", "barcode",
-        "scan me", "see side", "allergen", "contains:", "may contain"
+        "scan me", "see side", "allergen", "contains:", "may contain",
+        "www", "%"
     ]
 }
 

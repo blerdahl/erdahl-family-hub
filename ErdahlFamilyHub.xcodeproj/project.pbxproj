@@ -108,6 +108,7 @@
 		EFF100000000000000000002 /* PantryTag.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF100000000000000000001 /* PantryTag.swift */; };
 		EFF100000000000000000004 /* PantryLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF100000000000000000003 /* PantryLogic.swift */; };
 		EFF100000000000000000006 /* OpenFoodFacts.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF100000000000000000005 /* OpenFoodFacts.swift */; };
+		EFPH00000000000000000002 /* PantryPhotoRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFPH00000000000000000001 /* PantryPhotoRelay.swift */; };
 		EFF100000000000000000008 /* PhotoCandidates.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF100000000000000000007 /* PhotoCandidates.swift */; };
 		EFF10000000000000000000A /* ShelfPhotoReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF100000000000000000009 /* ShelfPhotoReader.swift */; };
 		EFF10000000000000000000C /* AskCommandParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF10000000000000000000B /* AskCommandParser.swift */; };
@@ -123,6 +124,7 @@
 		EFN1000000000000000000004 /* AskQuickLogBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFN1000000000000000000003 /* AskQuickLogBar.swift */; };
 		EFN1000000000000000000006 /* AskActionResultView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFN1000000000000000000005 /* AskActionResultView.swift */; };
 		EFF10000000000000000001A /* PantryFeatureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF100000000000000000019 /* PantryFeatureTests.swift */; };
+		EFPH00000000000000000004 /* PantryPhotoRelayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFPH00000000000000000003 /* PantryPhotoRelayTests.swift */; };
 		75079E5D84EC08E2EDFB12E1 /* HouseholdListMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8974C30CA1D2EEE9854E912 /* HouseholdListMigrationTests.swift */; };
 		73C8EB5BB682575EC87A171A /* RemindersMirrorPlannerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C826A6FCE48478DCB74F2134 /* RemindersMirrorPlannerTests.swift */; };
 		B184269EAF4537122930415B /* HouseholdCustomListTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A073158D9E3426011829304A /* HouseholdCustomListTests.swift */; };
@@ -461,6 +463,7 @@
 		EFFE00000000000000000001 /* JackSleepPatternTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackSleepPatternTests.swift; sourceTree = "<group>"; };
 		EFF800000000000000000001 /* JackMonthlyRecapTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackMonthlyRecapTests.swift; sourceTree = "<group>"; };
 		EFF100000000000000000005 /* OpenFoodFacts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenFoodFacts.swift; sourceTree = "<group>"; };
+		EFPH00000000000000000001 /* PantryPhotoRelay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantryPhotoRelay.swift; sourceTree = "<group>"; };
 		EFF100000000000000000007 /* PhotoCandidates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoCandidates.swift; sourceTree = "<group>"; };
 		EFF100000000000000000009 /* ShelfPhotoReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfPhotoReader.swift; sourceTree = "<group>"; };
 		EFF10000000000000000000B /* AskCommandParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskCommandParser.swift; sourceTree = "<group>"; };
@@ -476,6 +479,7 @@
 		EFN1000000000000000000003 /* AskQuickLogBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskQuickLogBar.swift; sourceTree = "<group>"; };
 		EFN1000000000000000000005 /* AskActionResultView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskActionResultView.swift; sourceTree = "<group>"; };
 		EFF100000000000000000019 /* PantryFeatureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantryFeatureTests.swift; sourceTree = "<group>"; };
+		EFPH00000000000000000003 /* PantryPhotoRelayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantryPhotoRelayTests.swift; sourceTree = "<group>"; };
 		E8974C30CA1D2EEE9854E912 /* HouseholdListMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HouseholdListMigrationTests.swift; sourceTree = "<group>"; };
 		C826A6FCE48478DCB74F2134 /* RemindersMirrorPlannerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemindersMirrorPlannerTests.swift; sourceTree = "<group>"; };
 		A073158D9E3426011829304A /* HouseholdCustomListTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HouseholdCustomListTests.swift; sourceTree = "<group>"; };
@@ -703,6 +707,7 @@
 				EFF10000000000000000000B /* AskCommandParser.swift */,
 				EFF10000000000000000000F /* AskModel.swift */,
 				EFF100000000000000000005 /* OpenFoodFacts.swift */,
+				EFPH00000000000000000001 /* PantryPhotoRelay.swift */,
 				EFF100000000000000000003 /* PantryLogic.swift */,
 				EFF100000000000000000001 /* PantryTag.swift */,
 				EFF300000000000000000001 /* MealIdeas.swift */,
@@ -1044,6 +1049,7 @@
 				EFD000000000000000000018 /* HubParsingTests.swift */,
 				EFE000000000000000000011 /* HouseholdFeatureTests.swift */,
 				EFF100000000000000000019 /* PantryFeatureTests.swift */,
+				EFPH00000000000000000003 /* PantryPhotoRelayTests.swift */,
 				E8974C30CA1D2EEE9854E912 /* HouseholdListMigrationTests.swift */,
 				C826A6FCE48478DCB74F2134 /* RemindersMirrorPlannerTests.swift */,
 				A073158D9E3426011829304A /* HouseholdCustomListTests.swift */,
@@ -1350,6 +1356,7 @@
 				EFF100000000000000000002 /* PantryTag.swift in Sources */,
 				EFF100000000000000000004 /* PantryLogic.swift in Sources */,
 				EFF100000000000000000006 /* OpenFoodFacts.swift in Sources */,
+				EFPH00000000000000000002 /* PantryPhotoRelay.swift in Sources */,
 				EFF100000000000000000008 /* PhotoCandidates.swift in Sources */,
 				EFF10000000000000000000A /* ShelfPhotoReader.swift in Sources */,
 				EFF10000000000000000000C /* AskCommandParser.swift in Sources */,
@@ -1524,6 +1531,7 @@
 				EFD000000000000000000019 /* HubParsingTests.swift in Sources */,
 				EFE000000000000000000012 /* HouseholdFeatureTests.swift in Sources */,
 				EFF10000000000000000001A /* PantryFeatureTests.swift in Sources */,
+				EFPH00000000000000000004 /* PantryPhotoRelayTests.swift in Sources */,
 				75079E5D84EC08E2EDFB12E1 /* HouseholdListMigrationTests.swift in Sources */,
 				73C8EB5BB682575EC87A171A /* RemindersMirrorPlannerTests.swift in Sources */,
 				B184269EAF4537122930415B /* HouseholdCustomListTests.swift in Sources */,

@@ -74,7 +74,10 @@ struct PantryIntakeSheet: View {
                     Task { await process(batch) }
                 }
             } footer: {
-                Text("Read on this phone. Nothing is saved until you do.")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Nothing is added until you confirm it.")
+                    Text("Photos are sent to an online service to identify food. They aren’t saved.")
+                }
             }
 
             if isWorking {
@@ -244,18 +247,39 @@ struct PantryIntakeSheet: View {
                 barcodeNames.append(product.name)
             }
         }
-        let modelNames = await PantryTextCleanup.names(from: lines)
-        let candidates = PhotoCandidates.assemble(
-            barcodeNames: barcodeNames,
-            modelNames: modelNames,
-            ocrLines: lines,
-            labels: labels
-        )
+        // The online relay does the real recognition. If it can't be used,
+        // fall back to what the phone found on its own.
+        var relayNotice: String?
+        var relayCandidates: [PhotoCandidate]? = []
+        for image in images {
+            do {
+                let result = try await PantryPhotoRelay.identify(image)
+                relayCandidates?.append(contentsOf: PantryPhotoRelay.candidates(from: result))
+            } catch {
+                relayNotice = PantryPhotoRelay.fallbackMessage(for: error)
+                relayCandidates = nil
+                break
+            }
+        }
+
+        let candidates: [PhotoCandidate]
+        if let relayCandidates {
+            candidates = PhotoCandidates.combine(barcodeNames: barcodeNames, relay: relayCandidates)
+        } else {
+            let modelNames = await PantryTextCleanup.names(from: lines)
+            candidates = PhotoCandidates.assemble(
+                barcodeNames: barcodeNames,
+                modelNames: modelNames,
+                ocrLines: lines,
+                labels: labels
+            )
+        }
+
         if candidates.isEmpty {
-            status = "Didn’t recognize anything in that photo. Add items below instead."
+            status = relayNotice ?? "Didn’t recognize anything in that photo. Add items below instead."
             return
         }
-        append(names: candidates.map(\.name), status: nil)
+        append(names: candidates.map(\.name), status: relayNotice)
     }
 
     private func append(names: [String], status nextStatus: String?) {

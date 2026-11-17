@@ -225,8 +225,34 @@ final class PhotoCandidateTests: XCTestCase {
             ("plate", 0.9),
             ("ketchup", 0.05)
         ])
-        XCTAssertEqual(labels.map(\.name), ["Banana", "Pizza", "Banana", "Ice cream"])
-        XCTAssertEqual(labels.map(\.source), [.label, .label, .label, .label])
+        XCTAssertEqual(labels.map(\.name), ["Banana", "Ice cream"])
+        XCTAssertEqual(labels.map(\.source), [.label, .label])
+    }
+
+    func testCombineKeepsBarcodesAndRelayItemsOnly() {
+        let relay = [
+            PhotoCandidate(name: "Peanut butter", source: .relay, confidence: 0.9),
+            PhotoCandidate(name: "Black beans", source: .relay, confidence: 0.8)
+        ]
+        let combined = PhotoCandidates.combine(barcodeNames: ["Black Beans", "Oat Milk"], relay: relay)
+        XCTAssertEqual(combined.map(\.name), ["Black Beans", "Oat Milk", "Peanut butter"])
+        XCTAssertEqual(combined.map(\.source), [.barcode, .barcode, .relay])
+    }
+
+    func testFoodLabelMapOnlyKnowsFood() {
+        XCTAssertEqual(FoodLabelMap.friendlyName(for: "banana"), "Banana")
+        XCTAssertNil(FoodLabelMap.friendlyName(for: "sports_car"))
+        XCTAssertNil(FoodLabelMap.friendlyName(for: "plate"))
+        XCTAssertNil(FoodLabelMap.friendlyName(for: "golden_retriever"))
+    }
+
+    func testNamesFromOCRDropsJunkAndCapsCount() {
+        var lines = ["Organic Milk", "Nutrition Facts", "Calories 120", "Best By 10/2026", "www.brand.com", "20% off"]
+        XCTAssertEqual(PhotoCandidates.namesFromOCR(lines), ["Organic Milk"])
+
+        let letters = "ABCDEFGHIJKLMNOPQRST"
+        lines = letters.map { "Snack \($0)" }
+        XCTAssertEqual(PhotoCandidates.namesFromOCR(lines).count, PhotoCandidates.maxOCRFallbackNames)
     }
 
     func testAssembleDropsNutritionTextWhenTheModelIsOff() {
