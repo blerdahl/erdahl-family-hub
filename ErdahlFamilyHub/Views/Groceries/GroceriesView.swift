@@ -115,9 +115,6 @@ private struct GroceryListView: View {
     @State private var showingMealPlanner = false
     @State private var categoryFilter: GroceryAisle?
     @State private var pendingUndo: QuickLogUndo?
-    @State private var showingNewList = false
-    @State private var customListRenameTarget: HouseholdListDefinition?
-    @State private var customListDeleteTarget: HouseholdListDefinition?
     @FocusState private var addFocused: Bool
 
     var body: some View {
@@ -176,22 +173,6 @@ private struct GroceryListView: View {
             }
             .sheet(isPresented: $showingMealPlanner) {
                 MealPlannerSheet(week: mealPlanStore.week(containing: Date()))
-            }
-            .sheet(isPresented: $showingNewList) {
-                CustomListEditorSheet(editing: nil)
-            }
-            .sheet(item: $customListRenameTarget) { target in
-                CustomListEditorSheet(editing: target)
-            }
-            .confirmationDialog(
-                "Delete “\(customListDeleteTarget?.name ?? "")”?",
-                isPresented: customListDeletePresented,
-                titleVisibility: .visible
-            ) {
-                Button("Delete List", role: .destructive) { deleteCustomList() }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("Its items will be removed from BrightDoor. This cannot be undone.")
             }
             .sheet(isPresented: $showingInsights) {
                 GroceriesInsightsSheet(
@@ -357,7 +338,6 @@ private struct GroceryListView: View {
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
             }
-            customListsSection
 
             if reminders.resolvedGroceries?.allowsModifications == false {
                 Section {
@@ -399,87 +379,6 @@ private struct GroceryListView: View {
         .sageTabBarClearance()
         .hubReadableWidth()
         .scrollDismissesKeyboard(.interactively)
-    }
-
-    /// Ben and Jordyn's own lists on top of the five built-in buckets —
-    /// Costco, Target, Packing, etc. (see `HouseholdListDefinition`). Always
-    /// shown, even with zero lists, so "New list" stays discoverable rather
-    /// than hidden behind an empty section that never renders.
-    private var customListsSection: some View {
-        Section {
-            ForEach(reminders.customLists) { list in
-                NavigationLink {
-                    CustomListDetailView(list: list)
-                } label: {
-                    customListRow(list)
-                }
-                .swipeActions(edge: .trailing) {
-                    Button(role: .destructive) {
-                        customListDeleteTarget = list
-                    } label: {
-                        Label("Delete", systemImage: "trash")
-                    }
-                    Button {
-                        customListRenameTarget = list
-                    } label: {
-                        Label("Rename", systemImage: "pencil")
-                    }
-                    .tint(HubColor.sage)
-                }
-                .contextMenu {
-                    Button("Rename", systemImage: "pencil") { customListRenameTarget = list }
-                    Button("Delete", systemImage: "trash", role: .destructive) { customListDeleteTarget = list }
-                }
-            }
-            Button {
-                showingNewList = true
-            } label: {
-                Label("New list", systemImage: "plus.circle.fill")
-            }
-            .foregroundStyle(HubColor.sage)
-            .accessibilityIdentifier("customlists.new")
-            if reminders.customLists.isEmpty {
-                Text("Make your own list — Costco, Target, Packing — on top of Groceries and Pantry.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        } header: {
-            SageSectionHeader("Your lists")
-        }
-    }
-
-    private func customListRow(_ list: HouseholdListDefinition) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: list.icon)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(HubColor.sage)
-                .frame(width: 30, height: 30)
-                .background(HubColor.sage.opacity(0.16), in: Circle())
-            Text(list.name)
-                .foregroundStyle(.primary)
-            Spacer()
-            let count = reminders.openCustomListItemCount(listID: list.id)
-            if count > 0 {
-                Text("\(count)")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    private var customListDeletePresented: Binding<Bool> {
-        Binding(
-            get: { customListDeleteTarget != nil },
-            set: { if !$0 { customListDeleteTarget = nil } }
-        )
-    }
-
-    private func deleteCustomList() {
-        guard let target = customListDeleteTarget else { return }
-        Task {
-            do { try await reminders.deleteCustomList(id: target.id) }
-            catch { reminders.report(error) }
-        }
     }
 
     @ViewBuilder
