@@ -355,7 +355,7 @@ private struct ScheduleTool: Tool {
 
 @available(iOS 26, *)
 private struct JackSummaryTool: Tool {
-    let name = "jack_summary"
+    let name = "child_summary"
     let description: String
     let includesSchemaInInstructions = true
 

@@ -20,7 +20,7 @@ enum HearthPalette {
     /// closure UIKit already re-invokes on every trait change, means every
     /// call site gets the boost for free instead of each view needing its
     /// own `@Environment(\.colorSchemeContrast)` check. Light mode never
-    /// branches on it, matching Ben's "don't touch light mode" rule — only
+    /// branches on it, matching the "don't touch light mode" rule — only
     /// dark has room to go brighter without blowing past the paper look.
     static func dynamic(light: UInt32, dark: UInt32, darkHighContrast: UInt32? = nil) -> UIColor {
         UIColor { trait in
@@ -56,7 +56,7 @@ enum HearthPalette {
     static let canvas = dynamic(light: 0xF7F1E8, dark: 0x1C1F1B)
     /// Lighter paper for cards / one step up from `canvas` so a card still
     /// reads as a distinct surface without a hard edge. Nudged up from
-    /// `0x262A25` (Ben, Nov 15: the kid card on Home "barely separates from
+    /// `0x262A25` (Nov 15 feedback: the kid card on Home "barely separates from
     /// the page background" at night — the old value measured only ~1.14:1
     /// against `canvas`, essentially invisible as a surface boundary); paired
     /// with the new `cardStroke` hairline below rather than pushed further,
@@ -83,7 +83,7 @@ enum HearthPalette {
     //
     // Nudged brighter again (0xBFB6A9 → 0xC9C0B2) in the Nov 2026 pass — the
     // weather "H:/L:" readout and kid-age caption on Home read fine on paper
-    // (~7-8:1) but Ben's screenshot still called them dim, so this adds
+    // (~7-8:1) but a screenshot review still called them dim, so this adds
     // headroom rather than sitting right at the old value; `darkHighContrast`
     // goes brighter still under Increase Contrast.
     static let muted = dynamic(light: 0x6E6359, dark: 0xC9C0B2, darkHighContrast: 0xE6DED1)
@@ -93,7 +93,7 @@ enum HearthPalette {
     /// blue/green/purple/etc.
     ///
     /// Every dark variant below is ~20-25% dimmer/less saturated than a
-    /// plain hue-preserving dark mode would give (Ben's "muted accents at
+    /// plain hue-preserving dark mode would give (the "muted accents at
     /// night" pass) — full-strength light-mode hues read as neon against
     /// the deep charcoal canvas. Used bare (icons, chart marks) they still
     /// clear ~4:1-5:1 against `canvas`/`card`; as *text* every call site
@@ -105,13 +105,13 @@ enum HearthPalette {
     static let clay = dynamic(light: 0xB9786A, dark: 0xA57F76)
     static let moss = dynamic(light: 0x8A8F5A, dark: 0x888B67)
     /// Thread color for the stitched card edge. Near-invisible in dark mode
-    /// — a heavy dashed outline was exactly the "busy at night" look Ben's
+    /// — a heavy dashed outline was exactly the "busy at night" look the
     /// dark-mode pass wants gone; cards separate by the canvas/card tone
     /// step instead (see `HearthCardModifier`'s shadow, also near-zero).
     static let stitch = UIColor { trait in
         trait.userInterfaceStyle == .dark ? rgb(0xAF6B5B, alpha: 0.08) : rgb(0xC8553D, alpha: 0.28)
     }
-    /// Dark-only 1pt hairline for card surfaces (Ben, Nov 15: cards need a
+    /// Dark-only 1pt hairline for card surfaces (Nov 15 feedback: cards need a
     /// visible edge at night, not just the faint `card`/`canvas` tone step).
     /// Clear in light mode — every light-mode card keeps its existing
     /// `stitch` dashed border or no border at all, unchanged. `ink` at ~45%
@@ -124,7 +124,7 @@ enum HearthPalette {
     }
     /// Replacement for a raw `.foregroundStyle(.secondary)`/`Color.secondary`
     /// call site whose dark value is fine on paper (~5.3-5.85:1 against
-    /// `canvas`/`card`) but was still called out as dim (Ben, Nov 15, kid-age
+    /// `canvas`/`card`) but was still called out as dim (Nov 15 feedback, kid-age
     /// caption on Home) — light passes through `UIColor.secondaryLabel`
     /// untouched (zero light-mode change) while dark uses the same
     /// contrast-checked value as `muted` for extra headroom.
@@ -175,7 +175,7 @@ enum HubColor {
     /// why 7801 read as "lots of red tones" even outside the UP NEXT card —
     /// so both moved to sage/amber to match the colorful-but-not-red Sage
     /// palette; `sectionKids`/`sectionFamily`/etc. are untouched since they
-    /// only ever show up as small icon tints on Jack's own detail
+    /// only ever show up as small icon tints on the baby's own detail
     /// sub-screens, not as prominent blocks.
     static let sectionHome = sage
     static let sectionSchedule = dustyBlue
@@ -276,8 +276,8 @@ struct HearthCardModifier: ViewModifier {
             .overlay {
                 if colorScheme == .dark {
                     // A crisp solid hairline right at the card's own edge,
-                    // not the light-mode dashed stitch inset by 5pt — Ben
-                    // (Nov 15) wanted dark cards to visibly separate from the
+                    // not the light-mode dashed stitch inset by 5pt — Nov 15
+                    // feedback wanted dark cards to visibly separate from the
                     // page, and the dashed stitch is intentionally
                     // near-invisible at night (see `HubColor.stitch`'s own
                     // doc comment). Light mode keeps its exact look below.
@@ -295,7 +295,7 @@ struct HearthCardModifier: ViewModifier {
             }
             // A black drop shadow on an already-dark charcoal card reads as
             // mud, not depth — cards separate by the canvas/card tone step
-            // alone at night (Ben's "no heavy borders/shadows in dark mode"
+            // alone at night (the "no heavy borders/shadows in dark mode"
             // pass), so this drops to near-zero instead of the old 0.30
             // (heavier than light mode's own 0.05).
             .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.03 : 0.05), radius: 8, y: 3)
@@ -488,7 +488,7 @@ extension HubErrorReporting {
 
 enum HouseholdAppearance {
     /// A calendar whose name matches one of the family's adults, as a whole
-    /// word (so “Benjamin” and “Birthday” do not count as “Ben”). More than
+    /// word (so “Alexander” and “Birthday” do not count as “Alex”). More than
     /// one adult's name in one title is unknown.
     static func person(namedIn text: String, adults: [FamilyAdultProfile]) -> HouseholdPerson? {
         let folded = text.folding(
@@ -814,7 +814,7 @@ struct HubSectionCard<Content: View>: View {
                 Image(systemName: icon)
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(tint)
-                // Was serif — per Ben's type rule, serif is reserved for
+                // Was serif — per the type rule, serif is reserved for
                 // the wordmark and each tab's one big title/greeting, and
                 // a card title like "Quick Add" or "This week" is neither.
                 Text(title)
@@ -846,7 +846,7 @@ struct SymbolBadge: View {
             .frame(width: size, height: size)
             // A touch stronger at night — the same faint wash read as a
             // "muddy" smudge rather than a visible chip on the dark canvas
-            // (Ben, Nov 15).
+            // (Nov 15 feedback).
             .background(tint.opacity(colorScheme == .dark ? 0.22 : 0.16), in: Circle())
             .accessibilityHidden(true)
     }

@@ -110,7 +110,7 @@ final class EntitlementsTests: XCTestCase {
 
     func testHouseholdPremiumRecordRoundTripsThroughEncodeDecode() {
         let until = Date(timeIntervalSince1970: 1_700_000_000)
-        let record = HouseholdPremiumRecord(premiumUntil: until, ownerName: "Jordyn")
+        let record = HouseholdPremiumRecord(premiumUntil: until, ownerName: "Sam")
         let payload = record.encode()
         XCTAssertNotNil(payload)
         XCTAssertEqual(HouseholdPremiumRecord.decode(payload), record)

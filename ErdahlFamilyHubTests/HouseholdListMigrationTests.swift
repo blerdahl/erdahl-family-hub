@@ -128,7 +128,7 @@ final class HouseholdListMigrationTests: XCTestCase {
                 externalID: "chore-1",
                 bucket: .house,
                 title: "Wash bottles",
-                notes: "Chore-ID: abc\nAssigned: ben",
+                notes: "Chore-ID: abc\nAssigned: alex",
                 isCompleted: false,
                 dueDate: due,
                 dueHasTime: true,
@@ -141,7 +141,7 @@ final class HouseholdListMigrationTests: XCTestCase {
         }
         XCTAssertEqual(record.id, HouseholdListMigration.stableID(for: "chore-1"))
         XCTAssertEqual(record.title, "Wash bottles")
-        XCTAssertEqual(record.notes, "Chore-ID: abc\nAssigned: ben")
+        XCTAssertEqual(record.notes, "Chore-ID: abc\nAssigned: alex")
         XCTAssertEqual(record.dueDate, due)
         XCTAssertTrue(record.dueHasTime)
         XCTAssertEqual(record.recurrence, .daily)

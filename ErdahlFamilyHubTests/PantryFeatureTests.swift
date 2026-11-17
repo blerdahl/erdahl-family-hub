@@ -51,7 +51,7 @@ final class PantryLogicTests: XCTestCase {
         XCTAssertEqual(PantryTag.quantityLabel(in: notes), "2 cans")
         XCTAssertEqual(ReminderNotes.displayBody(in: notes), "organic")
         XCTAssertEqual(PantryTag.quantity(in: "Qty: 1/2"), 0.5)
-        let mixed = "For: soup\nQty: 1\nAssigned: Ben\nCategory: Produce"
+        let mixed = "For: soup\nQty: 1\nAssigned: Alex\nCategory: Produce"
         XCTAssertEqual(ReminderNotes.displayBody(in: mixed), "For: soup")
     }
 
@@ -268,8 +268,8 @@ final class PhotoCandidateTests: XCTestCase {
 
 final class AskCommandParserTests: XCTestCase {
     private let family = AskFamilyContext(
-        adults: FamilyProfile.seededForExistingInstall.adults,
-        kidNames: ["Jack"]
+        adults: FamilyProfile.testFamily.adults,
+        kidNames: ["Max"]
     )
 
     func testParsesTheCommandPhrases() {
@@ -280,7 +280,7 @@ final class AskCommandParserTests: XCTestCase {
             .addGroceries(["milk", "bread"])
         )
         XCTAssertEqual(
-            AskCommandParser.parse("add task take out trash for Jordyn", family: family),
+            AskCommandParser.parse("add task take out trash for Sam", family: family),
             .addTask(title: "take out trash", assignee: .seededJordyn, forMe: false)
         )
         XCTAssertEqual(
@@ -290,10 +290,10 @@ final class AskCommandParserTests: XCTestCase {
         XCTAssertEqual(AskCommandParser.parse("what's overdue"), .overdue(.everyone))
         XCTAssertEqual(AskCommandParser.parse("whats overdue"), .overdue(.everyone))
         XCTAssertEqual(AskCommandParser.parse("What's overdue for me"), .overdue(.mine))
-        XCTAssertEqual(AskCommandParser.parse("what is overdue for Jordyn", family: family), .overdue(.person(.seededJordyn)))
+        XCTAssertEqual(AskCommandParser.parse("what is overdue for Sam", family: family), .overdue(.person(.seededJordyn)))
         XCTAssertEqual(AskCommandParser.parse("do we have eggs"), .pantry("eggs"))
         XCTAssertEqual(AskCommandParser.parse("do we have eggs?"), .pantry("eggs"))
-        XCTAssertEqual(AskCommandParser.parse("when did Jack last eat", family: family), .lastFeed)
+        XCTAssertEqual(AskCommandParser.parse("when did Max last eat", family: family), .lastFeed)
         XCTAssertEqual(AskCommandParser.parse("today's schedule"), .todaySchedule)
         XCTAssertEqual(AskCommandParser.parse("today\u{2019}s schedule"), .todaySchedule)
         XCTAssertEqual(AskCommandParser.parse("hello"), .unrecognized)

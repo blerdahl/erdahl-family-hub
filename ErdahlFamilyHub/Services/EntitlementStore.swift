@@ -8,7 +8,7 @@ import StoreKit
 /// `Transaction.updates`, so there's no server and no receipt plumbing.
 ///
 /// In DEBUG builds only, a sandbox or Xcode `AppTransaction` unlocks
-/// everything automatically so Ben and Jordyn are never blocked testing the
+/// everything automatically so the family is never blocked testing the
 /// app on a debug build. In non-DEBUG builds (including TestFlight and App
 /// Store review, which also report a sandbox/Xcode `AppTransaction`
 /// environment) this auto-unlock never fires, so reviewers and TestFlight

@@ -2,13 +2,13 @@ import Combine
 import Foundation
 import Observation
 
-/// Jack's solid foods log, synced through `FamilySyncStore` so both phones
+/// The baby's solid foods log, synced through `FamilySyncStore` so both phones
 /// see the same list. Also carries the "Starting solids" card's manual
 /// unlock, so once either parent opens it early, both phones stop hiding it.
 ///
 /// Each food is its own `FamilySyncStore` record, keyed by the food's id, the
-/// same pattern `JackGrowthStore` uses — so a food Ben logs and one Jordyn
-/// logs around the same time don't clobber each other. Deleting a food
+/// same pattern `JackGrowthStore` uses — so a food one parent logs and one the
+/// other parent logs around the same time don't clobber each other. Deleting a food
 /// writes a tombstone payload rather than removing the record, since
 /// `FamilySyncStore` has no delete.
 @MainActor

@@ -2,12 +2,12 @@ import Combine
 import Foundation
 import Observation
 
-/// Jack's weight, length, and head-circumference entries, synced through
+/// The baby's weight, length, and head-circumference entries, synced through
 /// `FamilySyncStore` so both phones see the same growth history.
 ///
 /// Each entry is its own `FamilySyncStore` record, keyed by the entry's id,
-/// rather than one record holding the whole list — so an entry Ben adds and
-/// one Jordyn adds around the same time don't clobber each other.
+/// rather than one record holding the whole list — so an entry one parent adds and
+/// one the other parent adds around the same time don't clobber each other.
 /// `FamilySyncStore.fetchAll()` already queries every record regardless of
 /// key, so no separate index of known ids is needed; `records` is filtered
 /// by key prefix instead. Deleting an entry writes a tombstone payload

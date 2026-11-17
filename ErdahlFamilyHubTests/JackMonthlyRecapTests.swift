@@ -66,7 +66,7 @@ final class JackMonthlyRecapTests: XCTestCase {
         XCTAssertEqual(recap.milestones.first?.hasPhoto, true)
         XCTAssertEqual(recap.photoMilestones.map(\.id), ["in-month"])
         XCTAssertTrue(recap.averages.isEmpty)
-        XCTAssertEqual(recap.title(childName: "Jack"), "Jack at 1 month")
+        XCTAssertEqual(recap.title(childName: "Max"), "Max at 1 month")
     }
 
     func testMakeComputesPerDayAverages() {

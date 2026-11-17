@@ -4,9 +4,9 @@ import Observation
 
 /// BrightDoor's own feed/sleep/diaper log, synced through `FamilySyncStore` so
 /// both phones see the same entries. One record per entry, keyed by the
-/// entry's id, the same pattern `JackSolidsStore` uses — so a feed Ben logs
-/// and one Jordyn logs around the same time don't clobber each other, the
-/// same pattern `JackSolidsStore` uses — so a feed Ben logs and one Jordyn logs
+/// entry's id, the same pattern `JackSolidsStore` uses — so a feed one parent
+/// logs and one the other parent logs around the same time don't clobber each other, the
+/// same pattern `JackSolidsStore` uses — so a feed one parent logs and one the other parent logs
 /// around the same time don't clobber each other. Deleting an entry writes a
 /// tombstone payload rather than removing the record, since
 /// `FamilySyncStore` has no delete.

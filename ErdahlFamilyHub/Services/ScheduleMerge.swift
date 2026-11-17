@@ -11,7 +11,7 @@ struct ScheduleCalendarSnapshot: Equatable {
 
 /// Saved on this iPhone. `knownIDs` remembers calendars we have already decided
 /// about, so a calendar the user turned off stays off, while a calendar that
-/// appears later (Jordyn’s shared calendar, a newly added account) still gets
+/// appears later (a parent's shared calendar, a newly added account) still gets
 /// the first-run default.
 struct ScheduleCalendarChoices: Equatable {
     var enabledIDs: Set<String>
@@ -24,7 +24,7 @@ struct ScheduleCalendarChoices: Equatable {
 enum ScheduleCalendarPolicy {
     /// Birthdays, and read-only calendars with “holiday” in the name, stay off
     /// until someone turns them on. Those lists are public holidays and contact
-    /// birthdays, which crowd the week. Jordyn’s shared iCloud calendar or her
+    /// birthdays, which crowd the week. A parent's shared iCloud calendar or their
     /// Google calendars do not match, so they are included the first time they
     /// show up. A calendar the family can edit is kept even if the name says
     /// “holiday”, because that one is theirs.

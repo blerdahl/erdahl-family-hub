@@ -2,7 +2,7 @@ import CloudKit
 import Combine
 import Foundation
 
-/// A generic key/value record shared between Ben and Jordyn's devices.
+/// A generic key/value record shared between the family's devices.
 /// `payload` holds caller-defined JSON so this store can carry ad-hoc data
 /// without needing a new CloudKit record type for every feature.
 struct FamilyExtraRecord: Codable, Equatable {

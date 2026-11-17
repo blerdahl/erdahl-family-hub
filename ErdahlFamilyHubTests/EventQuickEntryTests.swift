@@ -21,10 +21,10 @@ final class EventQuickEntryParserTests: XCTestCase {
     }
 
     func testDayOnlyPhraseHasNoTime() {
-        guard let entry = EventQuickEntryParser.parse("Jordyn's birthday on Thursday") else {
+        guard let entry = EventQuickEntryParser.parse("Sam's birthday on Thursday") else {
             return XCTFail("expected a parsed entry")
         }
-        XCTAssertEqual(entry.title, "Jordyn's birthday")
+        XCTAssertEqual(entry.title, "Sam's birthday")
         XCTAssertFalse(entry.hasTime)
     }
 

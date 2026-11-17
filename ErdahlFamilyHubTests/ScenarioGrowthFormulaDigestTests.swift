@@ -184,7 +184,7 @@ final class ScenarioGrowthFormulaDigestTests: XCTestCase {
         let now = chicago(2026, 11, 8, 18, 0) // a Sunday
         let pastWeek = WeeklySummaryPeriod.pastWeek(endingAt: now, calendar: calendar)
         let nextWeek = WeeklySummaryPeriod.nextWeek(after: now, calendar: calendar)
-        let adults = FamilyProfile.seededForExistingInstall.adults
+        let adults = FamilyProfile.testFamily.adults
 
         var todos: [ReminderItem] = []
         var expectedBenCount = 0
@@ -221,7 +221,7 @@ final class ScenarioGrowthFormulaDigestTests: XCTestCase {
         let nextWeek = WeeklySummaryPeriod.nextWeek(after: now, calendar: calendar)
         let summary = WeeklySummary.make(
             todos: [], groceryItems: [], pastWeek: pastWeek, nextWeek: nextWeek, nextWeekEventCount: 0,
-            currentLog: JackPeriodLog(feeds: [], diapers: [], pumps: [], sleeps: [], skippedRecords: 0), priorLog: JackPeriodLog(feeds: [], diapers: [], pumps: [], sleeps: [], skippedRecords: 0), calendar: calendar, adults: FamilyProfile.seededForExistingInstall.adults
+            currentLog: JackPeriodLog(feeds: [], diapers: [], pumps: [], sleeps: [], skippedRecords: 0), priorLog: JackPeriodLog(feeds: [], diapers: [], pumps: [], sleeps: [], skippedRecords: 0), calendar: calendar, adults: FamilyProfile.testFamily.adults
         )
         XCTAssertEqual(summary.todosCompletedTotal, 0)
         XCTAssertEqual(summary.groceriesCompletedCount, 0)
@@ -233,7 +233,7 @@ final class ScenarioGrowthFormulaDigestTests: XCTestCase {
         let now = chicago(2026, 11, 8, 18, 0)
         let pastWeek = WeeklySummaryPeriod.pastWeek(endingAt: now, calendar: calendar)
         let nextWeek = WeeklySummaryPeriod.nextWeek(after: now, calendar: calendar)
-        let adults = FamilyProfile.seededForExistingInstall.adults
+        let adults = FamilyProfile.testFamily.adults
 
         var todos: [ReminderItem] = []
         var expectedBen = 0

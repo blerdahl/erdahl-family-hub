@@ -220,8 +220,8 @@ struct TodayTimelineSection: View {
         if let label {
             Text(label)
                 .font(.caption.weight(.bold))
-                // The "Fed"/event/task timeline rows' own time column — Ben
-                // (Nov 15) called out dim captions right next to this kind
+                // The "Fed"/event/task timeline rows' own time column —
+                // Nov 15 feedback called out dim captions right next to this kind
                 // of row on Home.
                 .foregroundStyle(HubColor.textSecondary)
                 .frame(width: 72, alignment: .leading)

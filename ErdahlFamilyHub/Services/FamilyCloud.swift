@@ -403,7 +403,7 @@ final class FamilyCloud: HubErrorReporting {
     /// empty once this finishes. That's what keeps a brand-new family's own
     /// first run of this same check — every install runs it once — from
     /// finding (and copying in) another family's old data: there's nothing
-    /// left there to find once an existing install like Ben and Jordyn's
+    /// left there to find once an existing install like the family's own
     /// has migrated.
     ///
     /// Kicks the actual copy off in a `Task` this doesn't await, so a slow
@@ -666,7 +666,7 @@ final class FamilyCloud: HubErrorReporting {
     /// participant's shared database — once per device, tracked the same
     /// sticky-per-device way as `hasMigratedPublicRecords`/`isParticipant`
     /// above. No-ops entirely while `FeatureFlags.cloudKitPushEnabled` is
-    /// `false`, which it is until Ben turns on the Push Notifications
+    /// `false`, which it is until the developer turns on the Push Notifications
     /// capability (see that flag's doc comment for the full checklist).
     /// Called from `FamilyCloudAppDelegate` right after this device
     /// registers for remote notifications.

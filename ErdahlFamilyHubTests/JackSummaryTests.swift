@@ -336,7 +336,7 @@ final class JackSummaryTests: XCTestCase {
         activeSleepStart: Date? = nil
     ) -> JackSummary {
         JackSummary.make(
-            childName: "Jack",
+            childName: "Max",
             birthdate: birthdate,
             preferredUnits: preferredUnits,
             feeds: feeds,

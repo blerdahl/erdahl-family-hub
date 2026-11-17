@@ -47,7 +47,7 @@ final class DarkModeContrastTests: XCTestCase {
         UITraitCollection(accessibilityContrast: .normal)
     ])
 
-    /// Ben's Nov 15 dark-mode pass: body/secondary text needs >=4.5:1
+    /// Nov 15 dark-mode pass: body/secondary text needs >=4.5:1
     /// against the backgrounds it actually sits on.
     func testMutedTextClearsAAAgainstCanvasAndCard() {
         let vsCanvas = ContrastRatio.between(HubColor.muted, HubColor.canvas, trait: dark)
@@ -94,7 +94,7 @@ final class DarkModeContrastTests: XCTestCase {
     }
 
     /// Dark-mode cards need a surface step up from the page plus a hairline
-    /// border so they visibly separate (Ben: "the kid card barely separates
+    /// border so they visibly separate ("the kid card barely separates
     /// from the page background").
     func testCardSurfaceAndStrokeSeparateFromCanvasInDarkMode() {
         let surfaceRatio = ContrastRatio.between(HubColor.card, HubColor.canvas, trait: dark)

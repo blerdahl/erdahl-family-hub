@@ -251,7 +251,7 @@ struct AskView: View {
     /// Filled sage capsule with an avatar initial, the kid's name, and a
     /// down chevron — replaces the old small caption-sized gray text, which
     /// read as low-contrast secondary copy rather than a tappable control
-    /// (Ben: "make the visual for selecting the kid easier to see"). Uses
+    /// ("make the visual for selecting the kid easier to see"). Uses
     /// the same selected-chip fill `SageKidSwitcher` uses (sage, deepened
     /// in dark mode under white text) since `FamilyKidProfile` has no
     /// stored accent color of its own.
@@ -304,7 +304,7 @@ struct AskView: View {
     /// newest message. When empty, `.frame(height:)` pins it to just
     /// `emptyHint`'s own measured height instead of letting the (otherwise
     /// greedy) `ScrollView` stretch to fill the rest of the sheet — that
-    /// stretch was the "big gap for no reason" Ben flagged, since the old
+    /// stretch was the "big gap for no reason" flagged in feedback, since the old
     /// `.medium` sheet had nothing else to fill that space with once there
     /// was no conversation yet.
     private var transcript: some View {

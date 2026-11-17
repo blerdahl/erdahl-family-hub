@@ -138,7 +138,7 @@ final class CalendarStore: HubErrorReporting {
 
     /// Reloads the week already on screen. `RootTabView` calls this when EventKit
     /// posts `EKEventStoreChanged`, and this store listens for that notice too,
-    /// so a calendar Jordyn shares or an account added in Settings shows up
+    /// so a calendar a parent shares or an account added in Settings shows up
     /// without leaving the schedule.
     func reloadAnchor() {
         load(containing: anchor)

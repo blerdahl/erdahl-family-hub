@@ -14,7 +14,7 @@ final class BabyBookBuilderTests: XCTestCase {
 
     func testEmptyWithNoMilestonesOrMemories() {
         let book = BabyBookBuilder.make(
-            kidName: "Jack",
+            kidName: "Max",
             birthday: birthdate,
             milestones: [],
             memories: [],
@@ -29,7 +29,7 @@ final class BabyBookBuilderTests: XCTestCase {
 
     func testEntriesAreSortedOldestFirstAcrossBothSources() {
         let book = BabyBookBuilder.make(
-            kidName: "Jack",
+            kidName: "Max",
             birthday: birthdate,
             milestones: [milestone("m1", date: birthdate.addingTimeInterval(3 * 86400))],
             memories: [memory("mem1", date: birthdate.addingTimeInterval(1 * 86400))],
@@ -44,7 +44,7 @@ final class BabyBookBuilderTests: XCTestCase {
 
     func testMilestonePhotoKeyIsItsOwnIDAndMemoryPhotoKeyUsesPrefix() {
         let book = BabyBookBuilder.make(
-            kidName: "Jack",
+            kidName: "Max",
             birthday: birthdate,
             milestones: [milestone("m1", date: birthdate)],
             memories: [memory("mem1", date: birthdate.addingTimeInterval(60))],
@@ -60,7 +60,7 @@ final class BabyBookBuilderTests: XCTestCase {
 
     func testNoPhotoLeavesPhotoKeyNil() {
         let book = BabyBookBuilder.make(
-            kidName: "Jack",
+            kidName: "Max",
             birthday: birthdate,
             milestones: [milestone("m1", date: birthdate)],
             memories: [],
@@ -74,7 +74,7 @@ final class BabyBookBuilderTests: XCTestCase {
     func testAgeLabelIsComputedFromBirthdayWhenAvailable() {
         let calendar = Calendar(identifier: .gregorian)
         let book = BabyBookBuilder.make(
-            kidName: "Jack",
+            kidName: "Max",
             birthday: birthdate,
             milestones: [milestone("m1", date: calendar.date(byAdding: .day, value: 14, to: birthdate)!)],
             memories: [],
@@ -104,7 +104,7 @@ final class BabyBookBuilderTests: XCTestCase {
 
     func testAgeLabelIsNilWithoutABirthday() {
         let book = BabyBookBuilder.make(
-            kidName: "Jack",
+            kidName: "Max",
             birthday: nil,
             milestones: [milestone("m1", date: birthdate)],
             memories: [],
@@ -117,7 +117,7 @@ final class BabyBookBuilderTests: XCTestCase {
 
     func testMilestoneValueFallsBackToKindTitleWhenBlank() {
         let book = BabyBookBuilder.make(
-            kidName: "Jack",
+            kidName: "Max",
             birthday: birthdate,
             milestones: [milestone("m1", date: birthdate, kind: .first, value: "")],
             memories: [],

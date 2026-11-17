@@ -29,7 +29,7 @@ final class ScenarioListsScheduleTests: XCTestCase {
 
     // MARK: - 5. Reminders / groceries / todos pure logic
 
-    /// New installs get generic list names, but Ben's family's existing
+    /// New installs get generic list names, but an existing family's
     /// Reminders lists still use the pre-rename names — a lookup for the
     /// new default must also match the legacy list so it's reused instead
     /// of a duplicate being created.
@@ -52,7 +52,7 @@ final class ScenarioListsScheduleTests: XCTestCase {
     }
 
     func testAisleTagRoundTripsEveryAisleWithAndWithoutExistingBody() {
-        let bodies = ["", "For: soup", "Assigned: Ben\nFor: soup"]
+        let bodies = ["", "For: soup", "Assigned: Alex\nFor: soup"]
         for aisle in GroceryAisle.allCases {
             for body in bodies {
                 let notes = AisleTag.notes(applying: aisle, to: body)
@@ -64,15 +64,15 @@ final class ScenarioListsScheduleTests: XCTestCase {
 
     func testAisleTagClearingRemovesOnlyTheAisleLineAcrossEveryAisle() {
         for aisle in GroceryAisle.allCases {
-            let notes = AisleTag.notes(applying: aisle, to: "For: soup\nAssigned: Ben")
+            let notes = AisleTag.notes(applying: aisle, to: "For: soup\nAssigned: Alex")
             let cleared = AisleTag.notes(applying: nil, to: notes)
-            XCTAssertEqual(cleared, "For: soup\nAssigned: Ben", "aisle=\(aisle)")
+            XCTAssertEqual(cleared, "For: soup\nAssigned: Alex", "aisle=\(aisle)")
             XCTAssertNil(AisleTag.aisle(in: cleared), "aisle=\(aisle)")
         }
     }
 
     func testAssigneeTagRoundTripsBenJordynAndUnassignedWithAndWithoutExistingBody() {
-        let adults = FamilyProfile.seededForExistingInstall.adults
+        let adults = FamilyProfile.testFamily.adults
         let people: [HouseholdPerson?] = [.seededBen, .seededJordyn, nil]
         let bodies = ["", "For: soup", "Aisle: Produce\nFor: soup"]
         for person in people {
@@ -85,7 +85,7 @@ final class ScenarioListsScheduleTests: XCTestCase {
     }
 
     func testChoreTagRoundTripsIDAlternatesRotationAndAssigneeAcrossCombinations() {
-        let adults = FamilyProfile.seededForExistingInstall.adults
+        let adults = FamilyProfile.testFamily.adults
         let assignees: [HouseholdPerson?] = [nil, .seededBen, .seededJordyn]
         let rotatedFroms: [String?] = [nil, "prev-id"]
         for alternates in [true, false] {
@@ -188,12 +188,12 @@ final class ScenarioListsScheduleTests: XCTestCase {
     func testScheduleEventMergeDedupesAllDayEventsAcrossCalendarsTheSameWayAsTimedEvents() {
         let day = chicago(2026, 7, 4, 0, 0)
         let end = calendar.date(byAdding: .day, value: 1, to: day)!
-        let allDayA = record(title: "Family Reunion", start: day, end: end, calendarID: "ben", calendarTitle: "Ben", isAllDay: true)
-        let allDayB = record(title: "Family Reunion", start: day, end: end, calendarID: "jordyn", calendarTitle: "Jordyn", isAllDay: true)
+        let allDayA = record(title: "Family Reunion", start: day, end: end, calendarID: "alex", calendarTitle: "Alex", isAllDay: true)
+        let allDayB = record(title: "Family Reunion", start: day, end: end, calendarID: "sam", calendarTitle: "Sam", isAllDay: true)
         let merged = ScheduleEventMerger.merge([allDayA, allDayB])
         XCTAssertEqual(merged.count, 1)
         XCTAssertTrue(merged[0].record.isAllDay)
-        XCTAssertEqual(merged[0].calendars.map(\.id).sorted(), ["ben", "jordyn"])
+        XCTAssertEqual(merged[0].calendars.map(\.id).sorted(), ["alex", "sam"])
     }
 
     func testScheduleEventMergeAcrossMidnightMatrixOfEndOffsets() {
@@ -203,8 +203,8 @@ final class ScenarioListsScheduleTests: XCTestCase {
         for offset in offsets {
             let start = lateNight
             let end = earlyMorning.addingTimeInterval(offset)
-            let a = record(title: "Overnight Flight", start: start, end: end, calendarID: "ben", calendarTitle: "Ben")
-            let b = record(title: "Overnight Flight", start: start, end: end, calendarID: "jordyn", calendarTitle: "Jordyn")
+            let a = record(title: "Overnight Flight", start: start, end: end, calendarID: "alex", calendarTitle: "Alex")
+            let b = record(title: "Overnight Flight", start: start, end: end, calendarID: "sam", calendarTitle: "Sam")
             let merged = ScheduleEventMerger.merge([a, b])
             XCTAssertEqual(merged.count, 1, "offset=\(offset)")
             XCTAssertEqual(merged[0].record.start, start, "offset=\(offset)")
@@ -220,7 +220,7 @@ final class ScenarioListsScheduleTests: XCTestCase {
     /// false, so the expectation has to account for the title too, not just
     /// the flag.
     func testScheduleCalendarPolicyIncludeByDefaultIsConsistentWithItsOwnBirthdayAndHolidayChecksAcrossManyTitles() {
-        let titles = ["Ben", "US Holidays", "Canada Holidays", "Birthdays", "Named Birthdays List", "Family Holidays"]
+        let titles = ["Alex", "US Holidays", "Canada Holidays", "Birthdays", "Named Birthdays List", "Family Holidays"]
         for title in titles {
             let normalizedTitle = ScheduleCalendarPolicy.normalizedTitle(title)
             let titleSaysBirthday = normalizedTitle == "birthdays" || normalizedTitle == "birthday"

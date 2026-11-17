@@ -130,7 +130,7 @@ struct SettingsListsView: View {
     }
 
     /// Same Off / existing-Reminders-list / "Create <Name>" picker as the
-    /// five built-in buckets, for one of Ben and Jordyn's own lists — keyed
+    /// five built-in buckets, for one of the family's own lists — keyed
     /// by `HouseholdListDefinition.id` (`HubSettings.customMirrorListIDs`)
     /// rather than a `ReminderBucket`.
     private func customListMirrorPicker(_ list: HouseholdListDefinition) -> some View {

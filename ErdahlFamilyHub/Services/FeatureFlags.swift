@@ -2,7 +2,7 @@ import Foundation
 
 /// Build-time switches too small to warrant their own settings screen.
 enum FeatureFlags {
-    /// Off until Ben turns on the Push Notifications capability for
+    /// Off until the developer turns on the Push Notifications capability for
     /// `com.erdahl.familyhub`. While `false`, none of the CloudKit push
     /// registration/subscription code in `FamilyCloudAppDelegate` or
     /// `FamilyCloud.ensureCloudKitSubscriptions()` runs — `RootTabView`'s

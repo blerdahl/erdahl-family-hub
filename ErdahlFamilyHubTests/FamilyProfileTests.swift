@@ -2,11 +2,11 @@ import XCTest
 @testable import ErdahlFamilyHub
 
 final class FamilyProfileTests: XCTestCase {
-    func testSeededProfileForExistingInstallHasBenJordynAndJack() {
+    func testSeededProfileForExistingInstallHasGenericNames() {
         let profile = FamilyProfile.seededForExistingInstall
-        XCTAssertEqual(profile.adults.map(\.name), ["Ben", "Jordyn"])
+        XCTAssertEqual(profile.adults.map(\.name), ["Parent 1", "Parent 2"])
         XCTAssertEqual(profile.adults.map(\.id), [FamilyProfile.seededBenAdultID, FamilyProfile.seededJordynAdultID])
-        XCTAssertEqual(profile.kids.map(\.name), ["Jack"])
+        XCTAssertEqual(profile.kids.map(\.name), ["Baby"])
         XCTAssertEqual(profile.kids.map(\.id), [FamilyProfile.seededJackKidID])
 
         // No real birth date is kept in source, and no stand-in date is
@@ -19,7 +19,7 @@ final class FamilyProfileTests: XCTestCase {
         let profile = FamilyProfile(
             familyName: "",
             adults: [],
-            kids: [FamilyKidProfile(id: "k1", name: "Jack", birthday: FamilyProfile.placeholderBirthday)]
+            kids: [FamilyKidProfile(id: "k1", name: "Max", birthday: FamilyProfile.placeholderBirthday)]
         )
         let migrated = profile.migratingPlaceholderBirthdays()
         XCTAssertNil(migrated.kids[0].birthday)
@@ -30,7 +30,7 @@ final class FamilyProfileTests: XCTestCase {
         let profile = FamilyProfile(
             familyName: "",
             adults: [],
-            kids: [FamilyKidProfile(id: "k1", name: "Jack", birthday: realBirthday)]
+            kids: [FamilyKidProfile(id: "k1", name: "Max", birthday: realBirthday)]
         )
         let migrated = profile.migratingPlaceholderBirthdays()
         XCTAssertEqual(migrated.kids[0].birthday, realBirthday)
@@ -38,9 +38,9 @@ final class FamilyProfileTests: XCTestCase {
 
     func testProfileRoundTripsThroughJSON() throws {
         let profile = FamilyProfile(
-            familyName: "The Erdahls",
-            adults: [FamilyAdultProfile.create(name: "Ben", color: .blue)],
-            kids: [FamilyKidProfile.create(name: "Jack", birthday: Date())]
+            familyName: "The Rivera Family",
+            adults: [FamilyAdultProfile.create(name: "Alex", color: .blue)],
+            kids: [FamilyKidProfile.create(name: "Max", birthday: Date())]
         )
         let data = try JSONEncoder().encode(profile)
         let decoded = try JSONDecoder().decode(FamilyProfile.self, from: data)

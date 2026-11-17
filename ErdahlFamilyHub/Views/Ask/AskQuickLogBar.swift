@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Always-visible quick-log row on Ask, so a feed, diaper, or sleep can be
-/// logged without asking a question or opening a card first — Ben's
+/// logged without asking a question or opening a card first — the
 /// "do-everything" Ask request. Writes through the same
 /// `JackNativeLogStore` save/delete path as the Kids tab
 /// (`FeedLogSection`/`DiaperLogSection`/`SleepLogSection`) and Home's

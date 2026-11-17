@@ -212,7 +212,7 @@ final class ScenarioLoggingTests: XCTestCase {
     func testDedupedAcrossDevicesDiaperMatrixOfDeltasLoggedByAndDetails() {
         let base = Date(timeIntervalSince1970: 1_700_000_000)
         let deltas: [TimeInterval] = [0, 59, 119, 120, 121, 600]
-        let loggedByPairs: [(String?, String?)] = [("ben", "jordyn"), ("ben", "ben"), (nil, "ben"), (nil, nil)]
+        let loggedByPairs: [(String?, String?)] = [("alex", "sam"), ("alex", "alex"), (nil, "alex"), (nil, nil)]
         for delta in deltas {
             for (loggedByA, loggedByB) in loggedByPairs {
                 for detailsSame in [true, false] {
@@ -236,7 +236,7 @@ final class ScenarioLoggingTests: XCTestCase {
     func testDedupedAcrossDevicesBottleFeedMatrixOfDeltasLoggedByAndAmountTolerance() {
         let base = Date(timeIntervalSince1970: 1_700_000_000)
         let deltas: [TimeInterval] = [0, 59, 119, 120, 121, 600]
-        let loggedByPairs: [(String?, String?)] = [("ben", "jordyn"), ("ben", "ben"), (nil, "ben"), (nil, nil)]
+        let loggedByPairs: [(String?, String?)] = [("alex", "sam"), ("alex", "alex"), (nil, "alex"), (nil, nil)]
         for delta in deltas {
             for (loggedByA, loggedByB) in loggedByPairs {
                 for sameAmount in [true, false] {
@@ -268,7 +268,7 @@ final class ScenarioLoggingTests: XCTestCase {
     func testDedupedAcrossDevicesSleepMatrixOfDeltasAndLoggedBy() {
         let base = Date(timeIntervalSince1970: 1_700_000_000)
         let deltas: [TimeInterval] = [0, 59, 119, 120, 121, 600]
-        let loggedByPairs: [(String?, String?)] = [("ben", "jordyn"), ("ben", "ben"), (nil, "ben"), (nil, nil)]
+        let loggedByPairs: [(String?, String?)] = [("alex", "sam"), ("alex", "alex"), (nil, "alex"), (nil, nil)]
         for delta in deltas {
             for (loggedByA, loggedByB) in loggedByPairs {
                 var a = NativeLogEntry.sleep(id: "a", kidID: "kid", start: base)
@@ -289,7 +289,7 @@ final class ScenarioLoggingTests: XCTestCase {
         entries.reserveCapacity(5000)
         for i in 0..<5000 {
             var entry = NativeLogEntry.diaper(id: "e\(i)", kidID: "kid", start: base.addingTimeInterval(TimeInterval(i) * 30), kind: i % 2 == 0 ? .pee : .poo)
-            entry.loggedBy = i % 2 == 0 ? "ben" : "jordyn"
+            entry.loggedBy = i % 2 == 0 ? "alex" : "sam"
             entries.append(entry)
         }
         let started = CFAbsoluteTimeGetCurrent()

@@ -799,7 +799,7 @@ struct HomeView: View {
     /// `jack` only ever tracks the family's first kid (`familyProfile.firstKidID`),
     /// so `jack.summary`'s next-feed estimate and recent timeline only apply
     /// while that kid is the one selected on the Kids tab — otherwise
-    /// they'd show Jack's prediction under a different kid's name.
+    /// they'd show the first kid's prediction under a different kid's name.
     private var showsFirstKidNextFeed: Bool {
         familyProfile.isFirstKid(familyProfile.selectedKidID)
     }

@@ -8,10 +8,10 @@ private struct MilestonePhotoMeta: Codable {
     var updatedAt: Date
 }
 
-/// Optional photo attached to a Jack milestone or memory, keyed by the
+/// Optional photo attached to a baby milestone or memory, keyed by the
 /// milestone's Reminders identifier or, for a memory, `JackMemoryPhotoKey`.
 /// The JPEG always lands in Application Support first; `FamilyCloud`'s
-/// private "Family" zone is a best-effort mirror on top so Jordyn's phone
+/// private "Family" zone is a best-effort mirror on top so the other phone
 /// sees it too, the same way `FamilySyncStore` works — see `FamilyCloud`
 /// and differentiation.md's "Private and on-device" principle. An install
 /// that predates zone sharing also reads the old shared public database as

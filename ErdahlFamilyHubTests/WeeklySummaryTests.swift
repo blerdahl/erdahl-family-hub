@@ -32,7 +32,7 @@ final class WeeklySummaryTests: XCTestCase {
             currentLog: emptyLog,
             priorLog: emptyLog,
             calendar: calendar,
-            adults: FamilyProfile.seededForExistingInstall.adults
+            adults: FamilyProfile.testFamily.adults
         )
 
         XCTAssertEqual(summary.completedByAdult.first { $0.id == FamilyProfile.seededBenAdultID }?.count, 1)
@@ -216,8 +216,8 @@ final class WeeklySummaryTests: XCTestCase {
         let summary = WeeklySummaryData(
             weekRangeText: "Oct 26 – Nov 1",
             completedByAdult: [
-                AdultCompletionCount(id: FamilyProfile.seededBenAdultID, name: "Ben", count: 2),
-                AdultCompletionCount(id: FamilyProfile.seededJordynAdultID, name: "Jordyn", count: 1)
+                AdultCompletionCount(id: FamilyProfile.seededBenAdultID, name: "Alex", count: 2),
+                AdultCompletionCount(id: FamilyProfile.seededJordynAdultID, name: "Sam", count: 1)
             ],
             feedingAverageText: "20.0 oz/day",
             feedingTrendText: "vs 18.0 oz/day last week",
@@ -235,7 +235,7 @@ final class WeeklySummaryTests: XCTestCase {
         XCTAssertEqual(alert?.hour, 18)
         XCTAssertEqual(alert?.minute, 0)
         XCTAssertTrue(alert?.repeatsDaily == true)
-        XCTAssertTrue(alert?.body.contains("Ben: 2 done") ?? false)
+        XCTAssertTrue(alert?.body.contains("Alex: 2 done") ?? false)
         XCTAssertTrue(alert?.body.contains("5 due next week") ?? false)
     }
 
@@ -442,7 +442,7 @@ final class WeeklySummaryTests: XCTestCase {
             completionDate: completionDate,
             createdAt: .distantPast,
             listID: "house",
-            listName: "Erdahl House To Do’s",
+            listName: "House To-Dos",
             bucket: .house,
             hasAlarm: false,
             choreFrequency: nil,

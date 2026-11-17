@@ -8,7 +8,7 @@ import Observation
 /// `needsOnboarding` is decided once, in `prepareForLaunch`, the first time
 /// the app graph is ready: an install with no profile yet either already had
 /// other family data from before this feature shipped (seeded for free,
-/// with Ben, Jordyn, and Jack) or gets exactly one onboarding pass.
+/// with two generic parents and a baby) or gets exactly one onboarding pass.
 @MainActor
 @Observable
 final class FamilyProfileStore {
@@ -244,7 +244,7 @@ final class FamilyProfileStore {
         needsOnboarding = true
     }
 
-    /// Rewrites a stored "Ben" / "Jordyn" (or a current display name) to that
+    /// Rewrites a stored legacy name token (or a current display name) to that
     /// adult's id so "who am I" matches assignment filters.
     private func migrateHouseholdPerson(_ settings: HubSettings) {
         guard let stored = settings.householdPerson?.rawValue else { return }

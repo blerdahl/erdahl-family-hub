@@ -3,8 +3,8 @@ import Foundation
 /// Identifies one of the family's adults, by `FamilyAdultProfile.id`. Stored
 /// on this iPhone for "who am I", and written into a shared reminder as
 /// `Assigned: <adult id>` so a rename does not detach the assignment.
-/// Older notes and sync payloads that still say `Ben` or `Jordyn` resolve to
-/// the seeded adult ids, then get rewritten to those ids.
+/// Older notes and sync payloads that still carry a legacy name token resolve
+/// to the seeded adult ids, then get rewritten to those ids.
 struct HouseholdPerson: RawRepresentable, Hashable, Identifiable, Sendable {
     /// The matching `FamilyAdultProfile.id`.
     var rawValue: String
@@ -61,21 +61,13 @@ enum AssigneeFilter: Hashable, Identifiable {
 /// Assignment lives on its own line in the reminder notes, for example
 /// `Assigned: <adult id>`. EventKit cannot read or write Reminders’ shared-list
 /// assignee, and the notes field syncs through iCloud with the list.
-/// The reminder title is never changed. A legacy `Assigned: Ben` or
-/// `Assigned: Jordyn` line still resolves, to the seeded adult when that
+/// The reminder title is never changed. A legacy name token like
+/// `Assigned: <name>` still resolves, to the seeded adult when that
 /// id is in the profile, otherwise to an adult who currently has that name.
 enum AssigneeTag {
     static func resolvedPerson(stored: String, adults: [FamilyAdultProfile]) -> HouseholdPerson? {
         let value = stored.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty else { return nil }
-        if value.caseInsensitiveCompare("Ben") == .orderedSame,
-           let adult = adults.first(where: { $0.id == FamilyProfile.seededBenAdultID }) {
-            return HouseholdPerson(adultID: adult.id)
-        }
-        if value.caseInsensitiveCompare("Jordyn") == .orderedSame,
-           let adult = adults.first(where: { $0.id == FamilyProfile.seededJordynAdultID }) {
-            return HouseholdPerson(adultID: adult.id)
-        }
         guard let adult = adults.first(matchingID: value, orLegacyName: value) else { return nil }
         return HouseholdPerson(adultID: adult.id)
     }

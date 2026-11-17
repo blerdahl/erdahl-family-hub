@@ -22,9 +22,10 @@ struct FamilyAdultProfile: Codable, Equatable, Identifiable, Sendable {
 
 extension Array where Element == FamilyAdultProfile {
     /// Looks an adult up by id, then falls back to matching `legacyName`
-    /// case-insensitively. This is how a pre-`FamilyProfile` assignment like
-    /// `Assigned: Ben` keeps resolving to whichever adult is currently named
-    /// "Ben" (the seeded adult, for an install that predates this feature).
+    /// case-insensitively. This is how a legacy name token like
+    /// `Assigned: <name>` keeps resolving to whichever adult is currently
+    /// named that (the seeded adult, for an install that predates this
+    /// feature).
     func first(matchingID id: String, orLegacyName legacyName: String? = nil) -> FamilyAdultProfile? {
         if let match = first(where: { $0.id == id }) {
             return match
@@ -103,16 +104,16 @@ struct FamilyProfile: Codable, Equatable, Sendable {
 
     static let empty = FamilyProfile(familyName: "", adults: [], kids: [])
 
-    /// Stable ids for the auto-seeded family. Pre-profile assignment values
-    /// `Ben` and `Jordyn` migrate to these ids, so a later rename does not
-    /// detach old reminders.
+    /// Stable ids for the auto-seeded family. Pre-profile legacy name tokens
+    /// migrate to these ids, so a later rename does not detach old reminders.
     static let seededBenAdultID = "seeded-adult-ben"
     static let seededJordynAdultID = "seeded-adult-jordyn"
     static let seededJackKidID = "seeded-kid-jack"
 
     /// What an install that already had family data before this feature
     /// shipped gets auto-seeded with, so it skips onboarding but still has a
-    /// profile to see and edit in Settings.
+    /// profile to see and edit in Settings. Names are generic placeholders —
+    /// a parent renames them in Settings > Family.
     ///
     /// The kid's birthday is left unset (no real birth date is kept in
     /// source, and no stand-in date is substituted either) — every
@@ -122,11 +123,11 @@ struct FamilyProfile: Codable, Equatable, Sendable {
     static let seededForExistingInstall = FamilyProfile(
         familyName: "",
         adults: [
-            FamilyAdultProfile(id: seededBenAdultID, name: "Ben", color: .blue),
-            FamilyAdultProfile(id: seededJordynAdultID, name: "Jordyn", color: .pink)
+            FamilyAdultProfile(id: seededBenAdultID, name: "Parent 1", color: .blue),
+            FamilyAdultProfile(id: seededJordynAdultID, name: "Parent 2", color: .pink)
         ],
         kids: [
-            FamilyKidProfile(id: seededJackKidID, name: "Jack", birthday: nil)
+            FamilyKidProfile(id: seededJackKidID, name: "Baby", birthday: nil)
         ]
     )
 

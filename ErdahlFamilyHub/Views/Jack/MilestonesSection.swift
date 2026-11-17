@@ -600,6 +600,6 @@ struct MilestoneShareCardView: View {
 }
 
 #Preview("Milestone Share") {
-    MilestoneShareCardView(entry: MilestoneEntry(id: "1", kind: .first, date: Date(), includesTime: false, value: "First smile", note: "", eventID: nil, weightPounds: nil), childName: "Jack", ageLabel: "6 wks", photo: nil)
+    MilestoneShareCardView(entry: MilestoneEntry(id: "1", kind: .first, date: Date(), includesTime: false, value: "First smile", note: "", eventID: nil, weightPounds: nil), childName: "Baby", ageLabel: "6 wks", photo: nil)
         .padding()
 }

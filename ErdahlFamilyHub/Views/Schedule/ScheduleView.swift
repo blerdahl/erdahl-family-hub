@@ -340,7 +340,7 @@ struct ScheduleView: View {
     /// Horizontal "ribbon" of the week's 7 days — a weekday letter, date
     /// number, and up to 3 small event-color dots per day. Replaces the old
     /// 7-column grid of stacked, truncated event chips (TestFlight 11801 —
-    /// Ben: events read as narrow red pills with wrapped, truncated text).
+    /// events read as narrow red pills with wrapped, truncated text).
     /// Tapping a chip selects that day for the agenda below.
     private var weekRibbon: some View {
         ScrollView(.horizontal, showsIndicators: false) {

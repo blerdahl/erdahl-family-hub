@@ -47,7 +47,7 @@ final class BrightDoorLoggingTests: XCTestCase {
         let fields = PendingWidgetFeedFields(feedKindRaw: "bottle", bottleAmount: 4, bottleUnitRaw: "oz", leftSeconds: nil, rightSeconds: nil)
         let message = BrightDoorFeedLogging.confirmation(fields: fields, childName: "Ada", timeText: "6:12 PM")
         XCTAssertEqual(message, "Logged a 4 oz bottle for Ada at 6:12 PM.")
-        XCTAssertFalse(message.contains("Jack"))
+        XCTAssertFalse(message.contains("Max"))
     }
 
     func testDiaperKindRawValuesMatchTheNativeLog() {
@@ -96,7 +96,7 @@ final class BrightDoorLoggingTests: XCTestCase {
         snapshot.lastFeedAmountText = "4 oz"
         let message = JackLastFeedSpeech.message(snapshot: snapshot, now: now)
         XCTAssertEqual(message, "Ada last ate 1 hr ago: 4 oz bottle.")
-        XCTAssertFalse(message.contains("Jack"))
+        XCTAssertFalse(message.contains("Max"))
         XCTAssertFalse(message.contains("Huckleberry"))
     }
 
@@ -165,8 +165,8 @@ final class BrightDoorLoggingTests: XCTestCase {
 
     func testMedicineNotifierTitleNamesTheKidAndMedicine() {
         XCTAssertEqual(
-            JackMedicineNotifier.title(childName: "Jack", medicineName: "Acetaminophen"),
-            "Jack: Acetaminophen OK to give again"
+            JackMedicineNotifier.title(childName: "Max", medicineName: "Acetaminophen"),
+            "Max: Acetaminophen OK to give again"
         )
         XCTAssertEqual(
             JackMedicineNotifier.title(childName: "Ada", medicineName: "Gripe water"),

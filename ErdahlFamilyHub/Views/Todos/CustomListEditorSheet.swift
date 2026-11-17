@@ -3,7 +3,7 @@ import SwiftUI
 /// New-list / rename-list sheet — a name field plus a small fixed set of SF
 /// Symbols (`HouseholdCustomListIcon`). Handles three targets: creating a
 /// brand new custom list, renaming an existing one, or renaming/re-iconing
-/// one of the two built-in lists (House/Tasks) — which, per Ben's request,
+/// one of the two built-in lists (House/Tasks) — which, per product direction,
 /// are now just customizable starter lists rather than fixed names. The
 /// caller supplies `currentName`/`currentIcon` up front since `@Environment`
 /// isn't available yet inside `init`.

@@ -46,7 +46,7 @@ struct SageCardModifier: ViewModifier {
             .overlay {
                 // Dark-only hairline so this card reads as a distinct
                 // surface at night instead of relying on the shadow alone
-                // (Ben, Nov 15) — see `HearthCardModifier`'s matching stroke.
+                // (Nov 15 feedback) — see `HearthCardModifier`'s matching stroke.
                 if colorScheme == .dark {
                     RoundedRectangle(cornerRadius: radius, style: .continuous)
                         .strokeBorder(HubColor.cardStroke, lineWidth: 1)
@@ -245,8 +245,8 @@ struct SageToolbarIcon: View {
             .foregroundStyle(tint)
             .frame(width: size, height: size)
             // Stronger chip at night so the button reads as a clear tap
-            // target instead of a bare icon floating on the toolbar (Ben,
-            // Nov 15: gear/"…" buttons "look dim" in dark mode).
+            // target instead of a bare icon floating on the toolbar (Nov 15
+            // feedback: gear/"…" buttons "look dim" in dark mode).
             .background(HubColor.sage.opacity(colorScheme == .dark ? 0.26 : 0.16), in: Circle())
     }
 
@@ -262,7 +262,7 @@ struct SageToolbarIcon: View {
 }
 
 /// Section title used in place of plain List/Form section headers across
-/// the Sage-redesigned tabs. Sans-serif: per Ben's type rule, serif is
+/// the Sage-redesigned tabs. Sans-serif: per the type rule, serif is
 /// reserved for the "BrightDoor" wordmark and each tab's one big
 /// title/greeting/hero number — a section header like "Latest" or
 /// "Today so far" is neither, so it stays in the clean system font (it
@@ -326,7 +326,7 @@ struct SageTileBackgroundModifier: ViewModifier {
     private var fillOpacity: Double { 0.12 }
     // Was a flat zero in dark mode — on the neutral `HubColor.card` fill
     // above, that left the whole tile edge invisible, one more "doesn't
-    // separate from the page" complaint (Ben, Nov 15). A per-tint stroke
+    // separate from the page" complaint (Nov 15 feedback). A per-tint stroke
     // never reliably clears 3:1 against `card` for every tint (mauve's
     // dark value tops out well under it even at full strength), so this
     // uses the same neutral `cardStroke` hairline every other dark-mode
@@ -363,7 +363,7 @@ struct SageTile<Content: View>: View {
                     // meaning can stay, just muted). Bumped from 0.14 — that
                     // wash barely separated from the neutral card behind it
                     // (`SageTileBackgroundModifier`), reading as a "muddy"
-                    // smudge rather than a visible chip (Ben, Nov 15).
+                    // smudge rather than a visible chip (Nov 15 feedback).
                     .background(tint.opacity(colorScheme == .dark ? 0.22 : 0.18), in: Circle())
                 Text(title)
                     .font(.caption.weight(.bold))
@@ -846,7 +846,7 @@ struct SageSunMark: View {
 
 /// Night counterpart to `SageSunMark` — a soft cream moon with a crescent
 /// bite and a faint glow halo, for every screen that uses the hills/sun
-/// motif once it's dark out (item 5 of Ben's night-mode pass). The "bite"
+/// motif once it's dark out (item 5 of the night-mode pass). The "bite"
 /// is a `HubColor.canvas`-colored circle offset over the moon disc rather
 /// than a path-based crescent, since every place this appears
 /// (`SageHillsHeader`) sits directly on the plain canvas with nothing else
@@ -947,8 +947,8 @@ struct SageHillsHeader: View {
                 // full strength read too lively for a 3 AM feed. Raised from
                 // 0.55 — stacked on top of each hill's own 0.16-0.38 fill
                 // opacity, that left the hills reading as nearly invisible
-                // against the dark canvas rather than just "dimmer" (Ben,
-                // Nov 15: "the horizon hills blend into the background").
+                // against the dark canvas rather than just "dimmer" (Nov 15
+                // feedback: "the horizon hills blend into the background").
                 .opacity(colorScheme == .dark ? 0.85 : 1)
                 if colorScheme == .dark {
                     SageStarsOverlay()
@@ -1024,7 +1024,7 @@ struct SageRowIcon: View {
             .foregroundStyle(tint)
             .frame(width: size, height: size)
             // Stronger at night — same "muddy" faint-wash issue as the
-            // Feed/Sleep/Diaper tile icons (Ben, Nov 15).
+            // Feed/Sleep/Diaper tile icons (Nov 15 feedback).
             .background(tint.opacity(colorScheme == .dark ? 0.24 : 0.16), in: RoundedRectangle(cornerRadius: size * 0.32, style: .continuous))
             .accessibilityHidden(true)
     }

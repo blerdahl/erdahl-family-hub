@@ -115,7 +115,7 @@ enum AskAnswerCard: Equatable {
 /// name, so it always matches whichever kid is selected.
 enum AskSuggestions {
     /// Starters mix a question chip with an action chip for the same topic,
-    /// so the empty state shows Ask can both answer and do things — Ben's
+    /// so the empty state shows Ask can both answer and do things — the
     /// "do-everything" request.
     static func starters(kidName: String) -> [String] {
         let name = childName(kidName)

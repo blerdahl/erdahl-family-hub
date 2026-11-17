@@ -169,7 +169,7 @@ enum AisleClassifier {
 
 /// An aisle override is one line in the reminder notes, for example
 /// `Aisle: Produce`. It syncs with the shared Groceries list the same way
-/// `Assigned: Ben` does. No line means the classifier chooses the section.
+/// `Assigned: <name>` does. No line means the classifier chooses the section.
 enum AisleTag {
     static func aisle(in notes: String) -> GroceryAisle? {
         for line in lines(in: notes) {

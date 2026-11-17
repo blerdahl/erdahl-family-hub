@@ -2,7 +2,7 @@ import EventKit
 import Foundation
 
 /// How a chore repeats. The live schedule is an `EKRecurrenceRule` on the
-/// Erdahl House reminder. This value is the part the editor and the tests use.
+/// house list reminder. This value is the part the editor and the tests use.
 enum ChoreFrequency: Equatable, Hashable {
     case daily
     case weekly(weekday: Int)
