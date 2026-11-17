@@ -243,11 +243,12 @@ The day’s totals, the time-since labels, the ounce/milliliter conversion, the 
 
 ## Siri and Shortcuts
 
-Four shortcuts are registered with the system, so they show up in Shortcuts and Siri without a separate setup step. Each phrase includes the app name. After a new TestFlight install, iOS can take a few minutes to index them.
+Ten shortcuts (Apple's maximum) are registered with the system, so they show up in Shortcuts and Siri without a separate setup step. Each phrase includes the app name. After a new TestFlight install, iOS can take a few minutes to index them.
 
 - **Add to Groceries.** “Add to groceries in BrightDoor.” Siri then asks what to add. It writes that item on the Groceries list. A title that matches an open item, using the same comparison as recipe import, is skipped.
-- **What’s overdue.** “What’s overdue in BrightDoor” reads incomplete Erdahl House reminders whose due date has passed, including chores. “What’s overdue for me in BrightDoor” keeps only the person chosen under **Who am I** on this phone. The Only Mine switch in the Shortcuts app does the same thing. If Who am I is not set, that one asks you to set it.
-- **Add a task.** “Add a task in BrightDoor” asks for the title, then adds an Erdahl House reminder with no due date. “Add a task for Jordyn in BrightDoor” sets the assignee and still asks for the title. The phrase can name Ben or Jordyn, and only that person. The title is not part of the phrase. The assignee is the same `Assigned:` notes line as the To-Dos screen.
+- **What’s overdue.** “What’s overdue in BrightDoor” reads incomplete Erdahl House reminders whose due date has passed, including chores. “What’s overdue for me in BrightDoor” is the same shortcut with **For: Me**, and keeps only the person chosen under **Who am I** on this phone. The Only Mine switch in the Shortcuts app does the same thing. If Who am I is not set, that one asks you to set it.
+- **Add a task.** “Add a task in BrightDoor” asks for the title, then adds an Erdahl House task with no due date.
+- **Add to a custom list.** “Add to Costco in BrightDoor” (or “Add to my Packing list in BrightDoor”) names one of your own lists, then Siri asks “What should I add?” “Add to a list in BrightDoor” asks which list first. Apple only allows one spoken value per phrase, so “Add milk to Costco” in one sentence isn’t possible. New or renamed lists can take a moment before Siri recognizes the name.
 - **When did Jack last eat.** “When did Jack last eat in BrightDoor” speaks the last feed from the Huckleberry summary this phone has loaded. Open Jack once so that summary exists. It does not log a feed, and it does not call Huckleberry at the moment you ask. Pull to refresh on Jack after a new feed in Huckleberry.
 
 Siri speaks the answer. The Shortcuts app also gets the same text back as the result. The shortcut uses this phone’s Reminders access and this phone’s Who am I. It does not change the other phone’s settings.
@@ -389,6 +390,6 @@ The house list default is the name `Erdahl House To Do’s`, including the curly
 
 **She doesn’t see a milestone.** Share the **Jack Milestones** list from the Reminders app, the same way as Groceries. Doctor visits also need the calendar to be one she can see. The day-before alert is a Calendar alarm, so her phone notifies her if that calendar alerts her.
 
-**Siri doesn’t know the shortcut.** The phrase has to include “BrightDoor”, for example “Add to groceries in BrightDoor.” Siri asks for the grocery item or the task title. You can say “Add a task for Jordyn in BrightDoor” to set the person. A new install can take a few minutes before Shortcuts lists them. Reminders access has to be allowed. “When did Jack last eat” needs Jack opened once on that phone so a Huckleberry summary has been loaded.
+**Siri doesn’t know the shortcut.** The phrase has to include “BrightDoor”, for example “Add to groceries in BrightDoor.” Siri asks for the grocery item, the list item, or the task title. A new install can take a few minutes before Shortcuts lists them. Reminders access has to be allowed. “When did Jack last eat” needs Jack opened once on that phone so a Huckleberry summary has been loaded.
 
 **Dark mode.** The app follows the iPhone’s appearance. Settings → Night mode forces the dim warm dark palette. Night mode stays on this iPhone.

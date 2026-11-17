@@ -2,7 +2,8 @@ import AppIntents
 import Foundation
 
 /// One of Ben and Jordyn's custom lists, as Siri/Shortcuts sees it — just
-/// enough to let "Add milk to Costco" target it by name. Follows the
+/// enough to let "Add to Costco in BrightDoor" target it by name (Siri then
+/// asks for the item). Follows the
 /// `ChildEntity`/`ChildEntityQuery` pattern in `BrightDoorChildEntity.swift`,
 /// but reads through a fresh `FamilySyncStore`/`HouseholdListStore` pair
 /// (`ShortcutActions.currentCustomLists()`) rather than the widget app-group

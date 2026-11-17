@@ -21,24 +21,48 @@ struct AddGroceryIntent: AppIntent {
     }
 }
 
+/// Whose overdue tasks to read. An `AppEnum` so one App Shortcut phrase
+/// ("What's overdue for me in BrightDoor") can carry it — App Shortcut
+/// phrases may only use a single AppEnum/AppEntity parameter.
+enum OverdueScope: String, AppEnum {
+    case everyone
+    case me
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Whose Tasks"
+    static var caseDisplayRepresentations: [OverdueScope: DisplayRepresentation] = [
+        .everyone: DisplayRepresentation(title: "Everyone", synonyms: ["Everybody", "The family", "Us"]),
+        .me: DisplayRepresentation(title: "Me", synonyms: ["Mine", "Myself"])
+    ]
+}
+
+/// One App Shortcut covers both "What's overdue" and "What's overdue for
+/// me" (via `scope`), which keeps the app at Apple's 10-App-Shortcut limit.
+/// `onlyMine` stays so Shortcuts the family already built keep working.
 struct WhatsOverdueIntent: AppIntent {
     static var title: LocalizedStringResource = "What's Overdue"
-    static var description = IntentDescription("Reads overdue house tasks. Turn on Only Mine to limit them to Who am I.")
+    static var description = IntentDescription("Reads overdue house tasks. Choose Me (or turn on Only Mine) to limit them to Who am I.")
     static var openAppWhenRun = false
+
+    @Parameter(title: "For", default: .everyone)
+    var scope: OverdueScope
 
     @Parameter(title: "Only Mine", default: false)
     var onlyMine: Bool
 
     static var parameterSummary: some ParameterSummary {
-        Summary("What's overdue")
+        Summary("What's overdue for \(\.$scope)") {
+            \.$onlyMine
+        }
     }
 
     func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<String> {
-        let message = try await ShortcutActions.overdueMessage(onlyMine: onlyMine)
+        let message = try await ShortcutActions.overdueMessage(onlyMine: onlyMine || scope == .me)
         return .result(value: message, dialog: IntentDialog(stringLiteral: message))
     }
 }
 
+/// Kept as a regular intent (Shortcuts app, Action Button) for anything
+/// already built on it; its spoken phrase now lives on `WhatsOverdueIntent`.
 struct MyOverdueIntent: AppIntent {
     static var title: LocalizedStringResource = "What's Overdue for Me"
     static var description = IntentDescription("Reads overdue house tasks assigned to the person chosen under Who am I.")
@@ -71,25 +95,27 @@ struct AddTaskIntent: AppIntent {
     }
 }
 
-/// "Add milk to Costco" — targets a user-created list by name (see
+/// "Add to Costco in BrightDoor" — targets a user-created list by name (see
 /// `FamilyListEntity`/`FamilyListEntityQuery`), distinct from
-/// `AddGroceryIntent`'s fixed Groceries bucket.
+/// `AddGroceryIntent`'s fixed Groceries bucket. App Shortcut phrases may
+/// only carry one parameter, so the spoken phrase names the list and Siri
+/// then asks for the item.
 struct AddToListIntent: AppIntent {
     static var title: LocalizedStringResource = "Add to a List"
     static var description = IntentDescription("Adds an item to one of your BrightDoor lists and skips obvious duplicates.")
     static var openAppWhenRun = false
 
     @Parameter(
-        title: "Item",
-        requestValueDialog: IntentDialog("What do you want to add?")
-    )
-    var item: String
-
-    @Parameter(
         title: "List",
         requestValueDialog: IntentDialog("Which list?")
     )
     var list: FamilyListEntity
+
+    @Parameter(
+        title: "Item",
+        requestValueDialog: IntentDialog("What should I add?")
+    )
+    var item: String
 
     static var parameterSummary: some ParameterSummary {
         Summary("Add \(\.$item) to \(\.$list)")
@@ -183,25 +209,21 @@ struct ErdahlShortcuts: AppShortcutsProvider {
             phrases: [
                 "What's overdue in \(.applicationName)",
                 "What is overdue in \(.applicationName)",
-                "What's overdue with \(.applicationName)"
+                "What's overdue with \(.applicationName)",
+                "What's overdue for \(\.$scope) in \(.applicationName)",
+                "What is overdue for \(\.$scope) in \(.applicationName)"
             ],
             shortTitle: "What's Overdue",
             systemImageName: "exclamationmark.circle"
         )
         AppShortcut(
-            intent: MyOverdueIntent(),
-            phrases: [
-                "What's overdue for me in \(.applicationName)",
-                "What is overdue for me in \(.applicationName)"
-            ],
-            shortTitle: "What's Overdue for Me",
-            systemImageName: "person.crop.circle.badge.exclamationmark"
-        )
-        AppShortcut(
             intent: AddToListIntent(),
             phrases: [
                 "Add to a list in \(.applicationName)",
-                "Add \(\.$item) to \(\.$list) in \(.applicationName)"
+                "Add to a list with \(.applicationName)",
+                "Add to \(\.$list) in \(.applicationName)",
+                "Add to my \(\.$list) list in \(.applicationName)",
+                "Add something to \(\.$list) in \(.applicationName)"
             ],
             shortTitle: "Add to a List",
             systemImageName: "list.bullet"

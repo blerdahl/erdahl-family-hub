@@ -680,7 +680,12 @@ final class ReminderStore: HubErrorReporting {
         _ = await absorbCompletedGroceries(groceryItems)
 
         pantryItems = reminderItems(bucket: .pantry)
+        let previousCustomListKeys = customLists.map { "\($0.id)|\($0.name)" }
         customLists = HouseholdCustomListPlanner.sortedLists(household.freshCustomListDefinitions)
+        if customLists.map({ "\($0.id)|\($0.name)" }) != previousCustomListKeys {
+            // Lets Siri learn new/renamed list names for "Add to <list> in BrightDoor".
+            ErdahlShortcuts.updateAppShortcutParameters()
+        }
         customListItems = household.freshCustomListItems
         await reconcileRemindersMirror()
         await reconcileCustomListRemindersMirror()

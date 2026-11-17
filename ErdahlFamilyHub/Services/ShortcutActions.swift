@@ -165,7 +165,7 @@ enum ShortcutActions {
         return reminders.customLists
     }
 
-    /// "Add milk to Costco" — adds `rawTitle` to the custom list named
+    /// "Add to Costco in BrightDoor" (Siri asks for the item) — adds `rawTitle` to the custom list named
     /// `rawListName`, skipping an obvious duplicate the same way
     /// `addGrocery` does, and never touching the Groceries bucket.
     static func addToCustomList(title rawTitle: String, listName rawListName: String) async throws -> String {
