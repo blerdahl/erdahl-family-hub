@@ -134,7 +134,10 @@ struct ScheduleView: View {
                 )
             } else {
                 VStack(spacing: 0) {
-                    SageScreenHeader(todayEventsSubtitle)
+                    scheduleGlanceCard
+                        .padding(.horizontal, 16)
+                        .padding(.top, 8)
+                        .padding(.bottom, 8)
                     controlBar
                     if mode == .week {
                         weekMode
@@ -171,15 +174,6 @@ struct ScheduleView: View {
                 request: {}
             )
         }
-    }
-
-    /// Events on the actual calendar day "today," independent of whichever
-    /// day `selectedDay` has scrolled to — a one-line status for the header
-    /// now that the nav bar no longer shows the month name.
-    private var todayEventsSubtitle: String {
-        let count = schedule.events(on: Date()).count
-        if count == 0 { return "Nothing today" }
-        return count == 1 ? "1 event today" : "\(count) events today"
     }
 
     private var controlBar: some View {
@@ -337,27 +331,46 @@ struct ScheduleView: View {
         .sageTabBarClearance()
     }
 
-    /// Horizontal "ribbon" of the week's 7 days — a weekday letter, date
-    /// number, and up to 3 small event-color dots per day. Replaces the old
-    /// 7-column grid of stacked, truncated event chips (TestFlight 11801 —
-    /// events read as narrow red pills with wrapped, truncated text).
-    /// Tapping a chip selects that day for the agenda below.
-    private var weekRibbon: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(weekDays, id: \.self) { day in
-                    dayChip(day)
+    /// Compact week summary that replaced the hills header: next-up line
+    /// plus a 7-day strip with per-day event-count bars. Tapping a day
+    /// selects it for the agenda below, the same as the old week ribbon.
+    private var scheduleGlanceCard: some View {
+        let counts = weekDays.map { schedule.events(on: $0).count }
+        let maxCount = max(counts.max() ?? 0, 1)
+        let todayEvents = schedule.events(on: Date())
+        let nextUp = ScheduleWeekSummary.nextUpText(
+            eventsToday: todayEvents.map {
+                ScheduleWeekSummary.UpcomingEvent(
+                    title: $0.displayTitle,
+                    start: $0.start,
+                    end: $0.end,
+                    isAllDay: $0.isAllDay
+                )
+            },
+            now: Date()
+        )
+        return VStack(alignment: .leading, spacing: 12) {
+            Text(nextUp)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("schedule.nextUp")
+
+            HStack(alignment: .bottom, spacing: 0) {
+                ForEach(Array(zip(weekDays, counts)), id: \.0) { day, count in
+                    glanceDayCell(day, count: count, maxCount: maxCount)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 6)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("schedule.ribbon")
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("schedule.ribbon")
+        .padding(14)
+        .sageCard()
     }
 
-    private func dayChip(_ day: Date) -> some View {
+    private func glanceDayCell(_ day: Date, count: Int, maxCount: Int) -> some View {
         let events = schedule.events(on: day)
+        let barHeight = count == 0 ? 3 : max(6, CGFloat(count) / CGFloat(maxCount) * 22)
         return Button {
             selectedDay = day
         } label: {
@@ -372,13 +385,16 @@ struct ScheduleView: View {
                     .frame(width: 32, height: 32)
                     .background(dayBackground(day), in: Circle())
                     .foregroundStyle(dayForeground(day))
-                eventDots(events)
+                Capsule()
+                    .fill(count == 0 ? HubColor.sage.opacity(0.18) : HubColor.sage)
+                    .frame(width: 10, height: barHeight)
+                    .accessibilityHidden(true)
             }
-            .padding(.vertical, 6)
-            .frame(minWidth: 44)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 2)
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("schedule.day.\(Self.dayIdentifierFormatter.string(from: day))")
+        .accessibilityIdentifier(mode == .week ? "schedule.day.\(Self.dayIdentifierFormatter.string(from: day))" : "schedule.glanceDay.\(Self.dayIdentifierFormatter.string(from: day))")
         .accessibilityLabel(dayAccessibilityLabel(day, events: events))
         .accessibilityAddTraits(isSelected(day) ? .isSelected : [])
     }
@@ -410,12 +426,7 @@ struct ScheduleView: View {
     }
 
     private var weekMode: some View {
-        VStack(spacing: 0) {
-            weekRibbon
-            Divider()
-                .padding(.horizontal, 16)
-            dayAgenda
-        }
+        dayAgenda
     }
 
     private func eventRow(_ event: CalendarEventItem, index: Int) -> some View {

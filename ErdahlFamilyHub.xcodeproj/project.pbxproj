@@ -79,6 +79,7 @@
 		EFF200000000000000000004 /* HomeSnapshotCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF200000000000000000003 /* HomeSnapshotCache.swift */; };
 		EFGS00000000000000000002 /* HomeGrocerySummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFGS00000000000000000001 /* HomeGrocerySummary.swift */; };
 		EFGL00000000000000000002 /* GroceryTripSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFGL00000000000000000001 /* GroceryTripSummary.swift */; };
+		EFSW00000000000000000002 /* ScheduleWeekSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSW00000000000000000001 /* ScheduleWeekSummary.swift */; };
 		EFGL00000000000000000006 /* PantryGlanceSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFGL00000000000000000005 /* PantryGlanceSummary.swift */; };
 		EFGL0000000000000000000A /* GlanceSummaryViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFGL00000000000000000009 /* GlanceSummaryViews.swift */; };
 		EFC000000000000000000002 /* ScheduleMerge.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFC000000000000000000001 /* ScheduleMerge.swift */; };
@@ -219,6 +220,7 @@
 		EFR5000000000000000000002 /* PediatricianSummaryBuilderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFR5000000000000000000001 /* PediatricianSummaryBuilderTests.swift */; };
 		EFGS00000000000000000004 /* HomeGrocerySummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFGS00000000000000000003 /* HomeGrocerySummaryTests.swift */; };
 		EFGL00000000000000000004 /* GroceryTripSummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFGL00000000000000000003 /* GroceryTripSummaryTests.swift */; };
+		EFSW00000000000000000004 /* ScheduleWeekSummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSW00000000000000000003 /* ScheduleWeekSummaryTests.swift */; };
 		EFGL00000000000000000008 /* PantryGlanceSummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFGL00000000000000000007 /* PantryGlanceSummaryTests.swift */; };
 		EFR7000000000000000000002 /* BabyBookBuilderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFR7000000000000000000001 /* BabyBookBuilderTests.swift */; };
 		EFP1000000000000000000008 /* PaywallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFP1000000000000000000007 /* PaywallView.swift */; };
@@ -363,6 +365,7 @@
 		EFF200000000000000000003 /* HomeSnapshotCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeSnapshotCache.swift; sourceTree = "<group>"; };
 		EFGS00000000000000000001 /* HomeGrocerySummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeGrocerySummary.swift; sourceTree = "<group>"; };
 		EFGL00000000000000000001 /* GroceryTripSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroceryTripSummary.swift; sourceTree = "<group>"; };
+		EFSW00000000000000000001 /* ScheduleWeekSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleWeekSummary.swift; sourceTree = "<group>"; };
 		EFGL00000000000000000005 /* PantryGlanceSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantryGlanceSummary.swift; sourceTree = "<group>"; };
 		EFGL00000000000000000009 /* GlanceSummaryViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlanceSummaryViews.swift; sourceTree = "<group>"; };
 		EFC000000000000000000001 /* ScheduleMerge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleMerge.swift; sourceTree = "<group>"; };
@@ -506,6 +509,7 @@
 		EFR5000000000000000000001 /* PediatricianSummaryBuilderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PediatricianSummaryBuilderTests.swift; sourceTree = "<group>"; };
 		EFGS00000000000000000003 /* HomeGrocerySummaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeGrocerySummaryTests.swift; sourceTree = "<group>"; };
 		EFGL00000000000000000003 /* GroceryTripSummaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroceryTripSummaryTests.swift; sourceTree = "<group>"; };
+		EFSW00000000000000000003 /* ScheduleWeekSummaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleWeekSummaryTests.swift; sourceTree = "<group>"; };
 		EFGL00000000000000000007 /* PantryGlanceSummaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantryGlanceSummaryTests.swift; sourceTree = "<group>"; };
 		EFR7000000000000000000001 /* BabyBookBuilderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BabyBookBuilderTests.swift; sourceTree = "<group>"; };
 		EFP1000000000000000000007 /* PaywallView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaywallView.swift; sourceTree = "<group>"; };
@@ -768,6 +772,7 @@
 				EFF200000000000000000003 /* HomeSnapshotCache.swift */,
 				EFGS00000000000000000001 /* HomeGrocerySummary.swift */,
 				EFGL00000000000000000001 /* GroceryTripSummary.swift */,
+				EFSW00000000000000000001 /* ScheduleWeekSummary.swift */,
 				EFGL00000000000000000005 /* PantryGlanceSummary.swift */,
 				EFF900000000000000000001 /* WeeklySummary.swift */,
 				EFI100000000000000000001 /* FamilyCloud.swift */,
@@ -1097,6 +1102,7 @@
 				EFR5000000000000000000001 /* PediatricianSummaryBuilderTests.swift */,
 				EFGS00000000000000000003 /* HomeGrocerySummaryTests.swift */,
 				EFGL00000000000000000003 /* GroceryTripSummaryTests.swift */,
+				EFSW00000000000000000003 /* ScheduleWeekSummaryTests.swift */,
 				EFGL00000000000000000007 /* PantryGlanceSummaryTests.swift */,
 				EFR7000000000000000000001 /* BabyBookBuilderTests.swift */,
 				EFS9000000000000000000001 /* NightModeScheduleTests.swift */,
@@ -1397,6 +1403,7 @@
 				EFF200000000000000000004 /* HomeSnapshotCache.swift in Sources */,
 				EFGS00000000000000000002 /* HomeGrocerySummary.swift in Sources */,
 				EFGL00000000000000000002 /* GroceryTripSummary.swift in Sources */,
+				EFSW00000000000000000002 /* ScheduleWeekSummary.swift in Sources */,
 				EFGL00000000000000000006 /* PantryGlanceSummary.swift in Sources */,
 				EFGL0000000000000000000A /* GlanceSummaryViews.swift in Sources */,
 				EFF300000000000000000002 /* MealIdeas.swift in Sources */,
@@ -1582,6 +1589,7 @@
 				EFR5000000000000000000002 /* PediatricianSummaryBuilderTests.swift in Sources */,
 				EFGS00000000000000000004 /* HomeGrocerySummaryTests.swift in Sources */,
 				EFGL00000000000000000004 /* GroceryTripSummaryTests.swift in Sources */,
+				EFSW00000000000000000004 /* ScheduleWeekSummaryTests.swift in Sources */,
 				EFGL00000000000000000008 /* PantryGlanceSummaryTests.swift in Sources */,
 				EFR7000000000000000000002 /* BabyBookBuilderTests.swift in Sources */,
 				EFS9000000000000000000002 /* NightModeScheduleTests.swift in Sources */,
