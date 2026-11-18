@@ -83,6 +83,10 @@ struct HomeView: View {
                     }
 
                     if reminders.access == .granted && reminders.hasLoaded {
+                        groceriesSummaryCard
+                    }
+
+                    if reminders.access == .granted && reminders.hasLoaded {
                         quickAddCard
                     }
 
@@ -824,8 +828,6 @@ struct HomeView: View {
         items += todayEvents.map { .event($0) }
         items += tasksDueToday.map { .task($0) }
         items += completedToday(reminders.todos).map { .task($0) }
-        items += openGroceries.map { .grocery($0) }
-        items += completedToday(reminders.groceryItems).map { .grocery($0) }
         return items
     }
 
@@ -836,9 +838,42 @@ struct HomeView: View {
             onToggleReminder: toggleTask,
             onSelectEvent: { navigation.tab = .schedule },
             onSelectBaby: { navigation.tab = .kids },
-            onSelectTask: { navigation.tab = .todos },
-            onSelectGrocery: { navigation.tab = .groceries }
+            onSelectTask: { navigation.tab = .todos }
         )
+    }
+
+    /// Compact count + item-name preview; tap opens the Groceries tab.
+    /// Shown even when the list is empty so "All stocked up" is visible.
+    private var groceriesSummaryCard: some View {
+        let summary = HomeGrocerySummary.make(from: openGroceries)
+        return Button {
+            navigation.tab = .groceries
+        } label: {
+            HubSectionCard(icon: "cart.fill", title: "Groceries", tint: HubColor.sectionGroceries) {
+                HStack(alignment: .center, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(summary.countLabel)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.primary)
+                        if let preview = summary.previewText {
+                            Text(preview)
+                                .font(.subheadline)
+                                .foregroundStyle(HubColor.textSecondary)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                        }
+                    }
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(HubColor.textTertiary)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(summary.accessibilityLabel)
+        .accessibilityHint("Opens Groceries")
+        .accessibilityAddTraits(.isButton)
     }
 
     private func shortTime(_ event: CalendarEventItem) -> String {

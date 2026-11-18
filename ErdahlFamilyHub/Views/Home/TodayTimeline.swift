@@ -1,22 +1,20 @@
 import SwiftUI
 
 /// One row in Home's unified Today timeline: a baby log entry, a calendar
-/// event, a to-do/chore due today, or a grocery reminder due today. Letting
-/// all four share one chronological list is what replaces the separate
-/// "Today's priorities" and "Today" sections that used to duplicate this
-/// view of the day.
+/// event, or a to-do/chore due today. Letting these share one chronological
+/// list is what replaces the separate "Today's priorities" and "Today"
+/// sections that used to duplicate this view of the day. Groceries have
+/// their own compact summary card on Home and are not listed here.
 enum TodayTimelineItem: Identifiable {
     case babyEvent(JackTimelineEntry)
     case event(CalendarEventItem)
     case task(ReminderItem)
-    case grocery(ReminderItem)
 
     var id: String {
         switch self {
         case .babyEvent(let entry): return "baby-\(entry.id)"
         case .event(let event): return "event-\(event.id)"
         case .task(let item): return "task-\(item.id)"
-        case .grocery(let item): return "grocery-\(item.id)"
         }
     }
 
@@ -25,7 +23,6 @@ enum TodayTimelineItem: Identifiable {
         case .babyEvent(let entry): return entry.title
         case .event(let event): return event.displayTitle
         case .task(let item): return item.displayTitle
-        case .grocery(let item): return item.displayTitle
         }
     }
 
@@ -34,20 +31,18 @@ enum TodayTimelineItem: Identifiable {
         case .babyEvent(let entry): return entry.symbolName
         case .event: return "calendar"
         case .task: return "checklist"
-        case .grocery: return "cart.fill"
         }
     }
 
     /// Already happened and no longer needs attention: a baby log entry (a
     /// record of something past by definition), a calendar event that's
-    /// finished, or a completed to-do/grocery. An overdue-but-undone to-do
-    /// stays out of this bucket since it still needs doing.
+    /// finished, or a completed to-do. An overdue-but-undone to-do stays
+    /// out of this bucket since it still needs doing.
     func isEarlier(now: Date) -> Bool {
         switch self {
         case .babyEvent: return true
         case .event(let event): return event.isAllDay ? false : event.end <= now
         case .task(let item): return item.isCompleted
-        case .grocery(let item): return item.isCompleted
         }
     }
 
@@ -58,7 +53,6 @@ enum TodayTimelineItem: Identifiable {
         case .babyEvent: return false
         case .event(let event): return event.isAllDay
         case .task(let item): return item.dueDate == nil || !item.dueHasTime
-        case .grocery(let item): return item.dueDate == nil || !item.dueHasTime
         }
     }
 
@@ -67,7 +61,6 @@ enum TodayTimelineItem: Identifiable {
         case .babyEvent(let entry): return entry.start
         case .event(let event): return event.start
         case .task(let item): return item.dueDate ?? .distantFuture
-        case .grocery(let item): return item.dueDate ?? .distantFuture
         }
     }
 
@@ -76,7 +69,6 @@ enum TodayTimelineItem: Identifiable {
         case .babyEvent(let entry): return entry.timeLabel
         case .event(let event): return event.isAllDay ? "All day" : event.start.formatted(date: .omitted, time: .shortened)
         case .task(let item): return item.dueHasTime ? item.dueDate?.formatted(date: .omitted, time: .shortened) : nil
-        case .grocery(let item): return item.dueHasTime ? item.dueDate?.formatted(date: .omitted, time: .shortened) : nil
         }
     }
 }
@@ -92,8 +84,8 @@ extension [TodayTimelineItem] {
     }
 }
 
-/// Home's unified Today card: baby events, calendar events, and to-dos and
-/// groceries due today in one chronological list, with a "Now" marker and
+/// Home's unified Today card: baby events, calendar events, and to-dos due
+/// today in one chronological list, with a "Now" marker and
 /// earlier/completed items tucked into a collapsed disclosure so the card
 /// stays calm instead of listing everything at once.
 struct TodayTimelineSection: View {
@@ -103,7 +95,6 @@ struct TodayTimelineSection: View {
     var onSelectEvent: () -> Void
     var onSelectBaby: () -> Void
     var onSelectTask: () -> Void
-    var onSelectGrocery: () -> Void
 
     private var earlierItems: [TodayTimelineItem] {
         Array(items.filter { $0.isEarlier(now: now) }.sortedChronologically().reversed())
@@ -188,8 +179,6 @@ struct TodayTimelineSection: View {
             .onTapGesture(perform: onSelectEvent)
         case .task(let task):
             reminderRow(task, timeLabel: item.timeLabel, onSelect: onSelectTask)
-        case .grocery(let grocery):
-            reminderRow(grocery, timeLabel: item.timeLabel, onSelect: onSelectGrocery)
         }
     }
 
