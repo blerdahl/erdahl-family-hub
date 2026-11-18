@@ -1,50 +1,22 @@
 import SwiftUI
 
 extension GroceryAisle {
-    /// Shared aisle color for the glance bar, legend, and grocery aisle headers.
+    /// Shared aisle color for the glance chips, the trip ring, and grocery
+    /// aisle headers. Muted Sage-palette tones so the chart and chips stay
+    /// soft next to the rest of the app while each aisle stays distinct.
     var glanceTint: Color {
         switch self {
-        case .produce: Color.accentColor
-        case .meat: Color("HubHoney")
-        case .dairy: HubColor.ben
+        case .produce: HubColor.sage
+        case .meat: HubColor.clay
+        case .dairy: HubColor.dustyBlue
         case .bakery: HubColor.ochre
-        case .pantry: HubColor.clay
-        case .frozen: HubColor.dustyBlue
-        case .beverages: HubColor.jordyn
-        case .household: Color.accentColor.opacity(0.75)
-        case .baby: HubColor.jordyn.opacity(0.85)
-        case .other: Color.secondary
+        case .pantry: HubColor.moss
+        case .frozen: HubColor.dustyBlue.opacity(0.65)
+        case .beverages: HubColor.amber
+        case .household: HubColor.muted
+        case .baby: HubColor.plum
+        case .other: HubColor.textTertiary
         }
-    }
-}
-
-/// Compact progress ring for light/dark cards (unlike `SageCountdownRing`,
-/// which is drawn for the dark hero gradient).
-struct SageGlanceRing: View {
-    var progress: Double
-    var label: String
-    var tint: Color
-    var size: CGFloat = 52
-
-    var body: some View {
-        ZStack {
-            Circle()
-                .stroke(tint.opacity(0.18), lineWidth: 5)
-            Circle()
-                .trim(from: 0, to: min(max(progress, 0), 1))
-                .stroke(tint, style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            Text(label)
-                .font(.caption2.weight(.bold))
-                .foregroundStyle(.primary)
-                .multilineTextAlignment(.center)
-                .minimumScaleFactor(0.7)
-                .lineLimit(2)
-                .padding(6)
-        }
-        .frame(width: size, height: size)
-        .hubAnimation(Motion.gentle, value: progress)
-        .accessibilityHidden(true)
     }
 }
 
@@ -79,8 +51,33 @@ struct SageSegmentedBar: View {
     }
 }
 
-/// Compact Groceries trip summary: items left, a checked-vs-total ring,
-/// an aisle bar, and a wrapping legend. Tapping an aisle filters the list.
+/// Thin single-color progress bar (checked vs total) for light/dark cards.
+struct SageThinProgressBar: View {
+    var progress: Double
+    var tint: Color
+    var height: CGFloat = 6
+
+    var body: some View {
+        GeometryReader { proxy in
+            let clamped = CGFloat(min(max(progress, 0), 1))
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(tint.opacity(0.16))
+                Capsule()
+                    .fill(tint)
+                    .frame(width: proxy.size.width * clamped)
+            }
+        }
+        .frame(height: height)
+        .hubAnimation(Motion.gentle, value: progress)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Compact Groceries trip summary: a big "N items to get" headline, a thin
+/// checked-off progress bar, readable aisle chips (tap to filter the list),
+/// and a "See trip details" affordance. Tapping the card opens the trip
+/// detail sheet.
 struct GroceryGlanceCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var aisleFilter
@@ -92,51 +89,22 @@ struct GroceryGlanceCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(summary.remainingCount)")
-                        .font(.system(.largeTitle, design: .rounded).weight(.bold))
-                        .foregroundStyle(.primary)
-                        .minimumScaleFactor(0.7)
-                        .lineLimit(1)
+            headline
+
+            if let progressLabel = summary.progressLabel, summary.totalCount > 0 {
+                VStack(alignment: .leading, spacing: 6) {
+                    SageThinProgressBar(progress: summary.progress, tint: HubColor.sectionGroceries)
+                    Text(progressLabel)
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(HubColor.textSecondary)
                         .monospacedDigit()
                         .hubNumericText()
-                        .hubAnimation(Motion.standard, value: summary.remainingCount)
-                        .accessibilityHidden(true)
-                    Text(summary.remainingLabel)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(HubColor.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .hubAnimation(Motion.standard, value: summary.checkedCount)
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("groceries.summary.left")
-
-                Spacer(minLength: 8)
-
-                if let progressLabel = summary.progressLabel, summary.totalCount > 0 {
-                    SageGlanceRing(
-                        progress: summary.progress,
-                        label: "\(summary.checkedCount)/\(summary.totalCount)",
-                        tint: HubColor.sectionGroceries
-                    )
-                    .accessibilityLabel(progressLabel)
-                }
-
-                Button(action: onInsights) {
-                    Image(systemName: "chart.pie.fill")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(HubColor.sectionGroceries)
-                        .frame(width: 36, height: 36)
-                        .background(HubColor.sectionGroceries.opacity(0.16), in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Insights")
-                .accessibilityIdentifier("groceries.insightsButton")
             }
 
             if !summary.slices.isEmpty {
-                SageSegmentedBar(segments: summary.slices.map { ($0.fraction, $0.aisle.glanceTint) })
-
                 GlanceWrappingHStack(spacing: 8, runSpacing: 8) {
                     ForEach(summary.slices, id: \.aisle) { slice in
                         aisleLegendButton(slice)
@@ -149,50 +117,102 @@ struct GroceryGlanceCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .hubAnimation(Motion.standard, value: selectedAisle, fadeWhenReduced: true)
             }
+
+            Button(action: onInsights) {
+                HStack(spacing: 6) {
+                    Image(systemName: "chart.pie.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .accessibilityHidden(true)
+                    Text("See trip details")
+                        .font(.subheadline.weight(.semibold))
+                    Spacer(minLength: 4)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.bold))
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(HubColor.sectionGroceries)
+                .padding(.top, 2)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("See trip details")
+            .accessibilityHint("Shows the store route, meals, essentials, and trip history")
+            .accessibilityIdentifier("groceries.insightsButton")
         }
-        .padding(14)
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onInsights)
         .sageCard()
         .accessibilityIdentifier("groceries.summary")
     }
 
+    private var headline: some View {
+        Group {
+            if summary.remainingCount > 0 {
+                (
+                    Text("\(summary.remainingCount)")
+                        .font(.system(.largeTitle, design: .rounded).weight(.bold))
+                        .foregroundColor(HubColor.ink)
+                    + Text(summary.remainingCount == 1 ? " item to get" : " items to get")
+                        .font(.title3.weight(.semibold))
+                        .foregroundColor(HubColor.ink)
+                )
+                .monospacedDigit()
+            } else {
+                Text(summary.remainingLabel)
+                    .font(.system(.title2, design: .rounded).weight(.bold))
+                    .foregroundStyle(HubColor.ink)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .hubAnimation(Motion.standard, value: summary.remainingCount)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(summary.remainingLabel)
+        .accessibilityIdentifier("groceries.summary.left")
+    }
+
     private func aisleLegendButton(_ slice: GroceryTripSummary.Slice) -> some View {
         let isSelected = selectedAisle == slice.aisle
+        let tint = slice.aisle.glanceTint
         return Button {
             onSelectAisle(slice.aisle)
         } label: {
-            HStack(spacing: 5) {
+            HStack(spacing: 6) {
                 Image(systemName: slice.aisle.symbolName)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(slice.aisle.glanceTint)
-                Text("\(slice.count)")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(.primary)
-                Text(slice.aisle.title)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(HubColor.textSecondary)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(tint)
+                    .accessibilityHidden(true)
+                Text("\(slice.count) \(slice.aisle.title)")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(HubColor.ink)
+                    .monospacedDigit()
                     .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
+            .padding(.horizontal, 10)
+            .frame(minHeight: 32)
             .background {
                 ZStack {
                     if isSelected, !reduceMotion {
                         Capsule()
-                            .fill(slice.aisle.glanceTint.opacity(0.22))
+                            .fill(tint.opacity(0.24))
                             .matchedGeometryEffect(id: "aisleFilter", in: aisleFilter)
                     } else {
                         Capsule()
-                            .fill(slice.aisle.glanceTint.opacity(isSelected ? 0.22 : 0.12))
+                            .fill(isSelected ? tint.opacity(0.24) : HubColor.canvas)
                     }
                 }
             }
             .overlay {
                 Capsule()
-                    .strokeBorder(slice.aisle.glanceTint.opacity(isSelected ? 0.7 : 0), lineWidth: 1.5)
+                    .strokeBorder(isSelected ? tint.opacity(0.8) : HubColor.cardStroke, lineWidth: isSelected ? 1.5 : 1)
             }
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(slice.aisle.title), \(slice.count)")
+        .accessibilityHint(isSelected ? "Shows every aisle" : "Shows only this aisle")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

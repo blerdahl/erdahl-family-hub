@@ -115,7 +115,7 @@ private struct GroceryListView: View {
                         Button {
                             showingInsights = true
                         } label: {
-                            Label("View Insights", systemImage: "chart.pie.fill")
+                            Label("Trip Details", systemImage: "chart.pie.fill")
                         }
                         if canEdit {
                             Divider()
@@ -154,13 +154,10 @@ private struct GroceryListView: View {
                 MealPlannerSheet(week: mealPlanStore.week(containing: Date()))
             }
             .sheet(isPresented: $showingInsights) {
-                GroceriesInsightsSheet(
-                    incompleteCount: incomplete.count,
-                    progress: groceryProgress,
-                    aisleGroups: aisleGroups,
-                    aisleTint: aisleTint,
-                    suggestions: suggestions,
+                GroceryTripDetailView(
                     canEdit: canEdit,
+                    suggestions: suggestions,
+                    toggle: toggle,
                     addSuggestion: addSuggestion
                 )
             }
@@ -510,12 +507,6 @@ private struct GroceryListView: View {
         filtered.filter(\.isCompleted)
     }
 
-    private var groceryProgress: Double {
-        let total = filtered.count
-        guard total > 0 else { return 0 }
-        return Double(completed.count) / Double(total)
-    }
-
     private var filtered: [ReminderItem] {
         var items = reminders.groceryItems.sortedForShopping()
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -627,90 +618,6 @@ private struct AisleGroup: Identifiable {
     var aisle: GroceryAisle
     var items: [ReminderItem]
     var id: String { aisle.id }
-}
-
-/// "Left to buy"/progress ring, the aisle breakdown donut, and the
-/// Suggested card — all previously fixed rows at the top of the Groceries
-/// list (TestFlight 8301's original "only a sliver for the list" problem,
-/// then 11501's follow-up to collapse them further) — now live here, a
-/// sheet opened from `groceriesSummaryChipRow` or the "…" toolbar menu
-/// instead of always-visible real estate above the list.
-private struct GroceriesInsightsSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @Environment(EntitlementStore.self) private var entitlements
-    @State private var showPaywall = false
-
-    var incompleteCount: Int
-    var progress: Double
-    var aisleGroups: [AisleGroup]
-    var aisleTint: (GroceryAisle) -> Color
-    var suggestions: [GrocerySuggestion]
-    var canEdit: Bool
-    var addSuggestion: (GrocerySuggestion) -> Void
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    HStack(alignment: .center, spacing: 12) {
-                        HeroStat(value: "\(incompleteCount)", label: "left to buy", tint: HubColor.sage)
-                        Spacer()
-                        ProgressRing(progress: progress, tint: HubColor.sage)
-                            .frame(width: 52, height: 52)
-                    }
-                    .padding(.vertical, 6)
-                }
-                if aisleGroups.count > 1 {
-                    Section {
-                        Chart(aisleGroups) { group in
-                            SectorMark(
-                                angle: .value("Items", group.items.count),
-                                innerRadius: .ratio(0.62),
-                                angularInset: 2
-                            )
-                            .foregroundStyle(aisleTint(group.aisle))
-                            .cornerRadius(4)
-                        }
-                        .chartLegend(.hidden)
-                        .frame(height: 160)
-                        .accessibilityLabel("Open groceries by aisle")
-                    } header: {
-                        SageSectionHeader("By aisle")
-                    }
-                }
-                Section {
-                    if entitlements.isUnlocked(.smartSuggestions) {
-                        if suggestions.isEmpty {
-                            Text("Suggestions appear as you check off items you buy regularly, or mark pantry items low.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        } else {
-                            GrocerySuggestionsCard(suggestions: suggestions, canAdd: canEdit, add: addSuggestion)
-                        }
-                    } else {
-                        SagePremiumLockedRow(title: "Smart suggestions from your pantry and rebuy habits") {
-                            showPaywall = true
-                        }
-                    }
-                } header: {
-                    SageSectionHeader("Suggested")
-                }
-            }
-            .listStyle(.insetGrouped)
-            .hubCanvas()
-            .navigationTitle("Insights")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                        .accessibilityIdentifier("groceries.insightsDone")
-                }
-            }
-            .sheet(isPresented: $showPaywall) {
-                PaywallView()
-            }
-        }
-    }
 }
 
 #Preview("Groceries") {
