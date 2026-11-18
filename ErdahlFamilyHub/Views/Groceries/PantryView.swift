@@ -64,8 +64,6 @@ struct PantryView: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(EntitlementStore.self) private var entitlements
 
-    var subtitle: String
-
     @State private var newItem = ""
     @State private var search = ""
     @State private var showingIntake = false
@@ -139,8 +137,8 @@ struct PantryView: View {
 
     private var pantryList: some View {
         List {
-            SageScreenHeader(subtitle)
-                .listRowInsets(EdgeInsets())
+            PantryGlanceCard(summary: PantryGlanceSummary.make(from: reminders.pantryItems))
+                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
             if reminders.resolvedPantry?.allowsModifications == false {
@@ -594,7 +592,7 @@ private struct UseByDateSheet: View {
 
 #Preview("Pantry") {
     NavigationStack {
-        PantryView(subtitle: "Pantry looking good")
+        PantryView()
     }
     .hubPreview()
 }

@@ -10,15 +10,14 @@ enum GroceriesSection: String {
 
 struct GroceriesView: View {
     @AppStorage("groceriesSectionSelection") private var selection: GroceriesSection = .groceries
-    @Environment(ReminderStore.self) private var reminders
 
     var body: some View {
         NavigationStack {
             Group {
                 if selection == .groceries {
-                    GroceryListView(subtitle: groceriesSubtitle)
+                    GroceryListView()
                 } else {
-                    PantryView(subtitle: pantrySubtitle)
+                    PantryView()
                 }
             }
             // Pinned here, outside either sub-tab's own `List`, so it never
@@ -33,24 +32,6 @@ struct GroceriesView: View {
         }
     }
 
-    /// Open grocery items left to buy — the same count `GroceryListView`'s
-    /// own `incomplete` already derives, read here too so the header above
-    /// it can show a one-line status without that private state leaking out.
-    private var groceriesSubtitle: String {
-        let count = reminders.groceryItems.filter { !$0.isCompleted }.count
-        if count == 0 { return "All stocked up" }
-        return count == 1 ? "1 item to get" : "\(count) items to get"
-    }
-
-    /// Pantry items that are expired or due within two days — mirrors
-    /// `PantryView`'s own `useSoonItems` filter.
-    private var pantrySubtitle: String {
-        let soon = reminders.pantryItems.filter { item in
-            !item.isCompleted && item.dueDate.map { UseByStatus.evaluate($0) != .ok } == true
-        }.count
-        if soon == 0 { return "Pantry looking good" }
-        return soon == 1 ? "1 item to use soon" : "\(soon) items to use soon"
-    }
 }
 
 /// Groceries/Pantry segmented control, pinned under the nav bar by
@@ -98,8 +79,6 @@ private struct GroceryListView: View {
     @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(MealPlanStore.self) private var mealPlanStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var subtitle: String
 
     @State private var newItem = ""
     @State private var search = ""
@@ -243,59 +222,6 @@ private struct GroceryListView: View {
             }
     }
 
-    /// Top 3 categories by open-item count, amber/sage/mauve — always
-    /// computed from every open item regardless of `categoryFilter` or
-    /// `search`, so tapping one tile (or typing a search) never makes
-    /// another tile disappear out from under the user.
-    private var categoryTiles: [(aisle: GroceryAisle, count: Int)] {
-        let grouped = Dictionary(grouping: reminders.groceryItems.filter { !$0.isCompleted }, by: \.aisle)
-        let groups = GroceryAisle.allCases.compactMap { aisle -> (aisle: GroceryAisle, count: Int)? in
-            guard let items = grouped[aisle], !items.isEmpty else { return nil }
-            return (aisle, items.count)
-        }
-        return Array(groups.sorted { $0.count > $1.count }.prefix(3))
-    }
-
-    private static let tileTints: [Color] = [HubColor.amber, HubColor.sage, HubColor.plum]
-
-    /// One-line horizontally-scrolling stand-in (TestFlight 11501) for the
-    /// per-category tiles, the "left to buy" hero stat/progress ring, the
-    /// aisle donut chart, and the Suggested card, which together used to
-    /// leave only a sliver of the screen for the actual list. The per-aisle
-    /// chips keep their old tap-to-filter behavior (interaction #2); the
-    /// "left to buy" stat and the trailing "Insights" chip both open
-    /// `GroceriesInsightsSheet`, where the chart/ring/suggestions moved.
-    private var groceriesSummaryChipRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                SageSummaryChip(value: "\(incomplete.count)", label: "left", tint: HubColor.sage) {
-                    showingInsights = true
-                }
-                .accessibilityIdentifier("groceries.summary.left")
-                ForEach(Array(categoryTiles.enumerated()), id: \.element.aisle) { index, group in
-                    SageSummaryChip(
-                        value: "\(group.count)",
-                        label: group.aisle.title,
-                        tint: Self.tileTints[index % Self.tileTints.count],
-                        isSelected: categoryFilter == group.aisle
-                    ) {
-                        toggleCategoryFilter(group.aisle)
-                    }
-                }
-                if categoryFilter != nil {
-                    SageClearFilterChip { categoryFilter = nil }
-                }
-                SageSummaryChip(systemImage: "chart.pie.fill", label: "Insights", tint: HubColor.sage) {
-                    showingInsights = true
-                }
-                .accessibilityIdentifier("groceries.insightsButton")
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 4)
-        }
-        .accessibilityIdentifier("groceries.summary")
-    }
-
     private func toggleCategoryFilter(_ aisle: GroceryAisle) {
         categoryFilter = (categoryFilter == aisle) ? nil : aisle
     }
@@ -319,16 +245,16 @@ private struct GroceryListView: View {
 
     private var groceryList: some View {
         List {
-            SageScreenHeader(subtitle)
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-            if !incomplete.isEmpty {
-                groceriesSummaryChipRow
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-            }
+            GroceryGlanceCard(
+                summary: GroceryTripSummary.make(from: reminders.groceryItems),
+                selectedAisle: categoryFilter,
+                onSelectAisle: toggleCategoryFilter,
+                onClearFilter: { categoryFilter = nil },
+                onInsights: { showingInsights = true }
+            )
+            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
             Section {
                 MealPlanWeekCard(week: mealPlanStore.week(containing: Date())) {
                     showingMealPlanner = true
@@ -617,28 +543,7 @@ private struct GroceryListView: View {
     }
 
     private func aisleTint(_ aisle: GroceryAisle) -> Color {
-        switch aisle {
-        case .produce:
-            return Color.accentColor
-        case .meat:
-            return Color("HubHoney")
-        case .dairy:
-            return HubColor.ben
-        case .bakery:
-            return HubColor.ochre
-        case .pantry:
-            return HubColor.clay
-        case .frozen:
-            return HubColor.dustyBlue
-        case .beverages:
-            return HubColor.jordyn
-        case .household:
-            return Color.accentColor.opacity(0.75)
-        case .baby:
-            return HubColor.jordyn.opacity(0.85)
-        case .other:
-            return Color.secondary
-        }
+        aisle.glanceTint
     }
 
     private var renamePresented: Binding<Bool> {
