@@ -56,9 +56,9 @@ enum HomeGrocerySummary {
 
         let accessibilityLabel: String
         if let shownNamesText {
-            accessibilityLabel = "Groceries, \(countLabel), \(shownNamesText)"
+            accessibilityLabel = "Groceries and household goods, \(countLabel), \(shownNamesText)"
         } else {
-            accessibilityLabel = "Groceries, \(countLabel)"
+            accessibilityLabel = "Groceries and household goods, \(countLabel)"
         }
 
         return Content(

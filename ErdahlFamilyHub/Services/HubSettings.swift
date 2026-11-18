@@ -94,7 +94,16 @@ final class HubSettings {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         groceriesListID = defaults.string(forKey: Key.groceriesListID)
-        groceriesListName = defaults.string(forKey: Key.groceriesListName) ?? ListDefaults.groceries
+        // A name still saved as the old "Groceries" default shows as the
+        // renamed list; the Reminders lookup (`ListDefaults.matchNames`)
+        // accepts both names, and a mirrored list is found by its id.
+        let storedGroceriesName = defaults.string(forKey: Key.groceriesListName)
+        if let storedGroceriesName,
+           ListDefaults.normalizeListName(storedGroceriesName) != ListDefaults.normalizeListName(ListDefaults.legacyGroceries) {
+            groceriesListName = storedGroceriesName
+        } else {
+            groceriesListName = ListDefaults.groceries
+        }
         houseListID = defaults.string(forKey: Key.houseListID)
         houseListName = defaults.string(forKey: Key.houseListName) ?? ListDefaults.house
         tasksListID = defaults.string(forKey: Key.tasksListID)

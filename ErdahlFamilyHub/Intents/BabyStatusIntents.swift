@@ -29,7 +29,7 @@ struct HowsBabyDoingIntent: AppIntent {
 /// items, from the same Groceries Reminders list the Groceries tab shows.
 struct GroceryListIntent: AppIntent {
     static var title: LocalizedStringResource = "What's on the Grocery List"
-    static var description = IntentDescription("Reads how many items are on the Groceries list and names the first few.")
+    static var description = IntentDescription("Reads how many items are on the Groceries and household goods list and names the first few.")
     static var openAppWhenRun = false
 
     static var parameterSummary: some ParameterSummary {

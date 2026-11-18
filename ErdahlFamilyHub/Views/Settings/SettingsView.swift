@@ -283,7 +283,7 @@ struct SettingsView: View {
         NavigationLink {
             SettingsListsView()
         } label: {
-            menuRow(icon: "list.bullet", tint: Self.rowTints[2], title: "Lists", subtitle: "Groceries, to-dos, and calendar")
+            menuRow(icon: "list.bullet", tint: Self.rowTints[2], title: "Lists", subtitle: "Groceries and household goods, to-dos, and calendar")
         }
         .accessibilityIdentifier("nav-lists")
     }

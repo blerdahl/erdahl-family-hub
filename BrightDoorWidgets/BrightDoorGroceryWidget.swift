@@ -38,7 +38,7 @@ struct BrightDoorGroceryWidget: Widget {
         StaticConfiguration(kind: kind, provider: BrightDoorGroceryProvider()) { entry in
             BrightDoorGroceryView(entry: entry)
         }
-        .configurationDisplayName("Groceries")
+        .configurationDisplayName("Groceries and household goods")
         .description("How many items are left on the grocery list.")
         .supportedFamilies([.systemSmall, .accessoryCircular, .accessoryRectangular])
     }
@@ -90,9 +90,11 @@ struct BrightDoorGroceryView: View {
 
     private var smallView: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Groceries")
+            Text("Groceries & Home")
                 .font(.headline)
                 .fontDesign(.serif)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 .foregroundStyle(BrightDoorHearthPalette.terracotta)
             HStack(spacing: 4) {
                 Image(systemName: "cart.fill")

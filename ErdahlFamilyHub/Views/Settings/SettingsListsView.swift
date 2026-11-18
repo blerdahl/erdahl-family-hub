@@ -38,7 +38,7 @@ struct SettingsListsView: View {
             Toggle("Sync with Apple Reminders", isOn: remindersSyncBinding)
             if settings.remindersSyncEnabled {
                 if reminders.access == .granted {
-                    mirrorPicker(title: "Groceries", bucket: .groceries, expectedName: settings.groceriesListName)
+                    mirrorPicker(title: "Groceries and household goods", bucket: .groceries, expectedName: settings.groceriesListName)
                     mirrorPicker(title: "Pantry", bucket: .pantry, expectedName: settings.pantryListName)
                     mirrorPicker(title: "House to-dos", bucket: .house, expectedName: settings.houseListName)
                     mirrorPicker(title: "Tasks", bucket: .tasks, expectedName: settings.tasksListName)

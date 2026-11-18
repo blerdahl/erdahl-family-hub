@@ -42,7 +42,9 @@ final class ScenarioListsScheduleTests: XCTestCase {
         XCTAssertTrue(milestonesTargets.contains(ListDefaults.normalizeListName(ListDefaults.legacyMilestones)))
         XCTAssertTrue(milestonesTargets.contains(ListDefaults.normalizeListName(ListDefaults.milestones)))
 
-        for name in [ListDefaults.groceries, ListDefaults.tasks, ListDefaults.pantry] {
+        XCTAssertEqual(ListDefaults.matchNames(for: ListDefaults.groceries), [ListDefaults.groceries, ListDefaults.legacyGroceries])
+        XCTAssertEqual(ListDefaults.matchNames(for: "Groceries"), ["Groceries", ListDefaults.groceries])
+        for name in [ListDefaults.tasks, ListDefaults.pantry] {
             XCTAssertEqual(ListDefaults.matchNames(for: name), [name], "name=\(name)")
         }
 

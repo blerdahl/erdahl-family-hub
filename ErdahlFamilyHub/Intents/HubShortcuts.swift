@@ -1,8 +1,8 @@
 import AppIntents
 
 struct AddGroceryIntent: AppIntent {
-    static var title: LocalizedStringResource = "Add to Groceries"
-    static var description = IntentDescription("Adds an item to the Groceries list and skips duplicates.")
+    static var title: LocalizedStringResource = "Add to Groceries and Household Goods"
+    static var description = IntentDescription("Adds an item to the Groceries and household goods list and skips duplicates.")
     static var openAppWhenRun = false
 
     @Parameter(
@@ -199,9 +199,10 @@ struct ErdahlShortcuts: AppShortcutsProvider {
             phrases: [
                 "Add to groceries in \(.applicationName)",
                 "Add to groceries with \(.applicationName)",
-                "Add to the grocery list in \(.applicationName)"
+                "Add to the grocery list in \(.applicationName)",
+                "Add to groceries and household goods in \(.applicationName)"
             ],
-            shortTitle: "Add to Groceries",
+            shortTitle: "Add to Groceries & Home",
             systemImageName: "cart.badge.plus"
         )
         AppShortcut(

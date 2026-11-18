@@ -599,7 +599,7 @@ struct HomeView: View {
                 systemImage: "cart.fill",
                 tint: HubColor.sectionGroceries,
                 value: "\(groceries)",
-                label: "Groceries",
+                label: "Groceries & Home",
                 accessibilityLabel: grocerySummary?.accessibilityLabel,
                 destinationTab: .groceries,
                 isPlaceholder: isPlaceholder

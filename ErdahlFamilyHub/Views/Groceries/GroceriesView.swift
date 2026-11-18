@@ -28,7 +28,7 @@ struct GroceriesView: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 GroceriesSegmentedBar(selection: $selection)
             }
-            .sageBrandToolbar(title: selection == .groceries ? "Groceries" : "Pantry")
+            .sageBrandToolbar(title: selection == .groceries ? "Groceries and household goods" : "Pantry")
         }
     }
 
@@ -58,14 +58,14 @@ struct GroceriesSegmentedBar: View {
     private var segmentedPicker: some View {
         if dynamicTypeSize.isAccessibilitySize {
             Picker("Section", selection: $selection) {
-                Text("Groceries").tag(GroceriesSection.groceries)
+                Text("Groceries & Home").tag(GroceriesSection.groceries)
                 Text("Pantry").tag(GroceriesSection.pantry)
             }
             .pickerStyle(.menu)
             .accessibilityIdentifier("groceries.segment")
         } else {
             Picker("Section", selection: $selection) {
-                Text("Groceries").tag(GroceriesSection.groceries)
+                Text("Groceries & Home").tag(GroceriesSection.groceries)
                 Text("Pantry").tag(GroceriesSection.pantry)
             }
             .pickerStyle(.segmented)

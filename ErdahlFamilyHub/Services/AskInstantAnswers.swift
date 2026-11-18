@@ -28,7 +28,8 @@ enum AskInstantAnswers {
 
     private static let groceriesPhrases = [
         "what's on the grocery list", "whats on the grocery list",
-        "grocery list", "what do we need from the store", "shopping list"
+        "grocery list", "what do we need from the store", "shopping list",
+        "household goods"
     ]
 
     private static let nextFeedPhrases = [

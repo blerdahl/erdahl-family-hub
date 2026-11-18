@@ -66,6 +66,7 @@ enum HouseholdCustomListPlanner {
     /// these are just names to reject, not actual list identities.
     static let reservedNames: [String] = [
         "Groceries", "Grocery", "Grocery List",
+        "Groceries and household goods", "Groceries & Home", "Groceries+",
         "Pantry",
         "House", "House To-Dos", "To-Dos", "Todos",
         "Tasks",

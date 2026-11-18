@@ -7,7 +7,7 @@ final class HomeGrocerySummaryTests: XCTestCase {
         XCTAssertEqual(summary.neededCount, 0)
         XCTAssertEqual(summary.countLabel, "All stocked up")
         XCTAssertNil(summary.previewText)
-        XCTAssertEqual(summary.accessibilityLabel, "Groceries, All stocked up")
+        XCTAssertEqual(summary.accessibilityLabel, "Groceries and household goods, All stocked up")
     }
 
     func testCompletedItemsAreIgnoredForCountAndPreview() {
@@ -30,7 +30,7 @@ final class HomeGrocerySummaryTests: XCTestCase {
         XCTAssertEqual(summary.neededCount, 1)
         XCTAssertEqual(summary.countLabel, "1 item needed")
         XCTAssertEqual(summary.previewText, "Need: Eggs")
-        XCTAssertEqual(summary.accessibilityLabel, "Groceries, 1 item needed, Eggs")
+        XCTAssertEqual(summary.accessibilityLabel, "Groceries and household goods, 1 item needed, Eggs")
     }
 
     func testExactlyThreeIncompleteItemsHaveNoPlusSuffix() {
@@ -56,7 +56,7 @@ final class HomeGrocerySummaryTests: XCTestCase {
         XCTAssertEqual(summary.previewText, "Need: Eggs, salmon, butter + 7 more")
         XCTAssertEqual(
             summary.accessibilityLabel,
-            "Groceries, 10 items needed, Eggs, salmon, butter + 7 more"
+            "Groceries and household goods, 10 items needed, Eggs, salmon, butter + 7 more"
         )
     }
 

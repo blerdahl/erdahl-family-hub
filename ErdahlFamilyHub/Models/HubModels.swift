@@ -7,7 +7,9 @@ import SwiftUI
 /// name so an existing list is always reused instead of a duplicate being
 /// created under the new generic name.
 enum ListDefaults {
-    static let groceries = "Groceries"
+    /// Shown as the list's name in the app ("Groceries and household
+    /// goods"); installs from before this rename used plain `legacyGroceries`.
+    static let groceries = "Groceries and household goods"
     static let pantry = "Pantry"
     static let house = "House To-Dos"
     static let tasks = "Tasks"
@@ -16,6 +18,7 @@ enum ListDefaults {
     /// Pre-rename default names, still in use on existing installs.
     static let legacyHouse = "Erdahl House To Do\u{2019}s"
     static let legacyMilestones = "Jack Milestones"
+    static let legacyGroceries = "Groceries"
 
     /// Compares list names without caring about apostrophe style or capitalization.
     static func normalizeListName(_ name: String) -> String {
@@ -40,6 +43,13 @@ enum ListDefaults {
         }
         if normalizeListName(name) == normalizeListName(milestones) {
             names.append(legacyMilestones)
+        }
+        // Either groceries name finds the other, so an existing "Groceries"
+        // Reminders list keeps being reused after the rename.
+        if normalizeListName(name) == normalizeListName(groceries) {
+            names.append(legacyGroceries)
+        } else if normalizeListName(name) == normalizeListName(legacyGroceries) {
+            names.append(groceries)
         }
         return names
     }
