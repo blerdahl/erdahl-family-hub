@@ -50,6 +50,34 @@ final class AskToolHost {
         return lastActionResult
     }
 
+    /// Open to-do, grocery, pantry, and remaining-event titles for the
+    /// on-device model's facts block — to-dos overdue-first, then due
+    /// today, then everything else; events as "Title 3:00 PM" lines.
+    func factsLists(now: Date) -> (todos: [String], groceries: [String], pantry: [String], events: [String]) {
+        let calendar = Calendar.current
+        let openTodos = reminders.todos.filter { !$0.isCompleted }
+        let overdue = openTodos.filter(\.isOverdue)
+        let overdueIDs = Set(overdue.map(\.id))
+        let dueToday = openTodos.filter { todo in
+            guard !overdueIDs.contains(todo.id), let due = todo.dueDate else { return false }
+            return calendar.isDate(due, inSameDayAs: now)
+        }
+        let dueTodayIDs = Set(dueToday.map(\.id))
+        let rest = openTodos.filter { !overdueIDs.contains($0.id) && !dueTodayIDs.contains($0.id) }
+        let todos = (overdue + dueToday + rest).map(\.displayTitle)
+
+        let groceries = reminders.groceryItems.filter { !$0.isCompleted }.map(\.displayTitle)
+        let pantry = reminders.pantryItems.filter { !$0.isCompleted }.map(\.displayTitle)
+
+        var events: [String] = []
+        if schedule.access == .granted {
+            events = schedule.eventsForAsk(on: now)
+                .filter { !$0.isAllDay && $0.end > now }
+                .map { "\($0.displayTitle) \($0.start.formatted(date: .omitted, time: .shortened))" }
+        }
+        return (todos, groceries, pantry, events)
+    }
+
     func reply(to command: AskCommand) async -> String {
         switch command {
         case .addGroceries(let titles):

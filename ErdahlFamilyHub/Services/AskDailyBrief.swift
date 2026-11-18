@@ -25,6 +25,8 @@ struct AskDailyBriefInput {
     var sleepSince: Date?
     /// Every diaper logged today (a "both" counts once here).
     var diapersToday: Int
+    /// When the most recent diaper (any kid) was logged, or nil when none.
+    var lastDiaperDate: Date?
     var todosDueToday: Int
     var todosOverdue: Int
     /// Titles of the most pressing open to-dos (overdue first, then due
@@ -47,6 +49,7 @@ struct AskDailyBriefInput {
         isAsleep: Bool = false,
         sleepSince: Date? = nil,
         diapersToday: Int = 0,
+        lastDiaperDate: Date? = nil,
         todosDueToday: Int = 0,
         todosOverdue: Int = 0,
         topTodoTitles: [String] = [],
@@ -65,6 +68,7 @@ struct AskDailyBriefInput {
         self.isAsleep = isAsleep
         self.sleepSince = sleepSince
         self.diapersToday = diapersToday
+        self.lastDiaperDate = lastDiaperDate
         self.todosDueToday = todosDueToday
         self.todosOverdue = todosOverdue
         self.topTodoTitles = topTodoTitles
@@ -135,28 +139,105 @@ enum AskDailyBrief {
 
     /// Starter chips balanced across the whole family — calendar, to-dos,
     /// groceries and the kid — each only when there's something behind it.
-    /// Every phrase is one the fallback `AskCommandParser` (or the
-    /// on-device model) can answer.
-    static func suggestions(_ input: AskDailyBriefInput, limit: Int = 6) -> [String] {
+    /// Every phrase is answered instantly: either `AskCommandParser` or
+    /// `AskInstantAnswers` recognizes it, so picking a chip never waits on
+    /// the on-device model.
+    static func suggestions(_ input: AskDailyBriefInput, limit: Int = 3) -> [String] {
         var chips = ["What's on today?"]
         if input.todosOverdue > 0 {
             chips.append("What's overdue?")
+        } else if input.todosDueToday > 0 {
+            chips.append("What's due today?")
         }
         if input.groceryCount > 0 {
-            chips.append("What do we need from the store?")
+            chips.append("What's on the grocery list?")
         }
         if let kid = input.trimmedKidName {
-            chips.append("How has \(kid)'s sleep been this week?")
-        }
-        chips.append("What's on this week?")
-        if input.trimmedKidName != nil {
-            chips.append("Log a wet diaper")
+            chips.append("When's \(kid)'s next feed?")
         }
         return Array(chips.prefix(max(0, limit)))
     }
 
     static func pluralize(_ count: Int, _ noun: String) -> String {
         "\(count) \(noun)\(count == 1 ? "" : "s")"
+    }
+
+    /// One short line under the nudge summarizing the day across the whole
+    /// family — events left, pressing to-dos, the grocery count, and the
+    /// selected kid's last feed — each only when there's something to say.
+    /// At most four parts; nil when there's nothing at all.
+    static func dayLine(_ input: AskDailyBriefInput) -> String? {
+        var parts: [String] = []
+        if input.eventsRemainingToday > 0 {
+            parts.append(pluralize(input.eventsRemainingToday, "event") + " left")
+        }
+        let pressingTodos = max(0, input.todosOverdue) + max(0, input.todosDueToday)
+        if pressingTodos > 0 {
+            parts.append(pluralize(pressingTodos, "to-do") + " due")
+        }
+        if input.groceryCount > 0 {
+            parts.append(input.groceryCount == 1 ? "1 grocery" : "\(input.groceryCount) groceries")
+        }
+        if let last = input.lastFeedDate {
+            let since = JackSummary.shortTimeSince(from: last, to: input.now)
+            parts.append("Fed \(since.prefix(1).lowercased() + since.dropFirst())")
+        }
+        guard !parts.isEmpty else { return nil }
+        return parts.prefix(4).joined(separator: " · ")
+    }
+
+    /// A compact "Facts:" block the on-device model reads before the
+    /// question, so it doesn't need a tool-call round trip for read-only
+    /// questions — just the handful of facts it might need, each list
+    /// clipped to its first 6 items, the whole thing capped around 700
+    /// characters so the prompt stays small.
+    static func modelFacts(
+        _ input: AskDailyBriefInput,
+        todoTitles: [String],
+        groceryTitles: [String],
+        pantryTitles: [String],
+        eventLines: [String]
+    ) -> String {
+        var lines = ["Facts:", "Now: \(nowLine(input))"]
+        if let next = eventLines.first {
+            lines.append("Next: \(next)")
+        }
+        if !todoTitles.isEmpty {
+            lines.append("To-dos: " + todoTitles.prefix(6).joined(separator: ", "))
+        }
+        if !groceryTitles.isEmpty {
+            lines.append("Groceries: " + groceryTitles.prefix(6).joined(separator: ", "))
+        }
+        if !pantryTitles.isEmpty {
+            lines.append("Pantry: " + pantryTitles.prefix(6).joined(separator: ", "))
+        }
+        if let kid = input.trimmedKidName {
+            lines.append("Kid \(kid): \(kidFactsLine(input))")
+        }
+        return String(lines.joined(separator: "\n").prefix(700))
+    }
+
+    private static let weekdayAbbreviations = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+
+    private static func nowLine(_ input: AskDailyBriefInput) -> String {
+        let index = input.calendar.component(.weekday, from: input.now) - 1
+        let time = JackSummary.timeLabel(input.now, calendar: input.calendar)
+        guard weekdayAbbreviations.indices.contains(index) else { return time }
+        return "\(weekdayAbbreviations[index]) \(time)"
+    }
+
+    private static func kidFactsLine(_ input: AskDailyBriefInput) -> String {
+        var parts: [String] = []
+        if let last = input.lastFeedDate {
+            parts.append("last feed \(JackSummary.shortTimeSince(from: last, to: input.now))")
+        }
+        if let since = input.sleepSince {
+            parts.append(input.isAsleep
+                ? "asleep since \(JackSummary.timeLabel(since, calendar: input.calendar))"
+                : "awake since \(JackSummary.timeLabel(since, calendar: input.calendar))")
+        }
+        parts.append("\(input.diapersToday) diapers today")
+        return parts.joined(separator: ", ")
     }
 }
 

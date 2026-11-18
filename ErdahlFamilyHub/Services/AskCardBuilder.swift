@@ -133,11 +133,11 @@ enum AskSuggestions {
         let name = childName(kidName)
         switch topic {
         case .feed:
-            return ["Log a feed", "Start sleep", "Any diapers today?"]
+            return ["Log a feed", "Start sleep", "When was the last diaper?"]
         case .sleep:
             return ["Start sleep", "Stop sleep", "When did \(name) last eat?"]
         case .diaper:
-            return ["Log a diaper", "When did \(name) last eat?", "How much sleep today?"]
+            return ["Log a diaper", "When did \(name) last eat?", "When was the last nap?"]
         case .groceries:
             return ["Add milk to groceries", "What's overdue?", "What's this week look like?"]
         case .todos:

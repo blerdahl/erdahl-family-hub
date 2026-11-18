@@ -118,20 +118,32 @@ enum PantryModelCleanup {
 final class AskModelChat {
     static let shared = AskModelChat()
 
+    /// Resetting after a handful of turns keeps the session's context (and
+    /// the facts block repeated on every prompt) from growing without limit.
+    private static let maxTurnsPerSession = 6
+
     private var session: LanguageModelSession?
     private var sessionFamily: AskFamilyContext?
+    private var turnCount = 0
 
-    func respond(to prompt: String, family: AskFamilyContext, update: @escaping @MainActor (String) -> Void) async {
-        let session: LanguageModelSession
-        if let existing = self.session, sessionFamily == family {
-            session = existing
-        } else {
-            session = makeSession(family: family)
-            self.session = session
-            sessionFamily = family
-        }
+    /// Creates (or reuses) the session and warms it up as soon as Ask
+    /// appears, so the first real question doesn't pay the model's load
+    /// time on top of generation.
+    func prewarm(family: AskFamilyContext) {
+        activeSession(for: family).prewarm()
+    }
+
+    /// `facts` is a short block of real household data the caller already
+    /// gathered (see `AskDailyBrief.modelFacts`) — sent ahead of the raw
+    /// question so most read-only questions don't need a tool-call round
+    /// trip. `prompt` stays available on its own for the command-parser
+    /// fallback in `catch`.
+    func respond(to prompt: String, family: AskFamilyContext, facts: String, update: @escaping @MainActor (String) -> Void) async {
+        let session = activeSession(for: family)
+        turnCount += 1
         do {
-            let stream = session.streamResponse(to: prompt)
+            let options = GenerationOptions(maximumResponseTokens: 120)
+            let stream = session.streamResponse(to: "\(facts)\n\nQuestion: \(prompt)", options: options)
             var latest = ""
             for try await partial in stream {
                 latest = partial.content
@@ -144,6 +156,7 @@ final class AskModelChat {
             let outcome = describe(error)
             if outcome.reset {
                 self.session = nil
+                turnCount = 0
             }
             if outcome.tryCommand, let host = AskToolHost.current {
                 let command = AskCommandParser.parse(prompt, family: family)
@@ -157,18 +170,23 @@ final class AskModelChat {
         }
     }
 
+    private func activeSession(for family: AskFamilyContext) -> LanguageModelSession {
+        if let existing = session, sessionFamily == family, turnCount < Self.maxTurnsPerSession {
+            return existing
+        }
+        let next = makeSession(family: family)
+        session = next
+        sessionFamily = family
+        turnCount = 0
+        return next
+    }
+
     private func makeSession(family: AskFamilyContext) -> LanguageModelSession {
         let adultNames = family.adults.map(\.name).filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-        let kidName = family.kidNames.first?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return LanguageModelSession(
             tools: [
-                OpenTasksTool(adultNames: adultNames),
                 AddTaskTool(adultNames: adultNames),
                 AddGroceryTool(),
-                ListGroceriesTool(),
-                CheckPantryTool(),
-                ScheduleTool(),
-                JackSummaryTool(kidName: kidName),
                 LogFeedTool(),
                 LogDiaperTool(),
                 StartSleepTool(),
@@ -178,17 +196,13 @@ final class AskModelChat {
             ],
             instructions: """
                 You help this family. Be brief and warm.
-                Only state facts the tools return. If a tool has no data, say so.
-                Do not invent tasks, groceries, pantry items, events, or a child's care.
-                Use the adult and child names the tools mention.
-                Use a tool for tasks, groceries, the pantry, the schedule, and the child.
-                Also use a tool to log a feed, a diaper, or sleep, and to add a
-                reminder or a calendar event — do these right away rather than
-                just describing how to do them.
+                Answer in 1-2 short sentences, using only the facts given
+                with the question — say you don't know rather than guessing.
+                Use a tool only to log or add something (a task, a grocery,
+                a feed, a diaper, sleep, a reminder, or an event); never to
+                look things up.
                 Don't give medical, dosing, feeding-amount, or diagnosis
-                advice; suggest contacting the pediatrician, or 911 for
-                emergencies.
-                Keep the answer to a few short sentences.
+                advice; suggest the pediatrician, or 911 for emergencies.
                 """
         )
     }
@@ -205,35 +219,6 @@ final class AskModelChat {
         default:
             return ("Full chat isn’t available right now.", true, true)
         }
-    }
-}
-
-@available(iOS 26, *)
-private struct OpenTasksTool: Tool {
-    let name = "open_tasks"
-    let description: String
-    let includesSchemaInInstructions = true
-
-    init(adultNames: [String]) {
-        if adultNames.isEmpty {
-            description = "Overdue and open household tasks. Person can be an adult's name, me, or empty."
-        } else {
-            description = "Overdue and open household tasks. Person can be \(adultNames.joined(separator: ", ")), me, or empty."
-        }
-    }
-
-    @Generable
-    struct Arguments {
-        @Guide(description: "An adult's name, me, or empty for everyone")
-        var person: String?
-    }
-
-    func call(arguments: Arguments) async throws -> String {
-        let person = arguments.person
-        guard let host = await AskToolHost.current else {
-            return "Household data isn’t loaded."
-        }
-        return await host.openTasks(person: person)
     }
 }
 
@@ -287,95 +272,6 @@ private struct AddGroceryTool: Tool {
             return "Household data isn’t loaded."
         }
         return await host.addGrocery(title: title)
-    }
-}
-
-@available(iOS 26, *)
-private struct ListGroceriesTool: Tool {
-    let name = "list_groceries"
-    let description = "List open grocery items."
-    let includesSchemaInInstructions = true
-
-    @Generable
-    struct Arguments {
-        @Guide(description: "Unused. Leave empty.")
-        var note: String?
-    }
-
-    func call(arguments: Arguments) async throws -> String {
-        _ = arguments.note
-        guard let host = await AskToolHost.current else {
-            return "Household data isn’t loaded."
-        }
-        return await host.listGroceries()
-    }
-}
-
-@available(iOS 26, *)
-private struct CheckPantryTool: Tool {
-    let name = "check_pantry"
-    let description = "Check the pantry. An empty query lists what is there."
-    let includesSchemaInInstructions = true
-
-    @Generable
-    struct Arguments {
-        @Guide(description: "Item to look up, or empty to list the pantry")
-        var query: String?
-    }
-
-    func call(arguments: Arguments) async throws -> String {
-        let query = arguments.query
-        guard let host = await AskToolHost.current else {
-            return "Household data isn’t loaded."
-        }
-        return await host.checkPantry(query: query)
-    }
-}
-
-@available(iOS 26, *)
-private struct ScheduleTool: Tool {
-    let name = "get_schedule"
-    let description = "Today’s events, or this week when scope is week."
-    let includesSchemaInInstructions = true
-
-    @Generable
-    struct Arguments {
-        @Guide(description: "today or week")
-        var scope: String?
-    }
-
-    func call(arguments: Arguments) async throws -> String {
-        let scope = arguments.scope
-        guard let host = await AskToolHost.current else {
-            return "Household data isn’t loaded."
-        }
-        return await host.scheduleReply(scope: scope)
-    }
-}
-
-@available(iOS 26, *)
-private struct JackSummaryTool: Tool {
-    let name = "child_summary"
-    let description: String
-    let includesSchemaInInstructions = true
-
-    init(kidName: String) {
-        let name = kidName.isEmpty ? "The child" : kidName
-        description = "\(name)’s latest summary: last feed, last diaper, and today’s counts."
-    }
-
-    @Generable
-    struct Arguments {
-        @Guide(description: "Unused. Leave empty.")
-        var note: String?
-    }
-
-    func call(arguments: Arguments) async throws -> String {
-        _ = arguments.note
-        guard let host = await AskToolHost.current else {
-            return "Household data isn’t loaded."
-        }
-        return await host.jackSummary()
     }
 }
 

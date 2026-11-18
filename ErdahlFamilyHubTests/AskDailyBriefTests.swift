@@ -254,7 +254,7 @@ final class AskDailyBriefTests: XCTestCase {
 
     func testSuggestionsWithNoDataStayFamilyWide() {
         let chips = AskDailyBrief.suggestions(AskDailyBriefInput(now: chicago(2026, 11, 18, 14), calendar: calendar))
-        XCTAssertEqual(chips, ["What's on today?", "What's on this week?"])
+        XCTAssertEqual(chips, ["What's on today?"])
     }
 
     func testSuggestionsAreContextAware() {
@@ -265,22 +265,42 @@ final class AskDailyBriefTests: XCTestCase {
             todosOverdue: 2,
             groceryCount: 5
         )
-        let chips = AskDailyBrief.suggestions(input)
+        let chips = AskDailyBrief.suggestions(input, limit: 4)
         XCTAssertEqual(chips, [
             "What's on today?",
             "What's overdue?",
-            "What do we need from the store?",
-            "How has Sam's sleep been this week?",
-            "What's on this week?",
-            "Log a wet diaper"
+            "What's on the grocery list?",
+            "When's Sam's next feed?"
         ])
     }
 
-    func testSuggestionsOmitOverdueAndStoreWhenNothingThere() {
-        let chips = AskDailyBrief.suggestions(AskDailyBriefInput(now: chicago(2026, 11, 18, 14), calendar: calendar, kidName: "Sam"))
+    func testSuggestionsDefaultLimitIsThree() {
+        let input = AskDailyBriefInput(
+            now: chicago(2026, 11, 18, 14),
+            calendar: calendar,
+            kidName: "Sam",
+            todosOverdue: 2,
+            groceryCount: 5
+        )
+        XCTAssertEqual(AskDailyBrief.suggestions(input), [
+            "What's on today?",
+            "What's overdue?",
+            "What's on the grocery list?"
+        ])
+    }
+
+    func testSuggestionsFallBackToDueTodayWithoutOverdue() {
+        let input = AskDailyBriefInput(now: chicago(2026, 11, 18, 14), calendar: calendar, todosDueToday: 1)
+        let chips = AskDailyBrief.suggestions(input, limit: 4)
+        XCTAssertTrue(chips.contains("What's due today?"))
         XCTAssertFalse(chips.contains("What's overdue?"))
-        XCTAssertFalse(chips.contains("What do we need from the store?"))
-        XCTAssertTrue(chips.contains("Log a wet diaper"))
+    }
+
+    func testSuggestionsOmitOverdueAndStoreWhenNothingThere() {
+        let chips = AskDailyBrief.suggestions(AskDailyBriefInput(now: chicago(2026, 11, 18, 14), calendar: calendar, kidName: "Sam"), limit: 4)
+        XCTAssertFalse(chips.contains("What's overdue?"))
+        XCTAssertFalse(chips.contains("What's on the grocery list?"))
+        XCTAssertTrue(chips.contains("When's Sam's next feed?"))
     }
 
     func testSuggestionsRespectLimit() {
