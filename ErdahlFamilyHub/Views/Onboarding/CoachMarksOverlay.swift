@@ -91,6 +91,12 @@ struct CoachStep: Identifiable, Sendable {
             tip: "Feed, Sleep, and Diaper are right here. Tap to log, then Undo if you didn't mean it."
         ),
         CoachStep(
+            id: "kids.diaperLog",
+            tab: .kids,
+            title: "Add diaper details",
+            tip: "Tap Wet, Dirty, or Both to log in one tap. After you log, an Add details button appears for a few seconds — or long-press Wet, Dirty, or Both to add color, consistency, and more right away."
+        ),
+        CoachStep(
             id: "kids.export",
             tab: .kids,
             title: "Share and export",

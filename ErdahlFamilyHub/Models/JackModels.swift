@@ -109,6 +109,17 @@ enum JackDiaperKind: String, Equatable, Codable, Sendable {
         case .dry: "drop"
         }
     }
+
+    /// Confirmation shown after a one-tap log, using the same Wet/Dirty
+    /// wording the quick-log buttons use (not the pee/poo model titles).
+    var quickLogConfirmation: String {
+        switch self {
+        case .pee: "Wet diaper logged"
+        case .poo: "Dirty diaper logged"
+        case .both: "Wet & dirty diaper logged"
+        case .dry: "Diaper logged"
+        }
+    }
 }
 
 /// Stool color for a dirty diaper, optional Huckleberry-style detail on top

@@ -41,7 +41,7 @@ struct JackView: View {
     @State private var pdfTarget: PDFViewerTarget?
     @State private var showingFeedAmountSheet = false
     @State private var showingFeedEditor = false
-    @State private var showingDiaperEditor = false
+    @State private var diaperEditorLaunch: DiaperEditorLaunch?
     @State private var showingSleepEditor = false
     @State private var showingDiaperChoice = false
     @State private var pendingUndo: QuickLogUndo?
@@ -220,8 +220,12 @@ struct JackView: View {
         .sheet(isPresented: $showingFeedEditor) {
             FeedLogEditorSheet()
         }
-        .sheet(isPresented: $showingDiaperEditor) {
-            DiaperLogEditorSheet()
+        .sheet(item: $diaperEditorLaunch) { launch in
+            DiaperLogEditorSheet(
+                existing: launch.existing,
+                initialKind: launch.initialKind,
+                startDetailsExpanded: launch.startDetailsExpanded
+            )
         }
         .sheet(isPresented: $showingSleepEditor) {
             SleepLogEditorSheet()
@@ -302,7 +306,7 @@ struct JackView: View {
         case .logSleep:
             showingSleepEditor = true
         case .logDiaper:
-            showingDiaperEditor = true
+            diaperEditorLaunch = DiaperEditorLaunch(startDetailsExpanded: true)
         case .familyEdit:
             familyEditStartsWithNewChild = false
             showingFamilyEdit = true
@@ -818,8 +822,12 @@ struct JackView: View {
             detail: lastDiaper.map { JackSummary.shortTimeSince(from: $0.start, to: now) } ?? " ",
             showingChoice: $showingDiaperChoice,
             onChoose: { kind in quickLogDiaper(kind) },
-            onLongPress: { showingDiaperEditor = true }
+            onLongPress: { diaperEditorLaunch = DiaperEditorLaunch(startDetailsExpanded: true) },
+            onLongPressKind: { kind in
+                diaperEditorLaunch = DiaperEditorLaunch(initialKind: kind, startDetailsExpanded: true)
+            }
         )
+        .coachAnchor("kids.diaperLog")
         .accessibilityIdentifier("log-diaper")
     }
 
@@ -880,7 +888,14 @@ struct JackView: View {
             await nativeLog.save(entry)
             jack.recomputeFromCache()
         }
-        beginUndo(message: "Logged a diaper") {
+        beginUndo(
+            message: kind.quickLogConfirmation,
+            secondaryTitle: "Add details",
+            secondaryAction: {
+                pendingUndo = nil
+                diaperEditorLaunch = DiaperEditorLaunch(existing: entry, startDetailsExpanded: true)
+            }
+        ) {
             await nativeLog.delete(id: entry.id)
             jack.recomputeFromCache()
         }
@@ -911,8 +926,18 @@ struct JackView: View {
         }
     }
 
-    private func beginUndo(message: String, revert: @escaping () async -> Void) {
-        let undo = QuickLogUndo(message: message, revert: revert)
+    private func beginUndo(
+        message: String,
+        secondaryTitle: String? = nil,
+        secondaryAction: (() -> Void)? = nil,
+        revert: @escaping () async -> Void
+    ) {
+        let undo = QuickLogUndo(
+            message: message,
+            revert: revert,
+            secondaryTitle: secondaryTitle,
+            secondaryAction: secondaryAction
+        )
         pendingUndo = undo
         Task {
             try? await Task.sleep(for: .seconds(5))
@@ -1265,7 +1290,7 @@ struct JackView: View {
     private func editorSheet(for target: TodayEditTarget) -> some View {
         switch target {
         case .feed(let entry): FeedLogEditorSheet(existing: entry)
-        case .diaper(let entry): DiaperLogEditorSheet(existing: entry)
+        case .diaper(let entry): DiaperLogEditorSheet(existing: entry, startDetailsExpanded: true)
         case .sleep(let entry): SleepLogEditorSheet(existing: entry)
         }
     }

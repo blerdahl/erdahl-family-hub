@@ -17,7 +17,7 @@ struct AskQuickLogBar: View {
 
     @State private var showingFeedAmountSheet = false
     @State private var showingFeedSheet = false
-    @State private var showingDiaperSheet = false
+    @State private var diaperEditorLaunch: DiaperEditorLaunch?
     @State private var showingSleepSheet = false
     @State private var pendingUndo: QuickLogUndo?
 
@@ -51,7 +51,13 @@ struct AskQuickLogBar: View {
                 quickLogFeed(kidID: kidID, startedAt: startedAt, fields: fields)
             }
         }
-        .sheet(isPresented: $showingDiaperSheet) { DiaperLogEditorSheet() }
+        .sheet(item: $diaperEditorLaunch) { launch in
+            DiaperLogEditorSheet(
+                existing: launch.existing,
+                initialKind: launch.initialKind,
+                startDetailsExpanded: launch.startDetailsExpanded
+            )
+        }
         .sheet(isPresented: $showingSleepSheet) { SleepLogEditorSheet() }
         .hubAnimation(.default, value: pendingUndo != nil)
     }
@@ -97,7 +103,7 @@ struct AskQuickLogBar: View {
             }
             Divider()
             Button {
-                showingDiaperSheet = true
+                diaperEditorLaunch = DiaperEditorLaunch(startDetailsExpanded: true)
             } label: {
                 Label("Log in detail…", systemImage: "square.and.pencil")
             }
@@ -110,7 +116,7 @@ struct AskQuickLogBar: View {
         .buttonStyle(.plain)
         .frame(maxWidth: .infinity)
         .accessibilityLabel("Log a diaper")
-        .accessibilityHint("Choose wet, dirty, or both")
+        .accessibilityHint("Choose wet, dirty, or both. After a quick log, use Add details on the confirmation, or choose Log in detail to add color, consistency, and more.")
     }
 
     private func sleepButton(_ kid: FamilyKidProfile) -> some View {
@@ -151,7 +157,14 @@ struct AskQuickLogBar: View {
             await nativeLog.save(entry)
             jack.recomputeFromCache()
         }
-        beginUndo(message: "Logged a diaper") {
+        beginUndo(
+            message: kind.quickLogConfirmation,
+            secondaryTitle: "Add details",
+            secondaryAction: {
+                pendingUndo = nil
+                diaperEditorLaunch = DiaperEditorLaunch(existing: entry, startDetailsExpanded: true)
+            }
+        ) {
             await nativeLog.delete(id: entry.id)
             jack.recomputeFromCache()
         }
@@ -181,8 +194,18 @@ struct AskQuickLogBar: View {
         }
     }
 
-    private func beginUndo(message: String, revert: @escaping () async -> Void) {
-        let undo = QuickLogUndo(message: message, revert: revert)
+    private func beginUndo(
+        message: String,
+        secondaryTitle: String? = nil,
+        secondaryAction: (() -> Void)? = nil,
+        revert: @escaping () async -> Void
+    ) {
+        let undo = QuickLogUndo(
+            message: message,
+            revert: revert,
+            secondaryTitle: secondaryTitle,
+            secondaryAction: secondaryAction
+        )
         pendingUndo = undo
         Task {
             try? await Task.sleep(for: .seconds(5))

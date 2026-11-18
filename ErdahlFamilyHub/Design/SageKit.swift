@@ -572,6 +572,9 @@ struct SageDiaperTile: View {
     @Binding var showingChoice: Bool
     var onChoose: (JackDiaperKind) -> Void
     var onLongPress: () -> Void
+    /// Long-press on a Wet/Dirty/Both choice opens the full editor with
+    /// that kind selected and Add details already expanded.
+    var onLongPressKind: (JackDiaperKind) -> Void
 
     var body: some View {
         SageTile(systemImage: "drop.fill", title: "Diaper", tint: HubColor.plum, action: {
@@ -600,9 +603,9 @@ struct SageDiaperTile: View {
         .simultaneousGesture(
             LongPressGesture(minimumDuration: 0.5).onEnded { _ in onLongPress() }
         )
-        .accessibilityHint("Tap to choose wet, dirty, or both. Long press to log manually.")
+        .accessibilityHint("Tap to choose wet, dirty, or both. Long-press the Diaper button, or long-press Wet, Dirty, or Both, to add color, consistency, and more. After a quick log, use Add details on the confirmation.")
         .sheet(isPresented: $showingChoice) {
-            SageDiaperChoiceSheet(onChoose: onChoose)
+            SageDiaperChoiceSheet(onChoose: onChoose, onLongPressKind: onLongPressKind)
         }
     }
 }
@@ -616,6 +619,7 @@ private struct SageDiaperChoiceSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
     var onChoose: (JackDiaperKind) -> Void
+    var onLongPressKind: (JackDiaperKind) -> Void
 
     var body: some View {
         NavigationStack {
@@ -639,27 +643,36 @@ private struct SageDiaperChoiceSheet: View {
     }
 
     private func choiceButton(title: String, systemImage: String, kind: JackDiaperKind) -> some View {
-        Button {
+        // Tap vs long-press are attached to the label rather than a Button
+        // so a long press doesn't also fire the one-tap log.
+        HStack(spacing: 12) {
+            Image(systemName: systemImage)
+                .font(.system(size: 20, weight: .semibold))
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.headline.weight(.bold))
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 18)
+        .frame(maxWidth: .infinity, minHeight: 56)
+        // `deepened` keeps the mauve fill dark enough for white text to
+        // clear ~4.5:1 in both appearances — the same helper
+        // `SageSummaryTile` uses for its own white-on-tint fills.
+        .background(HubColor.plum.deepened(by: 0.2, scheme: colorScheme), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .contentShape(Rectangle())
+        .onTapGesture {
             onChoose(kind)
             dismiss()
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: systemImage)
-                    .font(.system(size: 20, weight: .semibold))
-                    .accessibilityHidden(true)
-                Text(title)
-                    .font(.headline.weight(.bold))
-                Spacer(minLength: 0)
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 18)
-            .frame(maxWidth: .infinity, minHeight: 56)
-            // `deepened` keeps the mauve fill dark enough for white text to
-            // clear ~4.5:1 in both appearances — the same helper
-            // `SageSummaryTile` uses for its own white-on-tint fills.
-            .background(HubColor.plum.deepened(by: 0.2, scheme: colorScheme), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .onLongPressGesture(minimumDuration: 0.5) {
+            onLongPressKind(kind)
+            dismiss()
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel(title)
+        .accessibilityHint("Long-press to add color, consistency, and more")
         .accessibilityIdentifier("diaper-choice-\(title.lowercased())")
     }
 }

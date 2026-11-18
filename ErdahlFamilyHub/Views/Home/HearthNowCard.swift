@@ -14,7 +14,7 @@ struct HearthNowCard: View {
 
     @State private var showingFeedSheet = false
     @State private var showingFeedAmountSheet = false
-    @State private var showingDiaperSheet = false
+    @State private var diaperEditorLaunch: DiaperEditorLaunch?
     @State private var showingSleepSheet = false
     @State private var showingDiaperChoice = false
     @State private var pendingUndo: QuickLogUndo?
@@ -58,7 +58,13 @@ struct HearthNowCard: View {
                 quickLogFeedAmount(kidID: kidID, startedAt: startedAt, fields: fields)
             }
         }
-        .sheet(isPresented: $showingDiaperSheet) { DiaperLogEditorSheet() }
+        .sheet(item: $diaperEditorLaunch) { launch in
+            DiaperLogEditorSheet(
+                existing: launch.existing,
+                initialKind: launch.initialKind,
+                startDetailsExpanded: launch.startDetailsExpanded
+            )
+        }
         .sheet(isPresented: $showingSleepSheet) { SleepLogEditorSheet() }
         .hubAnimation(.default, value: pendingUndo != nil)
     }
@@ -220,7 +226,10 @@ struct HearthNowCard: View {
             detail: nil,
             showingChoice: $showingDiaperChoice,
             onChoose: { kind in quickLogDiaper(kid, kind: kind) },
-            onLongPress: { showingDiaperSheet = true }
+            onLongPress: { diaperEditorLaunch = DiaperEditorLaunch(startDetailsExpanded: true) },
+            onLongPressKind: { kind in
+                diaperEditorLaunch = DiaperEditorLaunch(initialKind: kind, startDetailsExpanded: true)
+            }
         )
         .accessibilityIdentifier("home-log-diaper")
     }
@@ -255,7 +264,14 @@ struct HearthNowCard: View {
             await nativeLog.save(entry)
             jack.recomputeFromCache()
         }
-        beginUndo(message: "Logged a diaper") {
+        beginUndo(
+            message: kind.quickLogConfirmation,
+            secondaryTitle: "Add details",
+            secondaryAction: {
+                pendingUndo = nil
+                diaperEditorLaunch = DiaperEditorLaunch(existing: entry, startDetailsExpanded: true)
+            }
+        ) {
             await nativeLog.delete(id: entry.id)
             jack.recomputeFromCache()
         }
@@ -286,8 +302,18 @@ struct HearthNowCard: View {
         }
     }
 
-    private func beginUndo(message: String, revert: @escaping () async -> Void) {
-        let undo = QuickLogUndo(message: message, revert: revert)
+    private func beginUndo(
+        message: String,
+        secondaryTitle: String? = nil,
+        secondaryAction: (() -> Void)? = nil,
+        revert: @escaping () async -> Void
+    ) {
+        let undo = QuickLogUndo(
+            message: message,
+            revert: revert,
+            secondaryTitle: secondaryTitle,
+            secondaryAction: secondaryAction
+        )
         pendingUndo = undo
         Task {
             try? await Task.sleep(for: .seconds(5))

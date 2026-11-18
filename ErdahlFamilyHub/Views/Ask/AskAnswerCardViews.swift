@@ -191,7 +191,7 @@ struct AskQuickActionsView: View {
         }
         .scrollClipDisabled()
         .sheet(isPresented: $showingFeedSheet) { FeedLogEditorSheet() }
-        .sheet(isPresented: $showingDiaperSheet) { DiaperLogEditorSheet() }
+        .sheet(isPresented: $showingDiaperSheet) { DiaperLogEditorSheet(startDetailsExpanded: true) }
         .sheet(isPresented: $showingSleepSheet) { SleepLogEditorSheet() }
     }
 

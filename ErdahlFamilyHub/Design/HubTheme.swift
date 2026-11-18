@@ -562,6 +562,10 @@ struct QuickLogUndo: Identifiable {
     let id = UUID()
     let message: String
     let revert: () async -> Void
+    /// Optional second action on the same toast, used after a one-tap
+    /// diaper log so "Add details" can open the editor without a second banner.
+    var secondaryTitle: String? = nil
+    var secondaryAction: (() -> Void)? = nil
 }
 
 struct QuickLogUndoBar: View {
@@ -569,11 +573,19 @@ struct QuickLogUndoBar: View {
     var onUndo: () -> Void
 
     var body: some View {
-        HStack {
+        HStack(spacing: 10) {
             Label(undo.message, systemImage: "checkmark.circle.fill")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(HubColor.sage)
-            Spacer()
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+            Spacer(minLength: 8)
+            if let title = undo.secondaryTitle, let action = undo.secondaryAction {
+                Button(title, action: action)
+                    .font(.caption.weight(.bold))
+                    .tint(HubColor.plum)
+                    .accessibilityIdentifier("quick-log-add-details")
+            }
             Button("Undo", action: onUndo)
                 .font(.caption.weight(.bold))
                 .tint(HubColor.terracotta)

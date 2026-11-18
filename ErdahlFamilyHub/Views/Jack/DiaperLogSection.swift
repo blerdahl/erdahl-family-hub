@@ -73,21 +73,19 @@ extension DiaperStoolColor {
     }
 }
 
-/// A horizontally-scrolling row of stool-color swatches. Tapping the
+/// A wrapping row of stool-color swatches, left-aligned so every color
+/// stays visible instead of clipping off the trailing edge. Tapping the
 /// already-selected swatch clears it, since the color is always optional.
 private struct DiaperColorSwatchRow: View {
     @Binding var selection: DiaperStoolColor?
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 14) {
-                ForEach(DiaperStoolColor.allCases) { color in
-                    swatchButton(color)
-                }
+        DiaperWrappingHStack(spacing: 12, runSpacing: 10) {
+            ForEach(DiaperStoolColor.allCases) { color in
+                swatchButton(color)
             }
-            .padding(.vertical, 2)
         }
-        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func swatchButton(_ color: DiaperStoolColor) -> some View {
@@ -115,6 +113,17 @@ private struct DiaperColorSwatchRow: View {
     }
 }
 
+/// Identifiable launch payload so each presentation of
+/// `DiaperLogEditorSheet` gets a fresh identity (and the correct initial
+/// kind / expanded-details state) when opened from a long press, history
+/// row, or the "Add details" confirmation.
+struct DiaperEditorLaunch: Identifiable {
+    let id = UUID()
+    var existing: NativeLogEntry? = nil
+    var initialKind: JackDiaperKind? = nil
+    var startDetailsExpanded: Bool = true
+}
+
 struct DiaperLogEditorSheet: View {
     @Environment(JackNativeLogStore.self) private var nativeLog
     @Environment(JackStore.self) private var jack
@@ -125,6 +134,13 @@ struct DiaperLogEditorSheet: View {
     /// rather than to create a new one. Saving keeps its id so the edit
     /// replaces it in place; a Delete button becomes available.
     var existing: NativeLogEntry?
+    /// Used when opening a new log from a long-press on Wet/Dirty/Both so
+    /// the kind is already selected.
+    var initialKind: JackDiaperKind?
+    /// When true, Add details starts expanded even if the entry has no
+    /// optional details yet — used after a long press or an "Add details"
+    /// confirmation, and when editing from history.
+    var startDetailsExpanded: Bool
 
     @State private var kind: JackDiaperKind
     @State private var start: Date
@@ -140,10 +156,16 @@ struct DiaperLogEditorSheet: View {
     @State private var rashChoice: DiaperRashChoice
     @State private var note: String
 
-    init(existing: NativeLogEntry? = nil) {
+    init(
+        existing: NativeLogEntry? = nil,
+        initialKind: JackDiaperKind? = nil,
+        startDetailsExpanded: Bool = false
+    ) {
         self.existing = existing
+        self.initialKind = initialKind
+        self.startDetailsExpanded = startDetailsExpanded
         let diaper = existing?.diaper
-        _kind = State(initialValue: diaper?.kind ?? .pee)
+        _kind = State(initialValue: diaper?.kind ?? initialKind ?? .pee)
         _start = State(initialValue: existing?.start ?? Date())
         _stoolColor = State(initialValue: diaper?.stoolColor)
         _consistency = State(initialValue: diaper?.consistency)
@@ -151,7 +173,7 @@ struct DiaperLogEditorSheet: View {
         _dirtyAmount = State(initialValue: diaper?.dirtyAmount)
         _rashChoice = State(initialValue: DiaperRashChoice(bool: diaper?.hasRash))
         _note = State(initialValue: diaper?.note ?? "")
-        _detailsExpanded = State(initialValue: diaper?.hasAnyDetails ?? false)
+        _detailsExpanded = State(initialValue: startDetailsExpanded || (diaper?.hasAnyDetails ?? false))
     }
 
     var body: some View {
@@ -168,7 +190,24 @@ struct DiaperLogEditorSheet: View {
                 }
 
                 Section {
-                    DisclosureGroup("Add details", isExpanded: $detailsExpanded) {
+                    Button {
+                        detailsExpanded.toggle()
+                    } label: {
+                        HStack {
+                            Text("Add details")
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                                .rotationEffect(.degrees(detailsExpanded ? 90 : 0))
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(detailsExpanded ? "Hides the optional details" : "Shows color, consistency, and more")
+
+                    if detailsExpanded {
                         detailsContent
                     }
                 }
@@ -263,31 +302,27 @@ struct DiaperLogEditorSheet: View {
     /// Tapping the already-selected chip clears it, since consistency is
     /// always optional.
     private var consistencyChipRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(DiaperStoolConsistency.allCases) { option in
-                    FilterChip(title: option.title, isSelected: consistency == option) {
-                        consistency = (consistency == option) ? nil : option
-                    }
+        DiaperWrappingHStack(spacing: 8, runSpacing: 8) {
+            ForEach(DiaperStoolConsistency.allCases) { option in
+                FilterChip(title: option.title, isSelected: consistency == option) {
+                    consistency = (consistency == option) ? nil : option
                 }
             }
         }
-        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// Shared row for the wet/dirty amount pickers — tapping the already
     /// selected chip clears it, since amount is always optional.
     private func amountChipRow(selection: Binding<DiaperAmount?>) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(DiaperAmount.allCases) { option in
-                    FilterChip(title: option.title, isSelected: selection.wrappedValue == option) {
-                        selection.wrappedValue = (selection.wrappedValue == option) ? nil : option
-                    }
+        DiaperWrappingHStack(spacing: 8, runSpacing: 8) {
+            ForEach(DiaperAmount.allCases) { option in
+                FilterChip(title: option.title, isSelected: selection.wrappedValue == option) {
+                    selection.wrappedValue = (selection.wrappedValue == option) ? nil : option
                 }
             }
         }
-        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func save() {
@@ -331,4 +366,49 @@ struct DiaperLogEditorSheet: View {
 #Preview("Log a Diaper") {
     DiaperLogEditorSheet()
         .hubPreview()
+}
+
+/// Left-aligned wrapping row used by the diaper editor's color swatches
+/// and chips so they wrap onto the next line instead of clipping.
+private struct DiaperWrappingHStack: Layout {
+    var spacing: CGFloat = 8
+    var runSpacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        arrange(proposal: proposal, subviews: subviews).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let result = arrange(proposal: ProposedViewSize(width: bounds.width, height: bounds.height), subviews: subviews)
+        for (subview, frame) in zip(subviews, result.frames) {
+            subview.place(
+                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                proposal: ProposedViewSize(frame.size)
+            )
+        }
+    }
+
+    private func arrange(proposal: ProposedViewSize, subviews: Subviews) -> (size: CGSize, frames: [CGRect]) {
+        let maxWidth = proposal.width ?? .infinity
+        var frames: [CGRect] = []
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var rowHeight: CGFloat = 0
+        var usedWidth: CGFloat = 0
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > 0, maxWidth.isFinite, x + size.width > maxWidth {
+                x = 0
+                y += rowHeight + runSpacing
+                rowHeight = 0
+            }
+            frames.append(CGRect(origin: CGPoint(x: x, y: y), size: size))
+            rowHeight = max(rowHeight, size.height)
+            x += size.width + spacing
+            usedWidth = max(usedWidth, x - spacing)
+        }
+        let height = y + rowHeight
+        let width = maxWidth.isFinite ? maxWidth : usedWidth
+        return (CGSize(width: width, height: height), frames)
+    }
 }
