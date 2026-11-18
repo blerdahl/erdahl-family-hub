@@ -36,11 +36,9 @@ struct RootTabView: View {
             }
         }
         .sheet(isPresented: $showingAsk) {
-            // `AskView` owns its own `.presentationDetents`/
-            // `.presentationDragIndicator` — the empty state needs a
-            // measured, content-hugging detent instead of the fixed
-            // `[.medium, .large]` this used to set here, which left a big
-            // dead gap below the quick-log pills before any message existed.
+            // `AskView` owns its own `.presentationDetents` and background
+            // — it always opens at `.large` so the snapshot and conversation
+            // can fill the sheet.
             AskView()
         }
         .sheet(isPresented: $hub.showWeeklyReview) {

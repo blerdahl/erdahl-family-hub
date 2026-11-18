@@ -244,7 +244,9 @@ private struct AskQuickLogButtonStyle: ButtonStyle {
         AskQuickLogPillLabel(tint: tint) {
             configuration.label
         }
-        .opacity(configuration.isPressed ? 0.7 : 1)
+        .scaleEffect(configuration.isPressed ? 0.96 : 1)
+        .opacity(configuration.isPressed ? 0.85 : 1)
+        .animation(.spring(response: 0.25, dampingFraction: 0.78), value: configuration.isPressed)
     }
 }
 

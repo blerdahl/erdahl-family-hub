@@ -29,35 +29,6 @@ struct AskMessage: Identifiable, Equatable {
     var showsHealthDisclaimer = false
 }
 
-/// Reports `AskView`'s whole compact content column's natural height, so
-/// the sheet's detent can hug it instead of opening at a fixed `.medium`
-/// half-screen with empty space below the chips when there's no
-/// conversation yet. Only meaningful once `transcript`'s own greedy
-/// `ScrollView` has been pinned to `AskHintHeightKey`'s measured height
-/// (see `AskView.transcript`) — otherwise this would just report however
-/// much space the sheet happened to propose.
-private struct AskCompactHeightKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        let next = nextValue()
-        if next > 0 { value = next }
-    }
-}
-
-/// Reports the empty-state hint row's own natural height — measured inside
-/// `transcript`'s `ScrollView`, which (unlike a plain `VStack`) always
-/// proposes its content a decoupled, generous height regardless of the
-/// `ScrollView`'s own ambient frame, so this is a reliable "how tall does
-/// the hint actually want to be" independent of whatever height the sheet
-/// currently happens to be. See `AskView.transcript`.
-private struct AskHintHeightKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        let next = nextValue()
-        if next > 0 { value = next }
-    }
-}
-
 struct AskView: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(CalendarStore.self) private var schedule
@@ -79,69 +50,35 @@ struct AskView: View {
     @State private var showPaywall = false
     @FocusState private var focused: Bool
 
-    /// Measured natural height of the hint row inside `transcript`, once
-    /// pinned (see `transcript`) — used to stop that `ScrollView` from
-    /// greedily filling the sheet when there's no conversation yet.
-    @State private var hintHeight: CGFloat = 0
-    /// Measured natural height of the whole compact column (header through
-    /// composer) once `transcript` is pinned to `hintHeight` — see
-    /// `AskCompactHeightKey`. Only trusted while `messages.isEmpty`.
-    @State private var compactHeight: CGFloat = 0
-    /// Starts generous (`.medium`, the sheet's old fixed starting detent)
-    /// so the very first measurement pass gets proposed plenty of room to
-    /// report `compactHeight` accurately, rather than being measured while
-    /// already squeezed into a too-small guess.
-    @State private var activeDetent: PresentationDetent = .medium
-
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
                 header
                 AskQuickLogBar()
+                if let kid = familyProfile.selectedKid {
+                    kidSnapshot(for: kid)
+                        .hubAnimation(snapshotAnimation, value: kid.id)
+                }
                 transcript
                 if !AskAvailability.modelIsReady {
                     modelFallbackNotice
-                }
-                if !busy {
-                    AskChips(phrases: currentSuggestions) { phrase in
-                        send(phrase)
-                    }
                 }
                 if !entitlements.isUnlocked(.unlimitedAsk) {
                     askLimitFooter
                 }
                 composer
             }
-            .background(
-                GeometryReader { proxy in
-                    Color.clear.preference(key: AskCompactHeightKey.self, value: proxy.size.height)
-                }
-            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(HubBackground())
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showPaywall) {
                 PaywallView()
             }
         }
-        .presentationDetents(sheetDetents, selection: $activeDetent)
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
-        .onPreferenceChange(AskCompactHeightKey.self) { height in
-            guard height > 0 else { return }
-            compactHeight = height
-            if messages.isEmpty, !focused {
-                activeDetent = .height(height)
-            }
-        }
-        .onChange(of: focused) { _, isFocused in
-            guard messages.isEmpty else { return }
-            activeDetent = isFocused ? .large : (compactHeight > 0 ? .height(compactHeight) : .medium)
-        }
-        .onChange(of: messages.isEmpty) { _, isEmpty in
-            guard isEmpty else {
-                if activeDetent != .large { activeDetent = .medium }
-                return
-            }
-            activeDetent = focused ? .large : (compactHeight > 0 ? .height(compactHeight) : .medium)
+        .presentationBackground {
+            HubBackground()
         }
         .task {
             await reminders.prepare()
@@ -150,27 +87,6 @@ struct AskView: View {
             host = next
             AskToolHost.current = next
         }
-    }
-
-    /// The empty state (`.height(compactHeight)`) only once it's been
-    /// measured; `.medium`/`.large` otherwise (before the first measurement,
-    /// and always once there's a conversation) — matches whatever
-    /// `activeDetent` is currently set to in each case.
-    private var sheetDetents: Set<PresentationDetent> {
-        if messages.isEmpty, compactHeight > 0 {
-            return [.height(compactHeight), .large]
-        }
-        return [.medium, .large]
-    }
-
-    private var emptyHint: some View {
-        Text("Ask a question, or log a feed, diaper, or sleep right above.")
-            .font(.body)
-            .foregroundStyle(HubColor.ink)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 16)
-            .padding(.top, 10)
-            .padding(.bottom, 10)
     }
 
     private var healthDisclaimerRow: some View {
@@ -298,21 +214,16 @@ struct AskView: View {
         Task { await jack.refresh() }
     }
 
-    /// When there's a conversation, this is exactly the old behavior: a
-    /// `ScrollView` that fills whatever space the header/quick-log bar/
-    /// chips/footer/composer leave it, scrolling and auto-scrolling to the
-    /// newest message. When empty, `.frame(height:)` pins it to just
-    /// `emptyHint`'s own measured height instead of letting the (otherwise
-    /// greedy) `ScrollView` stretch to fill the rest of the sheet — that
-    /// stretch was the "big gap for no reason" flagged in feedback, since the old
-    /// `.medium` sheet had nothing else to fill that space with once there
-    /// was no conversation yet.
+    /// Fills the space between the snapshot and the composer. The empty
+    /// state (icon, short hint, wrapping starter chips) lives here so the
+    /// sheet stays full-height without a blank band; chips fade out once a
+    /// conversation starts.
     private var transcript: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 10) {
                     if messages.isEmpty {
-                        emptyHint
+                        emptyConversation
                     }
                     ForEach(messages) { message in
                         VStack(alignment: .leading, spacing: 10) {
@@ -335,27 +246,134 @@ struct AskView: View {
                             }
                         }
                         .id(message.id)
+                        .transition(messageTransition)
                     }
                 }
                 .padding(16)
-                .background(
-                    GeometryReader { geo in
-                        Color.clear.preference(key: AskHintHeightKey.self, value: geo.size.height)
-                    }
-                )
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(height: messages.isEmpty ? max(hintHeight, 1) : nil)
-            .onPreferenceChange(AskHintHeightKey.self) { height in
-                guard messages.isEmpty, height > 0 else { return }
-                hintHeight = height
-            }
+            .scrollDismissesKeyboard(.interactively)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .onChange(of: messages) { _, next in
                 guard let last = next.last else { return }
-                hubWithAnimation(.easeOut(duration: 0.2), reduceMotion: reduceMotion) {
+                hubWithAnimation(messageAnimation, reduceMotion: reduceMotion) {
                     proxy.scrollTo(last.id, anchor: .bottom)
                 }
             }
         }
+        .hubAnimation(messageAnimation, value: messages.count)
+    }
+
+    private var emptyConversation: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 12) {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(HubColor.sectionAsk)
+                    .frame(width: 44, height: 44)
+                    .background(HubColor.sectionAsk.opacity(0.16), in: Circle())
+                    .accessibilityHidden(true)
+                Text("Ask a question, or log a feed, diaper, or sleep right above.")
+                    .font(.body)
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            AskChips(phrases: currentSuggestions, wraps: true) { phrase in
+                send(phrase)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 8)
+        .transition(emptyTransition)
+    }
+
+    private var snapshotAnimation: Animation? {
+        reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.35, dampingFraction: 0.86)
+    }
+
+    private var messageAnimation: Animation {
+        reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.32, dampingFraction: 0.86)
+    }
+
+    private var messageTransition: AnyTransition {
+        if reduceMotion { return .opacity }
+        return .move(edge: .bottom).combined(with: .opacity)
+    }
+
+    private var emptyTransition: AnyTransition {
+        reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.98))
+    }
+
+    private func kidSnapshot(for kid: FamilyKidProfile) -> some View {
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            AskKidSnapshotCard(
+                lastFeedText: lastFeedText(for: kid, now: context.date),
+                lastDiaperText: lastDiaperText(for: kid, now: context.date),
+                sleepText: sleepTotalText(for: kid, now: context.date),
+                detailLine: snapshotDetailLine(for: kid, now: context.date)
+            )
+        }
+    }
+
+    private func lastFeedText(for kid: FamilyKidProfile, now: Date) -> String {
+        guard let last = feedEvents(for: kid).max(by: { $0.start < $1.start }) else { return "—" }
+        return JackSummary.shortTimeSince(from: last.start, to: now)
+    }
+
+    private func lastDiaperText(for kid: FamilyKidProfile, now: Date) -> String {
+        guard let last = diaperEvents(for: kid).max(by: { $0.start < $1.start }) else { return "—" }
+        let ago = JackSummary.shortTimeSince(from: last.start, to: now)
+        if let details = last.compactDetailsText, !details.isEmpty {
+            return "\(ago) · \(details)"
+        }
+        return ago
+    }
+
+    private func sleepTotalText(for kid: FamilyKidProfile, now: Date) -> String {
+        var seconds = 0.0
+        let calendar = Calendar.current
+        for sleep in sleepEvents(for: kid) where calendar.isDate(sleep.start, inSameDayAs: now) {
+            let end = sleep.end > sleep.start ? sleep.end : now
+            seconds += max(0, end.timeIntervalSince(sleep.start))
+        }
+        if let active = nativeLog.activeSleep(forKidID: kid.id), calendar.isDate(active.start, inSameDayAs: now) {
+            seconds += max(0, now.timeIntervalSince(active.start))
+        }
+        guard seconds > 0 else { return "—" }
+        let minutes = Int(seconds / 60)
+        let hours = minutes / 60
+        let remain = minutes % 60
+        if hours == 0 && remain == 0 { return "<1m" }
+        if hours == 0 { return "\(remain)m" }
+        return "\(hours)h \(remain)m"
+    }
+
+    private func snapshotDetailLine(for kid: FamilyKidProfile, now: Date) -> String? {
+        var parts: [String] = []
+        let feedsToday = feedEvents(for: kid).filter { Calendar.current.isDate($0.start, inSameDayAs: now) }.count
+        if feedsToday == 1 { parts.append("1 feed today") }
+        else if feedsToday > 1 { parts.append("\(feedsToday) feeds today") }
+        if familyProfile.isFirstKid(kid.id), entitlements.isUnlocked(.predictions) {
+            if let next = jack.summary?.nextFeed?.displayText {
+                parts.append(next)
+            }
+            if let nap = jack.summary?.nextNap?.displayText {
+                parts.append(nap)
+            }
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    private func feedEvents(for kid: FamilyKidProfile) -> [JackFeedEvent] {
+        familyProfile.isFirstKid(kid.id) ? jack.feedEvents : nativeLog.feedEvents(forKidID: kid.id)
+    }
+
+    private func diaperEvents(for kid: FamilyKidProfile) -> [JackDiaperEvent] {
+        familyProfile.isFirstKid(kid.id) ? jack.diaperEvents : nativeLog.diaperEvents(forKidID: kid.id)
+    }
+
+    private func sleepEvents(for kid: FamilyKidProfile) -> [JackSleepEvent] {
+        familyProfile.isFirstKid(kid.id) ? jack.sleepEvents : nativeLog.sleepEvents(forKidID: kid.id)
     }
 
     private var askLimitFooter: some View {
@@ -412,8 +430,10 @@ struct AskView: View {
         }
         draft = ""
         let assistantID = UUID()
-        messages.append(AskMessage(id: UUID(), role: .user, text: text))
-        messages.append(AskMessage(id: assistantID, role: .assistant, text: ""))
+        hubWithAnimation(messageAnimation, reduceMotion: reduceMotion) {
+            messages.append(AskMessage(id: UUID(), role: .user, text: text))
+            messages.append(AskMessage(id: assistantID, role: .assistant, text: ""))
+        }
         busy = true
         Task {
             await reply(to: text, assistantID: assistantID)
@@ -506,46 +526,126 @@ struct AskView: View {
 
 private struct AskChips: View {
     var phrases: [String]
+    var wraps = false
     var send: (String) -> Void
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(phrases, id: \.self) { phrase in
-                    Button {
-                        send(phrase)
-                    } label: {
-                        Text(phrase)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(HubColor.sectionAsk)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .background(HubColor.sectionAsk.opacity(0.16), in: Capsule())
-                            .overlay {
-                                Capsule().strokeBorder(HubColor.sectionAsk.opacity(0.45), lineWidth: 1)
-                            }
+        let chips = ForEach(phrases, id: \.self) { phrase in
+            Button {
+                send(phrase)
+            } label: {
+                Text(phrase)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(HubColor.sectionAsk)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(HubColor.sectionAsk.opacity(0.16), in: Capsule())
+                    .overlay {
+                        Capsule().strokeBorder(HubColor.sectionAsk.opacity(0.45), lineWidth: 1)
                     }
-                    .buttonStyle(.plain)
-                }
             }
-            .padding(.vertical, 8)
+            .buttonStyle(.plain)
         }
-        // A fixed inset on the scroll content (rather than padding inside
-        // the `HStack`) keeps the fade mask below aligned to the row's own
-        // edges, not to wherever the first/last chip happens to start.
-        .contentMargins(.horizontal, 16, for: .scrollContent)
-        // Fade only the 16pt inset on each edge so chips never look clipped
-        // mid-scroll, and the first/last chip is fully opaque once you reach
-        // either end (a percentage fade would keep eating into the last chip).
-        .mask {
-            HStack(spacing: 0) {
-                LinearGradient(colors: [.clear, .white], startPoint: .leading, endPoint: .trailing)
-                    .frame(width: 16)
-                Color.white
-                LinearGradient(colors: [.white, .clear], startPoint: .leading, endPoint: .trailing)
-                    .frame(width: 16)
+        if wraps {
+            AskWrappingHStack(spacing: 8, runSpacing: 8) {
+                chips
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) { chips }
+                    .padding(.vertical, 8)
+            }
+            .contentMargins(.horizontal, 16, for: .scrollContent)
+        }
+    }
+}
+
+private struct AskKidSnapshotCard: View {
+    var lastFeedText: String
+    var lastDiaperText: String
+    var sleepText: String
+    var detailLine: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 8) {
+                snapshotStat(systemImage: "fork.knife", title: "Feed", value: lastFeedText, tint: HubColor.amber)
+                snapshotStat(systemImage: "drop.fill", title: "Diaper", value: lastDiaperText, tint: HubColor.plum)
+                snapshotStat(systemImage: "moon.zzz.fill", title: "Sleep", value: sleepText, tint: HubColor.sage)
+            }
+            if let detailLine {
+                Text(detailLine)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
+        .padding(14)
+        .sageCard()
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Feed \(lastFeedText), Diaper \(lastDiaperText), Sleep \(sleepText)\(detailLine.map { ", \($0)" } ?? "")")
+    }
+
+    private func snapshotStat(systemImage: String, title: String, value: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label(title, systemImage: systemImage)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(tint)
+                .labelStyle(.titleAndIcon)
+                .lineLimit(1)
+            Text(value)
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(.primary)
+                .lineLimit(2)
+                .minimumScaleFactor(0.75)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Wrapping chip row so starter suggestions aren't clipped in the full-height empty state.
+private struct AskWrappingHStack: Layout {
+    var spacing: CGFloat = 8
+    var runSpacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        arrange(proposal: proposal, subviews: subviews).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let result = arrange(proposal: ProposedViewSize(width: bounds.width, height: bounds.height), subviews: subviews)
+        for (subview, frame) in zip(subviews, result.frames) {
+            subview.place(
+                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                proposal: ProposedViewSize(frame.size)
+            )
+        }
+    }
+
+    private func arrange(proposal: ProposedViewSize, subviews: Subviews) -> (size: CGSize, frames: [CGRect]) {
+        let maxWidth = proposal.width ?? .infinity
+        var frames: [CGRect] = []
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var rowHeight: CGFloat = 0
+        var usedWidth: CGFloat = 0
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > 0, maxWidth.isFinite, x + size.width > maxWidth {
+                x = 0
+                y += rowHeight + runSpacing
+                rowHeight = 0
+            }
+            frames.append(CGRect(origin: CGPoint(x: x, y: y), size: size))
+            rowHeight = max(rowHeight, size.height)
+            x += size.width + spacing
+            usedWidth = max(usedWidth, x - spacing)
+        }
+        return (CGSize(width: maxWidth.isFinite ? maxWidth : usedWidth, height: y + rowHeight), frames)
     }
 }
 
