@@ -71,7 +71,7 @@ struct SageSegmentedBar: View {
     private func segmentWidths(in total: CGFloat) -> [CGFloat] {
         let gap = 2 * CGFloat(max(segments.count - 1, 0))
         let usable = max(total - gap, 0)
-        let raw = segments.map { usable * max($0.fraction, 0) }
+        let raw: [CGFloat] = segments.map { usable * CGFloat(max($0.fraction, 0)) }
         let sum = raw.reduce(0, +)
         guard sum > 0 else { return raw }
         let scale = usable / sum
