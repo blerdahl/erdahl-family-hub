@@ -326,6 +326,7 @@ struct ScheduleView: View {
                 }
             }
         }
+        .listSectionSpacing(12)
         .hubCanvas()
         .coachAnchor("schedule.agenda")
         .sageTabBarClearance()

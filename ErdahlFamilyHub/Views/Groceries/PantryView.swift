@@ -228,6 +228,7 @@ struct PantryView: View {
             SageBottomSpacer()
         }
         .listStyle(.insetGrouped)
+        .listSectionSpacing(12)
         .hubCanvas()
         .hubReadableWidth()
         .scrollDismissesKeyboard(.interactively)

@@ -247,26 +247,32 @@ private struct GroceryListView: View {
 
     private var groceryList: some View {
         List {
-            GroceryGlanceCard(
-                summary: GroceryTripSummary.make(from: reminders.groceryItems),
-                selectedAisle: categoryFilter,
-                onSelectAisle: toggleCategoryFilter,
-                onClearFilter: {
-                    hubWithAnimation(Motion.standard, reduceMotion: reduceMotion) {
-                        categoryFilter = nil
-                    }
-                },
-                onInsights: { showingInsights = true }
-            )
-            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
+            // Glance + meal-plan cards share one `Section` so the gap
+            // between them is just row insets, not a full grouped-section
+            // break — `.listStyle(.insetGrouped)`'s own section spacing
+            // (plus the old hills-header leftover space) used to read as a
+            // ~60pt gap here.
             Section {
+                GroceryGlanceCard(
+                    summary: GroceryTripSummary.make(from: reminders.groceryItems),
+                    selectedAisle: categoryFilter,
+                    onSelectAisle: toggleCategoryFilter,
+                    onClearFilter: {
+                        hubWithAnimation(Motion.standard, reduceMotion: reduceMotion) {
+                            categoryFilter = nil
+                        }
+                    },
+                    onInsights: { showingInsights = true }
+                )
+                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 6, trailing: 16))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
                 MealPlanWeekCard(week: mealPlanStore.week(containing: Date())) {
                     showingMealPlanner = true
                 }
                 .padding(14)
                 .sageCard()
+                .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 8, trailing: 16))
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
             }
@@ -307,6 +313,7 @@ private struct GroceryListView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .listSectionSpacing(12)
         .hubCanvas()
         .sageTabBarClearance()
         .hubReadableWidth()
