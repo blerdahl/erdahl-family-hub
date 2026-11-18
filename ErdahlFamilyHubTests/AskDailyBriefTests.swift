@@ -65,175 +65,290 @@ final class AskDailyBriefTests: XCTestCase {
         XCTAssertEqual(AskDailyBrief.greeting(for: chicago(2026, 11, 18, 14), calendar: calendar, name: "   "), "Good afternoon!")
     }
 
-    // MARK: - Brief: missing data
+    // MARK: - Headline
 
-    func testBriefWithNoDataIsEmpty() {
+    func testHeadlineDefaultsToHeresYourDay() {
         let input = AskDailyBriefInput(now: chicago(2026, 11, 18, 14), calendar: calendar)
-        XCTAssertTrue(AskDailyBrief.brief(input).isEmpty)
+        XCTAssertEqual(AskDailyBrief.headline(input), "Good afternoon! Here's your day.")
     }
 
-    func testBriefOmitsFeedSentenceWithNoKidOrFeeds() {
-        let input = AskDailyBriefInput(now: chicago(2026, 11, 18, 14), calendar: calendar, kidName: nil, lastFeedDate: nil)
-        XCTAssertFalse(AskDailyBrief.brief(input).contains { $0.contains("ate") })
+    func testHeadlineIncludesNameOnlyWhenProvided() {
+        let named = AskDailyBriefInput(now: chicago(2026, 11, 18, 9), calendar: calendar, userFirstName: "Jordyn")
+        XCTAssertEqual(AskDailyBrief.headline(named), "Good morning, Jordyn! Here's your day.")
+        let blank = AskDailyBriefInput(now: chicago(2026, 11, 18, 9), calendar: calendar, userFirstName: "  ")
+        XCTAssertEqual(AskDailyBrief.headline(blank), "Good morning! Here's your day.")
     }
 
-    // MARK: - Brief: feed sentence
-
-    func testFeedSentenceUsesKidNameAndTime() {
-        let now = chicago(2026, 11, 18, 14)
-        let input = AskDailyBriefInput(now: now, calendar: calendar, kidName: "Jack", lastFeedDate: chicago(2026, 11, 18, 12))
-        XCTAssertEqual(AskDailyBrief.brief(input).first, "Jack last ate 2 hr ago.")
-    }
-
-    func testFeedSentenceFallsBackToTheBabyWithoutKidName() {
-        let now = chicago(2026, 11, 18, 14)
-        let input = AskDailyBriefInput(now: now, calendar: calendar, kidName: nil, lastFeedDate: chicago(2026, 11, 18, 12))
-        XCTAssertEqual(AskDailyBrief.brief(input).first, "The baby last ate 2 hr ago.")
-    }
-
-    func testFeedSentenceFallsBackWithBlankKidName() {
-        let now = chicago(2026, 11, 18, 14)
-        let input = AskDailyBriefInput(now: now, calendar: calendar, kidName: "   ", lastFeedDate: chicago(2026, 11, 18, 12))
-        XCTAssertEqual(AskDailyBrief.brief(input).first, "The baby last ate 2 hr ago.")
-    }
-
-    func testFeedSentenceIncludesTypicalIntervalAndNextFeed() {
+    func testHeadlineOverdueBeatsEverything() {
         let now = chicago(2026, 11, 18, 14)
         let input = AskDailyBriefInput(
             now: now,
             calendar: calendar,
-            kidName: "Jack",
-            lastFeedDate: chicago(2026, 11, 18, 12),
-            typicalFeedInterval: 2.5 * 3600,
-            nextFeedDate: chicago(2026, 11, 18, 14, 30),
-            feedsToday: 3
+            todosDueToday: 2,
+            todosOverdue: 1,
+            nextEventTitle: "Swim lesson",
+            nextEventDate: now.addingTimeInterval(20 * 60)
         )
+        XCTAssertEqual(AskDailyBrief.nudge(input), "1 to-do is overdue.")
         XCTAssertEqual(
-            AskDailyBrief.brief(input).first,
-            "Jack last ate 2 hr ago, 3 feeds today, usually every ~2 hr 30 min, next feed around 2:30 PM."
+            AskDailyBrief.nudge(AskDailyBriefInput(now: now, calendar: calendar, todosOverdue: 3)),
+            "3 to-dos are overdue."
         )
     }
 
-    func testFeedSentenceOmitsPastNextFeedEstimate() {
-        let now = chicago(2026, 11, 18, 14)
+    func testHeadlineSoonEventBeatsDueToday() {
         let input = AskDailyBriefInput(
-            now: now,
+            now: chicago(2026, 11, 18, 14),
             calendar: calendar,
-            kidName: "Jack",
-            lastFeedDate: chicago(2026, 11, 18, 12),
-            nextFeedDate: chicago(2026, 11, 18, 13)
+            todosDueToday: 2,
+            nextEventTitle: "Swim lesson",
+            nextEventDate: chicago(2026, 11, 18, 14, 30)
         )
-        XCTAssertEqual(AskDailyBrief.brief(input).first, "Jack last ate 2 hr ago.")
+        XCTAssertEqual(AskDailyBrief.nudge(input), "Swim lesson starts at 2:30 PM.")
     }
 
-    func testFeedSentenceSingularFeedCount() {
-        let now = chicago(2026, 11, 18, 14)
-        let input = AskDailyBriefInput(now: now, calendar: calendar, kidName: "Jack", lastFeedDate: chicago(2026, 11, 18, 12), feedsToday: 1)
-        XCTAssertEqual(AskDailyBrief.brief(input).first, "Jack last ate 2 hr ago, 1 feed today.")
-    }
-
-    // MARK: - Brief: sleep sentence
-
-    func testSleepSentenceWhileAsleep() {
-        let now = chicago(2026, 11, 18, 14)
-        let input = AskDailyBriefInput(now: now, calendar: calendar, kidName: "Jack", isAsleep: true, sleepSince: chicago(2026, 11, 18, 13))
-        XCTAssertEqual(AskDailyBrief.brief(input).first, "Jack has been asleep for 1 hr.")
-    }
-
-    func testSleepSentenceWhileAwake() {
-        let now = chicago(2026, 11, 18, 14)
-        let input = AskDailyBriefInput(now: now, calendar: calendar, kidName: "Jack", isAsleep: false, sleepSince: chicago(2026, 11, 18, 9))
-        XCTAssertEqual(AskDailyBrief.brief(input).first, "Jack has been awake since 9:00 AM.")
-    }
-
-    func testSleepSentenceOmittedWithoutData() {
-        let now = chicago(2026, 11, 18, 14)
-        let input = AskDailyBriefInput(now: now, calendar: calendar, kidName: "Jack")
-        XCTAssertTrue(AskDailyBrief.brief(input).isEmpty)
-    }
-
-    // MARK: - Brief: diaper pluralization
-
-    func testDiaperSentenceSingular() {
-        let input = AskDailyBriefInput(now: chicago(2026, 11, 18, 14), calendar: calendar, kidName: "Jack", wetDiapersToday: 1)
-        XCTAssertEqual(AskDailyBrief.brief(input).first, "Jack has had 1 wet diaper today.")
-    }
-
-    func testDiaperSentencePlural() {
-        let input = AskDailyBriefInput(now: chicago(2026, 11, 18, 14), calendar: calendar, kidName: "Jack", wetDiapersToday: 2, dirtyDiapersToday: 1)
-        XCTAssertEqual(AskDailyBrief.brief(input).first, "Jack has had 2 wet diapers and 1 dirty diaper today.")
-    }
-
-    func testDiaperSentenceOmittedWhenZero() {
-        let input = AskDailyBriefInput(now: chicago(2026, 11, 18, 14), calendar: calendar, kidName: "Jack")
-        XCTAssertTrue(AskDailyBrief.brief(input).isEmpty)
-    }
-
-    // MARK: - Brief: to-dos pluralization
-
-    func testTodosSentenceSingularDueToday() {
-        let input = AskDailyBriefInput(now: chicago(2026, 11, 18, 14), calendar: calendar, todosDueToday: 1)
-        XCTAssertEqual(AskDailyBrief.brief(input).first, "You have 1 to-do due today.")
-    }
-
-    func testTodosSentencePluralOverdueAndDueToday() {
-        let input = AskDailyBriefInput(now: chicago(2026, 11, 18, 14), calendar: calendar, todosDueToday: 3, todosOverdue: 2)
-        XCTAssertEqual(AskDailyBrief.brief(input).first, "You have 2 to-dos overdue and 3 to-dos due today.")
-    }
-
-    // MARK: - Brief: groceries pluralization
-
-    func testGroceriesSentenceSingular() {
-        let input = AskDailyBriefInput(now: chicago(2026, 11, 18, 14), calendar: calendar, groceryCount: 1)
-        XCTAssertEqual(AskDailyBrief.brief(input).first, "The store list has 1 item waiting.")
-    }
-
-    func testGroceriesSentencePlural() {
-        let input = AskDailyBriefInput(now: chicago(2026, 11, 18, 14), calendar: calendar, groceryCount: 5)
-        XCTAssertEqual(AskDailyBrief.brief(input).first, "The store list has 5 items waiting.")
-    }
-
-    func testGroceriesSentenceOmittedWhenZero() {
-        let input = AskDailyBriefInput(now: chicago(2026, 11, 18, 14), calendar: calendar)
-        XCTAssertTrue(AskDailyBrief.brief(input).isEmpty)
-    }
-
-    // MARK: - Brief: next event
-
-    func testEventSentenceIncludesTitleAndTime() {
-        let input = AskDailyBriefInput(now: chicago(2026, 11, 18, 14), calendar: calendar, nextEventTitle: "Pediatrician", nextEventDate: chicago(2026, 11, 18, 15, 30))
-        XCTAssertEqual(AskDailyBrief.brief(input).first, "Next up: Pediatrician at 3:30 PM.")
-    }
-
-    func testEventSentenceOmittedWithBlankTitle() {
-        let input = AskDailyBriefInput(now: chicago(2026, 11, 18, 14), calendar: calendar, nextEventTitle: "   ", nextEventDate: chicago(2026, 11, 18, 15, 30))
-        XCTAssertTrue(AskDailyBrief.brief(input).isEmpty)
-    }
-
-    // MARK: - Brief: sentence order and combination
-
-    func testBriefOrdersSentencesFeedSleepDiaperTodosEventGroceries() {
-        let now = chicago(2026, 11, 18, 14)
+    func testHeadlineFarEventFallsBackToDueToday() {
         let input = AskDailyBriefInput(
-            now: now,
+            now: chicago(2026, 11, 18, 14),
             calendar: calendar,
-            kidName: "Jack",
-            lastFeedDate: chicago(2026, 11, 18, 12),
-            isAsleep: false,
-            sleepSince: chicago(2026, 11, 18, 9),
-            wetDiapersToday: 1,
             todosDueToday: 1,
-            nextEventTitle: "Pediatrician",
-            nextEventDate: chicago(2026, 11, 18, 15, 30),
-            groceryCount: 2
+            nextEventTitle: "Dinner",
+            nextEventDate: chicago(2026, 11, 18, 18)
         )
-        let sentences = AskDailyBrief.brief(input)
-        XCTAssertEqual(sentences.count, 6)
-        XCTAssertTrue(sentences[0].contains("ate"))
-        XCTAssertTrue(sentences[1].contains("awake"))
-        XCTAssertTrue(sentences[2].contains("wet diaper"))
-        XCTAssertTrue(sentences[3].contains("to-do"))
-        XCTAssertTrue(sentences[4].contains("Pediatrician"))
-        XCTAssertTrue(sentences[5].contains("item"))
+        XCTAssertEqual(AskDailyBrief.nudge(input), "1 to-do is due today.")
+    }
+
+    func testHeadlineIsShort() {
+        let input = AskDailyBriefInput(
+            now: chicago(2026, 11, 18, 14),
+            calendar: calendar,
+            userFirstName: "Jordyn",
+            kidName: "Sam",
+            lastFeedDate: chicago(2026, 11, 18, 13),
+            feedsToday: 5,
+            diapersToday: 4,
+            todosDueToday: 2,
+            nextEventTitle: "Dinner",
+            nextEventDate: chicago(2026, 11, 18, 18),
+            groceryCount: 12
+        )
+        let headline = AskDailyBrief.headline(input)
+        XCTAssertEqual(headline, "Good afternoon, Jordyn! 2 to-dos are due today.")
+        XCTAssertFalse(headline.contains("Sam"))
+    }
+
+    // MARK: - Tiles
+
+    func testTilesOrderWithoutKid() {
+        let tiles = AskDayTiles.make(AskDailyBriefInput(now: chicago(2026, 11, 18, 14), calendar: calendar))
+        XCTAssertEqual(tiles.map(\.kind), [.schedule, .todos, .groceries])
+    }
+
+    func testTilesOrderWithKid() {
+        let tiles = AskDayTiles.make(AskDailyBriefInput(now: chicago(2026, 11, 18, 14), calendar: calendar, kidName: "Sam"))
+        XCTAssertEqual(tiles.map(\.kind), [.schedule, .todos, .kid, .groceries])
+    }
+
+    func testScheduleTileEmptyState() {
+        let tile = AskDayTiles.schedule(AskDailyBriefInput(now: chicago(2026, 11, 18, 14), calendar: calendar))
+        XCTAssertEqual(tile.primary, "Free")
+        XCTAssertEqual(tile.secondary, "Nothing else on the calendar today")
+        XCTAssertEqual(tile.tone, .calm)
+    }
+
+    func testScheduleTileShowsNextEventAndMoreCount() {
+        let input = AskDailyBriefInput(
+            now: chicago(2026, 11, 18, 14),
+            calendar: calendar,
+            nextEventTitle: "Swim lesson",
+            nextEventDate: chicago(2026, 11, 18, 16, 30),
+            eventsRemainingToday: 3
+        )
+        let tile = AskDayTiles.schedule(input)
+        XCTAssertEqual(tile.primary, "4:30 PM")
+        XCTAssertEqual(tile.secondary, "Swim lesson · 2 more today")
+    }
+
+    func testScheduleTileSingleEventHasNoMoreCount() {
+        let input = AskDailyBriefInput(
+            now: chicago(2026, 11, 18, 14),
+            calendar: calendar,
+            nextEventTitle: "Swim lesson",
+            nextEventDate: chicago(2026, 11, 18, 16, 30),
+            eventsRemainingToday: 1
+        )
+        XCTAssertEqual(AskDayTiles.schedule(input).secondary, "Swim lesson")
+    }
+
+    func testTodosTileAllClear() {
+        let tile = AskDayTiles.todos(AskDailyBriefInput(now: chicago(2026, 11, 18, 14), calendar: calendar))
+        XCTAssertEqual(tile.primary, "All clear")
+        XCTAssertEqual(tile.tone, .calm)
+    }
+
+    func testTodosTileOverdueUsesAttentionAndTitles() {
+        let input = AskDailyBriefInput(
+            now: chicago(2026, 11, 18, 14),
+            calendar: calendar,
+            todosDueToday: 2,
+            todosOverdue: 1,
+            topTodoTitles: ["Call dentist", "Pay water bill", "Return library books"]
+        )
+        let tile = AskDayTiles.todos(input)
+        XCTAssertEqual(tile.primary, "1 overdue · 2 today")
+        XCTAssertEqual(tile.secondary, "Call dentist, Pay water bill")
+        XCTAssertEqual(tile.tone, .attention)
+    }
+
+    func testTodosTileDueTodayOnly() {
+        let input = AskDailyBriefInput(now: chicago(2026, 11, 18, 14), calendar: calendar, todosDueToday: 1)
+        let tile = AskDayTiles.todos(input)
+        XCTAssertEqual(tile.primary, "1 due today")
+        XCTAssertEqual(tile.secondary, "1 to-do to go")
+        XCTAssertEqual(tile.tone, .neutral)
+    }
+
+    func testKidTileAbsentWithoutKid() {
+        XCTAssertNil(AskDayTiles.kid(AskDailyBriefInput(now: chicago(2026, 11, 18, 14), calendar: calendar, kidName: "  ")))
+    }
+
+    func testKidTileShowsFeedsLastFedAndDiapers() {
+        let input = AskDailyBriefInput(
+            now: chicago(2026, 11, 18, 14),
+            calendar: calendar,
+            kidName: "Sam",
+            lastFeedDate: chicago(2026, 11, 18, 12, 50),
+            feedsToday: 1,
+            diapersToday: 4
+        )
+        let tile = AskDayTiles.kid(input)
+        XCTAssertEqual(tile?.title, "Sam")
+        XCTAssertEqual(tile?.primary, "1 feed today")
+        XCTAssertEqual(tile?.secondary, "Fed 1h ago · 4 diapers")
+    }
+
+    func testKidTileWhileAsleep() {
+        let input = AskDailyBriefInput(
+            now: chicago(2026, 11, 18, 14),
+            calendar: calendar,
+            kidName: "Sam",
+            lastFeedDate: chicago(2026, 11, 18, 12),
+            feedsToday: 3,
+            isAsleep: true,
+            diapersToday: 1
+        )
+        XCTAssertEqual(AskDayTiles.kid(input)?.primary, "3 feeds today")
+        XCTAssertEqual(AskDayTiles.kid(input)?.secondary, "Asleep now · 1 diaper")
+    }
+
+    func testGroceriesTilePluralization() {
+        let now = chicago(2026, 11, 18, 14)
+        XCTAssertEqual(AskDayTiles.groceries(AskDailyBriefInput(now: now, calendar: calendar, groceryCount: 1)).primary, "1 item")
+        XCTAssertEqual(AskDayTiles.groceries(AskDailyBriefInput(now: now, calendar: calendar, groceryCount: 12)).primary, "12 items")
+        let empty = AskDayTiles.groceries(AskDailyBriefInput(now: now, calendar: calendar))
+        XCTAssertEqual(empty.primary, "All set")
+        XCTAssertEqual(empty.secondary, "List is empty")
+    }
+
+    // MARK: - Suggestions
+
+    func testSuggestionsWithNoDataStayFamilyWide() {
+        let chips = AskDailyBrief.suggestions(AskDailyBriefInput(now: chicago(2026, 11, 18, 14), calendar: calendar))
+        XCTAssertEqual(chips, ["What's on today?", "What's on this week?"])
+    }
+
+    func testSuggestionsAreContextAware() {
+        let input = AskDailyBriefInput(
+            now: chicago(2026, 11, 18, 14),
+            calendar: calendar,
+            kidName: "Sam",
+            todosOverdue: 2,
+            groceryCount: 5
+        )
+        let chips = AskDailyBrief.suggestions(input)
+        XCTAssertEqual(chips, [
+            "What's on today?",
+            "What's overdue?",
+            "What do we need from the store?",
+            "How has Sam's sleep been this week?",
+            "What's on this week?",
+            "Log a wet diaper"
+        ])
+    }
+
+    func testSuggestionsOmitOverdueAndStoreWhenNothingThere() {
+        let chips = AskDailyBrief.suggestions(AskDailyBriefInput(now: chicago(2026, 11, 18, 14), calendar: calendar, kidName: "Sam"))
+        XCTAssertFalse(chips.contains("What's overdue?"))
+        XCTAssertFalse(chips.contains("What do we need from the store?"))
+        XCTAssertTrue(chips.contains("Log a wet diaper"))
+    }
+
+    func testSuggestionsRespectLimit() {
+        let input = AskDailyBriefInput(now: chicago(2026, 11, 18, 14), calendar: calendar, kidName: "Sam", todosOverdue: 1, groceryCount: 3)
+        XCTAssertEqual(AskDailyBrief.suggestions(input, limit: 3).count, 3)
+    }
+
+    func testWeekSuggestionParsesInFallback() {
+        XCTAssertEqual(AskCommandParser.parse("What's on this week?"), .weekSchedule)
+        XCTAssertEqual(AskCommandParser.parse("What's on today?"), .todaySchedule)
+    }
+
+    // MARK: - Feed stats sanity
+
+    func testTypicalIntervalNilForSparseData() {
+        let now = chicago(2026, 11, 18, 14)
+        let feeds = [chicago(2026, 11, 16, 19), chicago(2026, 11, 18, 13, 51)]
+        XCTAssertNil(AskFeedStats.typicalInterval(feedDates: feeds, now: now, calendar: calendar))
+    }
+
+    func testTypicalIntervalMedianOfRegularCadence() {
+        let now = chicago(2026, 11, 18, 18)
+        let feeds = [
+            chicago(2026, 11, 18, 6),
+            chicago(2026, 11, 18, 9),
+            chicago(2026, 11, 18, 12),
+            chicago(2026, 11, 18, 15, 30),
+            chicago(2026, 11, 18, 17, 30)
+        ]
+        // Gaps: 3h, 3h, 3.5h, 2h -> median 3h.
+        let interval = AskFeedStats.typicalInterval(feedDates: feeds, now: now, calendar: calendar)
+        XCTAssertEqual(interval ?? 0, 3 * 3600, accuracy: 1)
+    }
+
+    func testTypicalIntervalIgnoresOvernightAndDuplicateGaps() {
+        let now = chicago(2026, 11, 18, 12)
+        let feeds = [
+            chicago(2026, 11, 17, 15),
+            chicago(2026, 11, 17, 18),
+            chicago(2026, 11, 17, 21),
+            chicago(2026, 11, 18, 7),      // 10h overnight gap, ignored
+            chicago(2026, 11, 18, 7, 5),   // 5 min duplicate, ignored
+            chicago(2026, 11, 18, 10, 5)
+        ]
+        let interval = AskFeedStats.typicalInterval(feedDates: feeds, now: now, calendar: calendar)
+        XCTAssertEqual(interval ?? 0, 3 * 3600, accuracy: 1)
+    }
+
+    func testTypicalIntervalNeedsThreeUsableGaps() {
+        let now = chicago(2026, 11, 18, 12)
+        let feeds = [chicago(2026, 11, 18, 5), chicago(2026, 11, 18, 8), chicago(2026, 11, 18, 11)]
+        XCTAssertNil(AskFeedStats.typicalInterval(feedDates: feeds, now: now, calendar: calendar))
+    }
+
+    func testTypicalIntervalIgnoresFeedsOutsideWindow() {
+        let now = chicago(2026, 11, 18, 12)
+        let old = [chicago(2026, 11, 1, 6), chicago(2026, 11, 1, 9), chicago(2026, 11, 1, 12), chicago(2026, 11, 1, 15)]
+        XCTAssertNil(AskFeedStats.typicalInterval(feedDates: old, now: now, calendar: calendar))
+    }
+
+    func testTypicalDailyCountNeedsThreePriorDays() {
+        XCTAssertNil(AskFeedStats.typicalDailyCount(dayCounts: [0, 0, 0, 0, 2, 0, 1]))
+        XCTAssertNil(AskFeedStats.typicalDailyCount(dayCounts: [0, 0, 0, 0, 7, 8, 3]))
+        XCTAssertEqual(AskFeedStats.typicalDailyCount(dayCounts: [0, 0, 0, 7, 8, 9, 3]), 8)
+    }
+
+    func testTypicalDailyCountRejectsImplausibleValues() {
+        XCTAssertNil(AskFeedStats.typicalDailyCount(dayCounts: [40, 40, 40, 2]))
+        XCTAssertNil(AskFeedStats.typicalDailyCount(dayCounts: [5]))
     }
 }

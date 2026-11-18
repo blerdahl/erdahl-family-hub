@@ -38,6 +38,7 @@ struct AskView: View {
     @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(EntitlementStore.self) private var entitlements
     @Environment(AskUsageTracker.self) private var askUsage
+    @Environment(HubNavigation.self) private var navigation
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.colorScheme) private var colorScheme
@@ -48,6 +49,10 @@ struct AskView: View {
     @State private var busy = false
     @State private var host: AskToolHost?
     @State private var showPaywall = false
+    /// Whether the selected kid's detailed "Today" card is expanded under
+    /// the "Your day" tiles — collapsed by default so the screen stays
+    /// scannable; remembered across launches.
+    @AppStorage("askShowsKidDetails") private var showsKidDetails = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -259,28 +264,65 @@ struct AskView: View {
         .hubAnimation(Motion.standard, value: messages.count, fadeWhenReduced: true)
     }
 
-    /// The assistant's greeting + daily brief, the selected kid's "Today"
-    /// card, and the household row — one `TimelineView` tick drives every
-    /// "ago"/"since" string in all three so they stay in sync.
+    /// A one-line assistant headline, the family-wide "Your day" tiles
+    /// (schedule, to-dos, the selected kid, groceries), and the kid's
+    /// detailed "Today" card behind a disclosure — one `TimelineView` tick
+    /// drives every "ago"/"since" string so they stay in sync.
     private var topSummary: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
+            let input = dailyBriefInput(now: context.date)
             VStack(alignment: .leading, spacing: 12) {
                 AskAssistantIntroBubble(
-                    greeting: AskDailyBrief.greeting(for: context.date, calendar: .current, name: greetingFirstName),
-                    sentences: AskDailyBrief.brief(dailyBriefInput(now: context.date))
+                    greeting: AskDailyBrief.greeting(for: input.now, calendar: input.calendar, name: input.userFirstName),
+                    nudge: AskDailyBrief.nudge(input)
                 )
+                AskDayGrid(tiles: AskDayTiles.make(input)) { openTile($0) }
                 if let kid = familyProfile.selectedKid {
-                    AskKidTodayCard(data: kidTodayData(for: kid, now: context.date))
-                        .hubAnimation(Motion.gentle, value: kid.id, fadeWhenReduced: true)
+                    kidDetailsToggle(for: kid)
+                    if showsKidDetails {
+                        AskKidTodayCard(data: kidTodayData(for: kid, now: context.date))
+                            .hubAnimation(Motion.gentle, value: kid.id, fadeWhenReduced: true)
+                            .transition(Motion.expand(reduceMotion))
+                    }
                 }
-                AskFamilyRow(
-                    todosDueToday: todosDueTodayCount,
-                    todosOverdue: todosOverdueCount,
-                    nextEventText: nextEvent.map(familyEventText),
-                    groceryCount: openGroceryCount
-                )
             }
         }
+    }
+
+    private func kidDetailsToggle(for kid: FamilyKidProfile) -> some View {
+        Button {
+            hubWithAnimation(Motion.standard, reduceMotion: reduceMotion) {
+                showsKidDetails.toggle()
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text(showsKidDetails ? "Hide \(displayName(kid))’s day" : "More about \(displayName(kid))’s day")
+                    .fixedSize(horizontal: false, vertical: true)
+                Image(systemName: "chevron.down")
+                    .font(.caption.weight(.bold))
+                    .rotationEffect(.degrees(showsKidDetails ? 180 : 0))
+                    .accessibilityHidden(true)
+                Spacer(minLength: 0)
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(HubColor.sage.readableOnLight(scheme: colorScheme))
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 4)
+    }
+
+    /// Each "Your day" tile opens its tab, the same way an answer card's
+    /// "Open <tab>" button does: switch `HubNavigation` and dismiss Ask.
+    private func openTile(_ kind: AskDayTile.Kind) {
+        switch kind {
+        case .schedule: navigation.tab = .schedule
+        case .todos: navigation.tab = .todos
+        case .kid: navigation.tab = .kids
+        case .groceries: navigation.tab = .groceries
+        }
+        dismiss()
     }
 
     private var askLimitFooter: some View {
@@ -429,7 +471,7 @@ struct AskView: View {
     /// the empty-state starters once there's no answer yet to follow up on.
     private var currentSuggestions: [String] {
         guard let last = messages.last(where: { $0.role == .assistant && !$0.text.isEmpty }) else {
-            return AskSuggestions.starters(kidName: familyProfile.kidName)
+            return AskDailyBrief.suggestions(dailyBriefInput(now: Date()))
         }
         return AskSuggestions.followUps(after: last.topic, kidName: familyProfile.kidName)
     }
@@ -461,41 +503,32 @@ struct AskView: View {
 
     private func dailyBriefInput(now: Date) -> AskDailyBriefInput {
         let calendar = Calendar.current
-        guard let kid = familyProfile.selectedKid else {
-            return AskDailyBriefInput(
-                now: now,
-                calendar: calendar,
-                userFirstName: greetingFirstName,
-                todosDueToday: todosDueTodayCount,
-                todosOverdue: todosOverdueCount,
-                nextEventTitle: nextEvent?.displayTitle,
-                nextEventDate: nextEvent?.start,
-                groceryCount: openGroceryCount
-            )
-        }
-        let feeds = feedEvents(for: kid)
-        let diapersToday = diaperEvents(for: kid).filter { calendar.isDate($0.start, inSameDayAs: now) }
-        let dashboard = dashboardData(for: kid, now: now, calendar: calendar)
-        let showsPredictions = familyProfile.isFirstKid(kid.id) && entitlements.isUnlocked(.predictions)
-        return AskDailyBriefInput(
+        let remainingEvents = remainingEventsToday
+        let next = remainingEvents.first
+        var input = AskDailyBriefInput(
             now: now,
             calendar: calendar,
             userFirstName: greetingFirstName,
-            kidName: kid.name,
-            lastFeedDate: feeds.max(by: { $0.start < $1.start })?.start,
-            typicalFeedInterval: dashboard?.averageFeedInterval,
-            nextFeedDate: showsPredictions ? jack.summary?.nextFeed?.time : nil,
-            feedsToday: feeds.filter { $0.countsTowardFeedTally && calendar.isDate($0.start, inSameDayAs: now) }.count,
-            isAsleep: nativeLog.activeSleep(forKidID: kid.id) != nil,
-            sleepSince: sleepStateSince(for: kid, now: now),
-            wetDiapersToday: diapersToday.filter { $0.kind == .pee || $0.kind == .both }.count,
-            dirtyDiapersToday: diapersToday.filter { $0.kind == .poo || $0.kind == .both }.count,
             todosDueToday: todosDueTodayCount,
             todosOverdue: todosOverdueCount,
-            nextEventTitle: nextEvent?.displayTitle,
-            nextEventDate: nextEvent?.start,
+            topTodoTitles: pressingTodoTitles,
+            nextEventTitle: next?.displayTitle,
+            nextEventDate: next?.start,
+            eventsRemainingToday: remainingEvents.count,
             groceryCount: openGroceryCount
         )
+        guard let kid = familyProfile.selectedKid else { return input }
+        let feeds = feedEvents(for: kid)
+        let tallyFeeds = feeds.filter(\.countsTowardFeedTally)
+        let diapersToday = diaperEvents(for: kid).filter { calendar.isDate($0.start, inSameDayAs: now) && $0.kind != .dry }
+        input.kidName = displayName(kid)
+        input.lastFeedDate = feeds.max(by: { $0.start < $1.start })?.start
+        input.typicalFeedInterval = AskFeedStats.typicalInterval(feedDates: tallyFeeds.map(\.start), now: now, calendar: calendar)
+        input.feedsToday = tallyFeeds.filter { calendar.isDate($0.start, inSameDayAs: now) }.count
+        input.isAsleep = nativeLog.activeSleep(forKidID: kid.id) != nil
+        input.sleepSince = sleepStateSince(for: kid, now: now)
+        input.diapersToday = diapersToday.count
+        return input
     }
 
     private func kidTodayData(for kid: FamilyKidProfile, now: Date) -> AskKidTodayData {
@@ -529,7 +562,12 @@ struct AskView: View {
         return AskKidTodayData(
             kidName: displayName(kid),
             feedsToday: feedsToday,
-            typicalFeedCount: dashboard?.typicalFeedCount,
+            typicalFeedCount: AskFeedStats.typicalDailyCount(dayCounts: dashboard?.days.map(\.feedCount) ?? []),
+            typicalIntervalText: AskFeedStats.typicalInterval(
+                feedDates: feeds.filter(\.countsTowardFeedTally).map(\.start),
+                now: now,
+                calendar: calendar
+            ).map(JackDashboardData.intervalText),
             milkText: milkText,
             nursingMinutesText: nursingMinutesText,
             sparkline: dashboard?.days.map { Double($0.feedCount) } ?? [],
@@ -650,14 +688,28 @@ struct AskView: View {
         reminders.groceryItems.filter { !$0.isCompleted }.count
     }
 
-    private var nextEvent: CalendarEventItem? {
-        guard schedule.access == .granted else { return nil }
+    /// Timed events today that haven't ended yet, soonest first.
+    private var remainingEventsToday: [CalendarEventItem] {
+        guard schedule.access == .granted else { return [] }
         let now = Date()
-        return schedule.eventsForAsk(on: now).first { !$0.isAllDay && $0.end > now }
+        return schedule.eventsForAsk(on: now).filter { !$0.isAllDay && $0.end > now }
     }
 
-    private func familyEventText(_ event: CalendarEventItem) -> String {
-        "\(event.displayTitle) · \(JackSummary.timeLabel(event.start, calendar: Calendar.current))"
+    /// Up to three open to-do titles: overdue first (oldest due first),
+    /// then the ones due today (earliest first).
+    private var pressingTodoTitles: [String] {
+        let calendar = Calendar.current
+        let now = Date()
+        let overdue = openTodos
+            .filter(\.isOverdue)
+            .sorted { ($0.dueDate ?? .distantPast) < ($1.dueDate ?? .distantPast) }
+        let today = openTodos
+            .filter { todo in
+                guard !todo.isOverdue, let due = todo.dueDate else { return false }
+                return calendar.isDate(due, inSameDayAs: now)
+            }
+            .sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
+        return (overdue + today).prefix(3).map(\.title)
     }
 }
 
@@ -702,39 +754,34 @@ private struct AskChips: View {
     }
 }
 
-/// The assistant's chat-bubble greeting plus a short, real-data daily
-/// brief — replaces the old lone sparkle icon + flat instruction line.
-/// Falls back to a quiet nudge toward the quick-log buttons only when
-/// `sentences` is empty (nothing logged yet for anyone).
+/// The assistant's chat-bubble headline: the greeting plus one short nudge
+/// ("1 to-do is overdue." / "Here's your day.") — never a paragraph; the
+/// "Your day" tiles below carry the detail.
 private struct AskAssistantIntroBubble: View {
     @Environment(\.colorScheme) private var colorScheme
     var greeting: String
-    var sentences: [String]
+    var nudge: String
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .center, spacing: 10) {
             assistantAvatar
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(greeting)
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(HubColor.ink)
-                Text(bodyText)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(nudge)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .contentTransition(.opacity)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(14)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
         .sageCard()
         .accessibilityElement(children: .combine)
-    }
-
-    private var bodyText: String {
-        guard !sentences.isEmpty else {
-            return "Ask a question, or log a feed, diaper, or sleep right above."
-        }
-        return sentences.joined(separator: " ")
     }
 
     @ViewBuilder
@@ -747,12 +794,141 @@ private struct AskAssistantIntroBubble: View {
     }
 }
 
+/// "Your day": glanceable tiles for the schedule, to-dos, the selected kid
+/// and groceries — two columns normally (a lone last tile spans both), one
+/// column at accessibility text sizes so nothing gets squeezed. Each tile
+/// opens its tab.
+private struct AskDayGrid: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    var tiles: [AskDayTile]
+    var onSelect: (AskDayTile.Kind) -> Void
+
+    private var rowStarts: [Int] {
+        Array(stride(from: 0, to: tiles.count, by: 2))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Your day")
+                .font(.headline)
+                .fontDesign(.serif)
+                .foregroundStyle(HubColor.ink)
+                .padding(.horizontal, 4)
+                .accessibilityAddTraits(.isHeader)
+            Group {
+                if dynamicTypeSize.isAccessibilitySize {
+                    VStack(spacing: 10) {
+                        ForEach(tiles) { tile in
+                            tileButton(tile)
+                        }
+                    }
+                } else {
+                    Grid(horizontalSpacing: 10, verticalSpacing: 10) {
+                        ForEach(rowStarts, id: \.self) { start in
+                            let row = Array(tiles[start..<min(start + 2, tiles.count)])
+                            GridRow {
+                                ForEach(row) { tile in
+                                    tileButton(tile)
+                                        .gridCellColumns(row.count == 1 ? 2 : 1)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func tileButton(_ tile: AskDayTile) -> some View {
+        Button {
+            onSelect(tile.kind)
+        } label: {
+            AskDayTileView(tile: tile)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(hint(for: tile.kind))
+    }
+
+    private func hint(for kind: AskDayTile.Kind) -> String {
+        switch kind {
+        case .schedule: return "Opens Schedule"
+        case .todos: return "Opens To-Dos"
+        case .kid: return "Opens the Kids tab"
+        case .groceries: return "Opens Groceries"
+        }
+    }
+}
+
+private struct AskDayTileView: View {
+    @Environment(\.colorScheme) private var colorScheme
+    var tile: AskDayTile
+
+    private var tint: Color {
+        switch tile.tone {
+        case .attention:
+            return HubColor.amber
+        case .calm:
+            return HubColor.sage
+        case .neutral:
+            switch tile.kind {
+            case .schedule: return HubColor.sectionSchedule
+            case .todos: return HubColor.sectionTodos
+            case .kid: return HubColor.sectionKids
+            case .groceries: return HubColor.sectionGroceries
+            }
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Image(systemName: tile.systemImage)
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(tint.readableOnLight(scheme: colorScheme))
+                    .frame(width: 26, height: 26)
+                    .background(
+                        tint.opacity(colorScheme == .dark ? 0.28 : 0.18),
+                        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    )
+                    .accessibilityHidden(true)
+                Text(tile.title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(HubColor.textTertiary)
+                    .accessibilityHidden(true)
+            }
+            Text(tile.primary)
+                .font(.headline.weight(.bold))
+                .foregroundStyle(tile.tone == .attention ? tint.readableOnLight(scheme: colorScheme) : HubColor.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .contentTransition(.numericText())
+            Text(tile.secondary)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .sageCard()
+        .contentShape(RoundedRectangle(cornerRadius: SageMetrics.cardRadius, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// Plain presentation data for `AskKidTodayCard`, built on the main actor
 /// from `JackStore`/`JackNativeLogStore` by `AskView`.
 private struct AskKidTodayData {
     var kidName: String
     var feedsToday: Int
     var typicalFeedCount: Int?
+    /// "3 hr" etc., only when `AskFeedStats.typicalInterval` had enough
+    /// clean data.
+    var typicalIntervalText: String?
     var milkText: String?
     var nursingMinutesText: String?
     var sparkline: [Double]
@@ -823,6 +999,12 @@ private struct AskKidTodayCard: View {
                 Text("usually \(typical)")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
+            }
+            if let interval = data.typicalIntervalText {
+                Text("about every \(interval)")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if let milk = data.milkText {
                 Text(milk)
@@ -917,39 +1099,6 @@ private struct AskFeedSparkline: View {
     private func barHeight(for value: Double) -> CGFloat {
         let ratio = CGFloat(value / maxValue)
         return max(3, ratio * 22)
-    }
-}
-
-/// Compact household strip: to-dos due/overdue, the next calendar event, and
-/// how many grocery items are needed — omits whichever parts have no data,
-/// and disappears entirely when the household has nothing to show.
-private struct AskFamilyRow: View {
-    var todosDueToday: Int
-    var todosOverdue: Int
-    var nextEventText: String?
-    var groceryCount: Int
-
-    private var hasAnyData: Bool {
-        todosDueToday > 0 || todosOverdue > 0 || nextEventText != nil || groceryCount > 0
-    }
-
-    var body: some View {
-        if hasAnyData {
-            AskWrappingHStack(spacing: 8, runSpacing: 8) {
-                if todosOverdue > 0 {
-                    SageSummaryChip(systemImage: "exclamationmark.triangle.fill", value: "\(todosOverdue)", label: "overdue", tint: HubColor.sectionTodos)
-                }
-                if todosDueToday > 0 {
-                    SageSummaryChip(systemImage: "checklist", value: "\(todosDueToday)", label: "due today", tint: HubColor.sectionTodos)
-                }
-                if let nextEventText {
-                    SageSummaryChip(systemImage: "calendar", label: nextEventText, tint: HubColor.sectionSchedule)
-                }
-                if groceryCount > 0 {
-                    SageSummaryChip(systemImage: "cart.fill", value: "\(groceryCount)", label: groceryCount == 1 ? "item" : "items", tint: HubColor.sectionGroceries)
-                }
-            }
-        }
     }
 }
 

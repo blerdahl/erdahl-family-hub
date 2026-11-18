@@ -1,12 +1,12 @@
 import Foundation
 
-/// Plain-value inputs for `AskDailyBrief`, gathered on the main actor by
-/// `AskView` from `JackStore`/`JackNativeLogStore`/`ReminderStore`/
-/// `CalendarStore`/`FamilyProfileStore` and handed here as plain data —
-/// nothing in this type touches a store, so the phrasing below stays
-/// unit-testable without any of them. `calendar` carries the locale used for
-/// clock-time formatting (`JackSummary.timeLabel`), so tests can pin both at
-/// once.
+/// Plain-value inputs for `AskDailyBrief` / `AskDayTiles`, gathered on the
+/// main actor by `AskView` from `JackStore`/`JackNativeLogStore`/
+/// `ReminderStore`/`CalendarStore`/`FamilyProfileStore` and handed here as
+/// plain data — nothing in this type touches a store, so the phrasing below
+/// stays unit-testable without any of them. `calendar` carries the locale
+/// used for clock-time formatting (`JackSummary.timeLabel`), so tests can
+/// pin both at once.
 struct AskDailyBriefInput {
     var now: Date
     var calendar: Calendar
@@ -15,22 +15,25 @@ struct AskDailyBriefInput {
     /// The selected kid's name, when there is one.
     var kidName: String?
     var lastFeedDate: Date?
-    /// Median gap between recent feeds, the same window
-    /// `JackDashboardData.averageFeedInterval` already computes.
+    /// Median gap between recent feeds from `AskFeedStats.typicalInterval`,
+    /// or nil when there isn't enough clean data to say.
     var typicalFeedInterval: TimeInterval?
-    /// Only mentioned when it's still in the future relative to `now`.
-    var nextFeedDate: Date?
     var feedsToday: Int
     var isAsleep: Bool
     /// When asleep, the time the current sleep started; when awake, the time
     /// the last sleep ended. `nil` when neither is known.
     var sleepSince: Date?
-    var wetDiapersToday: Int
-    var dirtyDiapersToday: Int
+    /// Every diaper logged today (a "both" counts once here).
+    var diapersToday: Int
     var todosDueToday: Int
     var todosOverdue: Int
+    /// Titles of the most pressing open to-dos (overdue first, then due
+    /// today), already sorted by the caller.
+    var topTodoTitles: [String]
     var nextEventTitle: String?
     var nextEventDate: Date?
+    /// Timed events still ahead today, including `nextEvent`.
+    var eventsRemainingToday: Int
     var groceryCount: Int
 
     init(
@@ -40,16 +43,16 @@ struct AskDailyBriefInput {
         kidName: String? = nil,
         lastFeedDate: Date? = nil,
         typicalFeedInterval: TimeInterval? = nil,
-        nextFeedDate: Date? = nil,
         feedsToday: Int = 0,
         isAsleep: Bool = false,
         sleepSince: Date? = nil,
-        wetDiapersToday: Int = 0,
-        dirtyDiapersToday: Int = 0,
+        diapersToday: Int = 0,
         todosDueToday: Int = 0,
         todosOverdue: Int = 0,
+        topTodoTitles: [String] = [],
         nextEventTitle: String? = nil,
         nextEventDate: Date? = nil,
+        eventsRemainingToday: Int = 0,
         groceryCount: Int = 0
     ) {
         self.now = now
@@ -58,25 +61,30 @@ struct AskDailyBriefInput {
         self.kidName = kidName
         self.lastFeedDate = lastFeedDate
         self.typicalFeedInterval = typicalFeedInterval
-        self.nextFeedDate = nextFeedDate
         self.feedsToday = feedsToday
         self.isAsleep = isAsleep
         self.sleepSince = sleepSince
-        self.wetDiapersToday = wetDiapersToday
-        self.dirtyDiapersToday = dirtyDiapersToday
+        self.diapersToday = diapersToday
         self.todosDueToday = todosDueToday
         self.todosOverdue = todosOverdue
+        self.topTodoTitles = topTodoTitles
         self.nextEventTitle = nextEventTitle
         self.nextEventDate = nextEventDate
+        self.eventsRemainingToday = eventsRemainingToday
         self.groceryCount = groceryCount
+    }
+
+    /// The trimmed kid name, or nil when there's no kid (or a blank one).
+    var trimmedKidName: String? {
+        let trimmed = kidName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return trimmed.isEmpty ? nil : trimmed
     }
 }
 
-/// Builds the Ask tab's "assistant" greeting and daily-brief sentences —
-/// deterministic templates over real app data, never a network call. Pure
-/// and `nonisolated` on purpose, so `AskDailyBriefTests` can exercise every
-/// boundary without spinning up any store; `AskView` gathers the inputs on
-/// the main actor and passes them in as plain values.
+/// Builds the Ask tab's one-line assistant headline and its family-wide
+/// starter suggestions — deterministic templates over real app data, never
+/// a network call. Pure on purpose, so `AskDailyBriefTests` can exercise
+/// every boundary without spinning up any store.
 enum AskDailyBrief {
     /// A time-of-day greeting, with the person's name folded in when one's
     /// known — e.g. "Good afternoon, Jordyn!" or plain "Good evening!"
@@ -97,91 +105,246 @@ enum AskDailyBrief {
         return "\(base), \(trimmedName)!"
     }
 
-    /// Short natural-language sentences summarizing the day, one topic per
-    /// sentence, each present only when `input` actually has the data for
-    /// it — a missing kid or empty log quietly drops that sentence rather
-    /// than guessing or printing a placeholder.
-    static func brief(_ input: AskDailyBriefInput) -> [String] {
-        [
-            feedSentence(input),
-            sleepSentence(input),
-            diaperSentence(input),
-            todosSentence(input),
-            eventSentence(input),
-            groceriesSentence(input)
-        ].compactMap { $0 }
-    }
+    /// How soon an event has to start to beat "due today" as the nudge.
+    static let soonEventWindow: TimeInterval = 60 * 60
 
-    // MARK: - Sentences
-
-    private static func feedSentence(_ input: AskDailyBriefInput) -> String? {
-        guard let lastFeedDate = input.lastFeedDate else { return nil }
-        var parts = ["\(kidLabel(input.kidName)) last ate \(lowercasedFirst(JackSummary.timeSince(from: lastFeedDate, to: input.now)))"]
-        if input.feedsToday > 0 {
-            parts.append("\(pluralize(input.feedsToday, "feed")) today")
+    /// The single most useful nudge for right now, or "Here's your day."
+    /// Priority: overdue to-dos, an event starting within the hour, to-dos
+    /// due today. One short sentence — the cards below carry the detail.
+    static func nudge(_ input: AskDailyBriefInput) -> String {
+        if input.todosOverdue > 0 {
+            return input.todosOverdue == 1 ? "1 to-do is overdue." : "\(input.todosOverdue) to-dos are overdue."
         }
-        if let typical = input.typicalFeedInterval, typical > 0 {
-            parts.append("usually every ~\(JackDashboardData.intervalText(typical))")
+        if let title = input.nextEventTitle?.nilIfBlank,
+           let start = input.nextEventDate,
+           start > input.now,
+           start.timeIntervalSince(input.now) <= soonEventWindow {
+            return "\(title) starts at \(JackSummary.timeLabel(start, calendar: input.calendar))."
         }
-        if let next = input.nextFeedDate, next > input.now {
-            parts.append("next feed around \(JackSummary.timeLabel(next, calendar: input.calendar))")
+        if input.todosDueToday > 0 {
+            return input.todosDueToday == 1 ? "1 to-do is due today." : "\(input.todosDueToday) to-dos are due today."
         }
-        return parts.joined(separator: ", ") + "."
+        return "Here's your day."
     }
 
-    private static func sleepSentence(_ input: AskDailyBriefInput) -> String? {
-        guard let sleepSince = input.sleepSince else { return nil }
-        let name = kidLabel(input.kidName)
-        if input.isAsleep {
-            let duration = input.now.timeIntervalSince(sleepSince)
-            guard duration >= 60 else { return "\(name) just fell asleep." }
-            return "\(name) has been asleep for \(JackDashboardData.intervalText(duration))."
+    /// Greeting plus one nudge — e.g. "Good afternoon, Jordyn! 1 to-do is
+    /// overdue." Never a paragraph.
+    static func headline(_ input: AskDailyBriefInput) -> String {
+        "\(greeting(for: input.now, calendar: input.calendar, name: input.userFirstName)) \(nudge(input))"
+    }
+
+    /// Starter chips balanced across the whole family — calendar, to-dos,
+    /// groceries and the kid — each only when there's something behind it.
+    /// Every phrase is one the fallback `AskCommandParser` (or the
+    /// on-device model) can answer.
+    static func suggestions(_ input: AskDailyBriefInput, limit: Int = 6) -> [String] {
+        var chips = ["What's on today?"]
+        if input.todosOverdue > 0 {
+            chips.append("What's overdue?")
         }
-        return "\(name) has been awake since \(JackSummary.timeLabel(sleepSince, calendar: input.calendar))."
+        if input.groceryCount > 0 {
+            chips.append("What do we need from the store?")
+        }
+        if let kid = input.trimmedKidName {
+            chips.append("How has \(kid)'s sleep been this week?")
+        }
+        chips.append("What's on this week?")
+        if input.trimmedKidName != nil {
+            chips.append("Log a wet diaper")
+        }
+        return Array(chips.prefix(max(0, limit)))
     }
 
-    private static func diaperSentence(_ input: AskDailyBriefInput) -> String? {
-        var parts: [String] = []
-        if input.wetDiapersToday > 0 { parts.append(pluralize(input.wetDiapersToday, "wet diaper")) }
-        if input.dirtyDiapersToday > 0 { parts.append(pluralize(input.dirtyDiapersToday, "dirty diaper")) }
-        guard !parts.isEmpty else { return nil }
-        return "\(kidLabel(input.kidName)) has had \(parts.joined(separator: " and ")) today."
-    }
-
-    private static func todosSentence(_ input: AskDailyBriefInput) -> String? {
-        var parts: [String] = []
-        if input.todosOverdue > 0 { parts.append("\(pluralize(input.todosOverdue, "to-do")) overdue") }
-        if input.todosDueToday > 0 { parts.append("\(pluralize(input.todosDueToday, "to-do")) due today") }
-        guard !parts.isEmpty else { return nil }
-        return "You have \(parts.joined(separator: " and "))."
-    }
-
-    private static func eventSentence(_ input: AskDailyBriefInput) -> String? {
-        guard let title = input.nextEventTitle?.nilIfBlank, let date = input.nextEventDate else { return nil }
-        return "Next up: \(title) at \(JackSummary.timeLabel(date, calendar: input.calendar))."
-    }
-
-    private static func groceriesSentence(_ input: AskDailyBriefInput) -> String? {
-        guard input.groceryCount > 0 else { return nil }
-        return "The store list has \(pluralize(input.groceryCount, "item")) waiting."
-    }
-
-    // MARK: - Helpers
-
-    private static func kidLabel(_ name: String?) -> String {
-        let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return trimmed.isEmpty ? "The baby" : trimmed
-    }
-
-    private static func pluralize(_ count: Int, _ noun: String) -> String {
+    static func pluralize(_ count: Int, _ noun: String) -> String {
         "\(count) \(noun)\(count == 1 ? "" : "s")"
     }
+}
 
-    /// Lowercases just the first character, for splicing a sentence-case
-    /// fragment like `JackSummary.timeSince`'s "Just now"/"Yesterday" into
-    /// the middle of a sentence instead of after a period.
-    private static func lowercasedFirst(_ text: String) -> String {
-        guard let first = text.first else { return text }
-        return first.lowercased() + text.dropFirst()
+/// One glanceable tile in Ask's "Your day" grid.
+struct AskDayTile: Identifiable, Equatable {
+    enum Kind: String, Equatable {
+        case schedule
+        case todos
+        case kid
+        case groceries
+    }
+
+    /// `attention` = amber (something overdue), `calm` = sage (all clear),
+    /// `neutral` = the section's own tint.
+    enum Tone: Equatable {
+        case neutral
+        case attention
+        case calm
+    }
+
+    var kind: Kind
+    var title: String
+    var systemImage: String
+    var primary: String
+    var secondary: String
+    var tone: Tone
+
+    var id: Kind { kind }
+}
+
+/// Pure builder for the "Your day" tiles: Schedule, To-dos, the selected
+/// kid (only when there is one), and Groceries — in that order.
+enum AskDayTiles {
+    static func make(_ input: AskDailyBriefInput) -> [AskDayTile] {
+        var tiles = [schedule(input), todos(input)]
+        if let kid = kid(input) {
+            tiles.append(kid)
+        }
+        tiles.append(groceries(input))
+        return tiles
+    }
+
+    static func schedule(_ input: AskDailyBriefInput) -> AskDayTile {
+        guard let title = input.nextEventTitle?.nilIfBlank, let start = input.nextEventDate else {
+            return AskDayTile(
+                kind: .schedule,
+                title: "Schedule",
+                systemImage: "calendar",
+                primary: "Free",
+                secondary: "Nothing else on the calendar today",
+                tone: .calm
+            )
+        }
+        let more = max(0, input.eventsRemainingToday - 1)
+        let secondary = more > 0 ? "\(title) · \(more) more today" : title
+        return AskDayTile(
+            kind: .schedule,
+            title: "Schedule",
+            systemImage: "calendar",
+            primary: JackSummary.timeLabel(start, calendar: input.calendar),
+            secondary: secondary,
+            tone: .neutral
+        )
+    }
+
+    static func todos(_ input: AskDailyBriefInput) -> AskDayTile {
+        let overdue = max(0, input.todosOverdue)
+        let today = max(0, input.todosDueToday)
+        guard overdue + today > 0 else {
+            return AskDayTile(
+                kind: .todos,
+                title: "To-dos",
+                systemImage: "checklist",
+                primary: "All clear",
+                secondary: "Nothing due today",
+                tone: .calm
+            )
+        }
+        let primary: String
+        if overdue > 0 && today > 0 {
+            primary = "\(overdue) overdue · \(today) today"
+        } else if overdue > 0 {
+            primary = "\(overdue) overdue"
+        } else {
+            primary = "\(today) due today"
+        }
+        let titles = input.topTodoTitles.compactMap(\.nilIfBlank).prefix(2)
+        let secondary = titles.isEmpty ? AskDailyBrief.pluralize(overdue + today, "to-do") + " to go" : titles.joined(separator: ", ")
+        return AskDayTile(
+            kind: .todos,
+            title: "To-dos",
+            systemImage: "checklist",
+            primary: primary,
+            secondary: secondary,
+            tone: overdue > 0 ? .attention : .neutral
+        )
+    }
+
+    static func kid(_ input: AskDailyBriefInput) -> AskDayTile? {
+        guard let name = input.trimmedKidName else { return nil }
+        var parts: [String] = []
+        if input.isAsleep {
+            parts.append("Asleep now")
+        } else if let last = input.lastFeedDate {
+            let since = JackSummary.shortTimeSince(from: last, to: input.now)
+            // "Just now"/"Yesterday" read mid-sentence here, so lowercase
+            // the first letter ("Fed just now", "Fed yesterday", "Fed 1h ago").
+            parts.append("Fed \(since.prefix(1).lowercased() + since.dropFirst())")
+        }
+        parts.append(AskDailyBrief.pluralize(input.diapersToday, "diaper"))
+        return AskDayTile(
+            kind: .kid,
+            title: name,
+            systemImage: "figure.and.child.holdinghands",
+            primary: "\(AskDailyBrief.pluralize(input.feedsToday, "feed")) today",
+            secondary: parts.joined(separator: " · "),
+            tone: .neutral
+        )
+    }
+
+    static func groceries(_ input: AskDailyBriefInput) -> AskDayTile {
+        guard input.groceryCount > 0 else {
+            return AskDayTile(
+                kind: .groceries,
+                title: "Groceries",
+                systemImage: "cart.fill",
+                primary: "All set",
+                secondary: "List is empty",
+                tone: .calm
+            )
+        }
+        return AskDayTile(
+            kind: .groceries,
+            title: "Groceries",
+            systemImage: "cart.fill",
+            primary: AskDailyBrief.pluralize(input.groceryCount, "item"),
+            secondary: "On the store list",
+            tone: .neutral
+        )
+    }
+}
+
+/// Sanity-checked feed stats for Ask. Sparse or test data (two feeds two
+/// days apart) used to read as "usually every ~43 hr"; these helpers drop
+/// overnight/missing-log gaps and duplicate taps, and return nil unless
+/// there's enough clean data to say anything at all.
+enum AskFeedStats {
+    static let lookbackDays = 7
+    static let maxInterval: TimeInterval = 8 * 60 * 60
+    static let minInterval: TimeInterval = 15 * 60
+    static let minimumIntervals = 3
+    static let minimumPriorDays = 3
+
+    /// Median gap between consecutive feeds in the last `lookbackDays`,
+    /// ignoring gaps over 8 hours or under 15 minutes. Nil with fewer than
+    /// three usable gaps.
+    static func typicalInterval(feedDates: [Date], now: Date, calendar: Calendar) -> TimeInterval? {
+        let today = calendar.startOfDay(for: now)
+        let windowStart = calendar.date(byAdding: .day, value: -(lookbackDays - 1), to: today)
+            ?? today.addingTimeInterval(-Double(lookbackDays - 1) * 86_400)
+        let sorted = feedDates.filter { $0 >= windowStart && $0 <= now }.sorted()
+        guard sorted.count >= 2 else { return nil }
+        var gaps: [TimeInterval] = []
+        for index in 1..<sorted.count {
+            let gap = sorted[index].timeIntervalSince(sorted[index - 1])
+            if gap >= minInterval && gap <= maxInterval {
+                gaps.append(gap)
+            }
+        }
+        guard gaps.count >= minimumIntervals else { return nil }
+        let ordered = gaps.sorted()
+        let middle = ordered.count / 2
+        if ordered.count % 2 == 0 {
+            return (ordered[middle - 1] + ordered[middle]) / 2
+        }
+        return ordered[middle]
+    }
+
+    /// Typical feeds per day from `dayCounts` (oldest → newest, the last
+    /// entry being today, which is excluded). Needs at least three earlier
+    /// days with feeds, and a plausible result (1...20); nil otherwise.
+    static func typicalDailyCount(dayCounts: [Int]) -> Int? {
+        guard dayCounts.count >= 2 else { return nil }
+        let prior = dayCounts.dropLast().filter { $0 > 0 }
+        guard prior.count >= minimumPriorDays else { return nil }
+        let average = Double(prior.reduce(0, +)) / Double(prior.count)
+        let rounded = Int(average.rounded())
+        guard (1...20).contains(rounded) else { return nil }
+        return rounded
     }
 }

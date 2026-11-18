@@ -114,6 +114,10 @@ enum AskCommandParser {
         if folded == "week schedule" || folded == "this week" {
             return true
         }
+        if folded == "what's on this week" || folded == "whats on this week"
+            || folded == "what's this week look like" || folded == "whats this week look like" {
+            return true
+        }
         return false
     }
 
