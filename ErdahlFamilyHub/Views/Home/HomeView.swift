@@ -46,6 +46,10 @@ struct HomeView: View {
                     }
                     .coachAnchor("home.weather")
 
+                    if !statTiles.isEmpty {
+                        statRow
+                    }
+
                     // Baby status: HearthNowCard's own last-fed/diaper/sleep
                     // readout plus the separate next-feed estimate.
                     VStack(alignment: .leading, spacing: 12) {
@@ -83,10 +87,6 @@ struct HomeView: View {
                     }
 
                     if reminders.access == .granted && reminders.hasLoaded {
-                        groceriesSummaryCard
-                    }
-
-                    if reminders.access == .granted && reminders.hasLoaded {
                         quickAddCard
                     }
 
@@ -100,14 +100,8 @@ struct HomeView: View {
 
                     sundayDigestCard
 
-                    // Household meta/reflective stats, lowest urgency.
-                    VStack(alignment: .leading, spacing: 12) {
-                        if !statTiles.isEmpty {
-                            statRow
-                        }
-                        if showDeferredSections {
-                            MentalLoadBalanceCard()
-                        }
+                    if showDeferredSections {
+                        MentalLoadBalanceCard()
                     }
 
                     // One-time setup nudge; stays out of the way once dismissed.
@@ -561,6 +555,10 @@ struct HomeView: View {
         var tint: Color
         var value: String
         var label: String
+        /// Short item-name preview on the Groceries tile; nil on the others.
+        var preview: String? = nil
+        var accessibilityLabel: String? = nil
+        var destinationTab: HubTab = .todos
         /// True while this count still reflects the previous session's
         /// cached snapshot rather than a real load — `StatTileView` shows
         /// it redacted so a stale number never reads as the current one.
@@ -601,6 +599,7 @@ struct HomeView: View {
                 isPlaceholder: isPlaceholder
             )
         )
+        let grocerySummary = reminders.hasLoaded ? HomeGrocerySummary.make(from: openGroceries) : nil
         tiles.append(
             StatTileModel(
                 id: "groceries",
@@ -608,12 +607,15 @@ struct HomeView: View {
                 tint: HubColor.sectionGroceries,
                 value: "\(groceries)",
                 label: "Groceries",
+                preview: grocerySummary?.previewText ?? (reminders.hasLoaded && groceries == 0 ? "All stocked up" : nil),
+                accessibilityLabel: grocerySummary?.accessibilityLabel,
+                destinationTab: .groceries,
                 isPlaceholder: isPlaceholder
             )
         )
-        // No "last fed" tile here — `HearthNowCard`, right above this group,
-        // already shows that prominently; repeating it would be a true
-        // duplicate rather than a different cut of the same data.
+        // No "last fed" tile here — `HearthNowCard` already shows that
+        // prominently; repeating it would be a true duplicate rather than
+        // a different cut of the same data.
         return tiles
     }
 
@@ -632,7 +634,7 @@ struct HomeView: View {
     private var statRow: some View {
         HubSectionCard(icon: "chart.bar.fill", title: "At a Glance", tint: HubColor.sectionFamily) {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
+                HStack(alignment: .top, spacing: 12) {
                     ForEach(statTiles) { tile in
                         StatTileView(tile: tile) { tab in
                             navigation.tab = tab
@@ -648,13 +650,9 @@ struct HomeView: View {
         var tile: StatTileModel
         var onSelect: (HubTab) -> Void
 
-        private var destinationTab: HubTab {
-            tile.id == "groceries" ? .groceries : .todos
-        }
-
         var body: some View {
             Button {
-                onSelect(destinationTab)
+                onSelect(tile.destinationTab)
             } label: {
                 VStack(alignment: .leading, spacing: 10) {
                     Image(systemName: tile.systemImage)
@@ -666,13 +664,24 @@ struct HomeView: View {
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
+                        .monospacedDigit()
+                        .hubNumericText()
+                        .hubAnimation(Motion.standard, value: tile.value)
                         .redacted(reason: tile.isPlaceholder ? .placeholder : [])
                     Text(tile.label)
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
+                    if let preview = tile.preview {
+                        Text(preview)
+                            .font(.caption)
+                            .foregroundStyle(HubColor.textSecondary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .redacted(reason: tile.isPlaceholder ? .placeholder : [])
+                    }
                 }
                 .padding(14)
-                .frame(width: 108, alignment: .leading)
+                .frame(width: tile.preview == nil ? 108 : 168, alignment: .leading)
                 .hearthCard()
                 .overlay {
                     RoundedRectangle(cornerRadius: 20, style: .continuous)
@@ -685,6 +694,8 @@ struct HomeView: View {
                         )
                 }
                 .accessibilityElement(children: .combine)
+                .accessibilityLabel(tile.accessibilityLabel ?? "\(tile.value) \(tile.label)")
+                .accessibilityHint(tile.destinationTab == .groceries ? "Opens Groceries" : "Opens To-dos")
             }
             .buttonStyle(HomePressableStyle())
         }
@@ -840,42 +851,6 @@ struct HomeView: View {
             onSelectBaby: { navigation.tab = .kids },
             onSelectTask: { navigation.tab = .todos }
         )
-    }
-
-    /// Compact count + item-name preview; tap opens the Groceries tab.
-    /// Shown even when the list is empty so "All stocked up" is visible.
-    private var groceriesSummaryCard: some View {
-        let summary = HomeGrocerySummary.make(from: openGroceries)
-        return Button {
-            navigation.tab = .groceries
-        } label: {
-            HubSectionCard(icon: "cart.fill", title: "Groceries", tint: HubColor.sectionGroceries) {
-                HStack(alignment: .center, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(summary.countLabel)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.primary)
-                            .hubNumericText()
-                            .hubAnimation(Motion.standard, value: summary.neededCount)
-                        if let preview = summary.previewText {
-                            Text(preview)
-                                .font(.subheadline)
-                                .foregroundStyle(HubColor.textSecondary)
-                                .lineLimit(1)
-                                .truncationMode(.tail)
-                        }
-                    }
-                    Spacer(minLength: 8)
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(HubColor.textTertiary)
-                }
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(summary.accessibilityLabel)
-        .accessibilityHint("Opens Groceries")
-        .accessibilityAddTraits(.isButton)
     }
 
     private func shortTime(_ event: CalendarEventItem) -> String {

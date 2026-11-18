@@ -1,6 +1,6 @@
 import Foundation
 
-/// Copy and counts for Home's compact Groceries summary card.
+/// Copy and counts for Home's At a Glance Groceries tile.
 /// Pass the grocery list (completed items are ignored); the caller should
 /// keep shopping order so the preview names match the Groceries tab.
 enum HomeGrocerySummary {
