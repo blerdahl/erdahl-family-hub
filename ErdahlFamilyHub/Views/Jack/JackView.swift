@@ -1327,32 +1327,34 @@ struct JackView: View {
                 identifier: "disclosure-growth-health"
             )
             if growthHealthExpanded {
-                navRow(title: "Growth", systemName: "chart.line.uptrend.xyaxis", tint: HubColor.sectionKids, subtitle: growthPreviewText, identifier: "nav-growth") {
-                    JackSectionScreen(title: "Growth") { GrowthSection() }
-                }
-                navRow(title: "Teeth", systemName: "mouth.fill", tint: HubColor.ochre) {
-                    JackSectionScreen(title: "Teeth") { TeethSection() }
-                }
-                navRow(title: "Vaccines", systemName: "syringe.fill", tint: HubColor.jordyn) {
-                    JackSectionScreen(title: "Vaccines") { VaccineSection() }
-                }
-                navRow(title: "Health", systemName: "pills.fill", tint: HubColor.ben) {
-                    JackSectionScreen(title: "Health") { HealthSection() }
-                }
-                navRow(title: "Solids", systemName: "fork.knife", tint: Color("HubHoney")) {
-                    JackSectionScreen(title: "Solids") { SolidsSection() }
-                }
-                if hasSleepPatternData {
-                    navRow(title: "Sleep patterns", systemName: "moon.zzz.fill", tint: HubColor.dustyBlue) {
-                        JackSectionScreen(title: "Sleep patterns") { SleepSection() }
+                kidsNestedRowsCard {
+                    navRow(title: "Growth", systemName: "chart.line.uptrend.xyaxis", tint: HubColor.sectionKids, subtitle: growthPreviewText, identifier: "nav-growth", showSeparator: false) {
+                        JackSectionScreen(title: "Growth") { GrowthSection() }
                     }
-                }
-                navRow(title: "This week", systemName: "calendar", tint: HubColor.sectionKids) {
-                    JackSectionScreen(title: "This week") { WeeklyPatternsSection() }
-                }
-                if effectiveDashboard != nil {
-                    navRow(title: "Weekly trends", systemName: "chart.bar.fill", tint: HubColor.sectionKids) {
-                        weeklyTrendsScreen
+                    navRow(title: "Teeth", systemName: "mouth.fill", tint: HubColor.ochre) {
+                        JackSectionScreen(title: "Teeth") { TeethSection() }
+                    }
+                    navRow(title: "Vaccines", systemName: "syringe.fill", tint: HubColor.jordyn) {
+                        JackSectionScreen(title: "Vaccines") { VaccineSection() }
+                    }
+                    navRow(title: "Health", systemName: "pills.fill", tint: HubColor.ben) {
+                        JackSectionScreen(title: "Health") { HealthSection() }
+                    }
+                    navRow(title: "Solids", systemName: "fork.knife", tint: Color("HubHoney")) {
+                        JackSectionScreen(title: "Solids") { SolidsSection() }
+                    }
+                    if hasSleepPatternData {
+                        navRow(title: "Sleep patterns", systemName: "moon.zzz.fill", tint: HubColor.dustyBlue) {
+                            JackSectionScreen(title: "Sleep patterns") { SleepSection() }
+                        }
+                    }
+                    navRow(title: "This week", systemName: "calendar", tint: HubColor.sectionKids) {
+                        JackSectionScreen(title: "This week") { WeeklyPatternsSection() }
+                    }
+                    if effectiveDashboard != nil {
+                        navRow(title: "Weekly trends", systemName: "chart.bar.fill", tint: HubColor.sectionKids) {
+                            weeklyTrendsScreen
+                        }
                     }
                 }
             }
@@ -1426,14 +1428,16 @@ struct JackView: View {
                 identifier: "disclosure-memories"
             )
             if memoriesExpanded {
-                navRow(title: "Milestones", systemName: "star.fill", tint: Color("HubHoney"), subtitle: milestonesPreviewText, identifier: "nav-milestones") {
-                    JackSectionScreen(title: "Milestones") { MilestonesSection() }
-                }
-                navRow(title: "Memories", systemName: "photo.on.rectangle.angled", tint: HubColor.plum, subtitle: memoriesPreviewText, identifier: "nav-memories") {
-                    JackSectionScreen(title: "Memories") { MemoriesSection() }
-                }
-                navRow(title: "Monthly recap", systemName: "gift.fill", tint: Color("HubHoney")) {
-                    JackSectionScreen(title: "Monthly recap") { MonthlyRecapSection() }
+                kidsNestedRowsCard {
+                    navRow(title: "Milestones", systemName: "star.fill", tint: Color("HubHoney"), subtitle: milestonesPreviewText, identifier: "nav-milestones", showSeparator: false) {
+                        JackSectionScreen(title: "Milestones") { MilestonesSection() }
+                    }
+                    navRow(title: "Memories", systemName: "photo.on.rectangle.angled", tint: HubColor.plum, subtitle: memoriesPreviewText, identifier: "nav-memories") {
+                        JackSectionScreen(title: "Memories") { MemoriesSection() }
+                    }
+                    navRow(title: "Monthly recap", systemName: "gift.fill", tint: Color("HubHoney")) {
+                        JackSectionScreen(title: "Monthly recap") { MonthlyRecapSection() }
+                    }
                 }
             }
         }
@@ -1546,43 +1550,65 @@ struct JackView: View {
         .padding(.vertical, 4)
     }
 
-    /// Tinted card row with an icon and optional data preview — plain
-    /// `NavigationLink` text rows with no `listRowBackground` used to fall
-    /// back to a stark white (or black, in dark mode) system row, the one
-    /// bland patch left on an otherwise colorful tab (TestFlight 8301).
+    /// One inset card wrapping the rows under Growth & health or Memories,
+    /// so they match the header cards above instead of stretching edge to
+    /// edge as separately tinted list rows.
+    private func kidsNestedRowsCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        VStack(spacing: 0) {
+            content()
+        }
+        .sageCard()
+        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+    }
+
+    /// A single row inside `kidsNestedRowsCard`: color only on a small icon
+    /// badge, primary title, secondary subtitle, and a consistent chevron.
     private func navRow<Destination: View>(
         title: String,
         systemName: String,
         tint: Color,
         subtitle: String? = nil,
         identifier: String? = nil,
+        showSeparator: Bool = true,
         @ViewBuilder destination: @escaping () -> Destination
     ) -> some View {
-        NavigationLink {
-            destination()
-        } label: {
-            HStack(spacing: 12) {
-                SymbolBadge(systemName: systemName, tint: tint, size: 28)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(HubColor.ink)
-                    if let subtitle {
-                        Text(subtitle)
-                            .font(.caption)
-                            .foregroundStyle(HubColor.muted)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.9)
-                    }
-                }
+        VStack(spacing: 0) {
+            if showSeparator {
+                Divider()
+                    .padding(.leading, 56)
             }
-            .padding(.vertical, 6)
+            NavigationLink {
+                destination()
+            } label: {
+                HStack(spacing: 12) {
+                    SageRowIcon(systemImage: systemName, tint: tint, size: 30)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title)
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(.primary)
+                        if let subtitle {
+                            Text(subtitle)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.9)
+                        }
+                    }
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(HubColor.textTertiary)
+                        .accessibilityHidden(true)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         }
-        .listRowBackground(
-            RoundedRectangle(cornerRadius: SageMetrics.tileRadius, style: .continuous)
-                .fill(tint.opacity(0.1))
-        )
-        .listRowSeparator(.hidden)
         .accessibilityIdentifier(identifier ?? "")
     }
 
