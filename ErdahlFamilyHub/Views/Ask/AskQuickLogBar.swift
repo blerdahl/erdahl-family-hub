@@ -70,7 +70,7 @@ struct AskQuickLogBar: View {
         } label: {
             Label("Feed", systemImage: "fork.knife")
         }
-        .buttonStyle(AskQuickLogButtonStyle(tint: HubColor.terracotta))
+        .buttonStyle(AskQuickLogButtonStyle(tint: HubColor.sage))
         .simultaneousGesture(
             LongPressGesture(minimumDuration: 0.5).onEnded { _ in
                 showingFeedSheet = true
@@ -108,7 +108,7 @@ struct AskQuickLogBar: View {
                 Label("Log in detail…", systemImage: "square.and.pencil")
             }
         } label: {
-            AskQuickLogPillLabel(tint: HubColor.sage) {
+            AskQuickLogPillLabel(tint: HubColor.plum) {
                 Label("Diaper", systemImage: "drop.fill")
             }
         }
@@ -126,7 +126,7 @@ struct AskQuickLogBar: View {
         } label: {
             Label(isAsleep ? "Wake" : "Sleep", systemImage: isAsleep ? "sun.max.fill" : "moon.zzz.fill")
         }
-        .buttonStyle(AskQuickLogButtonStyle(tint: isAsleep ? HubColor.ochre : HubColor.dustyBlue))
+        .buttonStyle(AskQuickLogButtonStyle(tint: HubColor.sage))
         .simultaneousGesture(
             LongPressGesture(minimumDuration: 0.5).onEnded { _ in
                 showingSleepSheet = true
@@ -234,9 +234,11 @@ struct AskQuickLogBar: View {
     }
 }
 
-/// Filled capsule button, bigger and higher-contrast than `AskPillButtonStyle`'s
+/// Soft-tinted button, bigger and higher-contrast than `AskPillButtonStyle`'s
 /// outline chips — this bar is meant for one-handed use at 3am, so its
-/// targets stay large and unambiguous rather than blending into the chips.
+/// targets stay large and unambiguous rather than blending into the chips —
+/// without the saturated solid fill that used to clash with the rest of the
+/// Sage palette.
 private struct AskQuickLogButtonStyle: ButtonStyle {
     var tint: Color
 
@@ -250,11 +252,12 @@ private struct AskQuickLogButtonStyle: ButtonStyle {
     }
 }
 
-/// The one capsule look shared by every Ask quick-log pill (Feed/Sleep via
-/// `AskQuickLogButtonStyle`, Diaper via its `Menu` label), so they can't
-/// drift apart in size. Dark mode only deepens the fill — see
-/// `SagePrimaryButtonStyle`'s doc comment for why a raw dark-mode accent
-/// needs `deepened` under white text. Light mode's fill is untouched.
+/// The one soft-tinted pill look shared by every Ask quick-log button
+/// (Feed/Sleep via `AskQuickLogButtonStyle`, Diaper via its `Menu` label),
+/// so they can't drift apart in size: a quiet tint wash rather than a
+/// saturated block, the icon keeping `tint`'s color while the label itself
+/// stays in `HubColor.ink` — the same "tinted icon, ink label" look
+/// `SageTile` uses elsewhere in the app.
 private struct AskQuickLogPillLabel<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
     var tint: Color
@@ -262,18 +265,31 @@ private struct AskQuickLogPillLabel<Content: View>: View {
 
     var body: some View {
         content()
+            .labelStyle(AskQuickLogLabelStyle(tint: tint))
             .font(.subheadline.weight(.bold))
-            .foregroundStyle(.white)
             .lineLimit(1)
             .minimumScaleFactor(0.85)
             .frame(maxWidth: .infinity, minHeight: 28)
             .padding(.vertical, 10)
-            .background(fill, in: Capsule())
-            .contentShape(Capsule())
+            .background(fill, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
     }
 
     private var fill: Color {
-        colorScheme == .dark ? tint.deepened(by: 0.2, scheme: .dark) : tint
+        tint.opacity(colorScheme == .dark ? 0.2 : 0.16)
+    }
+}
+
+/// Tints just the icon half of a `Label`, leaving its title in ink — see
+/// `AskQuickLogPillLabel`'s own doc comment for why.
+private struct AskQuickLogLabelStyle: LabelStyle {
+    var tint: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 6) {
+            configuration.icon.foregroundStyle(tint)
+            configuration.title.foregroundStyle(HubColor.ink)
+        }
     }
 }
 

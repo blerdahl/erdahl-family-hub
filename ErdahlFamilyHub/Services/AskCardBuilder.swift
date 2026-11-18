@@ -15,7 +15,7 @@ enum AskCardTopic: Equatable {
     private static let feedWords = ["feed", "fed", "eat", "ate", "bottle", "nurse"]
     private static let sleepWords = ["sleep", "slept", "nap", "bedtime"]
     private static let diaperWords = ["diaper", "poop", "poo", "pee", "wet"]
-    private static let groceryWords = ["grocery", "groceries", "pantry", "shopping list"]
+    private static let groceryWords = ["grocery", "groceries", "pantry", "shopping list", "store"]
     private static let todoWords = ["to-do", "todo", "to do", "task", "overdue", "chore"]
     private static let scheduleWords = ["schedule", "calendar", "event", "agenda", "week look", "today look", "what's on"]
 
@@ -114,16 +114,18 @@ enum AskAnswerCard: Equatable {
 /// Every phrase that names the child reads `kidName` rather than a literal
 /// name, so it always matches whichever kid is selected.
 enum AskSuggestions {
-    /// Starters mix a question chip with an action chip for the same topic,
-    /// so the empty state shows Ask can both answer and do things — the
-    /// "do-everything" request.
+    /// Starters read like something you'd actually say to an assistant —
+    /// a mix of questions and quick actions across the same topics the
+    /// quick-log bar covers, so the empty state shows Ask can both answer
+    /// and do things — the "do-everything" request.
     static func starters(kidName: String) -> [String] {
         let name = childName(kidName)
         return [
-            "When did \(name) last eat?",
-            "Log a feed",
-            "Start sleep",
-            "What's on the grocery list?"
+            "How has \(name)'s sleep been this week?",
+            "When should the next feed be?",
+            "What do we need from the store?",
+            "What's on today?",
+            "Log a wet diaper"
         ]
     }
 

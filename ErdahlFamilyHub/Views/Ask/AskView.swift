@@ -55,10 +55,6 @@ struct AskView: View {
             VStack(spacing: 0) {
                 header
                 AskQuickLogBar()
-                if let kid = familyProfile.selectedKid {
-                    kidSnapshot(for: kid)
-                        .hubAnimation(Motion.gentle, value: kid.id, fadeWhenReduced: true)
-                }
                 transcript
                 if !AskAvailability.modelIsReady {
                     modelFallbackNotice
@@ -165,44 +161,36 @@ struct AskView: View {
         }
     }
 
-    /// Filled sage capsule with an avatar initial, the kid's name, and a
-    /// down chevron — replaces the old small caption-sized gray text, which
-    /// read as low-contrast secondary copy rather than a tappable control
-    /// ("make the visual for selecting the kid easier to see"). Uses
-    /// the same selected-chip fill `SageKidSwitcher` uses (sage, deepened
-    /// in dark mode under white text) since `FamilyKidProfile` has no
-    /// stored accent color of its own.
+    /// A soft sage-tinted capsule with an avatar initial, the kid's name,
+    /// and a down chevron — kept quiet (a wash, not a solid fill) so it
+    /// reads as part of the same gentle palette as every other chip on this
+    /// screen instead of standing out as a saturated block.
     private func kidPickerChip(for kid: FamilyKidProfile) -> some View {
         HStack(spacing: 8) {
             ZStack {
-                Circle().fill(Color.white.opacity(0.92))
+                Circle().fill(HubColor.sage.opacity(colorScheme == .dark ? 0.32 : 0.22))
                 Text(initial(kid))
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(kidChipFill)
+                    .foregroundStyle(HubColor.sage.readableOnLight(scheme: colorScheme))
             }
             .frame(width: 26, height: 26)
             .accessibilityHidden(true)
             Text(displayName(kid))
-                .font(.body.weight(.semibold))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(HubColor.ink)
                 .lineLimit(1)
             Image(systemName: "chevron.down")
-                .font(.caption.weight(.bold))
+                .font(.caption2.weight(.bold))
+                .foregroundStyle(HubColor.muted)
         }
-        .foregroundStyle(.white)
         .padding(.horizontal, 12)
         .frame(minHeight: 44)
-        .background(kidChipFill, in: Capsule())
+        .background(HubColor.sage.opacity(colorScheme == .dark ? 0.22 : 0.14), in: Capsule())
         .contentShape(Capsule())
     }
 
     private func initial(_ kid: FamilyKidProfile) -> String {
         String(displayName(kid).prefix(1)).uppercased()
-    }
-
-    // Dark mode only — see `SageKidSwitcher`'s own doc comment for why a
-    // raw dark-mode sage token needs `deepened` under white text.
-    private var kidChipFill: Color {
-        colorScheme == .dark ? HubColor.sage.deepened(by: 0.2, scheme: .dark) : HubColor.sage
     }
 
     private func displayName(_ kid: FamilyKidProfile) -> String {
@@ -215,20 +203,23 @@ struct AskView: View {
         Task { await jack.refresh() }
     }
 
-    /// Fills the space between the snapshot and the composer. The empty
-    /// state (icon, short hint, wrapping starter chips) lives here so the
-    /// sheet stays full-height without a blank band; chips fade out once a
-    /// conversation starts.
+    /// Fills the space between the quick-log bar and the composer: a short
+    /// assistant greeting with a real daily brief, a "Today" card with
+    /// actual feed/sleep/diaper data, a compact household row, and either
+    /// the starter chips (empty state) or the conversation itself —
+    /// everything scrolls together so there's never a big empty gap.
     private var transcript: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 10) {
+                LazyVStack(alignment: .leading, spacing: 14) {
+                    topSummary
                     if messages.isEmpty {
-                        emptyConversation
+                        AskChips(phrases: currentSuggestions, wraps: true) { send($0) }
+                            .transition(Motion.expand(reduceMotion))
                     }
                     ForEach(messages) { message in
                         VStack(alignment: .leading, spacing: 10) {
-                            AskBubble(message: message, person: settings.householdPerson, adults: familyProfile.profile?.adults ?? [], busy: busy)
+                            AskBubble(message: message, busy: busy)
                             if message.role == .assistant, let card = message.card {
                                 AskAnswerCardView(card: card)
                                 AskQuickActionsView(card: card) { dismiss() }
@@ -249,6 +240,9 @@ struct AskView: View {
                         .id(message.id)
                         .transition(Motion.listItem(reduceMotion))
                     }
+                    if !messages.isEmpty, !busy {
+                        AskChips(phrases: currentSuggestions, wraps: true) { send($0) }
+                    }
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -265,113 +259,58 @@ struct AskView: View {
         .hubAnimation(Motion.standard, value: messages.count, fadeWhenReduced: true)
     }
 
-    private var emptyConversation: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 12) {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(HubColor.sectionAsk)
-                    .frame(width: 44, height: 44)
-                    .background(HubColor.sectionAsk.opacity(0.16), in: Circle())
-                    .accessibilityHidden(true)
-                Text("Ask a question, or log a feed, diaper, or sleep right above.")
-                    .font(.body)
-                    .foregroundStyle(.primary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            AskChips(phrases: currentSuggestions, wraps: true) { phrase in
-                send(phrase)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, 8)
-        .transition(Motion.expand(reduceMotion))
-    }
-
-    private func kidSnapshot(for kid: FamilyKidProfile) -> some View {
+    /// The assistant's greeting + daily brief, the selected kid's "Today"
+    /// card, and the household row — one `TimelineView` tick drives every
+    /// "ago"/"since" string in all three so they stay in sync.
+    private var topSummary: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
-            AskKidSnapshotCard(
-                lastFeedText: lastFeedText(for: kid, now: context.date),
-                lastDiaperText: lastDiaperText(for: kid, now: context.date),
-                sleepText: sleepTotalText(for: kid, now: context.date),
-                detailLine: snapshotDetailLine(for: kid, now: context.date)
-            )
-        }
-    }
-
-    private func lastFeedText(for kid: FamilyKidProfile, now: Date) -> String {
-        guard let last = feedEvents(for: kid).max(by: { $0.start < $1.start }) else { return "—" }
-        return JackSummary.shortTimeSince(from: last.start, to: now)
-    }
-
-    private func lastDiaperText(for kid: FamilyKidProfile, now: Date) -> String {
-        guard let last = diaperEvents(for: kid).max(by: { $0.start < $1.start }) else { return "—" }
-        let ago = JackSummary.shortTimeSince(from: last.start, to: now)
-        if let details = last.compactDetailsText, !details.isEmpty {
-            return "\(ago) · \(details)"
-        }
-        return ago
-    }
-
-    private func sleepTotalText(for kid: FamilyKidProfile, now: Date) -> String {
-        var seconds = 0.0
-        let calendar = Calendar.current
-        for sleep in sleepEvents(for: kid) where calendar.isDate(sleep.start, inSameDayAs: now) {
-            let end = sleep.end > sleep.start ? sleep.end : now
-            seconds += max(0, end.timeIntervalSince(sleep.start))
-        }
-        if let active = nativeLog.activeSleep(forKidID: kid.id), calendar.isDate(active.start, inSameDayAs: now) {
-            seconds += max(0, now.timeIntervalSince(active.start))
-        }
-        guard seconds > 0 else { return "—" }
-        let minutes = Int(seconds / 60)
-        let hours = minutes / 60
-        let remain = minutes % 60
-        if hours == 0 && remain == 0 { return "<1m" }
-        if hours == 0 { return "\(remain)m" }
-        return "\(hours)h \(remain)m"
-    }
-
-    private func snapshotDetailLine(for kid: FamilyKidProfile, now: Date) -> String? {
-        var parts: [String] = []
-        let feedsToday = feedEvents(for: kid).filter { Calendar.current.isDate($0.start, inSameDayAs: now) }.count
-        if feedsToday == 1 { parts.append("1 feed today") }
-        else if feedsToday > 1 { parts.append("\(feedsToday) feeds today") }
-        if familyProfile.isFirstKid(kid.id), entitlements.isUnlocked(.predictions) {
-            if let next = jack.summary?.nextFeed?.displayText {
-                parts.append(next)
-            }
-            if let nap = jack.summary?.nextNap?.displayText {
-                parts.append(nap)
+            VStack(alignment: .leading, spacing: 12) {
+                AskAssistantIntroBubble(
+                    greeting: AskDailyBrief.greeting(for: context.date, calendar: .current, name: greetingFirstName),
+                    sentences: AskDailyBrief.brief(dailyBriefInput(now: context.date))
+                )
+                if let kid = familyProfile.selectedKid {
+                    AskKidTodayCard(data: kidTodayData(for: kid, now: context.date))
+                        .hubAnimation(Motion.gentle, value: kid.id, fadeWhenReduced: true)
+                }
+                AskFamilyRow(
+                    todosDueToday: todosDueTodayCount,
+                    todosOverdue: todosOverdueCount,
+                    nextEventText: nextEvent.map(familyEventText),
+                    groceryCount: openGroceryCount
+                )
             }
         }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
-    }
-
-    private func feedEvents(for kid: FamilyKidProfile) -> [JackFeedEvent] {
-        familyProfile.isFirstKid(kid.id) ? jack.feedEvents : nativeLog.feedEvents(forKidID: kid.id)
-    }
-
-    private func diaperEvents(for kid: FamilyKidProfile) -> [JackDiaperEvent] {
-        familyProfile.isFirstKid(kid.id) ? jack.diaperEvents : nativeLog.diaperEvents(forKidID: kid.id)
-    }
-
-    private func sleepEvents(for kid: FamilyKidProfile) -> [JackSleepEvent] {
-        familyProfile.isFirstKid(kid.id) ? jack.sleepEvents : nativeLog.sleepEvents(forKidID: kid.id)
     }
 
     private var askLimitFooter: some View {
-        Text("\(askUsage.remaining) of \(Entitlements.freeAskDailyLimit) free today")
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 16)
-            .padding(.top, 2)
+        Group {
+            if askUsage.remaining > 0 {
+                Text(remainingQuestionsText(askUsage.remaining))
+                    .foregroundStyle(.secondary)
+            } else {
+                Button {
+                    showPaywall = true
+                } label: {
+                    Text("You’ve used today’s free questions · Unlock unlimited")
+                        .foregroundStyle(HubColor.sage.readableOnLight(scheme: colorScheme))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .font(.footnote.weight(.semibold))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .padding(.top, 2)
+    }
+
+    private func remainingQuestionsText(_ remaining: Int) -> String {
+        remaining == 1 ? "1 free question left today" : "\(remaining) free questions left today"
     }
 
     private var composer: some View {
         HStack(spacing: 10) {
-            TextField("Ask, or tell me what to log", text: $draft)
+            TextField("Ask me anything or tell me what to log", text: $draft)
                 .textFieldStyle(.plain)
                 .font(.body)
                 .focused($focused)
@@ -506,6 +445,224 @@ struct AskView: View {
         guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
         messages[index].text = text
     }
+
+    // MARK: - Assistant greeting + brief data
+
+    /// The household person's first name, when one's been set in Settings —
+    /// used only for the greeting ("Good afternoon, Jordyn!"); nil falls
+    /// back to no name rather than a hardcoded one.
+    private var greetingFirstName: String? {
+        guard let person = settings.householdPerson else { return nil }
+        let adults = familyProfile.profile?.adults ?? []
+        let full = person.name(in: adults)
+        guard full != "Someone" else { return nil }
+        return full.split(separator: " ").first.map(String.init)
+    }
+
+    private func dailyBriefInput(now: Date) -> AskDailyBriefInput {
+        let calendar = Calendar.current
+        guard let kid = familyProfile.selectedKid else {
+            return AskDailyBriefInput(
+                now: now,
+                calendar: calendar,
+                userFirstName: greetingFirstName,
+                todosDueToday: todosDueTodayCount,
+                todosOverdue: todosOverdueCount,
+                nextEventTitle: nextEvent?.displayTitle,
+                nextEventDate: nextEvent?.start,
+                groceryCount: openGroceryCount
+            )
+        }
+        let feeds = feedEvents(for: kid)
+        let diapersToday = diaperEvents(for: kid).filter { calendar.isDate($0.start, inSameDayAs: now) }
+        let dashboard = dashboardData(for: kid, now: now, calendar: calendar)
+        let showsPredictions = familyProfile.isFirstKid(kid.id) && entitlements.isUnlocked(.predictions)
+        return AskDailyBriefInput(
+            now: now,
+            calendar: calendar,
+            userFirstName: greetingFirstName,
+            kidName: kid.name,
+            lastFeedDate: feeds.max(by: { $0.start < $1.start })?.start,
+            typicalFeedInterval: dashboard?.averageFeedInterval,
+            nextFeedDate: showsPredictions ? jack.summary?.nextFeed?.time : nil,
+            feedsToday: feeds.filter { $0.countsTowardFeedTally && calendar.isDate($0.start, inSameDayAs: now) }.count,
+            isAsleep: nativeLog.activeSleep(forKidID: kid.id) != nil,
+            sleepSince: sleepStateSince(for: kid, now: now),
+            wetDiapersToday: diapersToday.filter { $0.kind == .pee || $0.kind == .both }.count,
+            dirtyDiapersToday: diapersToday.filter { $0.kind == .poo || $0.kind == .both }.count,
+            todosDueToday: todosDueTodayCount,
+            todosOverdue: todosOverdueCount,
+            nextEventTitle: nextEvent?.displayTitle,
+            nextEventDate: nextEvent?.start,
+            groceryCount: openGroceryCount
+        )
+    }
+
+    private func kidTodayData(for kid: FamilyKidProfile, now: Date) -> AskKidTodayData {
+        let calendar = Calendar.current
+        let feeds = feedEvents(for: kid)
+        let dashboard = dashboardData(for: kid, now: now, calendar: calendar)
+        let feedsToday = feeds.filter { $0.countsTowardFeedTally && calendar.isDate($0.start, inSameDayAs: now) }.count
+
+        var milkText: String?
+        if let today = dashboard?.days.last, today.milk > 0, let unit = dashboard?.milkUnit {
+            milkText = VolumeText.string(today.milk, unit: unit, maximumFractionDigits: 1)
+        }
+        let nursingSeconds = feeds
+            .filter { $0.kind == .breast && calendar.isDate($0.start, inSameDayAs: now) }
+            .reduce(0.0) { $0 + ($1.leftSeconds ?? 0) + ($1.rightSeconds ?? 0) }
+        let nursingMinutesText = nursingSeconds >= 60 ? "\(Int((nursingSeconds / 60).rounded())) min nursing" : nil
+
+        let diapersToday = diaperEvents(for: kid).filter { calendar.isDate($0.start, inSameDayAs: now) }
+        let wet = diapersToday.filter { $0.kind == .pee || $0.kind == .both }.count
+        let dirty = diapersToday.filter { $0.kind == .poo || $0.kind == .both }.count
+        let diaperDetail = lastDiaperDetail(for: kid, now: now)
+
+        let showsPredictions = familyProfile.isFirstKid(kid.id) && entitlements.isUnlocked(.predictions)
+        var nextEstimateText: String?
+        if showsPredictions {
+            let feedText = jack.summary?.nextFeed?.displayText
+            let napText = jack.summary?.nextNap?.displayText
+            nextEstimateText = [feedText, napText].compactMap { $0 }.nilIfEmpty?.joined(separator: " · ")
+        }
+
+        return AskKidTodayData(
+            kidName: displayName(kid),
+            feedsToday: feedsToday,
+            typicalFeedCount: dashboard?.typicalFeedCount,
+            milkText: milkText,
+            nursingMinutesText: nursingMinutesText,
+            sparkline: dashboard?.days.map { Double($0.feedCount) } ?? [],
+            sleepTotalText: sleepTotalText(for: kid, now: now),
+            longestStretchText: longestSleepStretchText(for: kid, now: now),
+            isAsleep: nativeLog.activeSleep(forKidID: kid.id) != nil,
+            sleepStateText: sleepStateText(for: kid, now: now),
+            wetDiapersToday: wet,
+            dirtyDiapersToday: dirty,
+            lastDiaperText: diaperDetail?.text,
+            lastDiaperColor: diaperDetail?.color,
+            nextEstimateText: nextEstimateText
+        )
+    }
+
+    private func sleepStateSince(for kid: FamilyKidProfile, now: Date) -> Date? {
+        if let active = nativeLog.activeSleep(forKidID: kid.id) {
+            return active.start
+        }
+        return sleepEvents(for: kid).filter { $0.end <= now }.max(by: { $0.end < $1.end })?.end
+    }
+
+    private func sleepStateText(for kid: FamilyKidProfile, now: Date) -> String? {
+        if let active = nativeLog.activeSleep(forKidID: kid.id) {
+            return "Asleep since \(JackSummary.timeLabel(active.start, calendar: Calendar.current))"
+        }
+        guard let lastEnd = sleepEvents(for: kid).filter({ $0.end <= now }).max(by: { $0.end < $1.end })?.end else { return nil }
+        return "Awake since \(JackSummary.timeLabel(lastEnd, calendar: Calendar.current))"
+    }
+
+    private func longestSleepStretchText(for kid: FamilyKidProfile, now: Date) -> String? {
+        let calendar = Calendar.current
+        var longest: TimeInterval = 0
+        for sleep in sleepEvents(for: kid) where calendar.isDate(sleep.start, inSameDayAs: now) {
+            let end = sleep.end > sleep.start ? sleep.end : now
+            longest = max(longest, end.timeIntervalSince(sleep.start))
+        }
+        if let active = nativeLog.activeSleep(forKidID: kid.id), calendar.isDate(active.start, inSameDayAs: now) {
+            longest = max(longest, now.timeIntervalSince(active.start))
+        }
+        guard longest >= 60 else { return nil }
+        return JackDashboardData.intervalText(longest)
+    }
+
+    private func sleepTotalText(for kid: FamilyKidProfile, now: Date) -> String {
+        var seconds = 0.0
+        let calendar = Calendar.current
+        for sleep in sleepEvents(for: kid) where calendar.isDate(sleep.start, inSameDayAs: now) {
+            let end = sleep.end > sleep.start ? sleep.end : now
+            seconds += max(0, end.timeIntervalSince(sleep.start))
+        }
+        if let active = nativeLog.activeSleep(forKidID: kid.id), calendar.isDate(active.start, inSameDayAs: now) {
+            seconds += max(0, now.timeIntervalSince(active.start))
+        }
+        guard seconds > 0 else { return "—" }
+        let minutes = Int(seconds / 60)
+        let hours = minutes / 60
+        let remain = minutes % 60
+        if hours == 0 && remain == 0 { return "<1m" }
+        if hours == 0 { return "\(remain)m" }
+        return "\(hours)h \(remain)m"
+    }
+
+    private func lastDiaperDetail(for kid: FamilyKidProfile, now: Date) -> (text: String, color: Color?)? {
+        guard let last = diaperEvents(for: kid).max(by: { $0.start < $1.start }) else { return nil }
+        let ago = JackSummary.shortTimeSince(from: last.start, to: now)
+        let text = last.compactDetailsText.map { "\(ago) · \($0)" } ?? ago
+        return (text, last.stoolColor?.swatchColor)
+    }
+
+    private func dashboardData(for kid: FamilyKidProfile, now: Date, calendar: Calendar) -> JackDashboardData? {
+        if familyProfile.isFirstKid(kid.id) {
+            return jack.dashboard
+        }
+        return JackDashboardData.make(
+            feeds: nativeLog.feedEvents(forKidID: kid.id),
+            diapers: nativeLog.diaperEvents(forKidID: kid.id),
+            sleeps: nativeLog.sleepEvents(forKidID: kid.id),
+            preferredUnits: nil,
+            now: now,
+            calendar: calendar,
+            locale: calendar.locale ?? .current
+        )
+    }
+
+    private func feedEvents(for kid: FamilyKidProfile) -> [JackFeedEvent] {
+        familyProfile.isFirstKid(kid.id) ? jack.feedEvents : nativeLog.feedEvents(forKidID: kid.id)
+    }
+
+    private func diaperEvents(for kid: FamilyKidProfile) -> [JackDiaperEvent] {
+        familyProfile.isFirstKid(kid.id) ? jack.diaperEvents : nativeLog.diaperEvents(forKidID: kid.id)
+    }
+
+    private func sleepEvents(for kid: FamilyKidProfile) -> [JackSleepEvent] {
+        familyProfile.isFirstKid(kid.id) ? jack.sleepEvents : nativeLog.sleepEvents(forKidID: kid.id)
+    }
+
+    // MARK: - Household data
+
+    private var openTodos: [ReminderItem] {
+        reminders.todos.filter { !$0.isCompleted }
+    }
+
+    private var todosOverdueCount: Int {
+        openTodos.filter(\.isOverdue).count
+    }
+
+    private var todosDueTodayCount: Int {
+        let calendar = Calendar.current
+        let now = Date()
+        return openTodos.filter { todo in
+            guard !todo.isOverdue, let due = todo.dueDate else { return false }
+            return calendar.isDate(due, inSameDayAs: now)
+        }.count
+    }
+
+    private var openGroceryCount: Int {
+        reminders.groceryItems.filter { !$0.isCompleted }.count
+    }
+
+    private var nextEvent: CalendarEventItem? {
+        guard schedule.access == .granted else { return nil }
+        let now = Date()
+        return schedule.eventsForAsk(on: now).first { !$0.isAllDay && $0.end > now }
+    }
+
+    private func familyEventText(_ event: CalendarEventItem) -> String {
+        "\(event.displayTitle) · \(JackSummary.timeLabel(event.start, calendar: Calendar.current))"
+    }
+}
+
+private extension Array {
+    var nilIfEmpty: [Element]? { isEmpty ? nil : self }
 }
 
 private struct AskChips: View {
@@ -525,7 +682,7 @@ private struct AskChips: View {
                     .padding(.vertical, 8)
                     .background(HubColor.sectionAsk.opacity(0.16), in: Capsule())
                     .overlay {
-                        Capsule().strokeBorder(HubColor.sectionAsk.opacity(0.45), lineWidth: 1)
+                        Capsule().strokeBorder(HubColor.sectionAsk.opacity(0.3), lineWidth: 1)
                     }
             }
             .buttonStyle(.plain)
@@ -545,49 +702,254 @@ private struct AskChips: View {
     }
 }
 
-private struct AskKidSnapshotCard: View {
-    var lastFeedText: String
-    var lastDiaperText: String
-    var sleepText: String
-    var detailLine: String?
+/// The assistant's chat-bubble greeting plus a short, real-data daily
+/// brief — replaces the old lone sparkle icon + flat instruction line.
+/// Falls back to a quiet nudge toward the quick-log buttons only when
+/// `sentences` is empty (nothing logged yet for anyone).
+private struct AskAssistantIntroBubble: View {
+    @Environment(\.colorScheme) private var colorScheme
+    var greeting: String
+    var sentences: [String]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 8) {
-                snapshotStat(systemImage: "fork.knife", title: "Feed", value: lastFeedText, tint: HubColor.amber)
-                snapshotStat(systemImage: "drop.fill", title: "Diaper", value: lastDiaperText, tint: HubColor.plum)
-                snapshotStat(systemImage: "moon.zzz.fill", title: "Sleep", value: sleepText, tint: HubColor.sage)
+        HStack(alignment: .top, spacing: 10) {
+            assistantAvatar
+            VStack(alignment: .leading, spacing: 6) {
+                Text(greeting)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(HubColor.ink)
+                Text(bodyText)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            if let detailLine {
-                Text(detailLine)
-                    .font(.caption)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(14)
+        .sageCard()
+        .accessibilityElement(children: .combine)
+    }
+
+    private var bodyText: String {
+        guard !sentences.isEmpty else {
+            return "Ask a question, or log a feed, diaper, or sleep right above."
+        }
+        return sentences.joined(separator: " ")
+    }
+
+    @ViewBuilder
+    private var assistantAvatar: some View {
+        if colorScheme == .dark {
+            SageMoonMark(size: 34)
+        } else {
+            SageSunMark(size: 34)
+        }
+    }
+}
+
+/// Plain presentation data for `AskKidTodayCard`, built on the main actor
+/// from `JackStore`/`JackNativeLogStore` by `AskView`.
+private struct AskKidTodayData {
+    var kidName: String
+    var feedsToday: Int
+    var typicalFeedCount: Int?
+    var milkText: String?
+    var nursingMinutesText: String?
+    var sparkline: [Double]
+    var sleepTotalText: String
+    var longestStretchText: String?
+    var isAsleep: Bool
+    var sleepStateText: String?
+    var wetDiapersToday: Int
+    var dirtyDiapersToday: Int
+    var lastDiaperText: String?
+    var lastDiaperColor: Color?
+    var nextEstimateText: String?
+}
+
+/// Real feed/sleep/diaper data for the selected kid, in the app's soft
+/// Sage card style — replaces the old thin "1h ago" / "<1m" snapshot row.
+private struct AskKidTodayCard: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    var data: AskKidTodayData
+
+    /// Three columns normally; stacked at accessibility text sizes so the
+    /// numbers and captions never get squeezed or clipped.
+    private var statsLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+    }
+
+    var body: some View {
+        HubSectionCard(icon: "chart.bar.fill", title: "Today for \(data.kidName)", tint: HubColor.sage) {
+            VStack(alignment: .leading, spacing: 12) {
+                statsLayout {
+                    feedBlock
+                    sleepBlock
+                    diaperBlock
+                }
+                if data.sparkline.contains(where: { $0 > 0 }) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        AskFeedSparkline(values: data.sparkline, tint: HubColor.amber)
+                        Text("Feeds, last 7 days")
+                            .font(.caption2)
+                            .foregroundStyle(HubColor.textTertiary)
+                    }
+                }
+                if let next = data.nextEstimateText {
+                    Text(next)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(HubColor.sage.readableOnLight(scheme: colorScheme))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    private var feedBlock: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label("Feeds", systemImage: "fork.knife")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(HubColor.sage.readableOnLight(scheme: colorScheme))
+                .lineLimit(1)
+            Text("\(data.feedsToday)")
+                .font(.title3.weight(.bold))
+                .foregroundStyle(HubColor.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            if let typical = data.typicalFeedCount {
+                Text("usually \(typical)")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            if let milk = data.milkText {
+                Text(milk)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            } else if let nursing = data.nursingMinutesText {
+                Text(nursing)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var sleepBlock: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label("Sleep", systemImage: data.isAsleep ? "moon.zzz.fill" : "sun.max.fill")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(HubColor.sage.readableOnLight(scheme: colorScheme))
+                .lineLimit(1)
+            Text(data.sleepTotalText)
+                .font(.title3.weight(.bold))
+                .foregroundStyle(HubColor.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            if let longest = data.longestStretchText {
+                Text("longest \(longest)")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            if let state = data.sleepStateText {
+                Text(state)
+                    .font(.caption2)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(14)
-        .sageCard()
-        .padding(.horizontal, 16)
-        .padding(.bottom, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Feed \(lastFeedText), Diaper \(lastDiaperText), Sleep \(sleepText)\(detailLine.map { ", \($0)" } ?? "")")
     }
 
-    private func snapshotStat(systemImage: String, title: String, value: String, tint: Color) -> some View {
+    private var diaperBlock: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Label(title, systemImage: systemImage)
+            Label("Diapers", systemImage: "drop.fill")
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(tint)
-                .labelStyle(.titleAndIcon)
+                .foregroundStyle(HubColor.plum.readableOnLight(scheme: colorScheme))
                 .lineLimit(1)
-            Text(value)
+            Text("\(data.wetDiapersToday) wet · \(data.dirtyDiapersToday) dirty")
                 .font(.subheadline.weight(.bold))
-                .foregroundStyle(.primary)
-                .lineLimit(2)
-                .minimumScaleFactor(0.75)
-                .fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(HubColor.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            if let lastDiaperText = data.lastDiaperText {
+                HStack(alignment: .top, spacing: 5) {
+                    if let color = data.lastDiaperColor {
+                        Circle().fill(color).frame(width: 7, height: 7).padding(.top, 3)
+                    }
+                    Text(lastDiaperText)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A tiny 7-bar sparkline (oldest to newest, left to right) for the Today
+/// card's feed count — plain `Capsule`s sized by simple `CGFloat` math, no
+/// `Charts` dependency needed for something this small.
+private struct AskFeedSparkline: View {
+    var values: [Double]
+    var tint: Color
+
+    private var maxValue: Double { max(values.max() ?? 1, 1) }
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 4) {
+            ForEach(Array(values.enumerated()), id: \.offset) { _, value in
+                Capsule()
+                    .fill(tint.opacity(0.55))
+                    .frame(width: 6, height: barHeight(for: value))
+            }
+        }
+        .frame(height: 22, alignment: .bottom)
+        .accessibilityHidden(true)
+    }
+
+    private func barHeight(for value: Double) -> CGFloat {
+        let ratio = CGFloat(value / maxValue)
+        return max(3, ratio * 22)
+    }
+}
+
+/// Compact household strip: to-dos due/overdue, the next calendar event, and
+/// how many grocery items are needed — omits whichever parts have no data,
+/// and disappears entirely when the household has nothing to show.
+private struct AskFamilyRow: View {
+    var todosDueToday: Int
+    var todosOverdue: Int
+    var nextEventText: String?
+    var groceryCount: Int
+
+    private var hasAnyData: Bool {
+        todosDueToday > 0 || todosOverdue > 0 || nextEventText != nil || groceryCount > 0
+    }
+
+    var body: some View {
+        if hasAnyData {
+            AskWrappingHStack(spacing: 8, runSpacing: 8) {
+                if todosOverdue > 0 {
+                    SageSummaryChip(systemImage: "exclamationmark.triangle.fill", value: "\(todosOverdue)", label: "overdue", tint: HubColor.sectionTodos)
+                }
+                if todosDueToday > 0 {
+                    SageSummaryChip(systemImage: "checklist", value: "\(todosDueToday)", label: "due today", tint: HubColor.sectionTodos)
+                }
+                if let nextEventText {
+                    SageSummaryChip(systemImage: "calendar", label: nextEventText, tint: HubColor.sectionSchedule)
+                }
+                if groceryCount > 0 {
+                    SageSummaryChip(systemImage: "cart.fill", value: "\(groceryCount)", label: groceryCount == 1 ? "item" : "items", tint: HubColor.sectionGroceries)
+                }
+            }
+        }
     }
 }
 
@@ -618,7 +980,9 @@ private struct AskWrappingHStack: Layout {
         var rowHeight: CGFloat = 0
         var usedWidth: CGFloat = 0
         for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
+            // Propose the row width (not `.unspecified`) so a chip longer
+            // than one line wraps its text instead of running off the edge.
+            let size = subview.sizeThatFits(ProposedViewSize(width: maxWidth.isFinite ? maxWidth : nil, height: nil))
             if x > 0, maxWidth.isFinite, x + size.width > maxWidth {
                 x = 0
                 y += rowHeight + runSpacing
@@ -633,17 +997,51 @@ private struct AskWrappingHStack: Layout {
     }
 }
 
+/// Three animated dots while the assistant is composing a reply — replaces
+/// the plain `ProgressView`. Static (no animation) under Reduce Motion,
+/// driven by a `TimelineView` tick rather than `@State` so there's nothing
+/// to invalidate across view updates.
+private struct AskTypingIndicator: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Group {
+            if reduceMotion {
+                dots(activeIndex: nil)
+            } else {
+                TimelineView(.periodic(from: .now, by: 0.35)) { context in
+                    let tick = Int(context.date.timeIntervalSinceReferenceDate / 0.35)
+                    dots(activeIndex: ((tick % 3) + 3) % 3)
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Thinking")
+    }
+
+    private func dots(activeIndex: Int?) -> some View {
+        HStack(spacing: 5) {
+            ForEach(0..<3, id: \.self) { index in
+                Circle()
+                    .fill(HubColor.muted)
+                    .frame(width: 6, height: 6)
+                    .opacity(activeIndex == index ? 1 : 0.35)
+            }
+        }
+    }
+}
+
 private struct AskBubble: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var message: AskMessage
-    var person: HouseholdPerson?
-    var adults: [FamilyAdultProfile]
     var busy: Bool
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 0) {
-            if message.role == .user {
+        HStack(alignment: .bottom, spacing: 8) {
+            if message.role == .assistant {
+                assistantAvatar
+            } else {
                 Spacer(minLength: 48)
             }
             bubble
@@ -654,9 +1052,18 @@ private struct AskBubble: View {
     }
 
     @ViewBuilder
+    private var assistantAvatar: some View {
+        if colorScheme == .dark {
+            SageMoonMark(size: 26)
+        } else {
+            SageSunMark(size: 26)
+        }
+    }
+
+    @ViewBuilder
     private var bubble: some View {
         if message.role == .assistant && message.text.isEmpty && busy {
-            ProgressView()
+            AskTypingIndicator()
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
                 .background(HubColor.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -674,7 +1081,7 @@ private struct AskBubble: View {
     private var background: Color {
         switch message.role {
         case .user:
-            return person?.color(in: adults) ?? HubColor.sectionAsk
+            return colorScheme == .dark ? HubColor.sage.deepened(by: 0.2, scheme: .dark) : HubColor.sage
         case .assistant:
             return HubColor.card
         }
@@ -683,7 +1090,7 @@ private struct AskBubble: View {
     private var foreground: Color {
         switch message.role {
         case .user:
-            return colorScheme == .dark ? Color.black.opacity(0.88) : Color.white
+            return .white
         case .assistant:
             return Color.primary
         }
