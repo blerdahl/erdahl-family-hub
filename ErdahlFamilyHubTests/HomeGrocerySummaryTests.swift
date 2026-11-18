@@ -29,7 +29,7 @@ final class HomeGrocerySummaryTests: XCTestCase {
         let summary = HomeGrocerySummary.make(from: items)
         XCTAssertEqual(summary.neededCount, 1)
         XCTAssertEqual(summary.countLabel, "1 item needed")
-        XCTAssertEqual(summary.previewText, "Eggs")
+        XCTAssertEqual(summary.previewText, "Need: Eggs")
         XCTAssertEqual(summary.accessibilityLabel, "Groceries, 1 item needed, Eggs")
     }
 
@@ -42,7 +42,7 @@ final class HomeGrocerySummaryTests: XCTestCase {
         let summary = HomeGrocerySummary.make(from: items)
         XCTAssertEqual(summary.neededCount, 3)
         XCTAssertEqual(summary.countLabel, "3 items needed")
-        XCTAssertEqual(summary.previewText, "Eggs, salmon, butter")
+        XCTAssertEqual(summary.previewText, "Need: Eggs, salmon, butter")
     }
 
     func testTenIncompleteItemsPreviewFirstThreeAndRemainingCount() {
@@ -53,7 +53,7 @@ final class HomeGrocerySummaryTests: XCTestCase {
         let summary = HomeGrocerySummary.make(from: items)
         XCTAssertEqual(summary.neededCount, 10)
         XCTAssertEqual(summary.countLabel, "10 items needed")
-        XCTAssertEqual(summary.previewText, "Eggs, salmon, butter + 7 more")
+        XCTAssertEqual(summary.previewText, "Need: Eggs, salmon, butter + 7 more")
         XCTAssertEqual(
             summary.accessibilityLabel,
             "Groceries, 10 items needed, Eggs, salmon, butter + 7 more"
@@ -72,7 +72,7 @@ final class HomeGrocerySummaryTests: XCTestCase {
         let summary = HomeGrocerySummary.make(from: items)
         XCTAssertEqual(summary.neededCount, 4)
         XCTAssertEqual(summary.countLabel, "4 items needed")
-        XCTAssertEqual(summary.previewText, "Eggs, salmon, butter + 1 more")
+        XCTAssertEqual(summary.previewText, "Need: Eggs, salmon, butter + 1 more")
     }
 
     func testBlankTitleUsesDisplayTitle() {
@@ -81,7 +81,50 @@ final class HomeGrocerySummaryTests: XCTestCase {
         ])
         XCTAssertEqual(summary.neededCount, 1)
         XCTAssertEqual(summary.countLabel, "1 item needed")
-        XCTAssertEqual(summary.previewText, "Untitled")
+        XCTAssertEqual(summary.previewText, "Need: Untitled")
+    }
+
+    func testCaseInsensitiveDedupeKeepsFirstSpelling() {
+        let items = [
+            grocery(id: "1", title: "Formula", isCompleted: false),
+            grocery(id: "2", title: "formula", isCompleted: false),
+            grocery(id: "3", title: "Butter", isCompleted: false)
+        ]
+        let summary = HomeGrocerySummary.make(from: items)
+        XCTAssertEqual(summary.neededCount, 3)
+        XCTAssertEqual(summary.previewText, "Need: Formula, Butter")
+    }
+
+    func testDedupeWithOverflowCountsRemainingUniqueNames() {
+        let items = [
+            grocery(id: "1", title: "Formula", isCompleted: false),
+            grocery(id: "2", title: "formula", isCompleted: false),
+            grocery(id: "3", title: "Butter", isCompleted: false),
+            grocery(id: "4", title: "Eggs", isCompleted: false),
+            grocery(id: "5", title: "Milk", isCompleted: false)
+        ]
+        let summary = HomeGrocerySummary.make(from: items)
+        XCTAssertEqual(summary.neededCount, 5)
+        XCTAssertEqual(summary.previewText, "Need: Formula, Butter, Eggs + 1 more")
+    }
+
+    func testQuantityStrippingProducesCleanPreviewNames() {
+        let items = [
+            grocery(id: "1", title: "0.25 cup Formula", isCompleted: false),
+            grocery(id: "2", title: "2 tablespoons butter", isCompleted: false),
+            grocery(id: "3", title: "4 (6 ounce) applesauce", isCompleted: false)
+        ]
+        let summary = HomeGrocerySummary.make(from: items)
+        XCTAssertEqual(summary.neededCount, 3)
+        XCTAssertEqual(summary.previewText, "Need: Formula, butter, applesauce")
+    }
+
+    func testPercentSignIsNotTreatedAsQuantity() {
+        let items = [
+            grocery(id: "1", title: "2% milk", isCompleted: false)
+        ]
+        let summary = HomeGrocerySummary.make(from: items)
+        XCTAssertEqual(summary.previewText, "Need: 2% milk")
     }
 
     private func grocery(id: String, title: String, isCompleted: Bool) -> ReminderItem {

@@ -34,12 +34,8 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
-                    // Greeting + weather over hills/sun: one glanceable unit
-                    // at the top, now in the same Sage system as every other
-                    // tab — this was the one screen the redesign skipped
-                    // before, which is why TestFlight 7801 still read as
-                    // "lots of red" even on tabs that already had hills.
+                VStack(alignment: .leading, spacing: 16) {
+                    // Greeting + weather: one glanceable unit at the top.
                     VStack(alignment: .leading, spacing: 12) {
                         header
                         weatherStatusCard
@@ -52,28 +48,34 @@ struct HomeView: View {
 
                     // Baby status: HearthNowCard's own last-fed/diaper/sleep
                     // readout plus the separate next-feed estimate.
-                    VStack(alignment: .leading, spacing: 12) {
+                    // `onDutyBanner` carries its own bottom padding only
+                    // when a shift is actually showing, so the outer
+                    // `VStack`'s own spacing stays 0 and this group never
+                    // reserves a 12pt gap for a banner that isn't there.
+                    VStack(alignment: .leading, spacing: 0) {
                         onDutyBanner
-                        HearthNowCard()
-                            .coachAnchor("home.hero")
-                        if showsFirstKidNextFeed {
-                            if entitlements.isUnlocked(.predictions) {
-                                if let nextFeed = jack.summary?.nextFeed {
-                                    nextFeedCard(text: nextFeed.displayText)
-                                } else if jack.summary == nil, let text = cache?.babyNextFeedText {
-                                    nextFeedCard(text: text)
-                                }
-                                if let nextNap = jack.summary?.nextNap {
-                                    nextNapCard(text: nextNap.displayText)
-                                } else if jack.summary == nil, let text = cache?.babyNextNapText {
-                                    nextNapCard(text: text)
-                                }
-                            } else {
-                                if jack.summary?.nextFeed != nil {
-                                    nextFeedLockedCard
-                                }
-                                if jack.summary?.nextNap != nil {
-                                    nextNapLockedCard
+                        VStack(alignment: .leading, spacing: 12) {
+                            HearthNowCard()
+                                .coachAnchor("home.hero")
+                            if showsFirstKidNextFeed {
+                                if entitlements.isUnlocked(.predictions) {
+                                    if let nextFeed = jack.summary?.nextFeed {
+                                        nextFeedCard(text: nextFeed.displayText)
+                                    } else if jack.summary == nil, let text = cache?.babyNextFeedText {
+                                        nextFeedCard(text: text)
+                                    }
+                                    if let nextNap = jack.summary?.nextNap {
+                                        nextNapCard(text: nextNap.displayText)
+                                    } else if jack.summary == nil, let text = cache?.babyNextNapText {
+                                        nextNapCard(text: text)
+                                    }
+                                } else {
+                                    if jack.summary?.nextFeed != nil {
+                                        nextFeedLockedCard
+                                    }
+                                    if jack.summary?.nextNap != nil {
+                                        nextNapLockedCard
+                                    }
                                 }
                             }
                         }
@@ -230,42 +232,32 @@ struct HomeView: View {
 
     // MARK: - Header
 
-    /// Hills + sun behind the greeting, matching every other tab's header.
-    /// The sun used to sit inline between the greeting and the weather
-    /// readout, which put three flexible things in one `HStack` — on a
-    /// narrow phone or in front of a long greeting, the weather column lost
-    /// the width fight and wrapped mid-number ("5" / "0°"). The sun now
-    /// lives in `SageHillsHeader`'s own top-trailing spot (same as every
-    /// other tab), leaving the top row a clean two-up split: greeting
-    /// (flexible) and weather (fixed to its own content width, never
-    /// compressed).
+    /// Greeting + weather readout. The weather column is fixed to its own
+    /// content width (via `weatherSummary`'s `fixedSize`) rather than
+    /// sharing the `HStack`'s flexible space with the greeting, so a long
+    /// greeting's `Spacer` can't squeeze it below its content width and
+    /// wrap mid-number ("5" / "0°").
     private var header: some View {
-        VStack(spacing: 0) {
-            HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(greeting)
-                        .font(.largeTitle.weight(.bold))
-                        .fontDesign(.serif)
-                        .foregroundStyle(HubColor.ink)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.8)
-                    Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(HubColor.muted)
-                }
-                .layoutPriority(1)
-                Spacer(minLength: 8)
-                if let snapshot = weather.snapshot {
-                    weatherSummary(snapshot)
-                }
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(greeting)
+                    .font(.largeTitle.weight(.bold))
+                    .fontDesign(.serif)
+                    .foregroundStyle(HubColor.ink)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(HubColor.muted)
             }
-            .padding(.horizontal, 4)
-            .padding(.top, 4)
-            // The horizon band below the greeting, tucked slightly under
-            // the text block's bottom edge so it reads as one sky.
-            SageHillsHeader(height: 84)
-                .padding(.top, -8)
+            .layoutPriority(1)
+            Spacer(minLength: 8)
+            if let snapshot = weather.snapshot {
+                weatherSummary(snapshot)
+            }
         }
+        .padding(.horizontal, 4)
+        .padding(.top, 4)
     }
 
     private var greeting: String {
@@ -284,11 +276,15 @@ struct HomeView: View {
 
     /// Ticks on its own so the banner disappears within half a minute of
     /// the shift's `end`, rather than only on the next unrelated re-render.
+    /// The bottom padding lives here (not on the parent `VStack`'s spacing)
+    /// so this view takes up zero space — no reserved gap before
+    /// `HearthNowCard` — while there's no active shift to show.
     @ViewBuilder
     private var onDutyBanner: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             if let shift = onDutyShift.activeShift(at: context.date) {
                 OnDutyShiftBanner(shift: shift) { showingOnDutyShift = true }
+                    .padding(.bottom, 12)
             }
         }
     }
@@ -555,8 +551,6 @@ struct HomeView: View {
         var tint: Color
         var value: String
         var label: String
-        /// Short item-name preview on the Groceries tile; nil on the others.
-        var preview: String? = nil
         var accessibilityLabel: String? = nil
         var destinationTab: HubTab = .todos
         /// True while this count still reflects the previous session's
@@ -599,7 +593,6 @@ struct HomeView: View {
                 isPlaceholder: isPlaceholder
             )
         )
-        let grocerySummary = reminders.hasLoaded ? HomeGrocerySummary.make(from: openGroceries) : nil
         tiles.append(
             StatTileModel(
                 id: "groceries",
@@ -607,7 +600,6 @@ struct HomeView: View {
                 tint: HubColor.sectionGroceries,
                 value: "\(groceries)",
                 label: "Groceries",
-                preview: grocerySummary?.previewText ?? (reminders.hasLoaded && groceries == 0 ? "All stocked up" : nil),
                 accessibilityLabel: grocerySummary?.accessibilityLabel,
                 destinationTab: .groceries,
                 isPlaceholder: isPlaceholder
@@ -627,13 +619,19 @@ struct HomeView: View {
         reminders.groceryItems.filter { !$0.isCompleted }
     }
 
+    /// `nil` until Reminders has loaded for real, so the preview row below
+    /// `statRow` never shows stale/empty names during the placeholder pass.
+    private var grocerySummary: HomeGrocerySummary.Content? {
+        reminders.hasLoaded ? HomeGrocerySummary.make(from: openGroceries) : nil
+    }
+
     private var dueTodayCount: Int {
         openTodos.filter(isDueToday).count
     }
 
     private var statRow: some View {
         HubSectionCard(icon: "chart.bar.fill", title: "At a Glance", tint: HubColor.sectionFamily) {
-            ScrollView(.horizontal, showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .top, spacing: 12) {
                     ForEach(statTiles) { tile in
                         StatTileView(tile: tile) { tab in
@@ -641,8 +639,32 @@ struct HomeView: View {
                         }
                     }
                 }
+                groceryPreviewLine
             }
-            .scrollClipDisabled()
+        }
+    }
+
+    /// Quiet line under the tile row with the next few needed grocery
+    /// names — moved out of the Groceries tile itself (TestFlight report:
+    /// the preview used to widen that one tile past the other two and push
+    /// it off the card's right edge).
+    @ViewBuilder
+    private var groceryPreviewLine: some View {
+        if let grocerySummary {
+            let text = grocerySummary.previewText ?? "All stocked up"
+            Button {
+                navigation.tab = .groceries
+            } label: {
+                Text(text)
+                    .font(.caption)
+                    .foregroundStyle(HubColor.textSecondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(text)
+            .accessibilityHint("Opens Groceries")
         }
     }
 
@@ -671,17 +693,11 @@ struct HomeView: View {
                     Text(tile.label)
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
-                    if let preview = tile.preview {
-                        Text(preview)
-                            .font(.caption)
-                            .foregroundStyle(HubColor.textSecondary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                            .redacted(reason: tile.isPlaceholder ? .placeholder : [])
-                    }
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .padding(14)
-                .frame(width: tile.preview == nil ? 108 : 168, alignment: .leading)
                 .hearthCard()
                 .overlay {
                     RoundedRectangle(cornerRadius: 20, style: .continuous)

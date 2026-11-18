@@ -15,6 +15,11 @@ enum HomeGrocerySummary {
         var accessibilityLabel: String
     }
 
+    /// Matches a leading `4 (6 ounce)` style quantity — a number followed by
+    /// a parenthetical — that `PantryName.parse` leaves in place because the
+    /// parenthetical itself isn't a recognized unit.
+    private static let quantityParenPrefixPattern = #"^\d+(?:\.\d+)?\s*\([^)]+\)\s*"#
+
     static func make(from items: [ReminderItem], previewLimit: Int = previewLimit) -> Content {
         let open = items.filter { !$0.isCompleted }
         let neededCount = open.count
@@ -27,23 +32,31 @@ enum HomeGrocerySummary {
             countLabel = "\(neededCount) items needed"
         }
 
-        let previewText: String?
-        if neededCount == 0 {
-            previewText = nil
-        } else {
-            let names = open.prefix(previewLimit).map(\.displayTitle)
-            let shown = names.joined(separator: ", ")
-            let remaining = neededCount - names.count
-            if remaining > 0 {
-                previewText = "\(shown) + \(remaining) more"
-            } else {
-                previewText = shown
-            }
+        var seenNames = Set<String>()
+        var uniqueNames: [String] = []
+        for item in open {
+            let cleaned = previewName(for: item.displayTitle)
+            let key = cleaned.lowercased()
+            guard !seenNames.contains(key) else { continue }
+            seenNames.insert(key)
+            uniqueNames.append(cleaned)
         }
 
+        let shownNamesText: String?
+        if uniqueNames.isEmpty {
+            shownNamesText = nil
+        } else {
+            let shown = uniqueNames.prefix(previewLimit)
+            let shownJoined = shown.joined(separator: ", ")
+            let remaining = uniqueNames.count - shown.count
+            shownNamesText = remaining > 0 ? "\(shownJoined) + \(remaining) more" : shownJoined
+        }
+
+        let previewText = shownNamesText.map { "Need: \($0)" }
+
         let accessibilityLabel: String
-        if let previewText {
-            accessibilityLabel = "Groceries, \(countLabel), \(previewText)"
+        if let shownNamesText {
+            accessibilityLabel = "Groceries, \(countLabel), \(shownNamesText)"
         } else {
             accessibilityLabel = "Groceries, \(countLabel)"
         }
@@ -54,5 +67,21 @@ enum HomeGrocerySummary {
             previewText: previewText,
             accessibilityLabel: accessibilityLabel
         )
+    }
+
+    /// Strips a leading quantity (and, for a line like `4 (6 ounce)
+    /// applesauce`, a leading number-plus-parenthetical) from `displayTitle`
+    /// for the preview only — the stored title shown elsewhere is untouched.
+    private static func previewName(for displayTitle: String) -> String {
+        var stripped = displayTitle
+        if let range = stripped.range(of: quantityParenPrefixPattern, options: .regularExpression) {
+            stripped.removeSubrange(range)
+        }
+        stripped = stripped.trimmingCharacters(in: .whitespacesAndNewlines)
+        let candidate = stripped.isEmpty ? displayTitle : stripped
+
+        let parsedName = PantryName.parse(candidate).name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleaned = parsedName.isEmpty ? candidate : parsedName
+        return cleaned.isEmpty ? displayTitle : cleaned
     }
 }
