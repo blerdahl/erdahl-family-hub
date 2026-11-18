@@ -1328,31 +1328,31 @@ struct JackView: View {
             )
             if growthHealthExpanded {
                 kidsNestedRowsCard {
-                    navRow(title: "Growth", systemName: "chart.line.uptrend.xyaxis", tint: HubColor.sectionKids, subtitle: growthPreviewText, identifier: "nav-growth", showSeparator: false) {
+                    navRow(title: "Growth", systemName: "chart.line.uptrend.xyaxis", tint: HubColor.sage, subtitle: growthPreviewText, identifier: "nav-growth", showSeparator: false) {
                         JackSectionScreen(title: "Growth") { GrowthSection() }
                     }
-                    navRow(title: "Teeth", systemName: "mouth.fill", tint: HubColor.ochre) {
+                    navRow(title: "Teeth", systemName: "mouth.fill", tint: HubColor.sage) {
                         JackSectionScreen(title: "Teeth") { TeethSection() }
                     }
-                    navRow(title: "Vaccines", systemName: "syringe.fill", tint: HubColor.jordyn) {
+                    navRow(title: "Vaccines", systemName: "syringe.fill", tint: HubColor.sage) {
                         JackSectionScreen(title: "Vaccines") { VaccineSection() }
                     }
-                    navRow(title: "Health", systemName: "pills.fill", tint: HubColor.ben) {
+                    navRow(title: "Health", systemName: "pills.fill", tint: HubColor.sage) {
                         JackSectionScreen(title: "Health") { HealthSection() }
                     }
-                    navRow(title: "Solids", systemName: "fork.knife", tint: Color("HubHoney")) {
+                    navRow(title: "Solids", systemName: "fork.knife", tint: HubColor.sage) {
                         JackSectionScreen(title: "Solids") { SolidsSection() }
                     }
                     if hasSleepPatternData {
-                        navRow(title: "Sleep patterns", systemName: "moon.zzz.fill", tint: HubColor.dustyBlue) {
+                        navRow(title: "Sleep patterns", systemName: "moon.zzz.fill", tint: HubColor.sage) {
                             JackSectionScreen(title: "Sleep patterns") { SleepSection() }
                         }
                     }
-                    navRow(title: "This week", systemName: "calendar", tint: HubColor.sectionKids) {
+                    navRow(title: "This week", systemName: "calendar", tint: HubColor.sage) {
                         JackSectionScreen(title: "This week") { WeeklyPatternsSection() }
                     }
                     if effectiveDashboard != nil {
-                        navRow(title: "Weekly trends", systemName: "chart.bar.fill", tint: HubColor.sectionKids) {
+                        navRow(title: "Weekly trends", systemName: "chart.bar.fill", tint: HubColor.sage) {
                             weeklyTrendsScreen
                         }
                     }
@@ -1430,13 +1430,13 @@ struct JackView: View {
             )
             if memoriesExpanded {
                 kidsNestedRowsCard {
-                    navRow(title: "Milestones", systemName: "star.fill", tint: Color("HubHoney"), subtitle: milestonesPreviewText, identifier: "nav-milestones", showSeparator: false) {
+                    navRow(title: "Milestones", systemName: "star.fill", tint: HubColor.plum, subtitle: milestonesPreviewText, identifier: "nav-milestones", showSeparator: false) {
                         JackSectionScreen(title: "Milestones") { MilestonesSection() }
                     }
                     navRow(title: "Memories", systemName: "photo.on.rectangle.angled", tint: HubColor.plum, subtitle: memoriesPreviewText, identifier: "nav-memories") {
                         JackSectionScreen(title: "Memories") { MemoriesSection() }
                     }
-                    navRow(title: "Monthly recap", systemName: "gift.fill", tint: Color("HubHoney")) {
+                    navRow(title: "Monthly recap", systemName: "gift.fill", tint: HubColor.plum) {
                         JackSectionScreen(title: "Monthly recap") { MonthlyRecapSection() }
                     }
                 }
