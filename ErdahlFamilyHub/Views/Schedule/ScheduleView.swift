@@ -361,6 +361,7 @@ struct ScheduleView: View {
                     glanceDayCell(day, count: count, maxCount: maxCount)
                 }
             }
+            .hubAnimation(Motion.snappy, value: selectedDay)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("schedule.ribbon")
         }
@@ -388,6 +389,7 @@ struct ScheduleView: View {
                 Capsule()
                     .fill(count == 0 ? HubColor.sage.opacity(0.18) : HubColor.sage)
                     .frame(width: 10, height: barHeight)
+                    .hubAnimation(Motion.gentle, value: barHeight)
                     .accessibilityHidden(true)
             }
             .frame(maxWidth: .infinity)

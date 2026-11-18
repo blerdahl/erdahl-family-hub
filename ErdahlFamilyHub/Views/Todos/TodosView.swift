@@ -125,7 +125,7 @@ struct TodosView: View {
                         addField
                     }
                 }
-                .hubAnimation(.spring(response: 0.32, dampingFraction: 0.86), value: pendingUndo?.id)
+                .hubAnimation(Motion.standard, value: pendingUndo?.id, fadeWhenReduced: true)
             }
     }
 
@@ -364,7 +364,7 @@ struct TodosView: View {
             if !completed.isEmpty {
                 Section {
                     Button {
-                        hubWithAnimation(.spring(response: 0.32, dampingFraction: 0.86), reduceMotion: reduceMotion) {
+                        hubWithAnimation(Motion.standard, reduceMotion: reduceMotion) {
                             showCompleted.toggle()
                         }
                     } label: {
@@ -403,7 +403,7 @@ struct TodosView: View {
         .hubCanvas()
         .hubReadableWidth()
         .scrollDismissesKeyboard(.interactively)
-        .hubAnimation(.spring(response: 0.34, dampingFraction: 0.86), value: incomplete.map(\.id))
+        .hubAnimation(Motion.standard, value: incomplete.map(\.id), fadeWhenReduced: true)
     }
 
     private func sectionHeader(name: String, icon: String, target: TodoListTarget) -> some View {
@@ -548,6 +548,7 @@ struct TodosView: View {
             }
             Button("Delete", systemImage: "trash", role: .destructive) { remove(item) }
         }
+        .transition(Motion.listItem(reduceMotion))
     }
 
     @ViewBuilder
@@ -849,6 +850,8 @@ struct TodosView: View {
 struct TodosFilterBar: View {
     @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(ReminderStore.self) private var reminders
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var listFilterNamespace
     @Binding var listFilter: TodoListSelection
     @Binding var assigneeFilter: AssigneeFilter
 
@@ -871,16 +874,21 @@ struct TodosFilterBar: View {
     private var listPicker: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                FilterChip(title: "All", isSelected: listFilter == .all) {
-                    listFilter = .all
+                FilterChip(title: "All", isSelected: listFilter == .all, highlightNamespace: listFilterNamespace) {
+                    hubWithAnimation(Motion.standard, reduceMotion: reduceMotion) {
+                        listFilter = .all
+                    }
                 }
                 ForEach(lists) { list in
-                    FilterChip(title: list.name, isSelected: listFilter == list.selection) {
-                        listFilter = list.selection
+                    FilterChip(title: list.name, isSelected: listFilter == list.selection, highlightNamespace: listFilterNamespace) {
+                        hubWithAnimation(Motion.standard, reduceMotion: reduceMotion) {
+                            listFilter = list.selection
+                        }
                     }
                 }
             }
         }
+        .hubAnimation(Motion.standard, value: listFilter, fadeWhenReduced: true)
         // Keep the bar's height to the chips; a horizontal ScrollView can
         // otherwise stretch vertically inside the top safe-area inset.
         .fixedSize(horizontal: false, vertical: true)

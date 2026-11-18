@@ -441,7 +441,7 @@ struct HomeView: View {
                     .accessibilityLabel("Add item")
                 }
             }
-            .hubAnimation(.default, value: quickAddConfirmation)
+            .hubAnimation(Motion.standard, value: quickAddConfirmation, fadeWhenReduced: true)
         }
     }
 
@@ -855,6 +855,8 @@ struct HomeView: View {
                         Text(summary.countLabel)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
+                            .hubNumericText()
+                            .hubAnimation(Motion.standard, value: summary.neededCount)
                         if let preview = summary.previewText {
                             Text(preview)
                                 .font(.subheadline)
@@ -952,7 +954,7 @@ struct HomeView: View {
                             eventCount: events(on: day).count,
                             taskCount: tasks(on: day).count
                         ) {
-                            hubWithAnimation(.snappy, reduceMotion: reduceMotion) { selectedWeekDay = day }
+                            hubWithAnimation(Motion.snappy, reduceMotion: reduceMotion) { selectedWeekDay = day }
                         }
                     }
                 }

@@ -218,12 +218,14 @@ private struct GroceryListView: View {
                         addBar
                     }
                 }
-                .hubAnimation(.spring(response: 0.32, dampingFraction: 0.86), value: pendingUndo?.id)
+                .hubAnimation(Motion.standard, value: pendingUndo?.id, fadeWhenReduced: true)
             }
     }
 
     private func toggleCategoryFilter(_ aisle: GroceryAisle) {
-        categoryFilter = (categoryFilter == aisle) ? nil : aisle
+        hubWithAnimation(Motion.standard, reduceMotion: reduceMotion) {
+            categoryFilter = (categoryFilter == aisle) ? nil : aisle
+        }
     }
 
     private func beginUndo(message: String, revert: @escaping () async -> Void) {
@@ -249,7 +251,11 @@ private struct GroceryListView: View {
                 summary: GroceryTripSummary.make(from: reminders.groceryItems),
                 selectedAisle: categoryFilter,
                 onSelectAisle: toggleCategoryFilter,
-                onClearFilter: { categoryFilter = nil },
+                onClearFilter: {
+                    hubWithAnimation(Motion.standard, reduceMotion: reduceMotion) {
+                        categoryFilter = nil
+                    }
+                },
                 onInsights: { showingInsights = true }
             )
             .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
@@ -305,6 +311,7 @@ private struct GroceryListView: View {
         .sageTabBarClearance()
         .hubReadableWidth()
         .scrollDismissesKeyboard(.interactively)
+        .hubAnimation(Motion.standard, value: reminders.groceryItems.filter { !$0.isCompleted }.map(\.id), fadeWhenReduced: true)
     }
 
     @ViewBuilder
@@ -312,7 +319,7 @@ private struct GroceryListView: View {
         if !completed.isEmpty {
             Section {
                 Button {
-                    hubWithAnimation(.spring(response: 0.32, dampingFraction: 0.86), reduceMotion: reduceMotion) {
+                    hubWithAnimation(Motion.standard, reduceMotion: reduceMotion) {
                         showCompleted.toggle()
                     }
                 } label: {
@@ -430,6 +437,7 @@ private struct GroceryListView: View {
             Button("Delete", systemImage: "trash", role: .destructive) { remove(item) }
         }
         .accessibilityIdentifier("grocery-item-\(item.displayTitle)")
+        .transition(Motion.listItem(reduceMotion))
     }
 
     private var addBar: some View {

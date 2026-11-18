@@ -59,7 +59,7 @@ struct AskQuickLogBar: View {
             )
         }
         .sheet(isPresented: $showingSleepSheet) { SleepLogEditorSheet() }
-        .hubAnimation(.default, value: pendingUndo != nil)
+        .hubAnimation(Motion.standard, value: pendingUndo != nil, fadeWhenReduced: true)
     }
 
     // MARK: - Buttons
@@ -246,7 +246,7 @@ private struct AskQuickLogButtonStyle: ButtonStyle {
         }
         .scaleEffect(configuration.isPressed ? 0.96 : 1)
         .opacity(configuration.isPressed ? 0.85 : 1)
-        .animation(.spring(response: 0.25, dampingFraction: 0.78), value: configuration.isPressed)
+        .animation(Motion.snappy, value: configuration.isPressed)
     }
 }
 

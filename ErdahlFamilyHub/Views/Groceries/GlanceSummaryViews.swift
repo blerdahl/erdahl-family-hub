@@ -43,6 +43,7 @@ struct SageGlanceRing: View {
                 .padding(6)
         }
         .frame(width: size, height: size)
+        .hubAnimation(Motion.gentle, value: progress)
         .accessibilityHidden(true)
     }
 }
@@ -63,6 +64,7 @@ struct SageSegmentedBar: View {
             }
         }
         .frame(height: height)
+        .hubAnimation(Motion.gentle, value: segments.map { $0.fraction })
         .accessibilityHidden(true)
     }
 
@@ -80,6 +82,8 @@ struct SageSegmentedBar: View {
 /// Compact Groceries trip summary: items left, a checked-vs-total ring,
 /// an aisle bar, and a wrapping legend. Tapping an aisle filters the list.
 struct GroceryGlanceCard: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var aisleFilter
     var summary: GroceryTripSummary.Content
     var selectedAisle: GroceryAisle?
     var onSelectAisle: (GroceryAisle) -> Void
@@ -95,6 +99,9 @@ struct GroceryGlanceCard: View {
                         .foregroundStyle(.primary)
                         .minimumScaleFactor(0.7)
                         .lineLimit(1)
+                        .monospacedDigit()
+                        .hubNumericText()
+                        .hubAnimation(Motion.standard, value: summary.remainingCount)
                         .accessibilityHidden(true)
                     Text(summary.remainingLabel)
                         .font(.subheadline.weight(.semibold))
@@ -136,9 +143,11 @@ struct GroceryGlanceCard: View {
                     }
                     if selectedAisle != nil {
                         SageClearFilterChip(action: onClearFilter)
+                            .transition(.opacity)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .hubAnimation(Motion.standard, value: selectedAisle, fadeWhenReduced: true)
             }
         }
         .padding(14)
@@ -165,10 +174,18 @@ struct GroceryGlanceCard: View {
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 6)
-            .background(
-                slice.aisle.glanceTint.opacity(isSelected ? 0.22 : 0.12),
-                in: Capsule()
-            )
+            .background {
+                ZStack {
+                    if isSelected, !reduceMotion {
+                        Capsule()
+                            .fill(slice.aisle.glanceTint.opacity(0.22))
+                            .matchedGeometryEffect(id: "aisleFilter", in: aisleFilter)
+                    } else {
+                        Capsule()
+                            .fill(slice.aisle.glanceTint.opacity(isSelected ? 0.22 : 0.12))
+                    }
+                }
+            }
             .overlay {
                 Capsule()
                     .strokeBorder(slice.aisle.glanceTint.opacity(isSelected ? 0.7 : 0), lineWidth: 1.5)
@@ -192,6 +209,8 @@ struct PantryGlanceCard: View {
                     .foregroundStyle(.primary)
                     .minimumScaleFactor(0.8)
                     .lineLimit(1)
+                    .hubNumericText()
+                    .hubAnimation(Motion.standard, value: summary.totalCount)
                 Text(summary.statusLabel)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(HubColor.textSecondary)
@@ -231,6 +250,9 @@ struct PantryGlanceCard: View {
             Text("\(count)")
                 .font(.caption.weight(.bold))
                 .foregroundStyle(.primary)
+                .monospacedDigit()
+                .hubNumericText()
+                .hubAnimation(Motion.standard, value: count)
             Text(title)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(HubColor.textSecondary)

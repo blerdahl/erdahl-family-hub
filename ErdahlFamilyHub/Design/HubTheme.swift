@@ -526,23 +526,101 @@ enum Haptics {
     }
 }
 
+/// Shared motion tokens. Springs stay in the 0.25–0.4s range so
+/// transitions feel quick rather than theatrical. Pass Reduce Motion into
+/// `animation(_:reduceMotion:)`, `listItem`, `expand`, `toast`, and
+/// `appear` so springs fall back to a short fade (or no movement).
+enum Motion {
+    static let standard: Animation = .spring(response: 0.32, dampingFraction: 0.86)
+    static let snappy: Animation = .spring(response: 0.25, dampingFraction: 0.82)
+    static let gentle: Animation = .spring(response: 0.38, dampingFraction: 0.88)
+    static let fade: Animation = .easeInOut(duration: 0.25)
+
+    static func animation(_ preferred: Animation = standard, reduceMotion: Bool, fadeWhenReduced: Bool = true) -> Animation? {
+        if reduceMotion { return fadeWhenReduced ? fade : nil }
+        return preferred
+    }
+
+    /// New rows sliding in, checked-off rows sliding out.
+    static func listItem(_ reduceMotion: Bool) -> AnyTransition {
+        if reduceMotion { return .opacity }
+        return .asymmetric(
+            insertion: .move(edge: .top).combined(with: .opacity),
+            removal: .move(edge: .trailing).combined(with: .opacity)
+        )
+    }
+
+    /// Expanding or collapsing a section (height + opacity).
+    static func expand(_ reduceMotion: Bool) -> AnyTransition {
+        reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top))
+    }
+
+    /// Confirmation banners and undo toasts entering from the bottom.
+    static func toast(_ reduceMotion: Bool) -> AnyTransition {
+        reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity)
+    }
+
+    static func appear(_ reduceMotion: Bool) -> AnyTransition {
+        reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 8))
+    }
+}
+
+private struct HubNumericTextModifier: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.contentTransition(reduceMotion ? .identity : .numericText())
+    }
+}
+
+private struct HubSheetContentAppearModifier: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var settled = false
+
+    func body(content: Content) -> some View {
+        content
+            .offset(y: settled || reduceMotion ? 0 : 8)
+            .onAppear {
+                hubWithAnimation(Motion.gentle, reduceMotion: reduceMotion) {
+                    settled = true
+                }
+            }
+    }
+}
+
 private struct HubReduceMotionAnimationModifier<Value: Equatable>: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var animation: Animation?
     var value: Value
+    var fadeWhenReduced: Bool
 
     func body(content: Content) -> some View {
-        content.animation(reduceMotion ? nil : animation, value: value)
+        let resolved: Animation? = {
+            if reduceMotion { return fadeWhenReduced ? Motion.fade : nil }
+            return animation
+        }()
+        return content.animation(resolved, value: value)
     }
 }
 
 extension View {
-    /// `animation(_:value:)` that turns itself off when Reduce Motion is
-    /// on — the change still happens, just without the transition — rather
-    /// than every card-insert/checkmark/ring animation in the app needing
-    /// its own `@Environment(\.accessibilityReduceMotion)` check.
-    func hubAnimation<Value: Equatable>(_ animation: Animation?, value: Value) -> some View {
-        modifier(HubReduceMotionAnimationModifier(animation: animation, value: value))
+    /// `animation(_:value:)` that respects Reduce Motion. By default the
+    /// change still happens with no animation (best for rings and bars).
+    /// Pass `fadeWhenReduced: true` for list inserts, toasts, and other
+    /// transitions that should fade instead of springing.
+    func hubAnimation<Value: Equatable>(_ animation: Animation?, value: Value, fadeWhenReduced: Bool = false) -> some View {
+        modifier(HubReduceMotionAnimationModifier(animation: animation, value: value, fadeWhenReduced: fadeWhenReduced))
+    }
+
+    /// Rolls digits when a displayed number changes; no-ops under Reduce Motion.
+    func hubNumericText() -> some View {
+        modifier(HubNumericTextModifier())
+    }
+
+    /// A short settle when sheet content first appears. The content stays
+    /// visible the whole time — only a slight upward offset eases in.
+    func hubSheetContent() -> some View {
+        modifier(HubSheetContentAppearModifier())
     }
 }
 
@@ -550,8 +628,8 @@ extension View {
 /// change triggered from a button action (`withAnimation { ... }`) rather
 /// than a modifier — callers read `accessibilityReduceMotion` themselves
 /// since a free function can't read the environment on its own.
-func hubWithAnimation<Result>(_ animation: Animation, reduceMotion: Bool, _ body: () throws -> Result) rethrows -> Result {
-    try withAnimation(reduceMotion ? nil : animation, body)
+func hubWithAnimation<Result>(_ animation: Animation, reduceMotion: Bool, fadeWhenReduced: Bool = true, _ body: () throws -> Result) rethrows -> Result {
+    try withAnimation(Motion.animation(animation, reduceMotion: reduceMotion, fadeWhenReduced: fadeWhenReduced), body)
 }
 
 /// A short-lived undo offer shown after a quick log action (feed/sleep/
@@ -592,7 +670,15 @@ struct QuickLogUndoBar: View {
                 .accessibilityIdentifier("quick-log-undo")
         }
         .accessibilityIdentifier("quick-log-undo-bar")
-        .transition(.opacity)
+        .modifier(QuickLogUndoBarTransition())
+    }
+}
+
+private struct QuickLogUndoBarTransition: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.transition(Motion.toast(reduceMotion))
     }
 }
 
@@ -674,10 +760,12 @@ struct AccessPrompt: View {
 
 struct FilterChip: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var title: String
     var isSelected: Bool
     var badge: Int?
+    var highlightNamespace: Namespace.ID? = nil
     var action: () -> Void
 
     var body: some View {
@@ -696,11 +784,23 @@ struct FilterChip: View {
             .font(.subheadline.weight(.semibold))
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
-            .background(isSelected ? Color.accentColor : Color(.tertiarySystemFill), in: Capsule())
+            .background { chipBackground }
             .foregroundStyle(isSelected ? selectedText : Color.primary)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    @ViewBuilder
+    private var chipBackground: some View {
+        if isSelected, let highlightNamespace, !reduceMotion {
+            Capsule()
+                .fill(Color.accentColor)
+                .matchedGeometryEffect(id: "filterHighlight", in: highlightNamespace)
+        } else {
+            Capsule()
+                .fill(isSelected ? Color.accentColor : Color(.tertiarySystemFill))
+        }
     }
 
     private var selectedText: Color {
@@ -894,6 +994,8 @@ struct HeroStat: View {
                 .foregroundStyle(tint)
                 .minimumScaleFactor(0.6)
                 .lineLimit(1)
+                .hubNumericText()
+                .hubAnimation(Motion.standard, value: value)
             Text(label)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
@@ -916,7 +1018,7 @@ struct ProgressRing: View {
                 .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
         }
-        .hubAnimation(.spring(response: 0.45, dampingFraction: 0.82), value: progress)
+        .hubAnimation(Motion.gentle, value: progress)
         .accessibilityHidden(true)
     }
 }
@@ -947,7 +1049,9 @@ struct CheckCircle: View {
 
 struct HouseholdFilterBar: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(FamilyProfileStore.self) private var familyProfile
+    @Namespace private var selection
     @Binding var filter: AssigneeFilter
 
     private var adults: [FamilyAdultProfile] {
@@ -966,13 +1070,15 @@ struct HouseholdFilterBar: View {
         }
         .padding(3)
         .background(Color(.tertiarySystemFill), in: Capsule())
-        .hubAnimation(.easeInOut(duration: 0.18), value: filter)
+        .hubAnimation(Motion.snappy, value: filter, fadeWhenReduced: true)
     }
 
     private func segmentButton(_ item: AssigneeFilter) -> some View {
         let selected = filter == item
         return Button {
-            filter = item
+            hubWithAnimation(Motion.snappy, reduceMotion: reduceMotion) {
+                filter = item
+            }
         } label: {
             Text(title(for: item))
                 .font(.caption.weight(.semibold))
@@ -980,7 +1086,15 @@ struct HouseholdFilterBar: View {
                 .minimumScaleFactor(0.75)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 7)
-                .background(selected ? tint(for: item) : Color.clear, in: Capsule())
+                .background {
+                    if selected, !reduceMotion {
+                        Capsule()
+                            .fill(tint(for: item))
+                            .matchedGeometryEffect(id: "householdFilter", in: selection)
+                    } else if selected {
+                        Capsule().fill(tint(for: item))
+                    }
+                }
                 .foregroundStyle(selected ? selectedText : Color.primary)
         }
         .buttonStyle(.plain)

@@ -528,6 +528,7 @@ struct SageSummaryChip: View {
 /// rather than a new type, since the undo itself has nothing
 /// grocery/to-do-specific about it.
 struct SageUndoToast: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var undo: QuickLogUndo
     var onUndo: () -> Void
 
@@ -549,7 +550,7 @@ struct SageUndoToast: View {
         .padding(.horizontal, 16)
         .padding(.bottom, 6)
         .shadow(color: .black.opacity(0.22), radius: 12, y: 6)
-        .transition(.move(edge: .bottom).combined(with: .opacity))
+        .transition(Motion.toast(reduceMotion))
     }
 }
 
@@ -792,7 +793,7 @@ struct SageCountdownRing: View {
                 .padding(6)
         }
         .frame(width: size, height: size)
-        .hubAnimation(.spring(response: 0.45, dampingFraction: 0.82), value: progress)
+        .hubAnimation(Motion.gentle, value: progress)
         .accessibilityHidden(true)
     }
 }

@@ -129,6 +129,7 @@ struct DiaperLogEditorSheet: View {
     @Environment(JackStore.self) private var jack
     @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The entry being edited, if this sheet was opened on an existing log
     /// rather than to create a new one. Saving keeps its id so the edit
@@ -191,7 +192,9 @@ struct DiaperLogEditorSheet: View {
 
                 Section {
                     Button {
-                        detailsExpanded.toggle()
+                        hubWithAnimation(Motion.gentle, reduceMotion: reduceMotion) {
+                            detailsExpanded.toggle()
+                        }
                     } label: {
                         HStack {
                             Text("Add details")
@@ -201,6 +204,7 @@ struct DiaperLogEditorSheet: View {
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(.secondary)
                                 .rotationEffect(.degrees(detailsExpanded ? 90 : 0))
+                            .hubAnimation(Motion.snappy, value: detailsExpanded)
                         }
                         .contentShape(Rectangle())
                     }
@@ -209,10 +213,12 @@ struct DiaperLogEditorSheet: View {
 
                     if detailsExpanded {
                         detailsContent
+                            .transition(Motion.expand(reduceMotion))
                     }
                 }
             }
             .hubCanvas()
+            .hubSheetContent()
             .navigationTitle(existing == nil ? "Log a Diaper" : "Edit Diaper")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

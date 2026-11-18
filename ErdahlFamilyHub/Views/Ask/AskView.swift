@@ -57,7 +57,7 @@ struct AskView: View {
                 AskQuickLogBar()
                 if let kid = familyProfile.selectedKid {
                     kidSnapshot(for: kid)
-                        .hubAnimation(snapshotAnimation, value: kid.id)
+                        .hubAnimation(Motion.gentle, value: kid.id, fadeWhenReduced: true)
                 }
                 transcript
                 if !AskAvailability.modelIsReady {
@@ -70,6 +70,7 @@ struct AskView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(HubBackground())
+            .hubSheetContent()
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showPaywall) {
                 PaywallView()
@@ -246,7 +247,7 @@ struct AskView: View {
                             }
                         }
                         .id(message.id)
-                        .transition(messageTransition)
+                        .transition(Motion.listItem(reduceMotion))
                     }
                 }
                 .padding(16)
@@ -256,12 +257,12 @@ struct AskView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .onChange(of: messages) { _, next in
                 guard let last = next.last else { return }
-                hubWithAnimation(messageAnimation, reduceMotion: reduceMotion) {
+                hubWithAnimation(Motion.standard, reduceMotion: reduceMotion) {
                     proxy.scrollTo(last.id, anchor: .bottom)
                 }
             }
         }
-        .hubAnimation(messageAnimation, value: messages.count)
+        .hubAnimation(Motion.standard, value: messages.count, fadeWhenReduced: true)
     }
 
     private var emptyConversation: some View {
@@ -284,24 +285,7 @@ struct AskView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 8)
-        .transition(emptyTransition)
-    }
-
-    private var snapshotAnimation: Animation? {
-        reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.35, dampingFraction: 0.86)
-    }
-
-    private var messageAnimation: Animation {
-        reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.32, dampingFraction: 0.86)
-    }
-
-    private var messageTransition: AnyTransition {
-        if reduceMotion { return .opacity }
-        return .move(edge: .bottom).combined(with: .opacity)
-    }
-
-    private var emptyTransition: AnyTransition {
-        reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.98))
+        .transition(Motion.expand(reduceMotion))
     }
 
     private func kidSnapshot(for kid: FamilyKidProfile) -> some View {
@@ -430,7 +414,7 @@ struct AskView: View {
         }
         draft = ""
         let assistantID = UUID()
-        hubWithAnimation(messageAnimation, reduceMotion: reduceMotion) {
+        hubWithAnimation(Motion.standard, reduceMotion: reduceMotion) {
             messages.append(AskMessage(id: UUID(), role: .user, text: text))
             messages.append(AskMessage(id: assistantID, role: .assistant, text: ""))
         }

@@ -66,7 +66,7 @@ struct HearthNowCard: View {
             )
         }
         .sheet(isPresented: $showingSleepSheet) { SleepLogEditorSheet() }
-        .hubAnimation(.default, value: pendingUndo != nil)
+        .hubAnimation(Motion.standard, value: pendingUndo != nil, fadeWhenReduced: true)
     }
 
     private func displayName(_ kid: FamilyKidProfile) -> String {

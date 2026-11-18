@@ -1357,6 +1357,7 @@ struct JackView: View {
                         }
                     }
                 }
+                .transition(Motion.expand(reduceMotion))
             }
         }
         .id("kids.growthHealth")
@@ -1439,6 +1440,7 @@ struct JackView: View {
                         JackSectionScreen(title: "Monthly recap") { MonthlyRecapSection() }
                     }
                 }
+                .transition(Motion.expand(reduceMotion))
             }
         }
         .id("kids.memories")
@@ -1511,7 +1513,7 @@ struct JackView: View {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(250))
             guard isStillExpanded() else { return }
-            hubWithAnimation(.default, reduceMotion: reduceMotion) {
+            hubWithAnimation(Motion.standard, reduceMotion: reduceMotion) {
                 proxy.scrollTo(id, anchor: .top)
             }
         }
@@ -1521,7 +1523,7 @@ struct JackView: View {
     /// the system `DisclosureGroup` look so these match the Handoff row.
     private func kidsExpandableHeader(title: String, systemName: String, tint: Color, isExpanded: Binding<Bool>, identifier: String) -> some View {
         Button {
-            hubWithAnimation(.easeInOut(duration: 0.2), reduceMotion: reduceMotion) { isExpanded.wrappedValue.toggle() }
+            hubWithAnimation(Motion.gentle, reduceMotion: reduceMotion) { isExpanded.wrappedValue.toggle() }
         } label: {
             kidsCardRowLabel(title: title, systemName: systemName, tint: tint, chevronRotation: isExpanded.wrappedValue ? 90 : 0)
         }
