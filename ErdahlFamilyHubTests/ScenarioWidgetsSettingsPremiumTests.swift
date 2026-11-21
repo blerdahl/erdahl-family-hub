@@ -74,6 +74,20 @@ final class ScenarioWidgetsSettingsPremiumTests: XCTestCase {
         XCTAssertNil(snapshot.lastFeedAt)
     }
 
+    /// `needsGroceryRemainingCountUpdate` must look at every kid's snapshot,
+    /// not just one — a dictionary has no stable "first" element, so a
+    /// second kid still carrying the old count must still trigger an update
+    /// even when the first kid (in whatever order `Dictionary` iterates)
+    /// already matches.
+    func testNeedsGroceryRemainingCountUpdateCatchesAnyMismatchedKid() {
+        let upToDate = BrightDoorWidgetSnapshot(childName: "Ada", updatedAt: now, groceryRemainingCount: 5)
+        let stale = BrightDoorWidgetSnapshot(childName: "Bea", updatedAt: now, groceryRemainingCount: 2)
+        XCTAssertTrue(BrightDoorWidgetStore.needsGroceryRemainingCountUpdate(["ada": upToDate, "bea": stale], count: 5))
+        XCTAssertTrue(BrightDoorWidgetStore.needsGroceryRemainingCountUpdate(["bea": stale, "ada": upToDate], count: 5))
+        XCTAssertFalse(BrightDoorWidgetStore.needsGroceryRemainingCountUpdate(["ada": upToDate], count: 5))
+        XCTAssertFalse(BrightDoorWidgetStore.needsGroceryRemainingCountUpdate([:], count: 5))
+    }
+
     func testBrightDoorFeedTextAmountAcrossKindsAndEdgeValues() {
         let bottleCases: [(Double, String, String)] = [
             (4, "oz", "4 oz"), (4.5, "oz", "4.5 oz"), (0, "oz", "0 oz"),

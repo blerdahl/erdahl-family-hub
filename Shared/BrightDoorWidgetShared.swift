@@ -180,7 +180,7 @@ enum BrightDoorWidgetStore {
     static func writeGroceryRemainingCount(_ count: Int) {
         guard let defaults = UserDefaults(suiteName: appGroupID) else { return }
         var all = readAll(from: defaults)
-        guard !all.isEmpty, all.values.first?.groceryRemainingCount != count else { return }
+        guard needsGroceryRemainingCountUpdate(all, count: count) else { return }
         let now = Date()
         for key in all.keys {
             all[key]?.groceryRemainingCount = count
@@ -189,6 +189,17 @@ enum BrightDoorWidgetStore {
         guard let data = try? JSONEncoder().encode(all) else { return }
         defaults.set(data, forKey: snapshotsKey)
         BrightDoorWidgetReload.reload([.groceries])
+    }
+
+    /// Whether any snapshot still disagrees with `count` — pulled out of
+    /// `writeGroceryRemainingCount` so it's unit-testable on its own.
+    /// Checks every snapshot rather than an arbitrary one (the previous
+    /// `values.first` read a non-representative element): a newly-added
+    /// kid's snapshot still carrying `nil` here could otherwise be skipped
+    /// forever whenever some other kid's snapshot already happened to match
+    /// `count`.
+    static func needsGroceryRemainingCountUpdate(_ snapshots: [String: BrightDoorWidgetSnapshot], count: Int) -> Bool {
+        !snapshots.isEmpty && snapshots.values.contains { $0.groceryRemainingCount != count }
     }
 
     /// The household grocery count, independent of any one kid — `nil`
