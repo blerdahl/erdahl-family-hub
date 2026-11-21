@@ -1022,7 +1022,12 @@ struct JackView: View {
     /// empty line in place of an all-zero chart (see `todayCard`) makes the
     /// since-midnight framing explicit without changing the underlying data.
     private var todaySection: some View {
-        Section {
+        // Computed once per render so the "is it empty" check and the
+        // `ForEach` below agree on the same rows instead of each re-running
+        // the feed/diaper/sleep filter-and-sort pass against (fractionally)
+        // different `Date()` calls.
+        let rows = todayRows(now: Date())
+        return Section {
             // Wrapped so the elapsed active-sleep total and the midnight
             // "today" boundary both stay current without a log/data change
             // — plain computed properties here only re-evaluated when some
@@ -1034,8 +1039,8 @@ struct JackView: View {
             .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
-            if !todayRows(now: Date()).isEmpty {
-                ForEach(todayRows(now: Date())) { row in
+            if !rows.isEmpty {
+                ForEach(rows) { row in
                     todayRowView(row)
                 }
                 .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))

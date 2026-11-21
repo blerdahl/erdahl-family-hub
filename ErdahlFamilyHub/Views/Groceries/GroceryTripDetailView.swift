@@ -214,8 +214,9 @@ struct GroceryTripDetailView: View {
 
     @ViewBuilder
     private var routeCard: some View {
-        let groups = routeGroups.filter { selectedAisle == nil || $0.aisle == selectedAisle }
-        if !routeGroups.isEmpty {
+        let allGroups = routeGroups
+        let groups = allGroups.filter { selectedAisle == nil || $0.aisle == selectedAisle }
+        if !allGroups.isEmpty {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     SageSectionHeader("Store route", systemImage: "figure.walk")

@@ -307,7 +307,8 @@ struct TodosView: View {
     }
 
     private var todoList: some View {
-        List {
+        let completedItems = completed
+        return List {
             SageScreenHeader(todosSubtitle)
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
@@ -361,7 +362,7 @@ struct TodosView: View {
                 }
             }
 
-            if !completed.isEmpty {
+            if !completedItems.isEmpty {
                 Section {
                     Button {
                         hubWithAnimation(Motion.standard, reduceMotion: reduceMotion) {
@@ -372,7 +373,7 @@ struct TodosView: View {
                             Text("Completed")
                                 .font(.subheadline.weight(.semibold))
                             Spacer()
-                            Text("\(completed.count)")
+                            Text("\(completedItems.count)")
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.secondary)
                             Image(systemName: showCompleted ? "chevron.up" : "chevron.down")
@@ -384,7 +385,7 @@ struct TodosView: View {
                     .accessibilityValue(showCompleted ? "Expanded" : "Collapsed")
                     .accessibilityHint(showCompleted ? "Hides completed items" : "Shows completed items")
                     if showCompleted {
-                        ForEach(completed) { item in
+                        ForEach(completedItems) { item in
                             taskRow(item)
                         }
                     }
