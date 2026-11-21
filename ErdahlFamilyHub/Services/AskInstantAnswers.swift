@@ -14,11 +14,43 @@ enum AskInstantIntent: Equatable {
 }
 
 enum AskInstantAnswers {
-    private static let nextEventPhrases = [
-        "what's next", "whats next", "next event",
-        "what's my next appointment", "whats my next appointment",
-        "anything coming up"
+    /// Broad `.contains` matches for "next event" — safe to match anywhere
+    /// in the phrase since none of these also name another intent (unlike
+    /// "what's next"/"whats next"/"anything coming up", which need the
+    /// narrower handling in `isNextEventMatch`).
+    private static let nextEventBroadPhrases = [
+        "next event", "what's my next appointment", "whats my next appointment"
     ]
+
+    /// "what's next"/"whats next"/"anything coming up" only count as
+    /// `.nextEvent` when followed by one of these (or nothing at all) —
+    /// otherwise "what's next on the grocery list"/"what's next for dinner"
+    /// would get swallowed by the loose, unrestricted match this used to be.
+    private static let nextEventAllowedSuffixes = [
+        "today", "on the schedule", "on my schedule", "on our schedule",
+        "on the calendar", "on my calendar", "up", "for us"
+    ]
+
+    /// Any of these anywhere in the phrase means it's asking about a future
+    /// horizon beyond today, not "what's next" on today's calendar — route
+    /// to the on-device model instead of answering with today's next event.
+    private static let nextEventHorizonPhrases = [
+        "next week", "next month", "next year", "tomorrow", "weekend"
+    ]
+
+    private static func isNextEventMatch(_ folded: String) -> Bool {
+        guard !nextEventHorizonPhrases.contains(where: { folded.contains($0) }) else { return false }
+        if nextEventBroadPhrases.contains(where: { folded.contains($0) }) {
+            return true
+        }
+        for prefix in ["what's next", "whats next", "anything coming up"] {
+            if folded == prefix { return true }
+            guard folded.hasPrefix(prefix + " ") else { continue }
+            let suffix = String(folded.dropFirst(prefix.count + 1))
+            return nextEventAllowedSuffixes.contains(suffix)
+        }
+        return false
+    }
 
     private static let todosPhrases = [
         "what's due", "whats due", "what's due today", "whats due today",
@@ -45,14 +77,19 @@ enum AskInstantAnswers {
 
     /// Nil for anything that isn't a conservative match, so open-ended
     /// questions ("plan a dinner for saturday") still go to the model.
+    ///
+    /// Every other intent is checked before `.nextEvent` — "what's next on
+    /// the grocery list"/"what's next on my to-do list"/"what's next for
+    /// dinner" all share the "what's next" opener `.nextEvent` used to
+    /// intercept unconditionally, so those more specific intents have to
+    /// win first; `isNextEventMatch` also narrows `.nextEvent` itself so a
+    /// phrase none of the earlier intents claim still falls through to the
+    /// model rather than defaulting to "today's next event".
     static func intent(for text: String, kidNames: [String] = []) -> AskInstantIntent? {
         let folded = fold(AskCommandParser.normalize(text))
         guard !folded.isEmpty else { return nil }
         let foldedKidNames = kidNames.map(fold).filter { !$0.isEmpty }
 
-        if nextEventPhrases.contains(where: { folded.contains($0) }) {
-            return .nextEvent
-        }
         if todosPhrases.contains(where: { folded.contains($0) }) {
             return .todos
         }
@@ -65,6 +102,7 @@ enum AskInstantAnswers {
         for name in foldedKidNames {
             if folded.contains("is \(name) eating next")
                 || folded.contains("\(name)'s next feed")
+                || folded.contains("\(name)' next feed")
                 || folded.contains("\(name) next feed") {
                 return .nextFeed
             }
@@ -81,6 +119,9 @@ enum AskInstantAnswers {
                 || folded.contains("has \(name) been awake") {
                 return .lastSleep
             }
+        }
+        if isNextEventMatch(folded) {
+            return .nextEvent
         }
         return nil
     }

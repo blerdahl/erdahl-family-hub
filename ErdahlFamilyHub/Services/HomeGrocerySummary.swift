@@ -46,7 +46,7 @@ enum HomeGrocerySummary {
         if uniqueNames.isEmpty {
             shownNamesText = nil
         } else {
-            let shown = uniqueNames.prefix(previewLimit)
+            let shown = uniqueNames.prefix(max(0, previewLimit))
             let shownJoined = shown.joined(separator: ", ")
             let remaining = uniqueNames.count - shown.count
             shownNamesText = remaining > 0 ? "\(shownJoined) + \(remaining) more" : shownJoined

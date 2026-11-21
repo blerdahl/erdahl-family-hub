@@ -76,13 +76,21 @@ final class FamilySyncStore: ObservableObject, HubErrorReporting {
     private let defaults: UserDefaults
     private let cacheURL: URL
 
-    init(familyCloud: FamilyCloud, defaults: UserDefaults = .standard) {
+    /// `cacheURL` defaults to `FamilyExtras.json` in Application Support;
+    /// tests that need an isolated on-disk cache (rather than this shared
+    /// file every other `FamilySyncStore` instance also reads/writes) pass
+    /// their own temp file instead.
+    init(familyCloud: FamilyCloud, defaults: UserDefaults = .standard, cacheURL: URL? = nil) {
         self.familyCloud = familyCloud
         self.defaults = defaults
-        let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        cacheURL = directory.appendingPathComponent("FamilyExtras.json")
-        records = Self.loadCache(from: cacheURL)
+        if let cacheURL {
+            self.cacheURL = cacheURL
+        } else {
+            let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            self.cacheURL = directory.appendingPathComponent("FamilyExtras.json")
+        }
+        records = Self.loadCache(from: self.cacheURL)
     }
 
     /// The change token from the last successful zone delta fetch, so the

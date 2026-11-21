@@ -225,6 +225,10 @@ final class ReminderStore: HubErrorReporting {
     }
 
     func rename(_ item: ReminderItem, to newTitle: String) async throws {
+        if let custom = household.freshCustomListItems.first(where: { $0.id == item.id }) {
+            try await renameCustomListItem(custom, to: newTitle)
+            return
+        }
         let title = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { return }
         try await mutate {

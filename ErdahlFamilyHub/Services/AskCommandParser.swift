@@ -349,6 +349,14 @@ enum AskCommandParser {
             " to the grocery list",
             " to grocery list",
             " on the grocery list",
+            " to the groceries and household goods list",
+            " to groceries and household goods list",
+            " to the groceries and household goods",
+            " to groceries and household goods",
+            " on groceries and household goods",
+            " to the shopping list",
+            " to shopping list",
+            " on the shopping list",
             " to the groceries",
             " to groceries"
         ]

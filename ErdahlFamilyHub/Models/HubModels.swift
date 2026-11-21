@@ -184,12 +184,25 @@ struct ReminderItem: Identifiable, Hashable {
     }
 
     var isOverdue: Bool {
+        isOverdue(at: Date(), calendar: .current)
+    }
+
+    /// `isOverdue`, with the clock and calendar injectable for deterministic
+    /// testing (midnight rollover, DST, other time zones).
+    func isOverdue(at now: Date, calendar: Calendar = .current) -> Bool {
         guard !isCompleted, let dueDate else { return false }
-        let calendar = Calendar.current
         if dueHasTime {
-            return dueDate < Date()
+            return dueDate < now
         }
-        return calendar.startOfDay(for: dueDate) < calendar.startOfDay(for: Date())
+        return calendar.startOfDay(for: dueDate) < calendar.startOfDay(for: now)
+    }
+
+    /// Whether `dueDate` falls on the same calendar day as `now` — time-of-day
+    /// is ignored even for a timed due date, matching how the To-Dos tab
+    /// groups "due today" separately from "overdue".
+    func isDueToday(at now: Date, calendar: Calendar = .current) -> Bool {
+        guard let dueDate else { return false }
+        return calendar.isDate(dueDate, inSameDayAs: now)
     }
 
     var dueDescription: String? {
