@@ -17,8 +17,8 @@ struct RootTabView: View {
     @Environment(TaskNotificationScheduler.self) private var notifications
     @Environment(\.scenePhase) private var scenePhase
     @State private var showingAsk = false
-    /// Foreground fallback for `FeatureFlags.cloudKitPushEnabled` being
-    /// off — see `startForegroundSyncPollingIfNeeded()`.
+    /// Foreground fallback while silent push is not yet confirmed working
+    /// — see `startForegroundSyncPollingIfNeeded()`.
     @State private var foregroundPollTask: Task<Void, Never>?
 
     var body: some View {
@@ -81,10 +81,9 @@ struct RootTabView: View {
                     schedule.reloadAnchor()
                     family.refresh()
                     await jack.refreshIfSignedIn()
-                    // No aps-environment entitlement, so there's no silent push
-                    // to tell us the other parent changed something in the
-                    // family zone; catch up here instead, each time the app
-                    // comes to the foreground.
+                    // Still catch up on foreground: a silent push can be
+                    // delayed or missed, and reminders / calendar are not
+                    // delivered that way.
                     await milestonePhotos.fetchAll()
                     // Lets a registration or subscription-save failure
                     // retry each time the app comes forward, instead of

@@ -156,9 +156,9 @@ final class TaskNotificationScheduler {
             await self.reschedule(reminders: reminders, settings: settings)
             // `reminders.refresh()` already calls `FamilySyncStore.fetchAll()`,
             // which picks up whatever the other parent synced since this
-            // device last woke — there's no silent push to tell us sooner
-            // (that needs the `aps-environment` entitlement), so a
-            // `BGAppRefreshTask` wake is the next-best catch-up point. Drain
+            // device last woke. Silent CloudKit push covers the family zone
+            // sooner when it's working; a `BGAppRefreshTask` wake is still
+            // a useful catch-up if a push was missed. Drain
             // first so a widget tap queued while this device was in the
             // background turns into a real entry before the snapshot rebuilds.
             if let jackNativeLog {
