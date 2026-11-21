@@ -86,6 +86,12 @@ struct RootTabView: View {
                     // family zone; catch up here instead, each time the app
                     // comes to the foreground.
                     await milestonePhotos.fetchAll()
+                    // Lets a registration or subscription-save failure
+                    // retry each time the app comes forward, instead of
+                    // only on the next cold launch. No-ops while
+                    // `FeatureFlags.cloudKitPushEnabled` is off, same as
+                    // everywhere else this is called.
+                    await familyCloud.ensureCloudKitSubscriptions()
                     notifications.scheduleAppRefresh()
                     await notifications.rescheduleWeeklySummary(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
                 }
@@ -166,14 +172,23 @@ struct RootTabView: View {
     }
 
     /// Fallback for the "no silent push" gap called out where `.active`
-    /// catches up above: while `FeatureFlags.cloudKitPushEnabled` is off,
-    /// nothing tells this device a partner changed the family zone until
-    /// the app backgrounds and re-foregrounds. Polling `familySync` every
-    /// 60 seconds while the app stays open closes most of that gap cheaply
-    /// — one loop, cancelled the instant the scene backgrounds (see the
-    /// `.background` case above), never left running twice over.
+    /// catches up above: nothing tells this device a partner changed the
+    /// family zone until the app backgrounds and re-foregrounds unless
+    /// push is both enabled *and* actually working on this device. Polling
+    /// `familySync` every 60 seconds while the app stays open closes most
+    /// of that gap cheaply — one loop, cancelled the instant the scene
+    /// backgrounds (see the `.background` case above), never left running
+    /// twice over. Keeps running (even with the flag on) until
+    /// `FamilyCloudPushReadiness.shouldPollForeground` says push is fully
+    /// working — registration succeeded *and* the subscription this device
+    /// needs is confirmed saved — so a failed registration or subscription
+    /// save doesn't leave a silent gap with nothing covering it.
     private func startForegroundSyncPollingIfNeeded() {
-        guard !FeatureFlags.cloudKitPushEnabled, foregroundPollTask == nil else { return }
+        guard FamilyCloudPushReadiness.shouldPollForeground(
+            pushFlagEnabled: FeatureFlags.cloudKitPushEnabled,
+            registrationSucceeded: familyCloud.hasRegisteredForRemoteNotifications,
+            subscriptionReady: familyCloud.isPushSubscriptionReady
+        ), foregroundPollTask == nil else { return }
         foregroundPollTask = Task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))

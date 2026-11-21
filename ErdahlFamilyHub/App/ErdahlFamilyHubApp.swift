@@ -135,6 +135,7 @@ struct ErdahlFamilyHubApp: App {
         FamilyCloudAppDelegate.sharedFamilyProfile = graph.familyProfile
         FamilyCloudAppDelegate.sharedSettings = graph.settings
         FamilyCloudAppDelegate.sharedJackNativeLog = graph.jackNativeLog
+        FamilyCloudAppDelegate.sharedMilestonePhotos = graph.milestonePhotos
         graph.watchSync.activate()
         graph.notifications.start(
             reminders: graph.reminders,

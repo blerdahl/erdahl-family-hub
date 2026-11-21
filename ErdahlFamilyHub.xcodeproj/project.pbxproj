@@ -36,6 +36,7 @@
 		EFH100000000000000000010 /* FamilyProfileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFH100000000000000000009 /* FamilyProfileTests.swift */; };
 		EFB00000000000000000008F /* JackEventMergeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB00000000000000000008E /* JackEventMergeTests.swift */; };
 		EFB000000000000000000091 /* FamilyCloudRecordCopyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000090 /* FamilyCloudRecordCopyTests.swift */; };
+		EFB000000000000000000093 /* FamilyCloudPushReadinessTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000092 /* FamilyCloudPushReadinessTests.swift */; };
 		EFB000000000000000000004 /* ErdahlFamilyHubApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000003 /* ErdahlFamilyHubApp.swift */; };
 		EFB000000000000000000006 /* RootTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000005 /* RootTabView.swift */; };
 		EFB000000000000000000009 /* HubTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000008 /* HubTheme.swift */; };
@@ -330,6 +331,7 @@
 		EFH100000000000000000009 /* FamilyProfileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyProfileTests.swift; sourceTree = "<group>"; };
 		EFB00000000000000000008E /* JackEventMergeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackEventMergeTests.swift; sourceTree = "<group>"; };
 		EFB000000000000000000090 /* FamilyCloudRecordCopyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyCloudRecordCopyTests.swift; sourceTree = "<group>"; };
+		EFB000000000000000000092 /* FamilyCloudPushReadinessTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyCloudPushReadinessTests.swift; sourceTree = "<group>"; };
 		EFB000000000000000000003 /* ErdahlFamilyHubApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ErdahlFamilyHubApp.swift; sourceTree = "<group>"; };
 		EFB000000000000000000005 /* RootTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootTabView.swift; sourceTree = "<group>"; };
 		EFB000000000000000000008 /* HubTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HubTheme.swift; sourceTree = "<group>"; };
@@ -1115,6 +1117,7 @@
 				EFPG00000000000000000005 /* PregnancyTrackerTests.swift */,
 				EFB00000000000000000008E /* JackEventMergeTests.swift */,
 				EFB000000000000000000090 /* FamilyCloudRecordCopyTests.swift */,
+				EFB000000000000000000092 /* FamilyCloudPushReadinessTests.swift */,
 				EFP100000000000000000000A /* EntitlementsTests.swift */,
 				EFW8000000000000000000001 /* BrightDoorLoggingTests.swift */,
 				EFR5000000000000000000001 /* PediatricianSummaryBuilderTests.swift */,
@@ -1609,6 +1612,7 @@
 				EFH100000000000000000010 /* FamilyProfileTests.swift in Sources */,
 				EFB00000000000000000008F /* JackEventMergeTests.swift in Sources */,
 				EFB000000000000000000091 /* FamilyCloudRecordCopyTests.swift in Sources */,
+				EFB000000000000000000093 /* FamilyCloudPushReadinessTests.swift in Sources */,
 				EFP100000000000000000000B /* EntitlementsTests.swift in Sources */,
 				EFW8000000000000000000002 /* BrightDoorLoggingTests.swift in Sources */,
 				EFR5000000000000000000002 /* PediatricianSummaryBuilderTests.swift in Sources */,
