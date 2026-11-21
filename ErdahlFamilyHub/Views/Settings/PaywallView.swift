@@ -36,6 +36,9 @@ struct PaywallView: View {
             }
             .subscriptionStoreControlStyle(.prominentPicker)
             .storeButton(.visible, for: .restorePurchases)
+            // Hide StoreKit's own round X; the toolbar "Close" is the one
+            // close control (UI tests tap it via "paywall-close").
+            .storeButton(.hidden, for: .cancellation)
             .subscriptionStorePolicyDestination(url: LegalLinks.termsOfServiceURL, for: .termsOfService)
             .subscriptionStorePolicyDestination(url: LegalLinks.privacyPolicyURL, for: .privacyPolicy)
             .safeAreaInset(edge: .bottom) {
