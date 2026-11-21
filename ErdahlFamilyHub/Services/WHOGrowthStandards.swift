@@ -103,10 +103,16 @@ enum WHOGrowthStandards {
         return lms.m * pow(1 + lms.l * lms.s * z, 1 / lms.l)
     }
 
-    private static func ordinal(_ value: Int) -> String {
+    /// Cached rather than built per call — `percentileLabel` runs once per
+    /// measurement row every time `GrowthSection` renders.
+    private static let ordinalFormatter: NumberFormatter = {
         let formatter = NumberFormatter()
         formatter.numberStyle = .ordinal
-        return formatter.string(from: NSNumber(value: value)) ?? "\(value)th"
+        return formatter
+    }()
+
+    private static func ordinal(_ value: Int) -> String {
+        ordinalFormatter.string(from: NSNumber(value: value)) ?? "\(value)th"
     }
 
     private static func table(sex: ChildSex, metric: Metric) -> [LMS] {

@@ -374,11 +374,15 @@ enum BrightDoorFeedText {
 /// shared so `StartStopSleepIntent`, `LogFeedIntent`, and `LogDiaperIntent`
 /// format theirs the same way.
 enum BrightDoorTimeText {
-    static func short(_ date: Date) -> String {
+    private static let formatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateStyle = .none
         formatter.timeStyle = .short
-        return formatter.string(from: date)
+        return formatter
+    }()
+
+    static func short(_ date: Date) -> String {
+        formatter.string(from: date)
     }
 }
 

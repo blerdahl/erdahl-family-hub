@@ -227,11 +227,16 @@ enum JackMedicineSchedule {
     }
 
     /// Fixed "h:mm a" format regardless of locale, matching how the next-dose
-    /// time is described in the UI.
-    static func timeLabel(_ date: Date) -> String {
+    /// time is described in the UI. Cached rather than built per call — this
+    /// is read once per dose row every time `HealthSection` renders.
+    private static let timeFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "h:mm a"
-        return formatter.string(from: date)
+        return formatter
+    }()
+
+    static func timeLabel(_ date: Date) -> String {
+        timeFormatter.string(from: date)
     }
 }
