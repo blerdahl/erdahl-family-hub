@@ -165,6 +165,9 @@ verify_xcode() {
     echo "App Store Connect requires an iOS build from Xcode 26 or later. This machine selected Xcode $version." >&2
     exit 1
   fi
+  if [ "$major" -lt 27 ]; then
+    echo "Note: Starting April 2027, App Store Connect will require Xcode 27 (iOS 27 SDK). This machine selected Xcode $version."
+  fi
 }
 
 prepare_key_dir() {
