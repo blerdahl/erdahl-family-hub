@@ -147,17 +147,22 @@ enum PantryQuantityText {
         if abs(value - rounded) < 0.001 {
             return String(Int(rounded))
         }
+        if let text = formatter.string(from: NSNumber(value: value)) {
+            return text
+        }
+        return String(value)
+    }
+
+    /// Built once; pantry quantities render in every pantry row.
+    private static let formatter: NumberFormatter = {
         let formatter = NumberFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.numberStyle = .decimal
         formatter.usesGroupingSeparator = false
         formatter.minimumFractionDigits = 0
         formatter.maximumFractionDigits = 2
-        if let text = formatter.string(from: NSNumber(value: value)) {
-            return text
-        }
-        return String(value)
-    }
+        return formatter
+    }()
 
     static func parse(_ raw: String) -> Double? {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)

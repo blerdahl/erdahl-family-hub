@@ -34,14 +34,25 @@ enum VolumeUnit: String, Equatable, Codable, Sendable {
 
 enum VolumeText {
     static func string(_ value: Double, unit: VolumeUnit, maximumFractionDigits: Int = 2) -> String {
+        let formatter = (0...2).contains(maximumFractionDigits)
+            ? cachedFormatters[maximumFractionDigits]
+            : makeFormatter(maximumFractionDigits: maximumFractionDigits)
+        let number = formatter.string(from: NSNumber(value: value)) ?? String(value)
+        return "\(number) \(unit.label)"
+    }
+
+    /// Built once for the common 0, 1 and 2 fraction-digit cases (indexed
+    /// by digit count): feed amounts render in every log row.
+    private static let cachedFormatters: [NumberFormatter] = (0...2).map { makeFormatter(maximumFractionDigits: $0) }
+
+    private static func makeFormatter(maximumFractionDigits: Int) -> NumberFormatter {
         let formatter = NumberFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.numberStyle = .decimal
         formatter.usesGroupingSeparator = false
         formatter.minimumFractionDigits = 0
         formatter.maximumFractionDigits = maximumFractionDigits
-        let number = formatter.string(from: NSNumber(value: value)) ?? String(value)
-        return "\(number) \(unit.label)"
+        return formatter
     }
 
     /// `value` is in `unit`. Shows mL and oz together, e.g. "120 mL · 4.1 oz",
