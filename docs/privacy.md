@@ -41,6 +41,10 @@ When you take or pick a photo to add pantry items, BrightDoor shrinks the photo 
 
 BrightDoor asks for your location, when in use, only to show local weather on the Home tab using Apple's WeatherKit. Your location is sent to Apple to retrieve the forecast and is not stored by BrightDoor or shared with anyone else. You can deny or revoke location access at any time in iOS Settings; the weather card simply disappears.
 
+## Contacts
+
+If you choose a family contact (for example a doctor) so you can call or text them from the app, BrightDoor reads that contact's name and phone number from this phone's Contacts. That information stays on this phone and is never sent to BrightDoor or to any other service.
+
 ## Barcode and product lookups
 
 When you scan a barcode in Groceries or Pantry, BrightDoor sends the barcode number to [Open Food Facts](https://world.openfoodfacts.org), a free, open database, to look up the product's name, brand, and size. Only the barcode number is sent — no personal information, account, or identifier about you or your family is included in that request. Open Food Facts is a third party and handles that request under its own privacy terms.
@@ -69,6 +73,6 @@ If this policy changes, the updated version will be posted at the link below wit
 
 ## Contact
 
-Questions about this policy or your data: **brightdoorapp@gmail.com**
+BrightDoor is offered by **Ben Erdahl**. Questions about this policy or your data: **brightdoorapp@gmail.com**
 
 This policy is also published at [https://brightdoorapp.pages.dev/privacy](https://brightdoorapp.pages.dev/privacy).

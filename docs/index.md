@@ -10,12 +10,14 @@ Launch documentation for BrightDoor, the shared household + baby organizer for i
 - [App Store Metadata](app-store-metadata.md) — name, subtitle, promotional text, description, keywords, What's New, URLs, and App Review notes.
 - [App Store Submission Checklist](app-store-submission-checklist.md) — done vs missing for the first submission, including what Ben still needs to decide.
 - [Premium Subscriptions Plan](premium-subscriptions.md) — product IDs, prices, and the (unrun) create script. Nothing has been created in App Store Connect.
-- [Domain Check](domains.md) — availability and public prices for candidate site domains. Nothing was purchased.
+- [Domain Check](domains.md) — availability and public prices for candidate site domains. Ben is registering brightdoorapp.com himself; this repo does not buy domains.
 
 
 ## Product
 
 - [Differentiation Brief](differentiation.md) — positioning, product principles, competitor analysis, and the roadmap of changes ranked by impact.
+
+The public website at [brightdoorapp.pages.dev](https://brightdoorapp.pages.dev) is built from `docs/privacy.md`, `docs/terms.md`, and the home and support copy in `site/build.py`.
 
 ## Support
 
