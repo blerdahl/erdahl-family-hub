@@ -1033,8 +1033,16 @@ final class ReminderStore: HubErrorReporting {
                     mappings.removeAll { $0.appID == action.appID }
                     continue
                 }
-                if let listID = settings.mirrorListID(for: action.bucket), let calendar = eventStore.calendar(withIdentifier: listID) {
-                    reminder.calendar = calendar
+                let targetCalendar = settings.mirrorListID(for: action.bucket).flatMap { eventStore.calendar(withIdentifier: $0) }
+                // Skip reminders that already match: every save fires
+                // EKEventStoreChanged, which triggers another reload and
+                // reconcile, so re-saving every mirrored item on each pass
+                // kept the app reloading (and writing to Reminders) in a loop.
+                if Self.mirrorIsCurrent(reminder, title: record.title, notes: record.notes, isCompleted: record.isCompleted, dueDate: record.dueDate, dueHasTime: record.dueHasTime, calendar: targetCalendar) {
+                    continue
+                }
+                if let targetCalendar {
+                    reminder.calendar = targetCalendar
                 }
                 Self.apply(record, to: reminder)
                 do {
@@ -1098,8 +1106,16 @@ final class ReminderStore: HubErrorReporting {
                     mappings.removeAll { $0.appID == action.appID }
                     continue
                 }
-                if let listID = settings.customMirrorListID(for: action.listID), let calendar = eventStore.calendar(withIdentifier: listID) {
-                    reminder.calendar = calendar
+                let targetCalendar = settings.customMirrorListID(for: action.listID).flatMap { eventStore.calendar(withIdentifier: $0) }
+                // Skip reminders that already match: every save fires
+                // EKEventStoreChanged, which triggers another reload and
+                // reconcile, so re-saving every mirrored item on each pass
+                // kept the app reloading (and writing to Reminders) in a loop.
+                if Self.mirrorIsCurrent(reminder, title: item.title, notes: item.notes, isCompleted: item.isCompleted, dueDate: item.dueDate, dueHasTime: item.dueHasTime, calendar: targetCalendar) {
+                    continue
+                }
+                if let targetCalendar {
+                    reminder.calendar = targetCalendar
                 }
                 Self.apply(item, to: reminder)
                 do {
@@ -1149,6 +1165,37 @@ final class ReminderStore: HubErrorReporting {
             reminder.dueDateComponents = components(for: due, hasTime: record.dueHasTime)
         } else {
             reminder.dueDateComponents = nil
+        }
+    }
+
+    /// Whether `reminder` already reflects the app's copy (list, title,
+    /// notes, done state, due date), so the mirror can skip re-saving it.
+    private static func mirrorIsCurrent(
+        _ reminder: EKReminder,
+        title: String,
+        notes: String,
+        isCompleted: Bool,
+        dueDate: Date?,
+        dueHasTime: Bool,
+        calendar: EKCalendar?
+    ) -> Bool {
+        if let calendar, reminder.calendar?.calendarIdentifier != calendar.calendarIdentifier {
+            return false
+        }
+        guard reminder.title == title,
+              (reminder.notes ?? "").nilIfBlank == notes.nilIfBlank,
+              reminder.isCompleted == isCompleted else {
+            return false
+        }
+        let expected = dueDate.map { components(for: $0, hasTime: dueHasTime) }
+        switch (expected, reminder.dueDateComponents) {
+        case (nil, nil):
+            return true
+        case let (want?, have?):
+            return want.year == have.year && want.month == have.month && want.day == have.day
+                && want.hour == have.hour && want.minute == have.minute
+        default:
+            return false
         }
     }
 
