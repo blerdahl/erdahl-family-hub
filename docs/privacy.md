@@ -1,6 +1,6 @@
 # BrightDoor Privacy Policy
 
-**Effective date:** November 16, 2026
+**Effective date:** November 21, 2026
 
 BrightDoor ("the app") is built so your family's data stays yours. This policy explains what the app does and does not do with your information.
 
@@ -44,10 +44,6 @@ BrightDoor asks for your location, when in use, only to show local weather on th
 ## Barcode and product lookups
 
 When you scan a barcode in Groceries or Pantry, BrightDoor sends the barcode number to [Open Food Facts](https://world.openfoodfacts.org), a free, open database, to look up the product's name, brand, and size. Only the barcode number is sent — no personal information, account, or identifier about you or your family is included in that request. Open Food Facts is a third party and handles that request under its own privacy terms.
-
-## Optional: importing from Huckleberry
-
-If you choose to turn on "Import from Huckleberry" in Settings, you sign in with your own Huckleberry account. Your Huckleberry email and password are stored only in this device's Keychain, the same secure storage iOS uses for Wi‑Fi passwords, and are sent directly from your phone to Huckleberry's own servers to read your existing feed, sleep, and diaper logs — BrightDoor never sees or stores your Huckleberry credentials anywhere else, and this feature is off unless you turn it on. This import is read-only: BrightDoor never changes or deletes anything in your Huckleberry account.
 
 ## No tracking, no analytics, no ads
 

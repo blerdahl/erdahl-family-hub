@@ -9,7 +9,7 @@ Top 5 differentiators
 2. **Built for two partners.** Each parent uses their own Apple ID through CloudKit sharing, so no one shares a login (Huckleberry has everyone sign in to one account). The app hands off between parents and suggests a fair split of the load. It never keeps score.
 3. **Private and on-device.** It needs no servers or account, has no ads, and runs its AI on the device with Apple Foundation Models. Cozi's free tier is ad-supported and got a Common Sense Privacy "Warning". Ohai and Cozi Max send email and photos to cloud AI.
 4. **The daily habit is never paywalled.** Logging, lists, calendar range, and month view stay free. Cozi's 30-day calendar cap and paywalled month view, Glow's paid sharing, and Huckleberry's paid predictions are the opposite.
-5. **Deep native Apple integration.** It uses Reminders as the list store, Siri and Shortcuts, Live Activities, widgets, and iPad. It is fair value at $39.99/yr, compared with Huckleberry Premium at $119.99/yr, Ohai Duo at $19.99/mo, and Skylight Plus at $79/yr on top of the hardware.
+5. **Deep native Apple integration.** It uses Reminders as the list store, Siri and Shortcuts, Live Activities, widgets, and iPad. It is fair value at $49.99/yr, compared with Huckleberry Premium at $119.99/yr, Ohai Duo at $19.99/mo, and Skylight Plus at $79/yr on top of the hardware.
 
 ## (b) Product principles (apply to every feature)
 DO

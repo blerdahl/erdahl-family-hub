@@ -8,6 +8,10 @@ Launch documentation for BrightDoor, the shared household + baby organizer for i
 - [Terms of Use](terms.md) — subscription terms for BrightDoor Premium and the health-content disclaimer; also published at [brightdoorapp.pages.dev/terms](https://brightdoorapp.pages.dev/terms).
 - [App Privacy Labels](privacy-labels.md) — worksheet for the App Store Connect "Privacy Nutrition Label" questionnaire.
 - [App Store Metadata](app-store-metadata.md) — name, subtitle, promotional text, description, keywords, What's New, URLs, and App Review notes.
+- [App Store Submission Checklist](app-store-submission-checklist.md) — done vs missing for the first submission, including what Ben still needs to decide.
+- [Premium Subscriptions Plan](premium-subscriptions.md) — product IDs, prices, and the (unrun) create script. Nothing has been created in App Store Connect.
+- [Domain Check](domains.md) — availability and public prices for candidate site domains. Nothing was purchased.
+
 
 ## Product
 

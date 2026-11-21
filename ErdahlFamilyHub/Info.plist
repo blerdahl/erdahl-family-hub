@@ -51,13 +51,13 @@
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Photos of recipes, barcodes, shelves, and flyers for Groceries, Pantry, and Schedule, and photos for your child's milestones. Photos stay on this phone.</string>
+	<string>Photos for groceries, pantry, schedule flyers, and milestones. A pantry photo you use to identify food is sent through BrightDoor's relay to Google; other photos stay on this phone and in your iCloud.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Shows the calendars you turn on and saves events you add or edit, including doctor visits.</string>
 	<key>NSCalendarsUsageDescription</key>
 	<string>Shows the calendars you turn on and saves events you add or edit, including doctor visits.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Photos you pick for recipes, Pantry, and Schedule flyers. Photos stay on this phone.</string>
+	<string>Photos you pick for recipes, pantry, and schedule flyers. A pantry photo you use to identify food is sent through BrightDoor's relay to Google; other photos stay on this phone and in your iCloud.</string>
 	<key>NSContactsUsageDescription</key>
 	<string>Shows the family contacts you choose, including doctors, so you can call or text them. Contacts stay on this phone.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

@@ -1,6 +1,6 @@
 # BrightDoor Terms of Use
 
-**Effective date:** November 2, 2026
+**Effective date:** November 21, 2026
 
 These Terms of Use ("Terms") govern your use of BrightDoor ("the app"), developed by Ben Erdahl ("we", "us", "BrightDoor"). By downloading or using BrightDoor, you agree to these Terms. If you do not agree, do not use the app.
 
@@ -20,10 +20,11 @@ BrightDoor shows feeding, sleep, diaper, growth, and milestone information, and 
 
 BrightDoor offers optional features ("BrightDoor Premium") such as looking-ahead forecasts, monthly recaps, a pediatrician PDF, the Tonight auto-plan, the mental-load balance view, extra caregivers, unlimited Ask, and themes & app icons. The free features — logging, lists, the calendar, partner sharing, charts, milestones, and data export — are never gated behind a subscription.
 
-BrightDoor Premium is offered as auto-renewing subscriptions purchased through Apple's In‑App Purchase system:
+BrightDoor Premium is offered as auto-renewing subscriptions, or as a one-time lifetime purchase, through Apple's In‑App Purchase system:
 
-- **Monthly**: $4.99, billed every 1 month.
-- **Yearly**: $39.99, billed every 1 year.
+- **Monthly**: $7.99, billed every 1 month.
+- **Yearly**: $49.99, billed every 1 year. New yearly subscriptions include a 14-day free trial.
+- **Lifetime**: $119.99, a one-time (non-renewing) purchase.
 
 Current pricing and any introductory offer (such as a free trial) are always shown on the purchase screen in the app before you buy, and may vary by region.
 
@@ -42,8 +43,6 @@ BrightDoor uses the following third-party services as part of its features:
 - **Apple WeatherKit** to show local weather on the Home tab, using your device's location.
 - **Open Food Facts**, a free, open product database, to look up product names when you scan a grocery barcode.
 - **Google Gemini**, through BrightDoor's relay, to identify food in pantry photos you choose to use. Results can be wrong, so check them before adding. Photo checks have a daily limit and may be unavailable at times.
-- **Huckleberry**, only if you choose to turn on the optional import feature using your own Huckleberry account.
-
 These services are provided by third parties and are not operated by BrightDoor. Your use of them through BrightDoor is also subject to the respective third party's own terms.
 
 ## 6. Your content

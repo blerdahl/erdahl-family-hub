@@ -303,6 +303,7 @@
 		EFED00000000000000000023 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EFED00000000000000000022 /* Assets.xcassets */; };
 		EFED00000000000000000025 /* WatchNursingTimerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFED00000000000000000024 /* WatchNursingTimerStore.swift */; };
 		EFED00000000000000000027 /* WatchNursingTimerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFED00000000000000000026 /* WatchNursingTimerView.swift */; };
+		EFED00000000000000000031 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = EFED00000000000000000030 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -603,6 +604,7 @@
 		EFED00000000000000000022 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		EFED00000000000000000024 /* WatchNursingTimerStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchNursingTimerStore.swift; sourceTree = "<group>"; };
 		EFED00000000000000000026 /* WatchNursingTimerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchNursingTimerView.swift; sourceTree = "<group>"; };
+		EFED00000000000000000030 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1038,6 +1040,7 @@
 				EFED00000000000000000024 /* WatchNursingTimerStore.swift */,
 				EFED00000000000000000026 /* WatchNursingTimerView.swift */,
 				EFED00000000000000000014 /* Info.plist */,
+				EFED00000000000000000030 /* PrivacyInfo.xcprivacy */,
 				EFED00000000000000000022 /* Assets.xcassets */,
 			);
 			path = BrightDoorWatch;
@@ -1334,6 +1337,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				EFED00000000000000000023 /* Assets.xcassets in Resources */,
+				EFED00000000000000000031 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
