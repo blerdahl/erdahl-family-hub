@@ -128,7 +128,6 @@
 		EFM1000000000000000000002 /* AskCardBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFM1000000000000000000001 /* AskCardBuilder.swift */; };
 		EFM1000000000000000000004 /* AskAnswerCardViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFM1000000000000000000003 /* AskAnswerCardViews.swift */; };
 		EFN1000000000000000000002 /* AskDateParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFN1000000000000000000001 /* AskDateParser.swift */; };
-		EFN1000000000000000000004 /* AskQuickLogBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFN1000000000000000000003 /* AskQuickLogBar.swift */; };
 		EFN1000000000000000000006 /* AskActionResultView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFN1000000000000000000005 /* AskActionResultView.swift */; };
 		EFF10000000000000000001A /* PantryFeatureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF100000000000000000019 /* PantryFeatureTests.swift */; };
 		EFPH00000000000000000004 /* PantryPhotoRelayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFPH00000000000000000003 /* PantryPhotoRelayTests.swift */; };
@@ -500,7 +499,6 @@
 		EFM1000000000000000000001 /* AskCardBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskCardBuilder.swift; sourceTree = "<group>"; };
 		EFM1000000000000000000003 /* AskAnswerCardViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskAnswerCardViews.swift; sourceTree = "<group>"; };
 		EFN1000000000000000000001 /* AskDateParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskDateParser.swift; sourceTree = "<group>"; };
-		EFN1000000000000000000003 /* AskQuickLogBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskQuickLogBar.swift; sourceTree = "<group>"; };
 		EFN1000000000000000000005 /* AskActionResultView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskActionResultView.swift; sourceTree = "<group>"; };
 		EFF100000000000000000019 /* PantryFeatureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantryFeatureTests.swift; sourceTree = "<group>"; };
 		EFPH00000000000000000003 /* PantryPhotoRelayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantryPhotoRelayTests.swift; sourceTree = "<group>"; };
@@ -868,7 +866,6 @@
 			children = (
 				EFF100000000000000000017 /* AskView.swift */,
 				EFM1000000000000000000003 /* AskAnswerCardViews.swift */,
-				EFN1000000000000000000003 /* AskQuickLogBar.swift */,
 				EFN1000000000000000000005 /* AskActionResultView.swift */,
 			);
 			path = Ask;
@@ -1422,7 +1419,6 @@
 				EFM1000000000000000000002 /* AskCardBuilder.swift in Sources */,
 				EFM1000000000000000000004 /* AskAnswerCardViews.swift in Sources */,
 				EFN1000000000000000000002 /* AskDateParser.swift in Sources */,
-				EFN1000000000000000000004 /* AskQuickLogBar.swift in Sources */,
 				EFN1000000000000000000006 /* AskActionResultView.swift in Sources */,
 				EFF200000000000000000002 /* WeatherStore.swift in Sources */,
 				EFF200000000000000000004 /* HomeSnapshotCache.swift in Sources */,
