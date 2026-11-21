@@ -660,6 +660,36 @@ final class FamilyCloud: HubErrorReporting {
         set { defaults.set(newValue, forKey: Key.hasCreatedSharedSubscription) }
     }
 
+    /// True once `didRegisterForRemoteNotificationsWithDeviceToken` has
+    /// fired this launch. Deliberately not persisted — registration is a
+    /// fresh round-trip to Apple every launch, so a success from a
+    /// previous launch says nothing about this one. Read by
+    /// `RootTabView`'s foreground-poll fallback through
+    /// `FamilyCloudPushReadiness.shouldPollForeground`, alongside
+    /// `isPushSubscriptionReady` below.
+    private(set) var hasRegisteredForRemoteNotifications = false
+
+    /// True once the one subscription this device actually needs — the
+    /// owner's private subscription, or a participant's shared one — is
+    /// confirmed saved in CloudKit. Mirrors the role check
+    /// `ensureCloudKitSubscriptions()` itself uses, so this always reflects
+    /// whichever sticky flag that method would still need to flip.
+    var isPushSubscriptionReady: Bool {
+        isParticipant ? hasCreatedSharedSubscription : hasCreatedPrivateSubscription
+    }
+
+    /// Called from `FamilyCloudAppDelegate.didRegisterForRemoteNotificationsWithDeviceToken`.
+    func noteRemoteNotificationRegistrationSucceeded() {
+        hasRegisteredForRemoteNotifications = true
+    }
+
+    /// Called from `FamilyCloudAppDelegate.didFailToRegisterForRemoteNotificationsWithError`,
+    /// so a later retry (the app relaunching, or coming back to the
+    /// foreground) isn't stuck believing registration already succeeded.
+    func noteRemoteNotificationRegistrationFailed() {
+        hasRegisteredForRemoteNotifications = false
+    }
+
     /// Creates a silent `CKDatabaseSubscription` (no alert, just a
     /// background-fetch wake-up) on whichever database this device reads
     /// the family zone through — the owner's private database, or a
@@ -703,6 +733,21 @@ final class FamilyCloud: HubErrorReporting {
             report(error)
             return false
         }
+    }
+}
+
+/// Pure decision for whether `RootTabView`'s 60-second foreground sync poll
+/// (see `startForegroundSyncPollingIfNeeded()`) should keep running: true
+/// unless push is fully working, not merely enabled at compile time. Before
+/// this existed, the poll stopped the instant `FeatureFlags.cloudKitPushEnabled`
+/// turned `true`, which would leave a real gap on a launch where remote-
+/// notification registration or the CloudKit subscription save failed —
+/// polling is the only thing that would ever catch up a partner's edit in
+/// that case. Deliberately free of `@MainActor` and any CloudKit type, so a
+/// unit test can call it directly with no setup.
+enum FamilyCloudPushReadiness {
+    static func shouldPollForeground(pushFlagEnabled: Bool, registrationSucceeded: Bool, subscriptionReady: Bool) -> Bool {
+        !(pushFlagEnabled && registrationSucceeded && subscriptionReady)
     }
 }
 
