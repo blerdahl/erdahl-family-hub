@@ -73,7 +73,24 @@ enum DemoSeed {
         // dark scenario captured after a night-mode one).
         graph.settings.setNightModeSetting(nightModeForcedOn(in: arguments) ? .on : .off)
 
+        if scenario == .appStore {
+            graph.settings.setHouseholdPerson(seed.profile.adults.first.map { HouseholdPerson(adultID: $0.id) })
+            graph.settings.setSupplyNudgesEnabled(true)
+            graph.settings.setNapWindowNudgesEnabled(true)
+            graph.settings.setStreaksEnabled(true)
+            graph.settings.setMemoryPromptsEnabled(true)
+            graph.settings.setFeedLiveActivityEnabled(true)
+        }
+
         let openScreen = seedOpenScreen(in: arguments)
+        let forceFreeTier = arguments.contains("-SeedForceFreeTier") || openScreen == .paywall
+        graph.entitlements.setDemoEntitlements(unlocked: !forceFreeTier)
+
+        graph.nursingTimer.cancel()
+        if arguments.contains("-SeedLiveActivity"), let kidID = seed.selectedKidID {
+            graph.nursingTimer.start(kidID: kidID, side: .left)
+        }
+
         // Seeded families skip the first-run tour so Home screenshots are
         // not blocked. `-SeedOpenScreen tour` leaves the flag unset and
         // presents the tour immediately.
@@ -89,15 +106,18 @@ enum DemoSeed {
             applyOpenScreen(openScreen, to: graph)
         }
 
-        // Apply log/growth/memory/solids synchronously. An async `save(_:)`
-        // Task would race the first UI-test screenshot, and those stores'
-        // `familySync.$records` sinks would also wipe in-memory entries when
-        // `applyDemoProfile` publishes the profile record. The sinks now
-        // no-op while `isActive` is true, so these assignments stick.
+        // Apply log/growth/memory/solids/supply/meal-plan synchronously. An
+        // async `save(_:)` Task would race the first UI-test screenshot, and
+        // those stores' `familySync.$records` sinks would also wipe in-memory
+        // entries when `applyDemoProfile` publishes the profile record. The
+        // sinks now no-op while `isActive` is true, so these assignments stick.
         graph.jackNativeLog.applyDemoEntries(seed.nativeLogEntries)
         graph.jackGrowth.applyDemoEntries(seed.growthEntries)
         graph.jackMemories.applyDemoEntries(seed.memoryEntries)
         graph.jackSolids.applyDemoFoods(seed.solidFoodEntries)
+        graph.formulaSupply.applyDemoStates(seed.formulaSupplyStates)
+        graph.diaperSupply.applyDemoStates(seed.diaperSupplyStates)
+        graph.mealPlan.applyDemoWeeks(seed.mealPlanWeeks)
 
         if arguments.contains("-SeedEmptyLists") {
             graph.reminders.applyDemoData(
@@ -172,11 +192,9 @@ enum DemoSeed {
         case .growth, .milestones, .memories, .logFeed, .logSleep, .logDiaper, .familyEdit, .pdfExport, .paywall:
             graph.navigation.tab = .kids
             if screen == .paywall {
-                graph.entitlements.debugForceFreeTier = true
-                graph.entitlements.setUnlocksEverythingForTesting(false)
+                graph.entitlements.setDemoEntitlements(unlocked: false)
             } else if screen == .pdfExport {
-                graph.entitlements.debugForceFreeTier = false
-                graph.entitlements.setUnlocksEverythingForTesting(true)
+                graph.entitlements.setDemoEntitlements(unlocked: true)
             }
             graph.navigation.pendingOpenScreen = screen
         case .settings:

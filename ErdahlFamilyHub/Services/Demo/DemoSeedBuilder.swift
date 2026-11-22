@@ -31,6 +31,9 @@ struct DemoSeedBundle {
     var memoryEntries: [MemoryEntry]
     var solidFoodEntries: [SolidFoodEntry]
     var pantryItems: [ReminderItem] = []
+    var formulaSupplyStates: [String: FormulaSupplyState] = [:]
+    var diaperSupplyStates: [String: DiaperSupplyState] = [:]
+    var mealPlanWeeks: [String: MealPlanWeek] = [:]
 }
 
 /// Builds the in-memory demo data for each `DemoScenario`, relative to a
@@ -386,65 +389,154 @@ enum DemoSeedBuilder {
         let alexPerson = HouseholdPerson(adultID: alexID)
 
         var log: [NativeLogEntry] = []
-        // Wren: a current night-friendly log — last feed, a nap earlier,
-        // recent diaper — so 3 AM mode and the handoff card look lived-in.
+        // Wren: today's feeds, nap, and diapers so Home, Kids, and Handoff
+        // read as right now, plus 6 prior days so predictions, streaks,
+        // and formula/diaper supply day-estimates all compute cleanly.
         log.append(.feed(kidID: wren.id, start: hoursAgo(1.1, from: now), fields: bottleFields(amount: 3.5)))
         log.append(.feed(kidID: wren.id, start: hoursAgo(4.2, from: now), fields: breastFields(leftSeconds: 480, rightSeconds: 360)))
-        log.append(.feed(kidID: wren.id, start: hoursAgo(7.0, from: now), fields: bottleFields(amount: 3)))
+        log.append(.feed(kidID: wren.id, start: hoursAgo(7.2, from: now), fields: bottleFields(amount: 3.5)))
         log.append(.sleep(kidID: wren.id, start: hoursAgo(3.8, from: now), end: hoursAgo(2.4, from: now)))
         log.append(.diaper(kidID: wren.id, start: hoursAgo(0.7, from: now), kind: .pee))
         log.append(.diaper(kidID: wren.id, start: hoursAgo(4.0, from: now), kind: .both))
-        // Theo: a lighter daytime log so switching kids isn't empty.
+        log.append(.diaper(kidID: wren.id, start: hoursAgo(7.0, from: now), kind: .pee))
+
+        for dayOffset in 1...6 {
+            let baseHours = Double(dayOffset) * 24.0
+            log.append(.feed(kidID: wren.id, start: hoursAgo(baseHours + 2.0, from: now), fields: bottleFields(amount: 4.0)))
+            log.append(.feed(kidID: wren.id, start: hoursAgo(baseHours + 5.2, from: now), fields: breastFields(leftSeconds: 420, rightSeconds: 420)))
+            log.append(.feed(kidID: wren.id, start: hoursAgo(baseHours + 8.5, from: now), fields: bottleFields(amount: 3.5)))
+            log.append(.feed(kidID: wren.id, start: hoursAgo(baseHours + 12.0, from: now), fields: bottleFields(amount: 3.5)))
+            log.append(.feed(kidID: wren.id, start: hoursAgo(baseHours + 15.5, from: now), fields: bottleFields(amount: 4.0)))
+            log.append(.sleep(kidID: wren.id, start: hoursAgo(baseHours + 3.5, from: now), end: hoursAgo(baseHours + 2.1, from: now)))
+            log.append(.sleep(kidID: wren.id, start: hoursAgo(baseHours + 10.0, from: now), end: hoursAgo(baseHours + 8.6, from: now)))
+            log.append(.diaper(kidID: wren.id, start: hoursAgo(baseHours + 1.5, from: now), kind: .pee))
+            log.append(.diaper(kidID: wren.id, start: hoursAgo(baseHours + 5.0, from: now), kind: .poo))
+            log.append(.diaper(kidID: wren.id, start: hoursAgo(baseHours + 9.0, from: now), kind: .pee))
+            log.append(.diaper(kidID: wren.id, start: hoursAgo(baseHours + 13.0, from: now), kind: .both))
+        }
+
+        // Theo: daily meals, naps, and diapers so switching kids looks full.
         log.append(.feed(kidID: theo.id, start: hoursAgo(3.0, from: now), fields: solidsFields()))
         log.append(.sleep(kidID: theo.id, start: hoursAgo(5.5, from: now), end: hoursAgo(4.0, from: now)))
         log.append(.diaper(kidID: theo.id, start: hoursAgo(2.5, from: now), kind: .poo))
+        for dayOffset in 1...4 {
+            let baseHours = Double(dayOffset) * 24.0
+            log.append(.feed(kidID: theo.id, start: hoursAgo(baseHours + 4.0, from: now), fields: solidsFields()))
+            log.append(.sleep(kidID: theo.id, start: hoursAgo(baseHours + 6.5, from: now), end: hoursAgo(baseHours + 5.0, from: now)))
+            log.append(.diaper(kidID: theo.id, start: hoursAgo(baseHours + 3.5, from: now), kind: .pee))
+        }
 
         let groceries = [
-            grocery("Milk", checked: false, createdAt: daysAgo(1, from: now), assignee: samPerson, adults: adults),
-            grocery("Bananas", checked: false, createdAt: daysAgo(1, from: now)),
-            grocery("Diapers", checked: false, createdAt: daysAgo(1, from: now), assignee: alexPerson, adults: adults),
-            grocery("Coffee", checked: false, createdAt: daysAgo(2, from: now)),
+            grocery("Bananas", checked: false, createdAt: daysAgo(1, from: now), assignee: alexPerson, adults: adults),
+            grocery("Avocados", checked: false, createdAt: daysAgo(1, from: now)),
             grocery("Chicken thighs", checked: false, createdAt: daysAgo(1, from: now), assignee: samPerson, adults: adults),
+            grocery("Milk", checked: false, createdAt: daysAgo(1, from: now), assignee: samPerson, adults: adults),
+            grocery("Greek yogurt", checked: false, createdAt: daysAgo(1, from: now), assignee: alexPerson, adults: adults),
             grocery("Sourdough", checked: false, createdAt: daysAgo(1, from: now)),
-            grocery("Paper towels", checked: false, createdAt: daysAgo(2, from: now)),
             grocery("Oatmeal", checked: false, createdAt: daysAgo(1, from: now)),
+            grocery("Olive oil", checked: false, createdAt: daysAgo(2, from: now), assignee: samPerson, adults: adults),
+            grocery("Coffee", checked: false, createdAt: daysAgo(2, from: now), assignee: alexPerson, adults: adults),
+            grocery("Paper towels", checked: false, createdAt: daysAgo(2, from: now)),
+            grocery("Diapers", checked: false, createdAt: daysAgo(1, from: now), assignee: alexPerson, adults: adults),
             grocery("Spinach", checked: true, createdAt: daysAgo(2, from: now))
         ]
 
-        // Overlap Milk, Coffee, and Oatmeal so the grocery list shows
-        // "In pantry" badges, with more stock only on the Pantry tab.
+        // Overlap Milk, Coffee, Oatmeal, and Olive oil so the grocery list
+        // shows "In pantry" badges, with stocked staples on Pantry too.
         let pantry = [
             pantryItem("Milk", createdAt: daysAgo(3, from: now)),
             pantryItem("Coffee", createdAt: daysAgo(8, from: now)),
             pantryItem("Oatmeal", createdAt: daysAgo(5, from: now)),
-            pantryItem("Pasta", createdAt: daysAgo(10, from: now)),
             pantryItem("Olive oil", createdAt: daysAgo(12, from: now)),
+            pantryItem("Pasta", createdAt: daysAgo(10, from: now)),
             pantryItem("Rice", createdAt: daysAgo(9, from: now)),
-            pantryItem("Canned tomatoes", createdAt: daysAgo(14, from: now))
+            pantryItem("Canned tomatoes", createdAt: daysAgo(14, from: now)),
+            pantryItem("Peanut butter", createdAt: daysAgo(6, from: now)),
+            pantryItem("Chicken broth", createdAt: daysAgo(11, from: now)),
+            pantryItem("Honey", createdAt: daysAgo(15, from: now))
         ]
 
         let todos = [
-            todo("Pack Theo's swim bag", due: daysFromNow(2, from: now), createdAt: daysAgo(1, from: now)),
-            todo("Buy a birthday card", due: startOfToday(now), createdAt: daysAgo(2, from: now)),
-            todo("Text the sitter", due: startOfToday(now), createdAt: daysAgo(1, from: now))
+            todo("Buy a birthday card", due: startOfToday(now), createdAt: daysAgo(2, from: now), assignee: samPerson, adults: adults),
+            todo("Text the sitter", due: startOfToday(now), createdAt: daysAgo(1, from: now), assignee: alexPerson, adults: adults),
+            todo("Order stroller rain cover", due: startOfToday(now), createdAt: daysAgo(3, from: now), isCompleted: true, completionDate: hoursAgo(2, from: now), assignee: samPerson, adults: adults),
+            todo("Pack Theo's swim bag", due: daysFromNow(2, from: now), createdAt: daysAgo(1, from: now), assignee: alexPerson, adults: adults),
+            todo("Schedule 2-month checkup", due: daysFromNow(3, from: now), createdAt: daysAgo(2, from: now), assignee: samPerson, adults: adults)
         ]
 
         let events = [
+            calendarEvent(title: "Farmers market", start: daysFromNow(0, from: now, hour: 9), end: daysFromNow(0, from: now, hour: 10), calendarTitle: "Family"),
             calendarEvent(title: "Family brunch", start: daysFromNow(0, from: now, hour: 11), end: daysFromNow(0, from: now, hour: 12, minute: 30), calendarTitle: "Family"),
+            calendarEvent(title: "Theo · Park playdate", start: daysFromNow(0, from: now, hour: 14, minute: 30), end: daysFromNow(0, from: now, hour: 15, minute: 30), calendarTitle: "Family"),
+            calendarEvent(title: "Dinner prep", start: daysFromNow(0, from: now, hour: 17, minute: 30), end: daysFromNow(0, from: now, hour: 18, minute: 15), calendarTitle: "Family"),
             calendarEvent(title: "Wren · Pediatrician", start: daysFromNow(1, from: now, hour: 10), end: daysFromNow(1, from: now, hour: 10, minute: 30), calendarTitle: "Family"),
+            calendarEvent(title: "Grocery pickup", start: daysFromNow(1, from: now, hour: 16, minute: 30), end: daysFromNow(1, from: now, hour: 17), calendarTitle: "Family"),
             calendarEvent(title: "Theo · Swim class", start: daysFromNow(2, from: now, hour: 9, minute: 30), end: daysFromNow(2, from: now, hour: 10, minute: 15), calendarTitle: "Family"),
             calendarEvent(title: "Family dinner", start: daysFromNow(3, from: now, hour: 18), end: daysFromNow(3, from: now, hour: 19, minute: 30), calendarTitle: "Family"),
-            calendarEvent(title: "Library story time", start: daysFromNow(5, from: now, hour: 11), end: daysFromNow(5, from: now, hour: 11, minute: 45), calendarTitle: "Family")
+            calendarEvent(title: "Date night · Sitter arrives", start: daysFromNow(4, from: now, hour: 18), end: daysFromNow(4, from: now, hour: 21), calendarTitle: "Family"),
+            calendarEvent(title: "Library story time", start: daysFromNow(5, from: now, hour: 11), end: daysFromNow(5, from: now, hour: 11, minute: 45), calendarTitle: "Family"),
+            calendarEvent(title: "Soccer in the park", start: daysFromNow(6, from: now, hour: 10), end: daysFromNow(6, from: now, hour: 11), calendarTitle: "Family")
         ]
 
         let growth = [
-            growthEntry(kidID: wren.id, date: wren.birthday ?? now, weightOunces: 120, lengthInches: 20.5),
-            growthEntry(kidID: wren.id, date: daysAgo(7, from: now), weightOunces: 136, lengthInches: 21.25)
+            growthEntry(kidID: wren.id, date: wren.birthday ?? now, weightOunces: 114, lengthInches: 19.75),
+            growthEntry(kidID: wren.id, date: daysAgo(28, from: now), weightOunces: 128, lengthInches: 20.75),
+            growthEntry(kidID: wren.id, date: daysAgo(7, from: now), weightOunces: 140, lengthInches: 21.5),
+            growthEntry(kidID: theo.id, date: daysAgo(180, from: now), weightOunces: 410, lengthInches: 32.5),
+            growthEntry(kidID: theo.id, date: daysAgo(14, from: now), weightOunces: 458, lengthInches: 34.0)
         ]
 
         let memories = [
+            memoryEntry(kidID: wren.id, title: "First real grin after morning bottle", date: daysAgo(12, from: now), note: "Smiled right at Sam after burping"),
+            memoryEntry(kidID: wren.id, title: "First stroller walk around the lake", date: daysAgo(26, from: now), note: "Slept the whole loop under the trees"),
             memoryEntry(kidID: theo.id, title: "First time down the big slide", date: daysAgo(4, from: now), note: "Theo went down twice and asked to go again")
         ]
+
+        let solids = [
+            solidFood(kidID: theo.id, name: "Avocado", date: daysAgo(40, from: now), reaction: .loved),
+            solidFood(kidID: theo.id, name: "Sweet potato", date: daysAgo(35, from: now), reaction: .loved),
+            solidFood(kidID: theo.id, name: "Oatmeal", date: daysAgo(55, from: now), reaction: .ok),
+            solidFood(kidID: theo.id, name: "Blueberries", date: daysAgo(20, from: now), reaction: .loved)
+        ]
+
+        let formulaSupplyStates: [String: FormulaSupplyState] = [
+            wren.id: FormulaSupplyState(
+                onHandOz: 112,
+                containerYieldOz: 140,
+                updatedAt: hoursAgo(2, from: now),
+                lowStockReminderAdded: false
+            )
+        ]
+
+        let diaperSupplyStates: [String: DiaperSupplyState] = [
+            wren.id: DiaperSupplyState(
+                diaperPacks: 2,
+                diapersPerPack: 32,
+                wipePacks: 3,
+                wipesPerPack: 64,
+                wipesPerChange: 2,
+                updatedAt: hoursAgo(2, from: now),
+                diaperLowStockReminderAdded: false,
+                wipeLowStockReminderAdded: false
+            )
+        ]
+
+        let weekStart = WeekCalendar.startOfWeek(containing: now)
+        let weekKey = MealPlanWeekKey.key(for: weekStart)
+        let dinnerNames = [
+            "Sheet-pan lemon chicken",
+            "Pasta & roasted veggies",
+            "Turkey taco bowls",
+            "Salmon & rice",
+            "Homemade pizza night",
+            "Slow-cooker chili",
+            "Sunday roast"
+        ]
+        let mealDays = WeekCalendar.days(containing: now).enumerated().map { idx, day in
+            let title = dinnerNames[idx % dinnerNames.count]
+            return MealPlanDay(date: day, dinner: PlannedDinner(title: title, ingredients: []))
+        }
+        let mealPlanWeeks = [weekKey: MealPlanWeek(weekStart: weekStart, days: mealDays)]
 
         return DemoSeedBundle(
             profile: profile,
@@ -458,10 +550,11 @@ enum DemoSeedBuilder {
             nativeLogEntries: log,
             growthEntries: growth,
             memoryEntries: memories,
-            solidFoodEntries: [
-                solidFood(kidID: theo.id, name: "Avocado", date: daysAgo(40, from: now), reaction: .loved)
-            ],
-            pantryItems: pantry
+            solidFoodEntries: solids,
+            pantryItems: pantry,
+            formulaSupplyStates: formulaSupplyStates,
+            diaperSupplyStates: diaperSupplyStates,
+            mealPlanWeeks: mealPlanWeeks
         )
     }
 
@@ -563,16 +656,31 @@ enum DemoSeedBuilder {
         )
     }
 
-    private static func todo(_ title: String, due: Date, createdAt: Date) -> ReminderItem {
-        reminderItem(
+    private static func todo(
+        _ title: String,
+        due: Date,
+        createdAt: Date,
+        isCompleted: Bool = false,
+        completionDate: Date? = nil,
+        assignee: HouseholdPerson? = nil,
+        adults: [FamilyAdultProfile] = []
+    ) -> ReminderItem {
+        var item = reminderItem(
             title: title,
+            isCompleted: isCompleted,
             dueDate: due,
             dueHasTime: false,
+            completionDate: completionDate,
             createdAt: createdAt,
             listID: houseListID,
             listName: ListDefaults.house,
             bucket: .house
         )
+        if let assignee {
+            item.notes = AssigneeTag.notes(applying: assignee, to: item.notes, adults: adults)
+            item.assignee = assignee
+        }
+        return item
     }
 
     private static func milestoneItem(kind: MilestoneKind, date: Date, value: String, kidID: String, listID: String, listName: String) -> ReminderItem {

@@ -8,16 +8,7 @@ final class AppStoreScreenshotTests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = true
         addUIInterruptionMonitor(withDescription: "System permission alert") { alert in
-            let label = alert.label
-            if label.localizedCaseInsensitiveContains("Apple Account")
-                || label.localizedCaseInsensitiveContains("Apple ID")
-                || label.localizedCaseInsensitiveContains("Sign in") {
-                if alert.buttons["Cancel"].exists {
-                    alert.buttons["Cancel"].tap()
-                    return true
-                }
-            }
-            let titles = ["Allow", "Allow While Using App", "Allow Once", "Don't Allow", "Keep Only While Using App", "Cancel", "Not Now", "OK"]
+            let titles = ["Cancel", "Allow While Using App", "Allow", "Allow Once", "Don't Allow", "Keep Only While Using App", "Not Now", "OK"]
             for title in titles where alert.buttons[title].exists {
                 alert.buttons[title].tap()
                 return true
@@ -31,44 +22,79 @@ final class AppStoreScreenshotTests: XCTestCase {
     }
 
     func testAppStoreNightKids() throws {
-        try captureOpenScreen(name: "kids-night", mode: "night", nightMode: true, openScreen: nil, tab: "tab-kids") { app in
-            self.pokeForAlerts(app)
-            self.dismissAlertsIfNeeded(app)
-            Thread.sleep(forTimeInterval: 0.6)
+        let device = deviceTag()
+        let dir = screenshotDirectory()
+        if #available(iOS 17.0, *) {
+            XCUIDevice.shared.appearance = .dark
         }
+        let app = launchApp(
+            args: ["-SeedScenario", "appStore", "-SeedNightMode", "on"],
+            device: device
+        )
+        let save = makeSaver(app: app, mode: "night", dir: dir)
+        tapTab(app, "tab-kids")
+        Thread.sleep(forTimeInterval: 1.0)
+        save("kids-night")
+        app.swipeUp()
+        Thread.sleep(forTimeInterval: 0.6)
+        save("kids-night-detail")
+        app.terminate()
     }
 
     func testAppStoreDarkHome() throws {
-        try captureOpenScreen(name: "home-dark", mode: "dark", nightMode: false, openScreen: nil, tab: "tab-home", appearance: "dark")
+        let device = deviceTag()
+        let dir = screenshotDirectory()
+        if #available(iOS 17.0, *) {
+            XCUIDevice.shared.appearance = .dark
+        }
+        let app = launchApp(
+            args: ["-SeedScenario", "appStore", "-SeedAppearance", "dark"],
+            device: device
+        )
+        let save = makeSaver(app: app, mode: "dark", dir: dir)
+        Thread.sleep(forTimeInterval: 0.8)
+        save("home-dark")
+        app.terminate()
     }
 
     func testAppStorePaywall() throws {
-        try captureOpenScreen(name: "paywall", mode: "light", nightMode: false, openScreen: "paywall") { app in
-            // Do not wait for the words "BrightDoor Premium" as static text —
-            // the Kids tab's prediction card uses the same title. The sheet's
-            // navigation bar and paywall-close are unique to PaywallView.
-            func paywallVisible() -> Bool {
-                let close = app.descendants(matching: .any).matching(identifier: "paywall-close").firstMatch
-                return close.waitForExistence(timeout: 6)
-                    || app.navigationBars["BrightDoor Premium"].waitForExistence(timeout: 1)
-            }
-            if !paywallVisible() {
-                self.dismissAlertsIfNeeded(app)
-                let unlock = app.descendants(matching: .any).matching(
-                    NSPredicate(format: "label CONTAINS[c] %@", "Unlock predictions")
-                ).firstMatch
-                if unlock.waitForExistence(timeout: 4) {
-                    unlock.tap()
-                }
-            }
-            if !paywallVisible() {
-                XCTFail("Paywall did not appear")
-            }
-            let lifetime = app.descendants(matching: .any).matching(identifier: "paywall-lifetime").firstMatch
-            _ = lifetime.waitForExistence(timeout: 6)
-            self.dismissAlertsIfNeeded(app)
-            Thread.sleep(forTimeInterval: 2.0)
+        let device = deviceTag()
+        let dir = screenshotDirectory()
+        if #available(iOS 17.0, *) {
+            XCUIDevice.shared.appearance = .light
         }
+        let app = launchApp(
+            args: ["-SeedScenario", "appStore", "-SeedAppearance", "light", "-SeedForceFreeTier"],
+            device: device
+        )
+        let save = makeSaver(app: app, mode: "light", dir: dir)
+
+        openSettings(app: app)
+        let appeared = app.navigationBars["Settings"].waitForExistence(timeout: 10)
+            || element(app, "nav-sharing").waitForExistence(timeout: 4)
+        XCTAssertTrue(appeared, "Settings did not appear before paywall")
+
+        let upgradeText = app.staticTexts["Upgrade to BrightDoor Premium"]
+        let previewBtn = app.buttons["Preview Premium paywall"]
+        if upgradeText.waitForExistence(timeout: 4) {
+            upgradeText.tap()
+        } else if tapIfNeededAfterScroll(app, previewBtn) {
+            // Opened via fallback button
+        } else {
+            XCTFail("Could not find Paywall trigger in Settings")
+        }
+
+        let close = element(app, "paywall-close")
+        let paywallReady = close.waitForExistence(timeout: 8)
+            || app.navigationBars["BrightDoor Premium"].waitForExistence(timeout: 2)
+        XCTAssertTrue(paywallReady, "Paywall did not appear")
+
+        let lifetime = element(app, "paywall-lifetime")
+        _ = lifetime.waitForExistence(timeout: 6)
+        dismissAlertsIfNeeded(app)
+        Thread.sleep(forTimeInterval: 1.5)
+        save("paywall")
+        app.terminate()
     }
 
     func testAppStoreSettings() throws {
@@ -77,27 +103,35 @@ final class AppStoreScreenshotTests: XCTestCase {
         if #available(iOS 17.0, *) {
             XCUIDevice.shared.appearance = .light
         }
-        let app = XCUIApplication()
-        app.terminate()
-        app.launchArguments = ["-SeedScenario", "appStore", "-SeedAppearance", "light", "-SeedOpenScreen", "settings"]
-        app.launchEnvironment = ["SCREENSHOT_DEVICE": device]
-        app.launch()
-        pokeForAlerts(app)
+        let app = launchApp(
+            args: ["-SeedScenario", "appStore", "-SeedAppearance", "light"],
+            device: device
+        )
         let save = makeSaver(app: app, mode: "light", dir: dir)
+
+        openSettings(app: app)
         let sharing = element(app, "nav-sharing")
         let appeared = app.navigationBars["Settings"].waitForExistence(timeout: 10)
             || sharing.waitForExistence(timeout: 4)
-        if !appeared {
+        guard appeared else {
             XCTFail("Settings did not appear")
             app.terminate()
             return
         }
         Thread.sleep(forTimeInterval: 0.8)
         save("settings")
-        if sharing.waitForExistence(timeout: 4) {
-            sharing.tap()
+
+        if tapIfNeededAfterScroll(app, sharing) {
+            _ = app.navigationBars["Sharing"].waitForExistence(timeout: 5)
             Thread.sleep(forTimeInterval: 0.8)
             save("sharing")
+
+            let invite = app.buttons["Invite Partner"]
+            if tapIfNeededAfterScroll(app, invite) {
+                _ = app.navigationBars["Invite Partner"].waitForExistence(timeout: 5)
+                Thread.sleep(forTimeInterval: 0.8)
+                save("invite-partner")
+            }
         } else {
             XCTFail("nav-sharing not found")
         }
@@ -105,27 +139,74 @@ final class AppStoreScreenshotTests: XCTestCase {
     }
 
     func testAppStoreHandoff() throws {
-        try captureOpenScreen(name: "handoff", mode: "light", nightMode: false, openScreen: "handoff") { app in
-            var appeared = app.navigationBars["Hand off"].waitForExistence(timeout: 6)
-            if !appeared {
-                // Sheet didn't present on launch; open it from the Kids row.
-                let row = app.buttons["Handoff"]
-                if !row.exists {
-                    app.swipeUp()
-                    Thread.sleep(forTimeInterval: 0.3)
-                    if !row.exists { app.swipeUp() }
-                }
-                if row.waitForExistence(timeout: 4) {
-                    row.tap()
-                }
-                appeared = app.navigationBars["Hand off"].waitForExistence(timeout: 6)
-                    || app.staticTexts["Hand off"].waitForExistence(timeout: 3)
-            }
-            if !appeared {
-                XCTFail("Handoff sheet did not appear")
-            }
-            Thread.sleep(forTimeInterval: 1.5)
+        let device = deviceTag()
+        let dir = screenshotDirectory()
+        if #available(iOS 17.0, *) {
+            XCUIDevice.shared.appearance = .light
         }
+        let app = launchApp(
+            args: ["-SeedScenario", "appStore", "-SeedAppearance", "light"],
+            device: device
+        )
+        let save = makeSaver(app: app, mode: "light", dir: dir)
+
+        let more = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label == %@", "More")
+        ).firstMatch
+        if more.waitForExistence(timeout: 6) {
+            more.tap()
+            let handoffBtn = app.buttons["Hand off"]
+            if handoffBtn.waitForExistence(timeout: 4) {
+                handoffBtn.tap()
+            } else {
+                XCTFail("Hand off menu item not found")
+            }
+        } else {
+            XCTFail("Home More button not found")
+        }
+
+        let appeared = app.navigationBars["Hand off"].waitForExistence(timeout: 6)
+            || app.staticTexts["Hand off"].waitForExistence(timeout: 3)
+        XCTAssertTrue(appeared, "Handoff sheet did not appear")
+        Thread.sleep(forTimeInterval: 1.2)
+        save("handoff")
+        app.terminate()
+    }
+
+    func testAppStoreLiveActivity() throws {
+        let device = deviceTag()
+        let dir = screenshotDirectory()
+        if #available(iOS 17.0, *) {
+            XCUIDevice.shared.appearance = .light
+        }
+        let app = launchApp(
+            args: ["-SeedScenario", "appStore", "-SeedAppearance", "light", "-SeedLiveActivity"],
+            device: device
+        )
+        Thread.sleep(forTimeInterval: 1.5)
+
+        // Background to SpringBoard and pull down Notification Center to check
+        // whether ActivityKit renders the live nursing timer on this simulator.
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 1.0)
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let top = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.01))
+        let mid = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.75))
+        top.press(forDuration: 0.05, thenDragTo: mid)
+        Thread.sleep(forTimeInterval: 1.2)
+
+        let hasFeed = springboard.staticTexts.containing(
+            NSPredicate(format: "label CONTAINS[c] %@", "Wren")
+        ).firstMatch.exists
+            || springboard.staticTexts.containing(
+                NSPredicate(format: "label CONTAINS[c] %@", "Feeding")
+            ).firstMatch.exists
+        if hasFeed {
+            saveFullScreen(name: "live-activity", mode: "light", dir: dir)
+        } else {
+            NSLog("Live Activity did not render in SpringBoard on this simulator; skipping attachment")
+        }
+        app.terminate()
     }
 
     // MARK: - Light walk
@@ -137,19 +218,22 @@ final class AppStoreScreenshotTests: XCTestCase {
             XCUIDevice.shared.appearance = .light
         }
 
-        let app = XCUIApplication()
-        app.terminate()
-        app.launchArguments = ["-SeedScenario", "appStore", "-SeedAppearance", "light"]
-        app.launchEnvironment = ["SCREENSHOT_DEVICE": device]
-        app.launch()
-
-        pokeForAlerts(app)
-        XCTAssertTrue(element(app, "tab-home").waitForExistence(timeout: 20), "Home tab never appeared")
-        Thread.sleep(forTimeInterval: 1.0)
-
+        let app = launchApp(
+            args: ["-SeedScenario", "appStore", "-SeedAppearance", "light"],
+            device: device
+        )
         let save = makeSaver(app: app, mode: "light", dir: dir)
 
+        Thread.sleep(forTimeInterval: 1.0)
         save("home")
+
+        app.swipeUp()
+        Thread.sleep(forTimeInterval: 0.5)
+        save("home-detail")
+
+        tapTab(app, "tab-todos")
+        Thread.sleep(forTimeInterval: 0.6)
+        save("todos")
 
         tapTab(app, "tab-groceries")
         selectGroceriesSegment(app, "Groceries & Home")
@@ -169,7 +253,6 @@ final class AppStoreScreenshotTests: XCTestCase {
 
         tapTab(app, "tab-schedule")
         Thread.sleep(forTimeInterval: 0.8)
-        // Prefer a day that actually has events if today is empty.
         if app.staticTexts["Nothing on the calendar"].exists {
             selectScheduleDayWithEvents(app)
             Thread.sleep(forTimeInterval: 0.6)
@@ -181,66 +264,47 @@ final class AppStoreScreenshotTests: XCTestCase {
         app.terminate()
     }
 
-    // MARK: - Single-screen launches
+    // MARK: - Launch & navigation
 
-    private func captureOpenScreen(
-        name: String,
-        mode: String,
-        nightMode: Bool,
-        openScreen: String?,
-        tab: String? = nil,
-        appearance: String = "light",
-        wait: ((XCUIApplication) -> Void)? = nil
-    ) throws {
-        let device = deviceTag()
-        let dir = screenshotDirectory()
-        if #available(iOS 17.0, *) {
-            XCUIDevice.shared.appearance = (mode == "dark" || mode == "night") ? .dark : .light
-        }
-
+    private func launchApp(args: [String], device: String) -> XCUIApplication {
         let app = XCUIApplication()
         app.terminate()
-        var args = ["-SeedScenario", "appStore"]
-        if nightMode {
-            args += ["-SeedNightMode", "on"]
-        } else {
-            args += ["-SeedAppearance", appearance]
-        }
-        if let openScreen {
-            args += ["-SeedOpenScreen", openScreen]
-        }
         app.launchArguments = args
         app.launchEnvironment = ["SCREENSHOT_DEVICE": device]
         app.launch()
-
         pokeForAlerts(app)
-        if let tab {
-            XCTAssertTrue(element(app, "tab-home").waitForExistence(timeout: 20), "tab-home never appeared for \(name)")
-            tapTab(app, tab)
-        } else {
-            _ = app.descendants(matching: .any).firstMatch.waitForExistence(timeout: 15)
-        }
-        wait?(app)
-        Thread.sleep(forTimeInterval: 0.8)
-        makeSaver(app: app, mode: mode, dir: dir)(name)
-        app.terminate()
+        XCTAssertTrue(element(app, "tab-home").waitForExistence(timeout: 20), "Home tab never appeared")
+        dismissAlertsIfNeeded(app)
+        return app
     }
 
     private func captureAsk(_ app: XCUIApplication, save: (String) -> Void) {
         let askTab = element(app, "tab-ask")
         guard askTab.waitForExistence(timeout: 8) else {
-            // iPad sometimes hides Ask in the sidebar; skip rather than
-            // failing the rest of the light walk.
+            XCTFail("tab-ask not found")
             return
         }
         askTab.tap()
-        pokeForAlerts(app)
+        dismissAlertsIfNeeded(app)
+        // Do NOT call pokeForAlerts here: on iPad a top-edge tap lands outside
+        // the modal Ask sheet and dismisses it.
         let field = app.textFields["Ask me anything or tell me what to log"]
-        guard field.waitForExistence(timeout: 8) else { return }
+        guard field.waitForExistence(timeout: 8) else {
+            XCTFail("Ask text field did not appear")
+            return
+        }
+
         field.tap()
-        field.typeText("grocery list")
+        field.typeText("When is the next feed?")
         field.typeText("\n")
-        // Instant grocery answer should appear without the on-device model.
+        _ = app.staticTexts.containing(
+            NSPredicate(format: "label CONTAINS[c] %@", "feed")
+        ).firstMatch.waitForExistence(timeout: 8)
+        Thread.sleep(forTimeInterval: 0.4)
+
+        field.tap()
+        field.typeText("What is on the grocery list?")
+        field.typeText("\n")
         let appeared = app.staticTexts.containing(NSPredicate(format: "label CONTAINS[c] %@", "Milk")).firstMatch.waitForExistence(timeout: 8)
             || app.staticTexts.containing(NSPredicate(format: "label CONTAINS[c] %@", "Diapers")).firstMatch.waitForExistence(timeout: 4)
         if !appeared {
@@ -248,7 +312,6 @@ final class AppStoreScreenshotTests: XCTestCase {
         }
         Thread.sleep(forTimeInterval: 0.6)
         save("ask")
-        app.swipeDown()
     }
 
     // MARK: - Helpers
@@ -270,6 +333,20 @@ final class AppStoreScreenshotTests: XCTestCase {
                     NSLog("Screenshot file write skipped for \(filename): \(error)")
                 }
             }
+        }
+    }
+
+    private func saveFullScreen(name: String, mode: String, dir: URL?) {
+        let device = deviceTag()
+        let screenshot = XCUIScreen.main.screenshot()
+        let filename = "appstore__\(device)__\(mode)__\(name).png"
+        let attachment = XCTAttachment(screenshot: screenshot)
+        attachment.name = filename
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        if let dir {
+            let url = dir.appendingPathComponent(filename)
+            try? screenshot.pngRepresentation.write(to: url)
         }
     }
 
@@ -304,13 +381,33 @@ final class AppStoreScreenshotTests: XCTestCase {
         dismissAlertsIfNeeded(app)
     }
 
+    @discardableResult
+    private func tapIfNeededAfterScroll(_ app: XCUIApplication, _ target: XCUIElement) -> Bool {
+        if target.waitForExistence(timeout: 3) && target.isHittable {
+            target.tap()
+            return true
+        }
+        for _ in 0..<2 {
+            app.swipeUp()
+            Thread.sleep(forTimeInterval: 0.3)
+            if target.exists && target.isHittable {
+                target.tap()
+                return true
+            }
+        }
+        if target.exists {
+            target.tap()
+            return true
+        }
+        return false
+    }
+
     private func selectGroceriesSegment(_ app: XCUIApplication, _ title: String) {
         let button = app.buttons[title]
         if button.waitForExistence(timeout: 3) {
             button.tap()
             return
         }
-        // Accessibility-size fallback uses a menu picker.
         let segment = element(app, "groceries.segment")
         if segment.waitForExistence(timeout: 3) {
             segment.tap()
@@ -329,39 +426,24 @@ final class AppStoreScreenshotTests: XCTestCase {
         }
     }
 
-    private func popBack(_ app: XCUIApplication) {
-        let back = app.navigationBars.buttons.element(boundBy: 0)
-        if back.waitForExistence(timeout: 3) {
-            back.tap()
-        }
-        Thread.sleep(forTimeInterval: 0.3)
-    }
-
-    /// Nudges the app so the interruption monitor can dismiss a system alert.
+    /// Nudges the root tab view so the interruption monitor can dismiss a system alert.
     private func pokeForAlerts(_ app: XCUIApplication) {
-        Thread.sleep(forTimeInterval: 0.4)
+        Thread.sleep(forTimeInterval: 0.5)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap()
         dismissAlertsIfNeeded(app)
     }
 
+    /// Dismisses any visible system alert without reading `.label` across a
+    /// racy monitor dismissal (`No matches found for Identity Binding`).
     private func dismissAlertsIfNeeded(_ app: XCUIApplication) {
-        guard app.alerts.firstMatch.exists else { return }
         let alert = app.alerts.firstMatch
-        let label = alert.label
-        if label.localizedCaseInsensitiveContains("Apple Account")
-            || label.localizedCaseInsensitiveContains("Apple ID")
-            || label.localizedCaseInsensitiveContains("Sign in") {
-            if alert.buttons["Cancel"].exists {
-                alert.buttons["Cancel"].tap()
+        guard alert.exists else { return }
+        for title in ["Cancel", "Allow While Using App", "Allow", "Don't Allow", "Not Now", "OK"] {
+            let button = alert.buttons[title]
+            if button.exists {
+                button.tap()
                 return
             }
-        }
-        for title in ["Allow", "Don't Allow", "Cancel", "Not Now", "OK"] where alert.buttons[title].exists {
-            alert.buttons[title].tap()
-            return
-        }
-        if alert.buttons.count > 0 {
-            alert.buttons.element(boundBy: 0).tap()
         }
     }
 

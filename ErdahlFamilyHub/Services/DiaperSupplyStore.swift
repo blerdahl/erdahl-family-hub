@@ -20,6 +20,9 @@ final class DiaperSupplyStore {
         cancellable = familySync.$records
             .receive(on: DispatchQueue.main)
             .sink { [weak self] records in
+                #if DEBUG
+                if DemoSeed.isActive { return }
+                #endif
                 self?.statesByKidID = Self.parse(records)
             }
     }
@@ -53,3 +56,11 @@ final class DiaperSupplyStore {
         return try? JSONDecoder().decode(DiaperSupplyState.self, from: data)
     }
 }
+
+#if DEBUG
+extension DiaperSupplyStore {
+    func applyDemoStates(_ states: [String: DiaperSupplyState]) {
+        statesByKidID = states
+    }
+}
+#endif

@@ -20,6 +20,9 @@ final class FormulaSupplyStore {
         cancellable = familySync.$records
             .receive(on: DispatchQueue.main)
             .sink { [weak self] records in
+                #if DEBUG
+                if DemoSeed.isActive { return }
+                #endif
                 self?.statesByKidID = Self.parse(records)
             }
     }
@@ -53,3 +56,11 @@ final class FormulaSupplyStore {
         return try? JSONDecoder().decode(FormulaSupplyState.self, from: data)
     }
 }
+
+#if DEBUG
+extension FormulaSupplyStore {
+    func applyDemoStates(_ states: [String: FormulaSupplyState]) {
+        statesByKidID = states
+    }
+}
+#endif

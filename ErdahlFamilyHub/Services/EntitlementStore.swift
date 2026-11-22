@@ -23,6 +23,9 @@ final class EntitlementStore {
     private(set) var isLoadingProducts = false
     private(set) var purchaseError: String?
     private(set) var unlocksEverythingForTesting = false
+    #if DEBUG
+    private var demoOverrideActive = false
+    #endif
     var debugForceFreeTier: Bool {
         didSet { defaults.set(debugForceFreeTier, forKey: Key.debugForceFreeTier) }
     }
@@ -77,6 +80,7 @@ final class EntitlementStore {
 
     private func detectTestEnvironment() async {
         #if DEBUG
+        if demoOverrideActive { return }
         guard let verification = try? await AppTransaction.shared else {
             unlocksEverythingForTesting = false
             return
@@ -258,6 +262,12 @@ final class EntitlementStore {
 
     #if DEBUG
     func setUnlocksEverythingForTesting(_ unlocked: Bool) {
+        unlocksEverythingForTesting = unlocked
+    }
+
+    func setDemoEntitlements(unlocked: Bool) {
+        demoOverrideActive = true
+        debugForceFreeTier = !unlocked
         unlocksEverythingForTesting = unlocked
     }
     #endif

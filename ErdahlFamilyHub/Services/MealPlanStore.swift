@@ -20,6 +20,9 @@ final class MealPlanStore {
         cancellable = familySync.$records
             .receive(on: DispatchQueue.main)
             .sink { [weak self] records in
+                #if DEBUG
+                if DemoSeed.isActive { return }
+                #endif
                 self?.weeksByKey = Self.parse(records)
             }
     }
@@ -64,3 +67,11 @@ final class MealPlanStore {
         return try? JSONDecoder().decode(MealPlanWeek.self, from: data)
     }
 }
+
+#if DEBUG
+extension MealPlanStore {
+    func applyDemoWeeks(_ weeks: [String: MealPlanWeek]) {
+        weeksByKey = weeks
+    }
+}
+#endif
