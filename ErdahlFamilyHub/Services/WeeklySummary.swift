@@ -120,7 +120,6 @@ enum WeeklySummary {
         return WeeklySummaryData(
             weekRangeText: dateRangeText(pastWeek, calendar: calendar),
             completedByAdult: completedByAdult,
-            todosCompletedTotal: completed.count,
             feedingAverageText: feeding?.averageText,
             feedingTrendText: feeding?.trendText,
             feedingTrendDirection: feeding?.direction,
@@ -132,7 +131,8 @@ enum WeeklySummary {
             diaperCountText: diaperCountLabel(currentLog.diapers.filter { $0.kind != .dry }.count),
             groceriesCompletedCount: groceriesCompletedCount,
             upcomingEvents: upcomingEvents,
-            dueNextWeekCount: dueNextWeekTodos + nextWeekEventCount
+            dueNextWeekCount: dueNextWeekTodos + nextWeekEventCount,
+            todosCompletedTotal: completed.count
         )
     }
 
