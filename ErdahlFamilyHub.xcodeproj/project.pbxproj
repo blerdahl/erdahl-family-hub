@@ -199,6 +199,7 @@
 		EFES00000000000000000006 /* EngagementStreaksTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFES00000000000000000005 /* EngagementStreaksTests.swift */; };
 		EFDF000000000000000000A2 /* DiaperSupplyModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDF000000000000000000A1 /* DiaperSupplyModels.swift */; };
 		EFDF000000000000000000A4 /* SupplyEstimate.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDF000000000000000000A3 /* SupplyEstimate.swift */; };
+		EEE6A4087F88C466627BD6F4 /* MemoryPrompts.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEB10676378EEEDD2C9C0EBB /* MemoryPrompts.swift */; };
 		EE555FF5B770D58A14AB8770 /* SundayReset.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE12D676783911C2C98C7A3A /* SundayReset.swift */; };
 		EEE28D4FA4A6DA00FE2BEE8A /* MorningBrief.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE437856146BFE64DAE33B5E /* MorningBrief.swift */; };
 		EFDF000000000000000000A6 /* DiaperSupplyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDF000000000000000000A5 /* DiaperSupplyStore.swift */; };
@@ -207,7 +208,9 @@
 		EFDF000000000000000000AC /* NapWindowNotifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDF000000000000000000AB /* NapWindowNotifier.swift */; };
 		EFDF000000000000000000AE /* DiaperSupplyCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDF000000000000000000AD /* DiaperSupplyCard.swift */; };
 		EFDF000000000000000000B1 /* NapWindowCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDF000000000000000000AF /* NapWindowCard.swift */; };
+		EEAB8708AE6C15A8AFB984B5 /* MemoryPromptsCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE7F14E5F29A240F3E345A29 /* MemoryPromptsCard.swift */; };
 		EFDF000000000000000000B3 /* SupplyEstimateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDF000000000000000000B2 /* SupplyEstimateTests.swift */; };
+		EE2131F0C8338E117098B998 /* OnThisDayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE42DBEE854AF79E8E0F224F /* OnThisDayTests.swift */; };
 		EE6A950B45863886694C5A30 /* SundayResetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE972A7BA0A25627094175C9 /* SundayResetTests.swift */; };
 		EE33DE5625FA9FC429AEA84E /* MorningBriefTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEE86F37DC9DD88853FA9CEE /* MorningBriefTests.swift */; };
 		EFDF000000000000000000B5 /* NapWindowEstimateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDF000000000000000000B4 /* NapWindowEstimateTests.swift */; };
@@ -493,6 +496,7 @@
 		EFES00000000000000000005 /* EngagementStreaksTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngagementStreaksTests.swift; sourceTree = "<group>"; };
 		EFDF000000000000000000A1 /* DiaperSupplyModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaperSupplyModels.swift; sourceTree = "<group>"; };
 		EFDF000000000000000000A3 /* SupplyEstimate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupplyEstimate.swift; sourceTree = "<group>"; };
+		EEB10676378EEEDD2C9C0EBB /* MemoryPrompts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryPrompts.swift; sourceTree = "<group>"; };
 		EE12D676783911C2C98C7A3A /* SundayReset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SundayReset.swift; sourceTree = "<group>"; };
 		EE437856146BFE64DAE33B5E /* MorningBrief.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MorningBrief.swift; sourceTree = "<group>"; };
 		EFDF000000000000000000A5 /* DiaperSupplyStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaperSupplyStore.swift; sourceTree = "<group>"; };
@@ -501,7 +505,9 @@
 		EFDF000000000000000000AB /* NapWindowNotifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NapWindowNotifier.swift; sourceTree = "<group>"; };
 		EFDF000000000000000000AD /* DiaperSupplyCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaperSupplyCard.swift; sourceTree = "<group>"; };
 		EFDF000000000000000000AF /* NapWindowCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NapWindowCard.swift; sourceTree = "<group>"; };
+		EE7F14E5F29A240F3E345A29 /* MemoryPromptsCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryPromptsCard.swift; sourceTree = "<group>"; };
 		EFDF000000000000000000B2 /* SupplyEstimateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupplyEstimateTests.swift; sourceTree = "<group>"; };
+		EE42DBEE854AF79E8E0F224F /* OnThisDayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnThisDayTests.swift; sourceTree = "<group>"; };
 		EE972A7BA0A25627094175C9 /* SundayResetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SundayResetTests.swift; sourceTree = "<group>"; };
 		EEE86F37DC9DD88853FA9CEE /* MorningBriefTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MorningBriefTests.swift; sourceTree = "<group>"; };
 		EFDF000000000000000000B4 /* NapWindowEstimateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NapWindowEstimateTests.swift; sourceTree = "<group>"; };
@@ -805,6 +811,7 @@
 				EFCE00000000000000000001 /* FormulaSupply.swift */,
 				EFCF00000000000000000001 /* FormulaSupplyStore.swift */,
 				EFDF000000000000000000A3 /* SupplyEstimate.swift */,
+				EEB10676378EEEDD2C9C0EBB /* MemoryPrompts.swift */,
 				EE12D676783911C2C98C7A3A /* SundayReset.swift */,
 				EE437856146BFE64DAE33B5E /* MorningBrief.swift */,
 				EFDF000000000000000000A5 /* DiaperSupplyStore.swift */,
@@ -1046,6 +1053,7 @@
 				EFDA00000000000000000001 /* FormulaSupplyCard.swift */,
 				EFDF000000000000000000AD /* DiaperSupplyCard.swift */,
 				EFDF000000000000000000AF /* NapWindowCard.swift */,
+				EE7F14E5F29A240F3E345A29 /* MemoryPromptsCard.swift */,
 			);
 			path = Jack;
 			sourceTree = "<group>";
@@ -1164,6 +1172,7 @@
 				EFDC00000000000000000001 /* FormulaSupplyTests.swift */,
 				EFES00000000000000000005 /* EngagementStreaksTests.swift */,
 				EFDF000000000000000000B2 /* SupplyEstimateTests.swift */,
+				EE42DBEE854AF79E8E0F224F /* OnThisDayTests.swift */,
 				EE972A7BA0A25627094175C9 /* SundayResetTests.swift */,
 				EEE86F37DC9DD88853FA9CEE /* MorningBriefTests.swift */,
 				EFDF000000000000000000B4 /* NapWindowEstimateTests.swift */,
@@ -1550,6 +1559,7 @@
 				EFDA00000000000000000002 /* FormulaSupplyCard.swift in Sources */,
 				EFDF000000000000000000A2 /* DiaperSupplyModels.swift in Sources */,
 				EFDF000000000000000000A4 /* SupplyEstimate.swift in Sources */,
+				EEE6A4087F88C466627BD6F4 /* MemoryPrompts.swift in Sources */,
 				EE555FF5B770D58A14AB8770 /* SundayReset.swift in Sources */,
 				EEE28D4FA4A6DA00FE2BEE8A /* MorningBrief.swift in Sources */,
 				EFDF000000000000000000A6 /* DiaperSupplyStore.swift in Sources */,
@@ -1558,6 +1568,7 @@
 				EFDF000000000000000000AC /* NapWindowNotifier.swift in Sources */,
 				EFDF000000000000000000AE /* DiaperSupplyCard.swift in Sources */,
 				EFDF000000000000000000B1 /* NapWindowCard.swift in Sources */,
+				EEAB8708AE6C15A8AFB984B5 /* MemoryPromptsCard.swift in Sources */,
 				EFG9000000000000000000002 /* FeedLogSection.swift in Sources */,
 				EFGA000000000000000000002 /* SleepLogSection.swift in Sources */,
 				EFGB000000000000000000002 /* DiaperLogSection.swift in Sources */,
@@ -1680,6 +1691,7 @@
 				EFDC00000000000000000002 /* FormulaSupplyTests.swift in Sources */,
 				EFES00000000000000000006 /* EngagementStreaksTests.swift in Sources */,
 				EFDF000000000000000000B3 /* SupplyEstimateTests.swift in Sources */,
+				EE2131F0C8338E117098B998 /* OnThisDayTests.swift in Sources */,
 				EE6A950B45863886694C5A30 /* SundayResetTests.swift in Sources */,
 				EE33DE5625FA9FC429AEA84E /* MorningBriefTests.swift in Sources */,
 				EFDF000000000000000000B5 /* NapWindowEstimateTests.swift in Sources */,

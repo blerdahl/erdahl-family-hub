@@ -96,6 +96,10 @@ final class HubSettings {
     /// When the guided reset was last finished on this device, so Home
     /// stops offering it for the rest of that Sunday.
     private(set) var sundayResetLastCompleted: Date?
+    /// Settings > Notifications > Engagement: monthly-birthday and recent
+    /// "first" photo prompts plus "On this day" memories on the Kids tab,
+    /// and the one monthly-birthday notification.
+    private(set) var memoryPromptsEnabled: Bool
     /// Whether the post-onboarding how-to tour has been shown (or skipped).
     /// Reset by "Delete all my data" so a fresh family sees the tour again.
     private(set) var hasSeenTour: Bool
@@ -236,6 +240,11 @@ final class HubSettings {
         sundayResetHour = defaults.object(forKey: Key.sundayResetHour) as? Int ?? SundayReset.defaultHour
         sundayResetMinute = defaults.object(forKey: Key.sundayResetMinute) as? Int ?? SundayReset.defaultMinute
         sundayResetLastCompleted = defaults.object(forKey: Key.sundayResetLastCompleted) as? Date
+        if defaults.object(forKey: Key.memoryPromptsEnabled) == nil {
+            memoryPromptsEnabled = true
+        } else {
+            memoryPromptsEnabled = defaults.bool(forKey: Key.memoryPromptsEnabled)
+        }
         hasSeenTour = defaults.bool(forKey: Key.hasSeenTour)
         hasShownTrialOffer = defaults.bool(forKey: Key.hasShownTrialOffer)
         remindersSyncEnabled = defaults.bool(forKey: Key.remindersSyncEnabled)
@@ -497,6 +506,11 @@ final class HubSettings {
         }
     }
 
+    func setMemoryPromptsEnabled(_ enabled: Bool) {
+        memoryPromptsEnabled = enabled
+        defaults.set(enabled, forKey: Key.memoryPromptsEnabled)
+    }
+
     func setHasSeenTour(_ seen: Bool) {
         hasSeenTour = seen
         defaults.set(seen, forKey: Key.hasSeenTour)
@@ -578,6 +592,7 @@ final class HubSettings {
         setSundayResetEnabled(true)
         setSundayResetTime(hour: SundayReset.defaultHour, minute: SundayReset.defaultMinute)
         markSundayResetCompleted(nil)
+        setMemoryPromptsEnabled(true)
         setHasSeenTour(false)
         setRemindersSyncEnabled(false)
         mirrorListIDs = [:]
@@ -631,6 +646,7 @@ final class HubSettings {
         static let sundayResetHour = "sundayResetHour"
         static let sundayResetMinute = "sundayResetMinute"
         static let sundayResetLastCompleted = "sundayResetLastCompleted"
+        static let memoryPromptsEnabled = "memoryPromptsEnabled"
         static let hasSeenTour = "hasSeenTour"
         static let hasShownTrialOffer = "hasShownTrialOffer"
         static let remindersSyncEnabled = "remindersSyncEnabled"

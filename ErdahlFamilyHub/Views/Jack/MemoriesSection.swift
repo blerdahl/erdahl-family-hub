@@ -14,6 +14,7 @@ struct MemoriesSection: View {
     @Environment(MilestonePhotoStore.self) private var photos
     @Environment(ReminderStore.self) private var reminders
     @Environment(EntitlementStore.self) private var entitlements
+    @Environment(HubSettings.self) private var settings
 
     @State private var showingAdd = false
     @State private var editingEntry: MemoryEntry?
@@ -29,6 +30,10 @@ struct MemoriesSection: View {
 
     private var birthdate: Date? { familyProfile.kidBirthday ?? jack.birthdate }
 
+    private var monthlyBirthdayNotificationKey: String {
+        "\(familyProfile.selectedKid?.id ?? "")-\(birthdate?.timeIntervalSince1970 ?? 0)-\(settings.memoryPromptsEnabled)"
+    }
+
     /// Only the selected kid's memories, so switching the Kids tab's child
     /// picker switches this journal too.
     private var kidEntries: [MemoryEntry] {
@@ -38,6 +43,7 @@ struct MemoriesSection: View {
 
     var body: some View {
         Section {
+            MemoryPromptsCard()
             if !kidEntries.isEmpty {
                 memoriesSummaryCard
             }
@@ -97,6 +103,13 @@ struct MemoriesSection: View {
             await memories.fetchAll()
             await photos.fetchAll()
             await reminders.prepare()
+        }
+        .task(id: monthlyBirthdayNotificationKey) {
+            await MonthlyBirthdayNotifier.reschedule(
+                birthDate: birthdate,
+                childName: MonthlyBirthdayNotifier.childName(familyProfile.selectedKid?.name),
+                enabled: settings.memoryPromptsEnabled
+            )
         }
     }
 
