@@ -34,6 +34,23 @@ struct WatchQuickLogView: View {
             .padding(.bottom, 8)
         }
         .navigationTitle(kid?.name ?? "BrightDoor")
+        .alert("Not logged", isPresented: rejectionPresented) {
+            Button("OK", role: .cancel) { connectivity.rejectionMessage = nil }
+        } message: {
+            Text(connectivity.rejectionMessage ?? "")
+        }
+        .onChange(of: connectivity.rejectionMessage) { _, message in
+            if message != nil {
+                WKInterfaceDevice.current().play(.failure)
+            }
+        }
+    }
+
+    private var rejectionPresented: Binding<Bool> {
+        Binding(
+            get: { connectivity.rejectionMessage != nil },
+            set: { if !$0 { connectivity.rejectionMessage = nil } }
+        )
     }
 
     private var kidPicker: some View {

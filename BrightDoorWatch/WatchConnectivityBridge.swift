@@ -16,6 +16,10 @@ import WatchConnectivity
 final class WatchConnectivityBridge: NSObject {
     private(set) var snapshot: BrightDoorWatchSnapshot = .empty
     private(set) var isReachable = false
+    /// The phone's reason when it turned a quick log down ("Already
+    /// asleep.", Premium needed, …), shown once so a rejected tap doesn't
+    /// look the same as a logged one.
+    var rejectionMessage: String?
 
     @ObservationIgnored private var pending: [BrightDoorWatchLogRequest] = []
     @ObservationIgnored private var isFlushing = false
@@ -46,8 +50,12 @@ final class WatchConnectivityBridge: NSObject {
             enqueue(request)
             return
         }
-        session.sendMessage(payload, replyHandler: { reply in
-            guard let decoded = BrightDoorWatchLogResponse.decode(from: reply), decoded.success else { return }
+        session.sendMessage(payload, replyHandler: { [weak self] reply in
+            guard let decoded = BrightDoorWatchLogResponse.decode(from: reply), !decoded.success else { return }
+            let message = decoded.message.trimmingCharacters(in: .whitespacesAndNewlines)
+            Task { @MainActor in
+                self?.rejectionMessage = message.isEmpty ? "Your iPhone couldn't log that." : message
+            }
         }, errorHandler: { [weak self] _ in
             Task { @MainActor in self?.enqueue(request) }
         })
