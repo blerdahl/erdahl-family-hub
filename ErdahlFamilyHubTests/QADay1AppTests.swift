@@ -21,4 +21,13 @@ final class QADay1AppTests: XCTestCase {
         XCTAssertFalse(EntitlementStore.shouldRetract(sharedUntil: shared, ownUntil: shared.addingTimeInterval(86_400)), "Renewed further")
         XCTAssertFalse(EntitlementStore.shouldRetract(sharedUntil: shared, ownUntil: shared.addingTimeInterval(-0.5)), "Sub-second rounding")
     }
+
+    func testSectionTileActivityBelongsToTheRightKid() {
+        XCTAssertTrue(JackSectionOrderStore.payload(#"{"id":"g1","kidID":"kid-b"}"#, belongsTo: "kid-b", isFirstKid: false))
+        XCTAssertFalse(JackSectionOrderStore.payload(#"{"id":"g1","kidID":"kid-a"}"#, belongsTo: "kid-b", isFirstKid: false))
+        // Older entries without a kid belong to the first kid only.
+        XCTAssertTrue(JackSectionOrderStore.payload(#"{"id":"g1"}"#, belongsTo: "kid-a", isFirstKid: true))
+        XCTAssertFalse(JackSectionOrderStore.payload(#"{"id":"g1"}"#, belongsTo: "kid-b", isFirstKid: false))
+        XCTAssertFalse(JackSectionOrderStore.payload("deleted", belongsTo: "kid-b", isFirstKid: false))
+    }
 }

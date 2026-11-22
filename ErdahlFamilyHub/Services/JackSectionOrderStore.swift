@@ -54,6 +54,32 @@ final class JackSectionOrderStore {
         records.latestUpdate(keyPrefix: keyPrefix)
     }
 
+    /// Same, but only records belonging to `kidID`: growth, solids,
+    /// medicine, temperature, and memory keys don't carry the kid, so the
+    /// JSON payload's `kidID` decides (a record without one belongs to the
+    /// first kid, matching how those stores migrate old entries). Keeps one
+    /// kid's new log from making every sibling's tile read "Updated just now".
+    func latestUpdate(keyPrefix: String, kidID: String?, isFirstKid: Bool) -> Date? {
+        guard let kidID else { return latestUpdate(keyPrefix: keyPrefix) }
+        return records.values
+            .filter { $0.key.hasPrefix(keyPrefix) && Self.payload($0.payload, belongsTo: kidID, isFirstKid: isFirstKid) }
+            .map(\.updatedAt)
+            .max()
+    }
+
+    private struct KidTag: Decodable {
+        var kidID: String?
+    }
+
+    nonisolated static func payload(_ payload: String, belongsTo kidID: String, isFirstKid: Bool) -> Bool {
+        guard let data = payload.data(using: .utf8),
+              let tag = try? JSONDecoder().decode(KidTag.self, from: data),
+              let owner = tag.kidID else {
+            return isFirstKid
+        }
+        return owner == kidID
+    }
+
     private static func parsePinned(from records: [String: FamilyExtraRecord]) -> Set<JackSectionKind> {
         var result: Set<JackSectionKind> = []
         for kind in JackSectionKind.allCases where records[FamilySyncKey.sectionPin(kind.rawValue)]?.payload == "true" {

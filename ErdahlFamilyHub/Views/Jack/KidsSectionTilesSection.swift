@@ -35,17 +35,30 @@ struct KidsSectionTilesSection: View {
 
     private var lastActivity: [JackSectionKind: Date?] {
         [
-            .growth: order.latestUpdate(keyPrefix: "growth:"),
+            .growth: kidUpdate("growth:"),
             .sleep: sleepLastActivity,
-            .solids: order.latestUpdate(keyPrefix: "solidfood:"),
-            .vaccines: order.latestUpdate(keyPrefix: "vaccine:"),
+            .solids: kidUpdate("solidfood:"),
+            .vaccines: kidKeyedUpdate("vaccine:"),
             .medicine: [
-                order.latestUpdate(keyPrefix: "medicinedose:"),
-                order.latestUpdate(keyPrefix: "temperature:")
+                kidUpdate("medicinedose:"),
+                kidUpdate("temperature:")
             ].compactMap { $0 }.max(),
-            .teeth: order.latestUpdate(keyPrefix: "tooth:"),
-            .memories: order.latestUpdate(keyPrefix: "memory:")
+            .teeth: kidKeyedUpdate("tooth:"),
+            .memories: kidUpdate("memory:")
         ]
+    }
+
+    private var selectedKidID: String? { familyProfile.selectedKid?.id }
+
+    /// Latest record for the selected kid, read from each payload's `kidID`.
+    private func kidUpdate(_ prefix: String) -> Date? {
+        order.latestUpdate(keyPrefix: prefix, kidID: selectedKidID, isFirstKid: familyProfile.isFirstKid(selectedKidID))
+    }
+
+    /// Vaccine and tooth keys already embed the kid: `vaccine:<kidID>:…`.
+    private func kidKeyedUpdate(_ prefix: String) -> Date? {
+        guard let selectedKidID else { return order.latestUpdate(keyPrefix: prefix) }
+        return order.latestUpdate(keyPrefix: "\(prefix)\(selectedKidID):")
     }
 
     /// `jack` only tracks the first kid, so every other kid's Sleep tile
