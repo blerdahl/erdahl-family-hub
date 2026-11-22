@@ -298,7 +298,7 @@ final class ScenarioGroceriesScheduleKidsTests: XCTestCase {
         await harness.nativeLog.save(stopped)
         XCTAssertNil(harness.fresh().activeSleep(forKidID: kidID), "no longer active once it has an end")
         let sleeps = harness.fresh().sleepEvents(forKidID: kidID)
-        XCTAssertEqual(sleeps.first?.durationSeconds, 10 * 3600, accuracy: 1)
+        XCTAssertEqual(sleeps.first?.durationSeconds ?? 0, 10 * 3600.0, accuracy: 1)
 
         // Undo: deleting the entry removes it from every accessor.
         await harness.nativeLog.delete(id: started.id)
@@ -317,7 +317,7 @@ final class ScenarioGroceriesScheduleKidsTests: XCTestCase {
         entry.sleep?.end = end
         await harness.nativeLog.save(entry)
         let sleeps = harness.fresh().sleepEvents(forKidID: kidID)
-        XCTAssertEqual(sleeps.first?.durationSeconds, end.timeIntervalSince(start), accuracy: 1)
+        XCTAssertEqual(sleeps.first?.durationSeconds ?? 0, end.timeIntervalSince(start), accuracy: 1)
         XCTAssertGreaterThan(sleeps.first?.durationSeconds ?? 0, 0)
     }
 

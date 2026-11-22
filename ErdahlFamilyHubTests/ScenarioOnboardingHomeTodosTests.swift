@@ -425,8 +425,10 @@ final class ScenarioOnboardingHomeTodosTests: XCTestCase {
         XCTAssertEqual(reminders.openCustomListItemCount(listID: list.id), 2)
         XCTAssertFalse(reminders.todos.contains { reminders.customListItems(for: list.id).map(\.id).contains($0.id) })
 
-        let passportItem = try XCTUnwrap(reminders.customListItems(for: list.id).first { $0.displayTitle == "Passport" })
-        try await reminders.rename(passportItem, to: "Passports")
+        let passportItem = try XCTUnwrap(
+            reminders.customListItems(for: list.id).first(where: { $0.displayTitle == "Passport" })
+        )
+        try await reminders.renameCustomListItem(passportItem, to: "Passports")
         XCTAssertTrue(reminders.customListItems(for: list.id).contains { $0.id == passportItem.id && $0.displayTitle == "Passports" })
 
         try await reminders.renameCustomList(id: list.id, to: "Vacation Packing", icon: HouseholdCustomListIcon.star.rawValue)
