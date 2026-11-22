@@ -81,6 +81,12 @@ final class HubSettings {
     /// Settings > Notifications > Engagement: the "Weekly wins" card on
     /// Home and in the Sunday digest, and its light logging-streak chip.
     private(set) var streaksEnabled: Bool
+    /// Settings > Notifications > Engagement: the "Good morning" local
+    /// notification summarizing the day. Off by default since the daily
+    /// digest already exists; the time defaults to 7:00 AM.
+    private(set) var morningBriefEnabled: Bool
+    private(set) var morningBriefHour: Int
+    private(set) var morningBriefMinute: Int
     /// Whether the post-onboarding how-to tour has been shown (or skipped).
     /// Reset by "Delete all my data" so a fresh family sees the tour again.
     private(set) var hasSeenTour: Bool
@@ -210,6 +216,9 @@ final class HubSettings {
         } else {
             streaksEnabled = defaults.bool(forKey: Key.streaksEnabled)
         }
+        morningBriefEnabled = defaults.bool(forKey: Key.morningBriefEnabled)
+        morningBriefHour = defaults.object(forKey: Key.morningBriefHour) as? Int ?? MorningBrief.defaultHour
+        morningBriefMinute = defaults.object(forKey: Key.morningBriefMinute) as? Int ?? MorningBrief.defaultMinute
         hasSeenTour = defaults.bool(forKey: Key.hasSeenTour)
         hasShownTrialOffer = defaults.bool(forKey: Key.hasShownTrialOffer)
         remindersSyncEnabled = defaults.bool(forKey: Key.remindersSyncEnabled)
@@ -438,6 +447,18 @@ final class HubSettings {
         defaults.set(enabled, forKey: Key.streaksEnabled)
     }
 
+    func setMorningBriefEnabled(_ enabled: Bool) {
+        morningBriefEnabled = enabled
+        defaults.set(enabled, forKey: Key.morningBriefEnabled)
+    }
+
+    func setMorningBriefTime(hour: Int, minute: Int) {
+        morningBriefHour = min(max(hour, 0), 23)
+        morningBriefMinute = min(max(minute, 0), 59)
+        defaults.set(morningBriefHour, forKey: Key.morningBriefHour)
+        defaults.set(morningBriefMinute, forKey: Key.morningBriefMinute)
+    }
+
     func setHasSeenTour(_ seen: Bool) {
         hasSeenTour = seen
         defaults.set(seen, forKey: Key.hasSeenTour)
@@ -513,6 +534,9 @@ final class HubSettings {
         setFormulaBrandName("")
         setSupplyNudgesEnabled(true)
         setNapWindowNudgesEnabled(true)
+        setStreaksEnabled(true)
+        setMorningBriefEnabled(false)
+        setMorningBriefTime(hour: MorningBrief.defaultHour, minute: MorningBrief.defaultMinute)
         setHasSeenTour(false)
         setRemindersSyncEnabled(false)
         mirrorListIDs = [:]
@@ -559,6 +583,9 @@ final class HubSettings {
         static let supplyNudgesEnabled = "supplyNudgesEnabled"
         static let napWindowNudgesEnabled = "napWindowNudgesEnabled"
         static let streaksEnabled = "streaksEnabled"
+        static let morningBriefEnabled = "morningBriefEnabled"
+        static let morningBriefHour = "morningBriefHour"
+        static let morningBriefMinute = "morningBriefMinute"
         static let hasSeenTour = "hasSeenTour"
         static let hasShownTrialOffer = "hasShownTrialOffer"
         static let remindersSyncEnabled = "remindersSyncEnabled"

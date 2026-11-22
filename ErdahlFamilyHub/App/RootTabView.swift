@@ -63,12 +63,14 @@ struct RootTabView: View {
             notifications.scheduleAppRefresh()
             await notifications.reschedule(reminders: reminders, settings: settings)
             await notifications.rescheduleWeeklySummary(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
+            await notifications.rescheduleMorningBrief(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
             startForegroundSyncPollingIfNeeded()
         }
         .onChange(of: reminders.revision) { _, _ in
             Task {
                 await notifications.reschedule(reminders: reminders, settings: settings)
                 await notifications.rescheduleWeeklySummary(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
+                await notifications.rescheduleMorningBrief(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
             }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -93,6 +95,7 @@ struct RootTabView: View {
                     await familyCloud.ensureCloudKitSubscriptions()
                     notifications.scheduleAppRefresh()
                     await notifications.rescheduleWeeklySummary(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
+                    await notifications.rescheduleMorningBrief(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
                 }
                 startForegroundSyncPollingIfNeeded()
             case .background:

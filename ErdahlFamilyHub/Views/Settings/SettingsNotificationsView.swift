@@ -59,13 +59,17 @@ struct SettingsNotificationsView: View {
             Toggle("Supply nudges", isOn: supplyNudgesBinding)
             Toggle("Nap window nudges", isOn: napWindowNudgesBinding)
             Toggle("Streaks & weekly wins", isOn: streaksBinding)
+            Toggle("Morning brief", isOn: morningBriefBinding)
+            if settings.morningBriefEnabled {
+                DatePicker("Morning brief time", selection: morningBriefTimeBinding, displayedComponents: .hourAndMinute)
+            }
         } header: {
             HStack {
                 SageSectionHeader("Engagement")
                 Spacer()
                 InfoButton(
                     title: "Engagement",
-                    message: "Supply nudges estimate days of diapers, wipes, and formula left from what you've logged, and offer a one-tap add to Groceries when diapers or wipes are about 3 days from running out. Nap window nudges estimate when the next nap is likely to open, based on recent wake times, and can notify you shortly before. Streaks & weekly wins shows a quiet card for days logged, to-dos done, and a light logging streak — it only ever celebrates what happened, never calls out a day you missed."
+                    message: "Supply nudges estimate days of diapers, wipes, and formula left from what you've logged, and offer a one-tap add to Groceries when diapers or wipes are about 3 days from running out. Nap window nudges estimate when the next nap is likely to open, based on recent wake times, and can notify you shortly before. Streaks & weekly wins shows a quiet card for days logged, to-dos done, and a light logging streak — it only ever celebrates what happened, never calls out a day you missed. Morning brief sends one short notification each morning with the day's events, to-dos due, the grocery count, and yesterday's feeds and diapers."
                 )
             }
         } footer: {
@@ -73,6 +77,7 @@ struct SettingsNotificationsView: View {
                 Text("Supply nudges: watch diapers, wipes, and formula on hand and suggest restocking before you run out.")
                 Text("Nap window nudges: estimate when the next nap is likely to open, based on recent wake times.")
                 Text("Streaks & weekly wins: a quiet weekly recap of days logged and to-dos done — never a guilt trip about a day you missed.")
+                Text("Morning brief: one notification each morning summarizing your day.")
             }
         }
     }
@@ -194,6 +199,38 @@ struct SettingsNotificationsView: View {
         Binding(
             get: { settings.streaksEnabled },
             set: { newValue in settings.setStreaksEnabled(newValue) }
+        )
+    }
+
+    private var morningBriefBinding: Binding<Bool> {
+        Binding(
+            get: { settings.morningBriefEnabled },
+            set: { newValue in
+                settings.setMorningBriefEnabled(newValue)
+                Task {
+                    if newValue {
+                        _ = await notifications.requestAuthorization()
+                    }
+                    notificationAuthorization = await notifications.authorizationStatus()
+                    await notifications.rescheduleMorningBrief(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
+                }
+            }
+        )
+    }
+
+    private var morningBriefTimeBinding: Binding<Date> {
+        Binding(
+            get: {
+                var parts = DateComponents()
+                parts.hour = settings.morningBriefHour
+                parts.minute = settings.morningBriefMinute
+                return Calendar.current.date(from: parts) ?? Date()
+            },
+            set: { newValue in
+                let parts = Calendar.current.dateComponents([.hour, .minute], from: newValue)
+                settings.setMorningBriefTime(hour: parts.hour ?? MorningBrief.defaultHour, minute: parts.minute ?? MorningBrief.defaultMinute)
+                Task { await notifications.rescheduleMorningBrief(reminders: reminders, schedule: schedule, jack: jack, settings: settings) }
+            }
         )
     }
 

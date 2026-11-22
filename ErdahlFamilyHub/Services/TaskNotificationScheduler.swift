@@ -126,6 +126,99 @@ final class TaskNotificationScheduler {
         await reconcile(desired, owned: Self.isWeeklySummary, center: center)
     }
 
+    /// Settings > Notifications > Engagement "Morning brief": one-shot
+    /// alerts for the next `MorningBrief.daysAhead` mornings, each baked
+    /// with what's known now. Rebuilt on launch, foreground, and data
+    /// changes (same call sites as the weekly summary), so the next one is
+    /// usually fresh; later ones still arrive if the app isn't opened.
+    func rescheduleMorningBrief(
+        reminders: ReminderStore,
+        schedule: CalendarStore,
+        jack: JackStore,
+        settings: HubSettings
+    ) async {
+        let center = UNUserNotificationCenter.current()
+        let status = await center.notificationSettings().authorizationStatus
+        let allowed = status == .authorized || status == .provisional || status == .ephemeral
+        guard allowed, settings.morningBriefEnabled else {
+            await reconcile([], owned: Self.isMorningBrief, center: center)
+            return
+        }
+        let now = Date()
+        let calendar = Calendar.current
+        guard let firstFire = TaskNotificationPlan.nextDigestDate(
+            after: now,
+            hour: settings.morningBriefHour,
+            minute: settings.morningBriefMinute,
+            timeZone: calendar.timeZone
+        ) else {
+            await reconcile([], owned: Self.isMorningBrief, center: center)
+            return
+        }
+        let openTodos = reminders.todos.filter { !$0.isCompleted }
+        let groceryCount = reminders.groceryItems.filter { !$0.isCompleted }.count
+        var desired: [PlannedAlert] = []
+        for offset in 0..<MorningBrief.daysAhead {
+            guard let fireDate = calendar.date(byAdding: .day, value: offset, to: firstFire) else { continue }
+            let day = calendar.startOfDay(for: fireDate)
+            guard let nextDay = calendar.date(byAdding: .day, value: 1, to: day) else { continue }
+            let events = schedule.events(on: day)
+            let firstTimed = events.first { !$0.isAllDay }
+            var input = MorningBriefInput(
+                eventCount: events.count,
+                firstEventTitle: firstTimed?.displayTitle,
+                firstEventStart: firstTimed?.start,
+                todosDue: openTodos.filter { item in
+                    guard let due = item.dueDate else { return false }
+                    return due < nextDay
+                }.count,
+                groceryCount: groceryCount
+            )
+            // "Yesterday" is only fully known for the very next morning.
+            if offset == 0, let yesterday = calendar.date(byAdding: .day, value: -1, to: day) {
+                let feeds = briefFeedDates(jack: jack)
+                let diapers = briefDiaperDates(jack: jack)
+                if feeds != nil || diapers != nil {
+                    input.feedsYesterday = (feeds ?? []).filter { calendar.isDate($0, inSameDayAs: yesterday) }.count
+                    input.diapersYesterday = (diapers ?? []).filter { calendar.isDate($0, inSameDayAs: yesterday) }.count
+                }
+            }
+            desired.append(PlannedAlert(
+                id: MorningBrief.identifier(dayOffset: offset),
+                title: MorningBrief.title,
+                body: MorningBrief.body(input, calendar: calendar),
+                fireDate: fireDate,
+                repeatsDaily: false,
+                hour: nil,
+                minute: nil,
+                weekday: nil,
+                timeZoneIdentifier: nil,
+                threadIdentifier: MorningBrief.identifierPrefix
+            ))
+        }
+        await reconcile(desired, owned: Self.isMorningBrief, center: center)
+    }
+
+    /// Feed dates for the selected kid, or nil when no kid is tracked.
+    private func briefFeedDates(jack: JackStore) -> [Date]? {
+        guard let kid = familyProfile?.selectedKid else { return nil }
+        let isFirst = familyProfile?.isFirstKid(kid.id) ?? true
+        let feeds = isFirst ? jack.feedEvents : (jackNativeLog?.feedEvents(forKidID: kid.id) ?? [])
+        return feeds.filter(\.countsTowardFeedTally).map(\.start)
+    }
+
+    /// Wet/dirty diaper dates for the selected kid, or nil when no kid is tracked.
+    private func briefDiaperDates(jack: JackStore) -> [Date]? {
+        guard let kid = familyProfile?.selectedKid else { return nil }
+        let isFirst = familyProfile?.isFirstKid(kid.id) ?? true
+        let diapers = isFirst ? jack.diaperEvents : (jackNativeLog?.diaperEvents(forKidID: kid.id) ?? [])
+        return diapers.filter { $0.kind != .dry }.map(\.start)
+    }
+
+    private static func isMorningBrief(_ identifier: String) -> Bool {
+        identifier.hasPrefix(MorningBrief.identifierPrefix)
+    }
+
     private static func isOwnedByDueDigest(_ identifier: String) -> Bool {
         identifier == TaskNotificationPlan.digestID
             || identifier.hasPrefix(TaskNotificationPlan.duePrefix)
@@ -175,6 +268,10 @@ final class TaskNotificationScheduler {
 
     func openTodos() {
         navigation?.tab = .todos
+    }
+
+    func openHome() {
+        navigation?.tab = .home
     }
 
     func openGroceries() {
@@ -324,6 +421,7 @@ private final class NotificationCenterBridge: NSObject, UNUserNotificationCenter
             || identifier.hasPrefix(TaskNotificationPlan.duePrefix)
         let opensGroceries = identifier.hasPrefix(TaskNotificationPlan.useByPrefix)
         let opensWeeklyReview = identifier == TaskNotificationPlan.weeklySummaryID
+        let opensHome = identifier.hasPrefix(MorningBrief.identifierPrefix)
         let currentOwner = owner
         Task { @MainActor in
             if opensTodos {
@@ -332,6 +430,8 @@ private final class NotificationCenterBridge: NSObject, UNUserNotificationCenter
                 currentOwner?.openGroceries()
             } else if opensWeeklyReview {
                 currentOwner?.openWeeklyReview()
+            } else if opensHome {
+                currentOwner?.openHome()
             }
             completionHandler()
         }
