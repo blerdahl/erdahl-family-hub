@@ -154,6 +154,30 @@ final class FamilySyncStore: ObservableObject, HubErrorReporting {
     /// conflict), persisted so a log made with no signal still reaches the
     /// partner on a later sync instead of staying only on this phone.
     private static let pendingPushKeysKey = "familySync.pendingPushKeys"
+    private static let lastAckedPayloadsKey = "familySync.lastAckedPayloads"
+
+    /// The payload we last knew the server had, per key. Used as the base
+    /// of a 3-way field merge when this device and a partner edited the
+    /// same record.
+    private var lastAckedPayloads: [String: String] {
+        get {
+            guard let data = defaults.data(forKey: Self.lastAckedPayloadsKey) else { return [:] }
+            return (try? JSONDecoder().decode([String: String].self, from: data)) ?? [:]
+        }
+        set {
+            if newValue.isEmpty {
+                defaults.removeObject(forKey: Self.lastAckedPayloadsKey)
+            } else if let data = try? JSONEncoder().encode(newValue) {
+                defaults.set(data, forKey: Self.lastAckedPayloadsKey)
+            }
+        }
+    }
+
+    private func rememberAcked(_ record: FamilyExtraRecord) {
+        var acked = lastAckedPayloads
+        acked[record.key] = record.payload
+        lastAckedPayloads = acked
+    }
 
     private var pendingPushKeys: Set<String> {
         get { Set(defaults.stringArray(forKey: Self.pendingPushKeysKey) ?? []) }
@@ -202,7 +226,7 @@ final class FamilySyncStore: ObservableObject, HubErrorReporting {
             do {
                 let ckRecord = try await database.record(for: CKRecord.ID(recordName: key, zoneID: zoneID))
                 if let remote = FamilyExtraRecord(ckRecord: ckRecord) {
-                    applyLocally(remote)
+                    applyIncoming(remote)
                 }
             } catch let error as CKError where error.code == .unknownItem {
                 // No remote record yet in the zone; keep whatever is cached locally.
@@ -214,7 +238,7 @@ final class FamilySyncStore: ObservableObject, HubErrorReporting {
             do {
                 let ckRecord = try await legacyDatabase.record(for: CKRecord.ID(recordName: key))
                 if let remote = FamilyExtraRecord(ckRecord: ckRecord) {
-                    applyLocally(remote)
+                    applyIncoming(remote)
                 }
             } catch let error as CKError where error.code == .unknownItem {
                 // No legacy record either.
@@ -248,7 +272,7 @@ final class FamilySyncStore: ObservableObject, HubErrorReporting {
         if await familyCloud.ensureZoneReady(), let changes = await familyCloud.fetchZoneChanges(since: zoneChangeToken) {
             for ckRecord in changes.changed where ckRecord.recordType == Self.recordType {
                 if let remote = FamilyExtraRecord(ckRecord: ckRecord) {
-                    applyLocally(remote)
+                    applyIncoming(remote)
                 }
             }
             for deletedID in changes.deletedIDs {
@@ -266,7 +290,7 @@ final class FamilySyncStore: ObservableObject, HubErrorReporting {
             let (matches, _) = try await legacyDatabase.records(matching: query)
             for (_, result) in matches {
                 if case .success(let ckRecord) = result, let remote = FamilyExtraRecord(ckRecord: ckRecord) {
-                    applyLocally(remote)
+                    applyIncoming(remote)
                 }
             }
         } catch {
@@ -275,9 +299,12 @@ final class FamilySyncStore: ObservableObject, HubErrorReporting {
     }
 
     private func push(_ record: FamilyExtraRecord, to database: CKDatabase, zoneID: CKRecordZone.ID) async throws {
+        var record = record
         let recordID = CKRecord.ID(recordName: record.key, zoneID: zoneID)
         let ckRecord: CKRecord
         if let existing = try? await database.record(for: recordID) {
+            record = resolvedAgainst(existing, local: record)
+            applyLocally(record)
             if keepsNewerRemote(existing, over: record) { return }
             ckRecord = existing
         } else {
@@ -288,24 +315,58 @@ final class FamilySyncStore: ObservableObject, HubErrorReporting {
         ckRecord[Field.updatedAt] = record.updatedAt
         do {
             _ = try await database.save(ckRecord)
+            rememberAcked(record)
         } catch let error as CKError where error.code == .serverRecordChanged {
-            // Another device saved this key in between: last writer (by
-            // `updatedAt`) wins, retried once on top of the server's copy.
+            // Another device saved this key in between. Merge field-by-field
+            // when we can (a to-do title vs. its due date, a sleep start vs.
+            // its end) instead of dropping one person's edit, then retry
+            // once on top of the server's copy.
             guard let server = error.serverRecord else { throw error }
-            if keepsNewerRemote(server, over: record) { return }
-            server[Field.key] = record.key
-            server[Field.payload] = record.payload
-            server[Field.updatedAt] = record.updatedAt
+            let resolved = resolvedAgainst(server, local: record)
+            applyLocally(resolved)
+            if keepsNewerRemote(server, over: resolved) { return }
+            server[Field.key] = resolved.key
+            server[Field.payload] = resolved.payload
+            server[Field.updatedAt] = resolved.updatedAt
             _ = try await database.save(server)
+            rememberAcked(resolved)
         }
+    }
+
+    /// Combines this device's write with the server's when they touched
+    /// different fields of the same record; falls back to last-writer-wins
+    /// when both changed the same field, or the payload isn't a known shape.
+    private func resolvedAgainst(_ ckRecord: CKRecord, local: FamilyExtraRecord) -> FamilyExtraRecord {
+        guard let remote = FamilyExtraRecord(ckRecord: ckRecord) else { return local }
+        return FamilyRecordMerge.resolve(local: local, remote: remote, basePayload: lastAckedPayloads[local.key])
     }
 
     /// When the cloud already holds a newer write for this key, adopts it
     /// locally and skips the push instead of overwriting it.
     private func keepsNewerRemote(_ ckRecord: CKRecord, over record: FamilyExtraRecord) -> Bool {
         guard let remote = FamilyExtraRecord(ckRecord: ckRecord), remote.updatedAt > record.updatedAt else { return false }
+        applyIncoming(remote)
+        return records[record.key]?.payload == remote.payload
+    }
+
+    /// Applies a record that arrived from CloudKit, merging with the local
+    /// copy when each side changed different fields since the last payload
+    /// we know the server had.
+    private func applyIncoming(_ remote: FamilyExtraRecord) {
+        if let existing = records[remote.key], existing.payload != remote.payload {
+            let resolved = FamilyRecordMerge.resolve(
+                local: existing,
+                remote: remote,
+                basePayload: lastAckedPayloads[remote.key]
+            )
+            applyLocally(resolved)
+            if resolved.payload == remote.payload {
+                rememberAcked(remote)
+            }
+            return
+        }
         applyLocally(remote)
-        return true
+        rememberAcked(remote)
     }
 
     /// Last-writer-wins: only replaces the cached record if the incoming one
@@ -333,6 +394,7 @@ final class FamilySyncStore: ObservableObject, HubErrorReporting {
         records = [:]
         zoneChangeToken = nil
         pendingPushKeys = []
+        lastAckedPayloads = [:]
         try? FileManager.default.removeItem(at: cacheURL)
     }
 
@@ -459,5 +521,97 @@ private extension FamilyExtraRecord {
         self.key = key
         self.payload = payload
         self.updatedAt = updatedAt
+    }
+}
+
+/// 3-way field merge for synced household list items and native logs.
+/// When this device and a partner edit different fields of the same
+/// record (a to-do's title vs. its due date, a sleep's start vs. its end),
+/// both edits are kept. If they both changed the same field, or the
+/// payload isn't one of those shapes, last-writer-wins by `updatedAt`.
+enum FamilyRecordMerge {
+    static func resolve(local: FamilyExtraRecord, remote: FamilyExtraRecord, basePayload: String?) -> FamilyExtraRecord {
+        if local.payload == remote.payload {
+            return local.updatedAt >= remote.updatedAt ? local : remote
+        }
+        let preferLocal = local.updatedAt >= remote.updatedAt
+        if let payload = mergeHousehold(local: local.payload, remote: remote.payload, base: basePayload, preferLocal: preferLocal)
+            ?? mergeNativeLog(local: local.payload, remote: remote.payload, base: basePayload, preferLocal: preferLocal) {
+            return FamilyExtraRecord(
+                key: local.key,
+                payload: payload,
+                updatedAt: max(local.updatedAt, remote.updatedAt)
+            )
+        }
+        return preferLocal ? local : remote
+    }
+
+    private static func mergeHousehold(local: String, remote: String, base: String?, preferLocal: Bool) -> String? {
+        guard let localItem = decode(local, as: HouseholdListRecord.self),
+              let remoteItem = decode(remote, as: HouseholdListRecord.self) else { return nil }
+        let baseItem = base.flatMap { decode($0, as: HouseholdListRecord.self) }
+        var merged = preferLocal ? localItem : remoteItem
+        merged.id = pickField(baseItem, localItem, remoteItem, \.id, preferLocal: preferLocal)
+        merged.bucket = pickField(baseItem, localItem, remoteItem, \.bucket, preferLocal: preferLocal)
+        merged.title = pickField(baseItem, localItem, remoteItem, \.title, preferLocal: preferLocal)
+        merged.notes = pickField(baseItem, localItem, remoteItem, \.notes, preferLocal: preferLocal)
+        merged.isCompleted = pickField(baseItem, localItem, remoteItem, \.isCompleted, preferLocal: preferLocal)
+        merged.dueDate = pickField(baseItem, localItem, remoteItem, \.dueDate, preferLocal: preferLocal)
+        merged.dueHasTime = pickField(baseItem, localItem, remoteItem, \.dueHasTime, preferLocal: preferLocal)
+        merged.completionDate = pickField(baseItem, localItem, remoteItem, \.completionDate, preferLocal: preferLocal)
+        merged.createdAt = pickField(baseItem, localItem, remoteItem, \.createdAt, preferLocal: preferLocal)
+        merged.recurrence = pickField(baseItem, localItem, remoteItem, \.recurrence, preferLocal: preferLocal)
+        return encode(merged)
+    }
+
+    private static func mergeNativeLog(local: String, remote: String, base: String?, preferLocal: Bool) -> String? {
+        guard let localEntry = decode(local, as: NativeLogEntry.self),
+              let remoteEntry = decode(remote, as: NativeLogEntry.self) else { return nil }
+        let baseEntry = base.flatMap { decode($0, as: NativeLogEntry.self) }
+        var merged = preferLocal ? localEntry : remoteEntry
+        merged.kidID = pickField(baseEntry, localEntry, remoteEntry, \.kidID, preferLocal: preferLocal)
+        merged.kind = pickField(baseEntry, localEntry, remoteEntry, \.kind, preferLocal: preferLocal)
+        merged.start = pickField(baseEntry, localEntry, remoteEntry, \.start, preferLocal: preferLocal)
+        merged.source = pickField(baseEntry, localEntry, remoteEntry, \.source, preferLocal: preferLocal)
+        merged.feed = pickField(baseEntry, localEntry, remoteEntry, \.feed, preferLocal: preferLocal)
+        merged.diaper = pickField(baseEntry, localEntry, remoteEntry, \.diaper, preferLocal: preferLocal)
+        merged.loggedBy = pickField(baseEntry, localEntry, remoteEntry, \.loggedBy, preferLocal: preferLocal)
+        let end = pickValue(
+            baseEntry.flatMap { $0.sleep?.end },
+            localEntry.sleep?.end,
+            remoteEntry.sleep?.end,
+            preferLocal: preferLocal
+        )
+        if localEntry.sleep != nil || remoteEntry.sleep != nil {
+            merged.sleep = NativeSleepFields(end: end)
+        }
+        return encode(merged)
+    }
+
+    private static func pickField<R, T: Equatable>(_ base: R?, _ local: R, _ remote: R, _ keyPath: KeyPath<R, T>, preferLocal: Bool) -> T {
+        pickValue(base.map { $0[keyPath: keyPath] }, local[keyPath: keyPath], remote[keyPath: keyPath], preferLocal: preferLocal)
+    }
+
+    private static func pickValue<T: Equatable>(_ base: T?, _ local: T, _ remote: T, preferLocal: Bool) -> T {
+        if local == remote { return local }
+        if let base {
+            if local == base { return remote }
+            if remote == base { return local }
+        }
+        return preferLocal ? local : remote
+    }
+
+    private static func decode<T: Decodable>(_ payload: String, as type: T.Type) -> T? {
+        guard let data = payload.data(using: .utf8) else { return nil }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try? decoder.decode(type, from: data)
+    }
+
+    private static func encode<T: Encodable>(_ value: T) -> String? {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        guard let data = try? encoder.encode(value) else { return nil }
+        return String(data: data, encoding: .utf8)
     }
 }
