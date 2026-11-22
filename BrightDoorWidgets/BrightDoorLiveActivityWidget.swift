@@ -26,6 +26,7 @@ struct BrightDoorLiveActivityWidget: Widget {
                         Text(statusText(for: context.attributes))
                             .font(.caption.weight(.semibold))
                             .fontDesign(.serif)
+                            .foregroundStyle(.white)
                         if context.attributes.kind == .sleep {
                             stopButton(for: context.attributes)
                         }
@@ -37,6 +38,7 @@ struct BrightDoorLiveActivityWidget: Widget {
             } compactTrailing: {
                 Text(context.state.startedAt, style: .timer)
                     .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.white)
                     .frame(width: 44)
             } minimal: {
                 Image(systemName: symbolName(for: context.attributes.kind))
@@ -50,13 +52,18 @@ struct BrightDoorLiveActivityWidget: Widget {
         HStack {
             Image(systemName: symbolName(for: context.attributes.kind))
                 .foregroundStyle(BrightDoorHearthPalette.terracotta)
+            // Explicit ink on the cream background (both resolve light or
+            // dark together). Left at the default, the Lock Screen drew this
+            // text white on the light cream pill, nearly invisible.
             Text(statusText(for: context.attributes))
                 .font(.headline)
                 .fontDesign(.serif)
+                .foregroundStyle(BrightDoorHearthPalette.ink)
             Spacer()
             Text(context.state.startedAt, style: .timer)
                 .font(.title3.monospacedDigit())
-                .foregroundStyle(BrightDoorHearthPalette.sage)
+                .foregroundStyle(BrightDoorHearthPalette.ink)
+                .multilineTextAlignment(.trailing)
             if context.attributes.kind == .sleep {
                 stopButton(for: context.attributes)
             }
