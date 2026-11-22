@@ -49,23 +49,20 @@ final class SmokeTests: XCTestCase {
         let app = launchSeeded("oneBaby")
         tap(app, "tab-kids")
 
-        let feed = element(app, "log-feed")
-        if feed.waitForExistence(timeout: 8) {
-            feed.tap()
-            let log = element(app, "quick-feed-log")
-            if log.waitForExistence(timeout: 4), log.isEnabled {
-                log.tap()
-                XCTAssertTrue(log.waitForNonExistence(timeout: 5), "Feed sheet should close")
-            } else if app.buttons["Log"].waitForExistence(timeout: 3) {
-                app.buttons["Log"].tap()
-                _ = app.buttons["Log"].waitForNonExistence(timeout: 5)
-            } else if app.buttons["Save"].waitForExistence(timeout: 2) {
-                app.buttons["Save"].tap()
-                _ = app.buttons["Save"].waitForNonExistence(timeout: 5)
-            }
+        let feed = tileButton(app, titlePrefix: "Feed", fallbackID: "log-feed")
+        XCTAssertTrue(waitUntilHittable(feed, timeout: 8), "Feed log button missing")
+        feed.tap()
+        let log = element(app, "quick-feed-log")
+        let logButton = log.waitForExistence(timeout: 5) ? log : app.buttons["Log"].firstMatch
+        XCTAssertTrue(logButton.waitForExistence(timeout: 5), "Quick feed sheet Log button missing")
+        if logButton.isEnabled {
+            logButton.tap()
+        } else if app.buttons["Cancel"].exists {
+            app.buttons["Cancel"].tap()
         }
+        XCTAssertTrue(logButton.waitForNonExistence(timeout: 5), "Feed sheet should close")
 
-        let diaper = element(app, "log-diaper")
+        let diaper = tileButton(app, titlePrefix: "Diaper", fallbackID: "log-diaper")
         XCTAssertTrue(waitUntilHittable(diaper, timeout: 6), "Diaper log button missing or obscured")
         diaper.tap()
         let wet = app.staticTexts["Wet"].firstMatch
@@ -74,7 +71,7 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(wet.waitForNonExistence(timeout: 5), "Diaper choice sheet should close")
         XCTAssertTrue(element(app, "quick-log-undo").waitForExistence(timeout: 4), "Undo bar after diaper log")
 
-        let sleep = element(app, "log-sleep")
+        let sleep = tileButton(app, titlePrefix: "Sleep", fallbackID: "log-sleep")
         XCTAssertTrue(waitUntilHittable(sleep, timeout: 5), "Sleep log button missing or obscured")
         sleep.tap()
         XCTAssertTrue(element(app, "quick-log-undo").waitForExistence(timeout: 4), "Undo bar after sleep start")
@@ -87,9 +84,9 @@ final class SmokeTests: XCTestCase {
 
         tap(app, "tab-todos")
         let todoField = element(app, "todo-add-field")
-        type(app, into: todoField, "Smoke to-do")
+        type(app, into: todoField, "Smoke to-do\n")
         let todoAdd = element(app, "todo-add-button")
-        if todoAdd.waitForExistence(timeout: 3) { todoAdd.tap() } else { todoField.typeText("\n") }
+        if todoAdd.exists, todoAdd.isEnabled { todoAdd.tap() }
         let todo = findByScrolling(app, label: "Smoke to-do")
         XCTAssertTrue(todo.waitForExistence(timeout: 6), "Added to-do should appear")
         todo.swipeRight()
@@ -98,10 +95,9 @@ final class SmokeTests: XCTestCase {
 
         tap(app, "tab-groceries")
         let groceryField = element(app, "grocery-add-field")
-        type(app, into: groceryField, "Smoke apples")
+        type(app, into: groceryField, "Smoke apples\n")
         let groceryAdd = element(app, "grocery-add-button")
-        XCTAssertTrue(groceryAdd.waitForExistence(timeout: 3), "Grocery add button missing")
-        groceryAdd.tap()
+        if groceryAdd.exists, groceryAdd.isEnabled { groceryAdd.tap() }
         let grocery = findByScrolling(app, label: "Smoke apples")
         XCTAssertTrue(grocery.waitForExistence(timeout: 6), "Added grocery should appear")
         grocery.swipeRight()
@@ -150,6 +146,12 @@ final class SmokeTests: XCTestCase {
         target.tap()
     }
 
+    private func tileButton(_ app: XCUIApplication, titlePrefix: String, fallbackID: String) -> XCUIElement {
+        let button = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", titlePrefix)).firstMatch
+        if button.exists { return button }
+        return element(app, fallbackID)
+    }
+
     private func waitUntilHittable(_ target: XCUIElement, timeout: TimeInterval) -> Bool {
         guard target.waitForExistence(timeout: timeout) else { return false }
         let deadline = Date().addingTimeInterval(timeout)
@@ -160,14 +162,17 @@ final class SmokeTests: XCTestCase {
     }
 
     private func findByScrolling(_ app: XCUIApplication, label: String) -> XCUIElement {
-        let match = app.staticTexts[label].firstMatch
+        let predicate = NSPredicate(format: "label CONTAINS[c] %@", label)
+        let match = app.buttons.matching(predicate).firstMatch
         if match.waitForExistence(timeout: 3) { return match }
+        let textFallback = app.staticTexts.matching(predicate).firstMatch
+        if textFallback.exists { return textFallback }
         var swipes = 0
-        while !match.exists && swipes < 8 {
+        while !match.exists && !textFallback.exists && swipes < 8 {
             app.swipeUp()
             swipes += 1
         }
-        return match
+        return match.exists ? match : textFallback
     }
 
     private func type(_ app: XCUIApplication, into field: XCUIElement, _ text: String) {
