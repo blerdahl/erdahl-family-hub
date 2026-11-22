@@ -198,7 +198,7 @@ struct SettingsView: View {
     /// your household" when it's covered by a partner's purchase instead
     /// (`EntitlementStore.isPremiumViaHousehold`).
     private var premiumStatusValue: String {
-        guard entitlements.isPremiumActiveViaHousehold else { return "Active" }
+        guard entitlements.isPremiumViaHousehold else { return "Active" }
         if let name = entitlements.householdPremiumOwnerName?.nilIfBlank {
             return "Premium (shared by \(name))"
         }
@@ -207,7 +207,7 @@ struct SettingsView: View {
 
     private var premiumSection: some View {
         Section {
-            if entitlements.isPremiumActiveActive {
+            if entitlements.isPremiumActive {
                 LabeledContent("BrightDoor Premium", value: premiumStatusValue)
                 Button("Manage Subscription") {
                     showManageSubscriptions = true
