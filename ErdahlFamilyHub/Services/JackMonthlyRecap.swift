@@ -50,7 +50,7 @@ struct JackMonthlyRecapAverages: Equatable {
     }
 }
 
-/// "Jack at N months" recap for the Kids tab: milestones and milestone
+/// "{Name} at N months" recap for the Kids tab: milestones and milestone
 /// photos logged within that month of life, plus feeding/sleep averages
 /// from the native log for that same date range.
 struct JackMonthlyRecap: Identifiable, Equatable {
@@ -206,7 +206,7 @@ enum JackMonthlyRecapCalendar {
 
     /// The highest month number whose boundary has already passed, so the
     /// recap only appears once that month is fully in the past. `0` means
-    /// Jack hasn't crossed his first month birthday yet.
+    /// the child hasn't crossed a first month birthday yet.
     static func latestCompletedMonth(birthdate: Date, now: Date, calendar: Calendar) -> Int {
         var month = 0
         while let next = boundary(birthdate: birthdate, monthsAfterBirth: month + 1, calendar: calendar), next <= now {

@@ -2,7 +2,7 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
-/// Jack's "firsts and memories" photo journal: moments worth keeping that
+/// A child's "firsts and memories" photo journal: moments worth keeping that
 /// aren't tracked as milestones (no reminders list backing them). Shown as
 /// a photo grid with age labels, newest first. Synced through
 /// `JackMemoryStore`/`FamilySyncStore` so both phones see the same journal;

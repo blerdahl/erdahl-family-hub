@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Jack's vaccine checklist against the CDC's 0–23 month schedule. General
+/// A child's vaccine checklist against the CDC's 0–23 month schedule. General
 /// guidance only, not medical advice — see the info button for the full
 /// disclaimer. Tap a dose to record when it was given, or to add a note.
 struct VaccineSection: View {

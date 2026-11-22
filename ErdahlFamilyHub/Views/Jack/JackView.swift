@@ -546,7 +546,7 @@ struct JackView: View {
     }
 
     /// The Kids hero is one-tap logging, same as the Feed tile (and the
-    /// Feed tile on Home's Jack card): tapping it opens the quick feed
+    /// Feed tile on Home's kid card): tapping it opens the quick feed
     /// sheet. The Premium-locked variant keeps opening the paywall instead.
     @ViewBuilder
     private func heroCard(now: Date) -> some View {
@@ -2186,7 +2186,7 @@ private struct JackSectionScreen<Content: View>: View {
     }
 }
 
-#Preview("Jack") {
+#Preview("Kids") {
     JackView()
         .hubPreview()
 }

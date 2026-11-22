@@ -1,8 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// Card that appears once Jack crosses a month birthday, linking to the
-/// "Jack at N months" recap. Earlier months stay reachable from inside the
+/// Card that appears once a child crosses a month birthday, linking to the
+/// "{Name} at N months" recap. Earlier months stay reachable from inside the
 /// recap sheet with the previous/next controls.
 struct MonthlyRecapSection: View {
     @Environment(JackStore.self) private var jack
@@ -74,7 +74,7 @@ struct MonthlyRecapSection: View {
     }
 }
 
-/// Full recap for one month of Jack's life, with previous/next controls so
+/// Full recap for one month of a child's life, with previous/next controls so
 /// earlier months stay reachable, and a Share button that renders the
 /// recap into an image via `ImageRenderer`.
 struct MonthlyRecapView: View {

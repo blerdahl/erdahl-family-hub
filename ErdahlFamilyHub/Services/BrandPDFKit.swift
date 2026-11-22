@@ -34,7 +34,7 @@ enum BrandPDF {
     static func tint(_ color: UIColor, _ alpha: CGFloat) -> UIColor { color.withAlphaComponent(alpha) }
 
     // MARK: Type — serif (New York, via the system `.serif` design) for
-    // titles to echo the app's "Jack" headings; rounded/system for numbers
+    // titles to echo the app's Kids headings; rounded/system for numbers
     // and body, matching `HearthFont`/`HeroStat`'s treatment elsewhere.
     private static func font(_ size: CGFloat, weight: UIFont.Weight, design: UIFontDescriptor.SystemDesign) -> UIFont {
         let base = UIFont.systemFont(ofSize: size, weight: weight)

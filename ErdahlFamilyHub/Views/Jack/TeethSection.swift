@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Jack's teeth tracker: a tappable chart of all 20 primary teeth. Tap a
+/// A child's teeth tracker: a tappable chart of all 20 primary teeth. Tap a
 /// tooth to record the date it came in. General guidance only, not medical
 /// advice — see the info button for the full disclaimer.
 struct TeethSection: View {

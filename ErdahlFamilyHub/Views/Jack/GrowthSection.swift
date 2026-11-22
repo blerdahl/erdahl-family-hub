@@ -1,7 +1,7 @@
 import Charts
 import SwiftUI
 
-/// Weight, length, and head-circumference entries for Jack, charted against
+/// Weight, length, and head-circumference entries for a child, charted against
 /// WHO percentile curves for his sex (set on the family profile). General
 /// guidance only, not medical advice — see the info button for the full
 /// disclaimer.

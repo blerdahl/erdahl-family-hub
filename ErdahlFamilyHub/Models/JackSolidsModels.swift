@@ -27,7 +27,7 @@ enum SolidFoodReaction: String, Codable, CaseIterable, Identifiable, Equatable, 
     }
 }
 
-/// One food Jack has tried: when, and how it went. Synced through
+/// One food a child has tried: when, and how it went. Synced through
 /// `FamilySyncStore`, one record per food, so either phone can log a food
 /// and both end up with the same list.
 struct SolidFoodEntry: Codable, Equatable, Identifiable, Sendable {
@@ -48,7 +48,7 @@ struct SolidFoodEntry: Codable, Equatable, Identifiable, Sendable {
 
 /// The foods most often called out for early, deliberate introduction in
 /// general pediatric guidance. General guidance only, not medical advice —
-/// talk to Jack's pediatrician before introducing allergens.
+/// talk to a pediatrician before introducing allergens.
 enum CommonAllergen: String, CaseIterable, Identifiable, Equatable, Sendable {
     case peanut
     case egg

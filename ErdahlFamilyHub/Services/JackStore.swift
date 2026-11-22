@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Jack's per-kid summary, dashboard, insights, and sleep pattern — computed
+/// The per-kid summary, dashboard, insights, and sleep pattern — computed
 /// purely from BrightDoor's own native log for one designated kid (the
 /// family's first kid; see `FamilyProfileStore.isFirstKid`). Every other
 /// kid's Kids tab, Ask, and Looking ahead read `JackNativeLogStore` (or

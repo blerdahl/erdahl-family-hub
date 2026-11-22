@@ -91,7 +91,7 @@ struct FamilyPregnancy: Codable, Equatable, Sendable {
 /// install that already had data before onboarding existed), persisted as a
 /// single `FamilySyncStore` record so either phone sees the same family
 /// name, adults, and kids. A kid's optional photo is not stored here — it
-/// reuses `MilestonePhotoStore` the same way a Jack memory photo does, via
+/// reuses `MilestonePhotoStore` the same way a kid memory photo does, via
 /// `FamilyKidPhotoKey`.
 struct FamilyProfile: Codable, Equatable, Sendable {
     var familyName: String
@@ -106,6 +106,8 @@ struct FamilyProfile: Codable, Equatable, Sendable {
 
     /// Stable ids for the auto-seeded family. Pre-profile legacy name tokens
     /// migrate to these ids, so a later rename does not detach old reminders.
+    /// The string values and constant names are intentionally left unchanged
+    /// so existing CloudKit / Reminders data keeps resolving.
     static let seededBenAdultID = "seeded-adult-ben"
     static let seededJordynAdultID = "seeded-adult-jordyn"
     static let seededJackKidID = "seeded-kid-jack"

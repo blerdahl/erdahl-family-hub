@@ -129,7 +129,8 @@ struct WeightPoint: Identifiable, Equatable {
     var pounds: Double
 }
 
-/// Milestones are completed reminders on the shared Jack Milestones list.
+/// Milestones are completed reminders on the shared milestones list
+/// (`ListDefaults.milestones`, still matching `ListDefaults.legacyMilestones`).
 /// The notes are the record both phones read:
 ///
 /// ```

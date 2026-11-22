@@ -36,7 +36,7 @@ enum JackMedicineNotifier {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [identifier(doseID: doseID)])
     }
 
-    /// e.g. "Jack: Acetaminophen OK to give again" — names the kid and the
+    /// e.g. "Max: Acetaminophen OK to give again" — names the kid and the
     /// medicine up front so the Lock Screen reads clearly with no app context.
     static func title(childName: String, medicineName: String) -> String {
         "\(childName): \(medicineName) OK to give again"

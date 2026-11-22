@@ -518,7 +518,7 @@ extension BuiltInListMeta {
 }
 
 /// `House`/`Tasks` before a family ever customizes them — generic wording
-/// rather than the old Reminders-era "Erdahl House To-Dos" default
+/// rather than the old Reminders-era default in `ListDefaults.legacyHouse`
 /// (`ListDefaults.house` stays only for Reminders list matching/mirroring).
 enum BuiltInListDefaults {
     static func name(for bucket: ReminderBucket) -> String {

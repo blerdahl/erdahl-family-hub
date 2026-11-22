@@ -68,7 +68,7 @@ struct SettingsView: View {
 
     /// Hills + sun family card at the top of Settings, in the same
     /// language as every other tab's hero — the family's real name (big
-    /// serif title, like "Erdahl" in the mockup) plus a row of the real
+    /// serif title, like a family name in the mockup) plus a row of the real
     /// adults/kids: adults as colored initials circles (there's no adult
     /// photo field in `FamilyAdultProfile`, only a color swatch, so an
     /// initial is the real, non-placeholder option), kids as
@@ -244,7 +244,7 @@ struct SettingsView: View {
     }
 
     /// Only ever shown when `unlocksEverythingForTesting` is true (sandbox
-    /// or TestFlight), so Ben and Jordyn can preview the free tier's gates
+    /// or TestFlight), so testers can preview the free tier's gates
     /// without needing the hidden 7-tap toggle in Settings > About.
     private var debugForceFreeTierBinding: Binding<Bool> {
         Binding(

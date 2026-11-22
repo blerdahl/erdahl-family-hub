@@ -495,7 +495,7 @@ struct AskView: View {
     // MARK: - Assistant greeting + brief data
 
     /// The household person's first name, when one's been set in Settings —
-    /// used only for the greeting ("Good afternoon, Jordyn!"); nil falls
+    /// used only for the greeting ("Good afternoon, Sam!"); nil falls
     /// back to no name rather than a hardcoded one.
     private var greetingFirstName: String? {
         guard let person = settings.householdPerson else { return nil }

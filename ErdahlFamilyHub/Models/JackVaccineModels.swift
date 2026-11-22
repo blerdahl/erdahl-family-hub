@@ -2,7 +2,7 @@ import Foundation
 
 /// One line of the CDC's 0–23 month immunization schedule: a vaccine, which
 /// dose in its series, and the age range it's typically recommended. General
-/// guidance only — confirm timing and brand-specific dosing with Jack's
+/// guidance only — confirm timing and brand-specific dosing with a
 /// pediatrician.
 struct VaccineScheduleItem: Identifiable, Equatable, Sendable {
     var id: String

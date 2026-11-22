@@ -12,7 +12,7 @@ struct BrightDoorWidgetSnapshot: Codable, Equatable {
     var lastFeedAt: Date? = nil
     var lastFeedAmountText: String? = nil
     /// Structured form of the last feed, carried alongside `lastFeedAmountText`
-    /// so `LogFeedIntent` can repeat "the same thing Ben logged last time"
+    /// so `LogFeedIntent` can repeat "the same thing someone logged last time"
     /// (amount, unit, kind) with one tap rather than just displaying it.
     var lastFeedKindRaw: String? = nil
     var lastFeedBottleAmount: Double? = nil

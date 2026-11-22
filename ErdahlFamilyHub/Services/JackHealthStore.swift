@@ -2,7 +2,7 @@ import Combine
 import Foundation
 import Observation
 
-/// Jack's medicine-dose and temperature log, synced through `FamilySyncStore`
+/// A child's medicine-dose and temperature log, synced through `FamilySyncStore`
 /// so both phones see the same history and the same minimum-interval
 /// settings. Each dose, each temperature reading, and each medicine's
 /// minimum interval override is its own `FamilySyncStore` record, the same

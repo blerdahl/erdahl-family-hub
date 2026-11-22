@@ -91,7 +91,7 @@ struct AskDailyBriefInput {
 /// every boundary without spinning up any store.
 enum AskDailyBrief {
     /// A time-of-day greeting, with the person's name folded in when one's
-    /// known — e.g. "Good afternoon, Jordyn!" or plain "Good evening!"
+    /// known — e.g. "Good afternoon, Sam!" or plain "Good evening!"
     /// otherwise. Boundaries: morning starts at 5am, afternoon at noon,
     /// evening at 5pm, and anything from 9pm to 5am reads as a quieter
     /// "Hi there!" rather than claiming it's a particular time of night.
@@ -131,7 +131,7 @@ enum AskDailyBrief {
         return "Here's your day."
     }
 
-    /// Greeting plus one nudge — e.g. "Good afternoon, Jordyn! 1 to-do is
+    /// Greeting plus one nudge — e.g. "Good afternoon, Sam! 1 to-do is
     /// overdue." Never a paragraph.
     static func headline(_ input: AskDailyBriefInput) -> String {
         "\(greeting(for: input.now, calendar: input.calendar, name: input.userFirstName)) \(nudge(input))"

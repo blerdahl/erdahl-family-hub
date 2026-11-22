@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Jack's solid foods log: what he's tried, how it went, and which common
+/// A child's solid foods log: what they've tried, how it went, and which common
 /// allergens have been introduced. General guidance only, not medical
 /// advice — see the info button for the full disclaimer. Stays behind a
 /// "Starting solids" card until he's about 6 months old, unless a parent

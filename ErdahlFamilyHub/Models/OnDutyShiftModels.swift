@@ -1,6 +1,6 @@
 import Foundation
 
-/// A caregiver's declared on-duty window — "Night shift: Ben, 9 PM – 6 AM"
+/// A caregiver's declared on-duty window — "Night shift: Alex, 9 PM – 6 AM"
 /// — synced through `FamilySyncStore`'s `onDuty` record (`OnDutyShiftStore`)
 /// so both phones see who's covering right now. `personID` matches
 /// `HouseholdPerson.rawValue` / `FamilyAdultProfile.id`. A past shift is

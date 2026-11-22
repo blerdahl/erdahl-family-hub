@@ -2,7 +2,7 @@ import Combine
 import Foundation
 import Observation
 
-/// Jack's "firsts and memories" photo journal, synced through
+/// A child's "firsts and memories" photo journal, synced through
 /// `FamilySyncStore` so a first logged on one phone shows up on the other.
 /// Each memory is its own `FamilySyncStore` record, keyed by the memory's
 /// id, the same pattern `JackTeethStore` uses. Deleting a memory writes a

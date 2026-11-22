@@ -8,7 +8,7 @@ final class AssigneeTagTests: XCTestCase {
         XCTAssertEqual(AssigneeTag.person(in: "Buy milk\r\nAssigned: Sam\r\nOrganic", adults: FamilyProfile.testFamily.adults), .seededJordyn)
     }
 
-    func testIgnoresNamesThatAreNotBenOrJordyn() {
+    func testIgnoresNamesThatAreNotKnownAdults() {
         XCTAssertNil(AssigneeTag.person(in: "Assigned: Alexander", adults: FamilyProfile.testFamily.adults))
         XCTAssertNil(AssigneeTag.person(in: "Assigned: Alex extra", adults: FamilyProfile.testFamily.adults))
         XCTAssertNil(AssigneeTag.person(in: "See Assigned: Alex today", adults: FamilyProfile.testFamily.adults))

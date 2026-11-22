@@ -300,7 +300,7 @@ enum JackMilestoneGuide {
 
 /// Condensed, general-guidance AAP well-child visit schedule and the CDC
 /// vaccines typically due at each one. Confirm timing and vaccines with
-/// Jack's pediatrician — this is not medical advice.
+/// a pediatrician — this is not medical advice.
 enum JackWellChildSchedule {
     struct Visit {
         var title: String

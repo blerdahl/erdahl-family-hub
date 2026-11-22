@@ -302,7 +302,7 @@ enum AskCommandParser {
     }
 
     /// Splits a trailing "for <kid>" off `text`, matching the longest kid
-    /// name first so "for Jack" isn't swallowed by a shorter near-match.
+    /// name first so "for Sammy" isn't swallowed by a shorter near-match like "Sam".
     private static func kidNameSuffix(from text: String, kidNames: [String]) -> (title: String, kidName: String?) {
         let folded = fold(text)
         let ordered = kidNames.sorted { $0.count > $1.count }
@@ -394,7 +394,7 @@ enum AskCommandParser {
         return (text, nil, false)
     }
 
-    /// "for <name>" as its own words, so "ben" does not match inside "benjamin".
+    /// "for <name>" as its own words, so "alex" does not match inside "alexander".
     private static func personMentioned(in folded: String, adults: [FamilyAdultProfile]) -> HouseholdPerson? {
         let ordered = adults.sorted { $0.name.count > $1.name.count }
         for adult in ordered {

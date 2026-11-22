@@ -162,7 +162,7 @@ struct MedicineDoseRecord: Codable, Equatable, Identifiable, Sendable {
 /// One entry in the small built-in list of medicines with a known default
 /// dosing interval. General guidance only, not medical advice — the actual
 /// minimum interval depends on the product and should be confirmed with
-/// Jack's pediatrician or the package insert.
+/// a pediatrician or the package insert.
 struct MedicineCatalogItem: Identifiable, Equatable, Sendable {
     var id: String
     var title: String

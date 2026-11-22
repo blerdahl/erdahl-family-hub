@@ -30,7 +30,7 @@ struct BrightDoorSnapshotProvider: AppIntentTimelineProvider {
 
 /// Lock Screen Sleep widget: one tap starts or ends sleep for the selected
 /// child. Its own widget kind (separate from `BrightDoorFeedWidget` and
-/// `BrightDoorDiaperWidget`) so Ben and Jordyn can each pin just the one
+/// `BrightDoorDiaperWidget`) so each parent can pin just the one
 /// they want.
 struct BrightDoorSleepWidget: Widget {
     let kind = BrightDoorWidgetKind.sleep.rawValue

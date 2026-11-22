@@ -204,10 +204,10 @@ final class ScenarioAskEntitlementsTimeTests: XCTestCase {
     // MARK: - AskCommandParser across 100+ phrasings
 
     func testAskCommandParserAcrossOneHundredPlusRealisticPhrasings() {
-        let ben = FamilyAdultProfile.create(name: "Ben", color: .blue)
-        let benjamin = FamilyAdultProfile.create(name: "Benjamin", color: .green)
+        let alex = FamilyAdultProfile.create(name: "Alex", color: .blue)
+        let alexander = FamilyAdultProfile.create(name: "Alexander", color: .green)
         let zoe = FamilyAdultProfile.create(name: "Zoë", color: .pink)
-        let family = AskFamilyContext(adults: [ben, benjamin, zoe], kidNames: ["Sam", "Sammy", "Zoë"])
+        let family = AskFamilyContext(adults: [alex, alexander, zoe], kidNames: ["Sam", "Sammy", "Zoë"])
 
         // Grocery additions (including renamed "Groceries and household goods")
         let groceryCases: [(String, [String])] = [
@@ -232,8 +232,8 @@ final class ScenarioAskEntitlementsTimeTests: XCTestCase {
             .addTask(title: "take out trash", assignee: nil, forMe: true)
         )
         XCTAssertEqual(
-            AskCommandParser.parse("add a task pay rent for Benjamin", family: family),
-            .addTask(title: "pay rent", assignee: HouseholdPerson(adultID: benjamin.id), forMe: false)
+            AskCommandParser.parse("add a task pay rent for Alexander", family: family),
+            .addTask(title: "pay rent", assignee: HouseholdPerson(adultID: alexander.id), forMe: false)
         )
         XCTAssertEqual(
             AskCommandParser.parse("new task pick up rx for Zoe", family: family),
@@ -244,8 +244,8 @@ final class ScenarioAskEntitlementsTimeTests: XCTestCase {
         XCTAssertEqual(AskCommandParser.parse("what's overdue?", family: family), .overdue(.everyone))
         XCTAssertEqual(AskCommandParser.parse("what’s overdue for me?", family: family), .overdue(.mine))
         XCTAssertEqual(
-            AskCommandParser.parse("overdue for Ben", family: family),
-            .overdue(.person(HouseholdPerson(adultID: ben.id)))
+            AskCommandParser.parse("overdue for Alex", family: family),
+            .overdue(.person(HouseholdPerson(adultID: alex.id)))
         )
         XCTAssertEqual(
             AskCommandParser.parse("add overdue library books", family: family),
@@ -298,7 +298,7 @@ final class ScenarioAskEntitlementsTimeTests: XCTestCase {
             "   ADD   milk  ",
             "ADD MILK!",
             "What\u{2019}s overdue?",
-            "add Ben\u{2019}s yogurt",
+            "add Alex\u{2019}s yogurt",
             "we need eggs?!",
             "  put   bread  "
         ]

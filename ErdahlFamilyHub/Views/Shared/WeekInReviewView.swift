@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Sunday evening recap: who finished what around the house, Jack's feeding
+/// Sunday evening recap: who finished what around the house, a child's feeding
 /// and sleep trend, and what's coming up next week. Opened by tapping the
 /// weekly summary notification; recomputed live rather than replaying the
 /// notification's own numbers, so it always matches what's in the app now.

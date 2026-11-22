@@ -1,6 +1,6 @@
 import Foundation
 
-/// One growth check for Jack: a date plus whichever measurements were taken
+/// One growth check for a child: a date plus whichever measurements were taken
 /// that day. Stored through `FamilySyncStore`, one record per entry, so
 /// either phone can add a measurement and both end up with the same list.
 struct GrowthEntry: Codable, Equatable, Identifiable, Sendable {

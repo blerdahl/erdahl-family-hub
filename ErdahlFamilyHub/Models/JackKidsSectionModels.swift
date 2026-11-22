@@ -25,8 +25,8 @@ enum JackSectionKind: String, CaseIterable, Identifiable, Codable, Sendable {
         }
     }
 
-    /// Whether this section becomes relevant purely by Jack's age, so it
-    /// surfaces even without recent logs once he reaches that age.
+    /// Whether this section becomes relevant purely by the child's age, so it
+    /// surfaces even without recent logs once they reach that age.
     func isAgeRelevant(ageInMonths: Double) -> Bool {
         switch self {
         case .solids, .teeth: ageInMonths >= 4

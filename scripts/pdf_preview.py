@@ -504,9 +504,9 @@ def render_two_pass(build, path: str, document_title: str, child_name: str, gene
     doc.finish()
 
 
-# MARK: - Sample data for "Jack", 15 days old
+# MARK: - Sample data for "Max", 15 days old
 
-KID_NAME = "Jack"
+KID_NAME = "Max"
 GENERATED_DATE = "Nov 9, 2026"
 BIRTHDAY = "Oct 25, 2026"
 AGE_LABEL = "2 wks"
@@ -581,7 +581,7 @@ def build_pediatrician(doc: Doc):
         ("Dry", 5, AMBER),
     ])
     doc.text(
-        "Feeding and diaper source: BrightDoor logged here, merged with Jack’s Huckleberry account (an unofficial, read-only connection).",
+        "Feeding and diaper source: BrightDoor logged here, merged with a connected tracking account (an unofficial, read-only connection).",
         F_CAPTION, color=SLATE_FAINT, spacing=2
     )
     doc.text(
@@ -597,7 +597,7 @@ def build_babybook(doc: Doc):
     doc.begin_page()
     doc.section_header("Milestones", accent=AMBER)
     milestones = [
-        ("Oct 25, 2026", "Birth", "First", "Born 7 lb 8 oz, 20.0 in. Welcome, Jack!", True),
+        ("Oct 25, 2026", "Birth", "First", "Born 7 lb 8 oz, 20.0 in. Welcome, Max!", True),
         ("Oct 27, 2026", "2 days", "Weight", "7 lb 5 oz at hospital follow-up", False),
         ("Nov 1, 2026", "1 wk", "Doctor", "1-week well visit — feeding and weight gain on track", False),
         ("Nov 6, 2026", "12 days", "First", "First time holding his head up during tummy time", True),
@@ -608,7 +608,7 @@ def build_babybook(doc: Doc):
     doc.section_header("Memories", accent=MAUVE)
     memories = [
         ("Oct 26, 2026", "1 day", "First family photo", "Everyone home from the hospital together", True),
-        ("Nov 3, 2026", "9 days", "Grandma’s visit", "Grandma Erdahl flew in to meet Jack", False),
+        ("Nov 3, 2026", "9 days", "Grandma’s visit", "Grandma flew in to meet Max", False),
         ("Nov 8, 2026", "2 wks", "Beach walk", "First trip outside, bundled up for a short walk", True),
     ]
     _entries(doc, memories, accent=MAUVE)

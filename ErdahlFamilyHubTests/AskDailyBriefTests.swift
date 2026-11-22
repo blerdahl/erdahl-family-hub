@@ -55,8 +55,8 @@ final class AskDailyBriefTests: XCTestCase {
 
     func testGreetingIncludesNameWhenProvided() {
         XCTAssertEqual(
-            AskDailyBrief.greeting(for: chicago(2026, 11, 18, 14), calendar: calendar, name: "Jordyn"),
-            "Good afternoon, Jordyn!"
+            AskDailyBrief.greeting(for: chicago(2026, 11, 18, 14), calendar: calendar, name: "Alex"),
+            "Good afternoon, Alex!"
         )
     }
 
@@ -73,8 +73,8 @@ final class AskDailyBriefTests: XCTestCase {
     }
 
     func testHeadlineIncludesNameOnlyWhenProvided() {
-        let named = AskDailyBriefInput(now: chicago(2026, 11, 18, 9), calendar: calendar, userFirstName: "Jordyn")
-        XCTAssertEqual(AskDailyBrief.headline(named), "Good morning, Jordyn! Here's your day.")
+        let named = AskDailyBriefInput(now: chicago(2026, 11, 18, 9), calendar: calendar, userFirstName: "Alex")
+        XCTAssertEqual(AskDailyBrief.headline(named), "Good morning, Alex! Here's your day.")
         let blank = AskDailyBriefInput(now: chicago(2026, 11, 18, 9), calendar: calendar, userFirstName: "  ")
         XCTAssertEqual(AskDailyBrief.headline(blank), "Good morning! Here's your day.")
     }
@@ -122,7 +122,7 @@ final class AskDailyBriefTests: XCTestCase {
         let input = AskDailyBriefInput(
             now: chicago(2026, 11, 18, 14),
             calendar: calendar,
-            userFirstName: "Jordyn",
+            userFirstName: "Alex",
             kidName: "Sam",
             lastFeedDate: chicago(2026, 11, 18, 13),
             feedsToday: 5,
@@ -133,7 +133,7 @@ final class AskDailyBriefTests: XCTestCase {
             groceryCount: 12
         )
         let headline = AskDailyBrief.headline(input)
-        XCTAssertEqual(headline, "Good afternoon, Jordyn! 2 to-dos are due today.")
+        XCTAssertEqual(headline, "Good afternoon, Alex! 2 to-dos are due today.")
         XCTAssertFalse(headline.contains("Sam"))
     }
 

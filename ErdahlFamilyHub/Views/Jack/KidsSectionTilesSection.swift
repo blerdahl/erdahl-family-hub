@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Tile grid for Jack's growth, sleep, solids, vaccine, medicine, teeth, and
+/// Tile grid for a child's growth, sleep, solids, vaccine, medicine, teeth, and
 /// memories sections. Each tile links to that section's full content
 /// instead of showing it inline, so the Kids tab stays short as more
 /// tracking features get added.
@@ -8,7 +8,7 @@ import SwiftUI
 /// Tiles are ordered by recent activity (`JackKidsSectionPlanner`): sections
 /// logged in the last 7 days lead, most recent first; sections untouched
 /// for 14+ days collapse into "More" underneath, unless they're currently
-/// age-relevant (solids/teeth once Jack is 4+ months); a manual pin always
+/// age-relevant (solids/teeth once a child is 4+ months); a manual pin always
 /// wins and is synced through `FamilySyncStore` via `JackSectionOrderStore`.
 struct KidsSectionTilesSection: View {
     @Environment(JackStore.self) private var jack

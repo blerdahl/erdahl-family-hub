@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Jack's medicine-dose and temperature log. General guidance only, not
+/// A child's medicine-dose and temperature log. General guidance only, not
 /// medical advice — see the info button for the full disclaimer. The app
 /// never suggests a dosing amount; it only tracks when the last dose of
 /// each medicine was given against a minimum interval a parent sets, and

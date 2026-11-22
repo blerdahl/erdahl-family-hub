@@ -1,9 +1,10 @@
 import SwiftUI
 
 /// Default Reminders list names, generic so a brand-new family isn't greeted
-/// with someone else's names. Installs from before this rename (Ben's
-/// family) already have Reminders lists titled `legacyHouse` /
-/// `legacyMilestones`; `matchNames(for:)` lets every lookup accept either
+/// with someone else's names. Installs from before this rename already have
+/// Reminders lists titled with the `legacyHouse` / `legacyMilestones`
+/// values (those string values are intentionally left unchanged so existing
+/// data still matches); `matchNames(for:)` lets every lookup accept either
 /// name so an existing list is always reused instead of a duplicate being
 /// created under the new generic name.
 enum ListDefaults {
