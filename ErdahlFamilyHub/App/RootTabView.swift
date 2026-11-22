@@ -46,7 +46,7 @@ struct RootTabView: View {
         // fight when two fire together (e.g. a Sunday notification tap and
         // the trial offer); here the extra request waits and opens after
         // the current sheet closes.
-        .sheet(item: activeSheetBinding, onDismiss: presentNextSheetIfNeeded) { sheet in
+        .sheet(item: activeSheetBinding, onDismiss: { presentNextSheetIfNeeded() }) { sheet in
             switch sheet {
             case .ask:
                 // `AskView` owns its own `.presentationDetents` and background

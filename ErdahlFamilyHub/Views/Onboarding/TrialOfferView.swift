@@ -1,4 +1,5 @@
 import SwiftUI
+import StoreKit
 
 /// One-time nudge shown right after the tab-by-tab coach marks finish for
 /// the first time (`CoachMarksOverlay.finish()`), when Premium isn't
