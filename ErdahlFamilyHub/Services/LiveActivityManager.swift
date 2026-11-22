@@ -94,10 +94,18 @@ final class LiveActivityManager {
     /// tracked if the app was killed before the matching "end" ran, so this
     /// clears out any activity whose kid isn't actually asleep anymore —
     /// each kid's activity is judged independently rather than all-or-nothing.
-    func endStaleActivities(activeKidIDs: Set<String>) {
+    ///
+    /// Also runs whenever synced records change, so a sleep a partner ended
+    /// on their phone stops ticking here too. Kids with a widget-queued
+    /// sleep start that the app hasn't drained yet count as asleep, and a
+    /// just-started activity gets a short grace period: a widget's
+    /// `StartStopSleepIntent` starts the activity before it queues the log.
+    func endStaleActivities(activeKidIDs: Set<String>, now: Date = Date()) {
+        let asleep = activeKidIDs.union(BrightDoorPendingLogStore.pendingSleepKidIDs())
         Task {
             for activity in Activity<BrightDoorTimerAttributes>.activities where activity.attributes.kind == .sleep {
-                guard let childID = activity.attributes.childID, activeKidIDs.contains(childID) else {
+                if now.timeIntervalSince(activity.content.state.startedAt) < 120 { continue }
+                guard let childID = activity.attributes.childID, asleep.contains(childID) else {
                     await activity.end(nil, dismissalPolicy: .immediate)
                     continue
                 }

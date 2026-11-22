@@ -457,6 +457,18 @@ enum BrightDoorPendingLogStore {
         return queue
     }
 
+    /// Kids whose most recent queued sleep action is a start the app
+    /// hasn't drained yet. Read-only: leaves the queue as it is.
+    static func pendingSleepKidIDs() -> Set<String> {
+        guard let defaults = UserDefaults(suiteName: BrightDoorWidgetStore.appGroupID) else { return [] }
+        var latest: [String: PendingWidgetLogEntry] = [:]
+        for entry in readQueue(from: defaults) where entry.action == .sleepStart || entry.action == .sleepEnd {
+            if let current = latest[entry.kidID], current.at > entry.at { continue }
+            latest[entry.kidID] = entry
+        }
+        return Set(latest.values.filter { $0.action == .sleepStart }.map { $0.kidID })
+    }
+
     private static func readQueue(from defaults: UserDefaults) -> [PendingWidgetLogEntry] {
         guard let data = defaults.data(forKey: key) else { return [] }
         return (try? JSONDecoder().decode([PendingWidgetLogEntry].self, from: data)) ?? []

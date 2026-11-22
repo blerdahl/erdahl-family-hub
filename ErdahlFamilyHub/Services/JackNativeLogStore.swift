@@ -40,14 +40,21 @@ final class JackNativeLogStore {
                 #if DEBUG
                 if DemoSeed.isActive { return }
                 #endif
-                self?.entries = Self.parseEntries(from: records)
+                guard let self else { return }
+                self.entries = Self.parseEntries(from: records)
+                LiveActivityManager.shared.endStaleActivities(activeKidIDs: self.activeSleepKidIDs)
                 // Catches a partner's CloudKit sync landing (or any other
                 // record change not already followed by a direct
                 // `refreshWidgetSnapshots()` call below) — debounced since
                 // one `fetchAll()` can apply many changed records in a
                 // tight loop, each publishing its own `records` update.
-                self?.scheduleWidgetSnapshotRefresh()
+                self.scheduleWidgetSnapshotRefresh()
             }
+    }
+
+    /// Kids with a sleep that has started and not ended.
+    var activeSleepKidIDs: Set<String> {
+        Set(entries.filter { $0.kind == .sleep && $0.sleep?.end == nil }.map { $0.kidID })
     }
 
     func fetchAll() async {
