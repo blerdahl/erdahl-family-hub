@@ -8,7 +8,8 @@ import UIKit
 /// ("Growth & health", "Memories") that push to the existing full section
 /// screens. Works entirely on BrightDoor's own native log.
 private enum KidsPushedSection: String, Hashable, Identifiable {
-    case growth, milestones, memories
+    case growth, teeth, vaccines, health, solids, sleepPatterns, thisWeek, weeklyTrends
+    case milestones, memories, monthlyRecap
     var id: String { rawValue }
 }
 
@@ -54,14 +55,7 @@ struct JackView: View {
         NavigationStack {
             kidsRootContent
                 .navigationDestination(item: $pushedSection) { section in
-                    switch section {
-                    case .growth:
-                        JackSectionScreen(title: "Growth") { GrowthSection() }
-                    case .milestones:
-                        JackSectionScreen(title: "Milestones") { MilestonesSection() }
-                    case .memories:
-                        JackSectionScreen(title: "Memories") { MemoriesSection() }
-                    }
+                    pushedDestination(section)
                 }
         }
         // Lets any pushed Kids section's `MissingBirthdayPrompt` open the
@@ -1320,6 +1314,38 @@ struct JackView: View {
         .id("kids.handoff")
     }
 
+    /// One destination per `KidsPushedSection`, used by both the in-tab
+    /// rows and the screenshot/UAT deep links. Keeping this on a single
+    /// `navigationDestination(item:)` (instead of a `NavigationLink` per
+    /// row) is what stops a tap from pushing the same screen more than once.
+    @ViewBuilder
+    private func pushedDestination(_ section: KidsPushedSection) -> some View {
+        switch section {
+        case .growth:
+            JackSectionScreen(title: "Growth") { GrowthSection() }
+        case .teeth:
+            JackSectionScreen(title: "Teeth") { TeethSection() }
+        case .vaccines:
+            JackSectionScreen(title: "Vaccines") { VaccineSection() }
+        case .health:
+            JackSectionScreen(title: "Health") { HealthSection() }
+        case .solids:
+            JackSectionScreen(title: "Solids") { SolidsSection() }
+        case .sleepPatterns:
+            JackSectionScreen(title: "Sleep patterns") { SleepSection() }
+        case .thisWeek:
+            JackSectionScreen(title: "This week") { WeeklyPatternsSection() }
+        case .weeklyTrends:
+            weeklyTrendsScreen
+        case .milestones:
+            JackSectionScreen(title: "Milestones") { MilestonesSection() }
+        case .memories:
+            JackSectionScreen(title: "Memories") { MemoriesSection() }
+        case .monthlyRecap:
+            JackSectionScreen(title: "Monthly recap") { MonthlyRecapSection() }
+        }
+    }
+
     // MARK: - Growth & health
 
     private var growthHealthSection: some View {
@@ -1333,33 +1359,17 @@ struct JackView: View {
             )
             if growthHealthExpanded {
                 kidsNestedRowsCard {
-                    navRow(title: "Growth", systemName: "chart.line.uptrend.xyaxis", tint: HubColor.sage, subtitle: growthPreviewText, identifier: "nav-growth", showSeparator: false) {
-                        JackSectionScreen(title: "Growth") { GrowthSection() }
-                    }
-                    navRow(title: "Teeth", systemName: "mouth.fill", tint: HubColor.sage) {
-                        JackSectionScreen(title: "Teeth") { TeethSection() }
-                    }
-                    navRow(title: "Vaccines", systemName: "syringe.fill", tint: HubColor.sage) {
-                        JackSectionScreen(title: "Vaccines") { VaccineSection() }
-                    }
-                    navRow(title: "Health", systemName: "pills.fill", tint: HubColor.sage) {
-                        JackSectionScreen(title: "Health") { HealthSection() }
-                    }
-                    navRow(title: "Solids", systemName: "fork.knife", tint: HubColor.sage) {
-                        JackSectionScreen(title: "Solids") { SolidsSection() }
-                    }
+                    navRow(title: "Growth", systemName: "chart.line.uptrend.xyaxis", tint: HubColor.sage, subtitle: growthPreviewText, identifier: "nav-growth", showSeparator: false, section: .growth)
+                    navRow(title: "Teeth", systemName: "mouth.fill", tint: HubColor.sage, section: .teeth)
+                    navRow(title: "Vaccines", systemName: "syringe.fill", tint: HubColor.sage, section: .vaccines)
+                    navRow(title: "Health", systemName: "pills.fill", tint: HubColor.sage, section: .health)
+                    navRow(title: "Solids", systemName: "fork.knife", tint: HubColor.sage, section: .solids)
                     if hasSleepPatternData {
-                        navRow(title: "Sleep patterns", systemName: "moon.zzz.fill", tint: HubColor.sage) {
-                            JackSectionScreen(title: "Sleep patterns") { SleepSection() }
-                        }
+                        navRow(title: "Sleep patterns", systemName: "moon.zzz.fill", tint: HubColor.sage, section: .sleepPatterns)
                     }
-                    navRow(title: "This week", systemName: "calendar", tint: HubColor.sage) {
-                        JackSectionScreen(title: "This week") { WeeklyPatternsSection() }
-                    }
+                    navRow(title: "This week", systemName: "calendar", tint: HubColor.sage, section: .thisWeek)
                     if effectiveDashboard != nil {
-                        navRow(title: "Weekly trends", systemName: "chart.bar.fill", tint: HubColor.sage) {
-                            weeklyTrendsScreen
-                        }
+                        navRow(title: "Weekly trends", systemName: "chart.bar.fill", tint: HubColor.sage, section: .weeklyTrends)
                     }
                 }
                 .transition(Motion.expand(reduceMotion))
@@ -1435,15 +1445,9 @@ struct JackView: View {
             )
             if memoriesExpanded {
                 kidsNestedRowsCard {
-                    navRow(title: "Milestones", systemName: "star.fill", tint: HubColor.plum, subtitle: milestonesPreviewText, identifier: "nav-milestones", showSeparator: false) {
-                        JackSectionScreen(title: "Milestones") { MilestonesSection() }
-                    }
-                    navRow(title: "Memories", systemName: "photo.on.rectangle.angled", tint: HubColor.plum, subtitle: memoriesPreviewText, identifier: "nav-memories") {
-                        JackSectionScreen(title: "Memories") { MemoriesSection() }
-                    }
-                    navRow(title: "Monthly recap", systemName: "gift.fill", tint: HubColor.plum) {
-                        JackSectionScreen(title: "Monthly recap") { MonthlyRecapSection() }
-                    }
+                    navRow(title: "Milestones", systemName: "star.fill", tint: HubColor.plum, subtitle: milestonesPreviewText, identifier: "nav-milestones", showSeparator: false, section: .milestones)
+                    navRow(title: "Memories", systemName: "photo.on.rectangle.angled", tint: HubColor.plum, subtitle: memoriesPreviewText, identifier: "nav-memories", section: .memories)
+                    navRow(title: "Monthly recap", systemName: "gift.fill", tint: HubColor.plum, section: .monthlyRecap)
                 }
                 .transition(Motion.expand(reduceMotion))
             }
@@ -1572,22 +1576,26 @@ struct JackView: View {
 
     /// A single row inside `kidsNestedRowsCard`: color only on a small icon
     /// badge, primary title, secondary subtitle, and a consistent chevron.
-    private func navRow<Destination: View>(
+    /// Opens a section by setting `pushedSection` once. A `NavigationLink`
+    /// destination inside this stacked card (one `List` row wrapping many
+    /// links) was pushing the same screen repeatedly, so Back had to be
+    /// tapped over and over to return to Kids.
+    private func navRow(
         title: String,
         systemName: String,
         tint: Color,
         subtitle: String? = nil,
         identifier: String? = nil,
         showSeparator: Bool = true,
-        @ViewBuilder destination: @escaping () -> Destination
+        section: KidsPushedSection
     ) -> some View {
         VStack(spacing: 0) {
             if showSeparator {
                 Divider()
                     .padding(.leading, 56)
             }
-            NavigationLink {
-                destination()
+            Button {
+                pushedSection = section
             } label: {
                 HStack(spacing: 12) {
                     SageRowIcon(systemImage: systemName, tint: tint, size: 30)
