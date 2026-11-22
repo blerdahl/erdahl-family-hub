@@ -15,6 +15,8 @@ enum WatchDemoSeed {
         connectivity.applyDemoSnapshot(
             BrightDoorWatchSnapshot(
                 kids: [
+                    // A single kid hides the picker and leaves room for the
+                    // feed, diaper, and sleep buttons on the first screen.
                     BrightDoorWatchKidStatus(
                         id: wrenID,
                         name: "Wren",
@@ -24,16 +26,6 @@ enum WatchDemoSeed {
                         awakeOrAsleepText: "Awake 32 min",
                         nextFeedText: "Next feed around 4:15 AM",
                         nextNapText: nil
-                    ),
-                    BrightDoorWatchKidStatus(
-                        id: "demo-kid-theo",
-                        name: "Theo",
-                        lastFeedText: "3 hr ago",
-                        lastDiaperText: "2 hr ago",
-                        isAsleep: false,
-                        awakeOrAsleepText: "Awake 3 hr",
-                        nextFeedText: nil,
-                        nextNapText: "Nap window 1:00–2:30 PM"
                     )
                 ],
                 selectedKidID: wrenID,

@@ -86,7 +86,7 @@ final class AppStoreScreenshotTests: XCTestCase {
         captureAsk(app, save: save)
 
         tapTab(app, "tab-home")
-        openSettings(app)
+        openSettings(app: app)
         Thread.sleep(forTimeInterval: 0.6)
         save("settings")
 

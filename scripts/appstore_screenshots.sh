@@ -259,14 +259,19 @@ run_watch() {
   fi
   echo "Watch app: $app_path"
   udid="$(boot_simulator "$sim")"
+  override_status_bar "$udid"
   xcrun simctl install "$udid" "$app_path" >> "$LOG" 2>&1
 
   capture_watch() {
     local suffix="$1"
     shift
+    local delay=3
+    if [ "$suffix" = "nursing-timer" ]; then
+      delay=8
+    fi
     xcrun simctl terminate "$udid" "$bundle" >/dev/null 2>&1 || true
     xcrun simctl launch "$udid" "$bundle" "$@" >> "$LOG" 2>&1
-    sleep 3
+    sleep "$delay"
     xcrun simctl io "$udid" screenshot "$dest/appstore__${DEVICE_TAG}__light__${suffix}.png"
     echo "wrote $dest/appstore__${DEVICE_TAG}__light__${suffix}.png"
   }
