@@ -221,8 +221,10 @@ enum TaskNotificationPlan {
         now: Date,
         calendar: Calendar
     ) -> PlannedAlert? {
-        guard let timeZone = TimeZone(identifier: centralTimeZoneID),
-              let fireDate = nextDigestDate(after: now, hour: hour, minute: minute, timeZone: timeZone) else {
+        // Fire at the chosen clock time where the phone actually is, not a
+        // fixed home time zone.
+        let timeZone = calendar.timeZone
+        guard let fireDate = nextDigestDate(after: now, hour: hour, minute: minute, timeZone: timeZone) else {
             return nil
         }
         var overdue: [NotifiableTask] = []
@@ -246,7 +248,7 @@ enum TaskNotificationPlan {
             hour: hour,
             minute: minute,
             weekday: nil,
-            timeZoneIdentifier: centralTimeZoneID,
+            timeZoneIdentifier: timeZone.identifier,
             threadIdentifier: digestID,
             summaryArgument: name
         )

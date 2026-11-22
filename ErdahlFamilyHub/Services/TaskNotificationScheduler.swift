@@ -392,7 +392,7 @@ final class TaskNotificationScheduler {
             components.hour = alert.hour
             components.minute = alert.minute
             components.weekday = alert.weekday
-            components.timeZone = TimeZone(identifier: alert.timeZoneIdentifier ?? TaskNotificationPlan.centralTimeZoneID)
+            components.timeZone = alert.timeZoneIdentifier.flatMap { TimeZone(identifier: $0) } ?? .current
             trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: true)
         } else {
             let interval = alert.fireDate.timeIntervalSinceNow

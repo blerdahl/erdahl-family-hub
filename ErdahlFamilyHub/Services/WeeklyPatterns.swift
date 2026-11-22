@@ -203,6 +203,7 @@ struct WeeklyPatternsData: Equatable, Sendable {
     private static func weekdayName(_ date: Date, calendar: Calendar) -> String {
         let formatter = DateFormatter()
         formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
         formatter.locale = calendar.locale ?? .current
         formatter.setLocalizedDateFormatFromTemplate("EEEE")
         return formatter.string(from: date)
