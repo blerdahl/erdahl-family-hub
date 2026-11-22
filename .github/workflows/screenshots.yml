@@ -5,14 +5,21 @@
 # required iPhone and iPad sizes, plus Apple Watch quick-log screens.
 # No signing and no App Store Connect upload.
 #
-# Start it by hand only:
+# `workflow_dispatch` only works after this file exists on the default
+# branch (main). Until then, bump `.github/run-appstore-screenshots` on
+# `cursor/brightdoor` and push — that path-filtered trigger is what
+# starts the first runs. Once the file is on main, prefer:
 #   gh workflow run screenshots.yml --ref cursor/brightdoor
-# There is no push or pull_request trigger.
 
 name: App Store Screenshots
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - cursor/brightdoor
+    paths:
+      - ".github/run-appstore-screenshots"
 
 concurrency:
   group: appstore-screenshots-${{ github.ref }}
