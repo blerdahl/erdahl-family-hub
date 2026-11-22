@@ -206,9 +206,13 @@ struct TodosView: View {
                     SageClearFilterChip { statusFilter = nil }
                 }
             }
-            .padding(.horizontal, 16)
             .padding(.vertical, 4)
         }
+        // Match `SageScreenHeader`'s 16pt inset, keep the last chip fully
+        // visible at the end of a scroll, and stop a horizontal ScrollView
+        // inside `List` from stretching into a tall empty gap.
+        .contentMargins(.horizontal, 16, for: .scrollContent)
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityIdentifier("todos.summary")
     }
 

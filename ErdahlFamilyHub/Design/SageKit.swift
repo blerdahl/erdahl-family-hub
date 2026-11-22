@@ -444,24 +444,35 @@ struct SageSummaryTile: View {
     }
 }
 
-/// "Clear filter"/"Show all" chip shown next to a row of `SageSummaryTile`s
-/// once one is selected — the visible, always-available way to drop a
-/// tile filter back to the full list (interaction #2), alongside tapping
-/// the selected tile again.
+/// Compact "Clear" chip shown next to a row of `SageSummaryChip`s or
+/// `SageSummaryTile`s once a filter is selected — the visible way to drop
+/// the filter back to the full list (interaction #2), alongside tapping
+/// the selected chip again. Built like `SageSummaryChip` (an `HStack`
+/// plus a content-sized capsule) so a wrapping layout or a `List` row
+/// can't stretch it into a tall empty pill, and the short label fits on
+/// a scrolling chip row instead of clipping mid-word.
 struct SageClearFilterChip: View {
     var action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Label("Show all", systemImage: "xmark.circle.fill")
-                .font(.caption.weight(.bold))
-                .foregroundStyle(HubColor.muted)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .frame(minHeight: 44)
-                .background(Color(.tertiarySystemFill), in: Capsule())
+            HStack(spacing: 5) {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.caption.weight(.bold))
+                Text("Clear")
+                    .font(.caption.weight(.semibold))
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            .foregroundStyle(HubColor.muted)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(Color(.tertiarySystemFill), in: Capsule())
         }
         .buttonStyle(.plain)
+        .frame(minHeight: 44)
+        .fixedSize()
+        .accessibilityLabel("Clear filter")
     }
 }
 
