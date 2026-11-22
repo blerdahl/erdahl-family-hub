@@ -87,6 +87,15 @@ final class HubSettings {
     private(set) var morningBriefEnabled: Bool
     private(set) var morningBriefHour: Int
     private(set) var morningBriefMinute: Int
+    /// Settings > Notifications > Engagement: the weekly "Sunday reset"
+    /// planning notification (default Sunday 5:00 PM) and the Home prompt
+    /// that opens `SundayResetView` on Sundays.
+    private(set) var sundayResetEnabled: Bool
+    private(set) var sundayResetHour: Int
+    private(set) var sundayResetMinute: Int
+    /// When the guided reset was last finished on this device, so Home
+    /// stops offering it for the rest of that Sunday.
+    private(set) var sundayResetLastCompleted: Date?
     /// Whether the post-onboarding how-to tour has been shown (or skipped).
     /// Reset by "Delete all my data" so a fresh family sees the tour again.
     private(set) var hasSeenTour: Bool
@@ -219,6 +228,14 @@ final class HubSettings {
         morningBriefEnabled = defaults.bool(forKey: Key.morningBriefEnabled)
         morningBriefHour = defaults.object(forKey: Key.morningBriefHour) as? Int ?? MorningBrief.defaultHour
         morningBriefMinute = defaults.object(forKey: Key.morningBriefMinute) as? Int ?? MorningBrief.defaultMinute
+        if defaults.object(forKey: Key.sundayResetEnabled) == nil {
+            sundayResetEnabled = true
+        } else {
+            sundayResetEnabled = defaults.bool(forKey: Key.sundayResetEnabled)
+        }
+        sundayResetHour = defaults.object(forKey: Key.sundayResetHour) as? Int ?? SundayReset.defaultHour
+        sundayResetMinute = defaults.object(forKey: Key.sundayResetMinute) as? Int ?? SundayReset.defaultMinute
+        sundayResetLastCompleted = defaults.object(forKey: Key.sundayResetLastCompleted) as? Date
         hasSeenTour = defaults.bool(forKey: Key.hasSeenTour)
         hasShownTrialOffer = defaults.bool(forKey: Key.hasShownTrialOffer)
         remindersSyncEnabled = defaults.bool(forKey: Key.remindersSyncEnabled)
@@ -459,6 +476,27 @@ final class HubSettings {
         defaults.set(morningBriefMinute, forKey: Key.morningBriefMinute)
     }
 
+    func setSundayResetEnabled(_ enabled: Bool) {
+        sundayResetEnabled = enabled
+        defaults.set(enabled, forKey: Key.sundayResetEnabled)
+    }
+
+    func setSundayResetTime(hour: Int, minute: Int) {
+        sundayResetHour = min(max(hour, 0), 23)
+        sundayResetMinute = min(max(minute, 0), 59)
+        defaults.set(sundayResetHour, forKey: Key.sundayResetHour)
+        defaults.set(sundayResetMinute, forKey: Key.sundayResetMinute)
+    }
+
+    func markSundayResetCompleted(_ date: Date?) {
+        sundayResetLastCompleted = date
+        if let date {
+            defaults.set(date, forKey: Key.sundayResetLastCompleted)
+        } else {
+            defaults.removeObject(forKey: Key.sundayResetLastCompleted)
+        }
+    }
+
     func setHasSeenTour(_ seen: Bool) {
         hasSeenTour = seen
         defaults.set(seen, forKey: Key.hasSeenTour)
@@ -537,6 +575,9 @@ final class HubSettings {
         setStreaksEnabled(true)
         setMorningBriefEnabled(false)
         setMorningBriefTime(hour: MorningBrief.defaultHour, minute: MorningBrief.defaultMinute)
+        setSundayResetEnabled(true)
+        setSundayResetTime(hour: SundayReset.defaultHour, minute: SundayReset.defaultMinute)
+        markSundayResetCompleted(nil)
         setHasSeenTour(false)
         setRemindersSyncEnabled(false)
         mirrorListIDs = [:]
@@ -586,6 +627,10 @@ final class HubSettings {
         static let morningBriefEnabled = "morningBriefEnabled"
         static let morningBriefHour = "morningBriefHour"
         static let morningBriefMinute = "morningBriefMinute"
+        static let sundayResetEnabled = "sundayResetEnabled"
+        static let sundayResetHour = "sundayResetHour"
+        static let sundayResetMinute = "sundayResetMinute"
+        static let sundayResetLastCompleted = "sundayResetLastCompleted"
         static let hasSeenTour = "hasSeenTour"
         static let hasShownTrialOffer = "hasShownTrialOffer"
         static let remindersSyncEnabled = "remindersSyncEnabled"

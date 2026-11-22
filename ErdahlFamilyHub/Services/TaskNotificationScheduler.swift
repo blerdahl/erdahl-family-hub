@@ -215,6 +215,24 @@ final class TaskNotificationScheduler {
         return diapers.filter { $0.kind != .dry }.map(\.start)
     }
 
+    /// Settings > Notifications > Engagement "Sunday reset": one repeating
+    /// Sunday alert with fixed wording, so rescheduling is cheap.
+    func rescheduleSundayReset(settings: HubSettings) async {
+        let center = UNUserNotificationCenter.current()
+        let status = await center.notificationSettings().authorizationStatus
+        let allowed = status == .authorized || status == .provisional || status == .ephemeral
+        guard allowed, settings.sundayResetEnabled,
+              let alert = SundayReset.plan(now: Date(), hour: settings.sundayResetHour, minute: settings.sundayResetMinute) else {
+            await reconcile([], owned: Self.isSundayReset, center: center)
+            return
+        }
+        await reconcile([alert], owned: Self.isSundayReset, center: center)
+    }
+
+    private static func isSundayReset(_ identifier: String) -> Bool {
+        identifier == SundayReset.notificationID
+    }
+
     private static func isMorningBrief(_ identifier: String) -> Bool {
         identifier.hasPrefix(MorningBrief.identifierPrefix)
     }
@@ -268,6 +286,11 @@ final class TaskNotificationScheduler {
 
     func openTodos() {
         navigation?.tab = .todos
+    }
+
+    func openSundayReset() {
+        navigation?.tab = .home
+        navigation?.showSundayReset = true
     }
 
     func openHome() {
@@ -422,6 +445,7 @@ private final class NotificationCenterBridge: NSObject, UNUserNotificationCenter
         let opensGroceries = identifier.hasPrefix(TaskNotificationPlan.useByPrefix)
         let opensWeeklyReview = identifier == TaskNotificationPlan.weeklySummaryID
         let opensHome = identifier.hasPrefix(MorningBrief.identifierPrefix)
+        let opensSundayReset = identifier == SundayReset.notificationID
         let currentOwner = owner
         Task { @MainActor in
             if opensTodos {
@@ -432,6 +456,8 @@ private final class NotificationCenterBridge: NSObject, UNUserNotificationCenter
                 currentOwner?.openWeeklyReview()
             } else if opensHome {
                 currentOwner?.openHome()
+            } else if opensSundayReset {
+                currentOwner?.openSundayReset()
             }
             completionHandler()
         }

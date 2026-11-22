@@ -44,6 +44,9 @@ struct RootTabView: View {
         .sheet(isPresented: $hub.showWeeklyReview) {
             WeekInReviewView()
         }
+        .sheet(isPresented: $hub.showSundayReset) {
+            SundayResetView()
+        }
         .sheet(isPresented: $hub.showTrialOffer) {
             TrialOfferView()
         }
@@ -64,6 +67,7 @@ struct RootTabView: View {
             await notifications.reschedule(reminders: reminders, settings: settings)
             await notifications.rescheduleWeeklySummary(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
             await notifications.rescheduleMorningBrief(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
+            await notifications.rescheduleSundayReset(settings: settings)
             startForegroundSyncPollingIfNeeded()
         }
         .onChange(of: reminders.revision) { _, _ in
@@ -71,6 +75,7 @@ struct RootTabView: View {
                 await notifications.reschedule(reminders: reminders, settings: settings)
                 await notifications.rescheduleWeeklySummary(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
                 await notifications.rescheduleMorningBrief(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
+                await notifications.rescheduleSundayReset(settings: settings)
             }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -96,6 +101,7 @@ struct RootTabView: View {
                     notifications.scheduleAppRefresh()
                     await notifications.rescheduleWeeklySummary(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
                     await notifications.rescheduleMorningBrief(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
+                    await notifications.rescheduleSundayReset(settings: settings)
                 }
                 startForegroundSyncPollingIfNeeded()
             case .background:

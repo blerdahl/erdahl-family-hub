@@ -103,6 +103,16 @@ struct HomeView: View {
 
                     sundayDigestCard
 
+                    if settings.sundayResetEnabled,
+                       SundayReset.shouldOfferOnHome(now: Date(), lastCompleted: settings.sundayResetLastCompleted, calendar: .current) {
+                        Button {
+                            navigation.showSundayReset = true
+                        } label: {
+                            Label("Start Sunday reset", systemImage: "arrow.triangle.2.circlepath")
+                        }
+                        .buttonStyle(.sageSecondary)
+                    }
+
                     if showDeferredSections {
                         MentalLoadBalanceCard()
                         WeeklyWinsCard()

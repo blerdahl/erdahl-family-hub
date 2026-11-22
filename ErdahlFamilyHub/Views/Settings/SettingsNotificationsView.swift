@@ -12,6 +12,7 @@ struct SettingsNotificationsView: View {
 
     @State private var notificationAuthorization: UNAuthorizationStatus = .notDetermined
     @State private var showingWeeklyReview = false
+    @State private var showingSundayReset = false
 
     var body: some View {
         Form {
@@ -23,6 +24,9 @@ struct SettingsNotificationsView: View {
         .hubCanvas()
         .sheet(isPresented: $showingWeeklyReview) {
             WeekInReviewView()
+        }
+        .sheet(isPresented: $showingSundayReset) {
+            SundayResetView()
         }
         .task {
             notificationAuthorization = await notifications.authorizationStatus()
@@ -41,6 +45,7 @@ struct SettingsNotificationsView: View {
                 DatePicker("Weekly summary time", selection: weeklySummaryTimeBinding, displayedComponents: .hourAndMinute)
             }
             Button("View Sunday digest") { showingWeeklyReview = true }
+            Button("Start Sunday reset") { showingSundayReset = true }
             notificationStatus
         } header: {
             HStack {
@@ -63,13 +68,17 @@ struct SettingsNotificationsView: View {
             if settings.morningBriefEnabled {
                 DatePicker("Morning brief time", selection: morningBriefTimeBinding, displayedComponents: .hourAndMinute)
             }
+            Toggle("Sunday reset", isOn: sundayResetBinding)
+            if settings.sundayResetEnabled {
+                DatePicker("Sunday reset time", selection: sundayResetTimeBinding, displayedComponents: .hourAndMinute)
+            }
         } header: {
             HStack {
                 SageSectionHeader("Engagement")
                 Spacer()
                 InfoButton(
                     title: "Engagement",
-                    message: "Supply nudges estimate days of diapers, wipes, and formula left from what you've logged, and offer a one-tap add to Groceries when diapers or wipes are about 3 days from running out. Nap window nudges estimate when the next nap is likely to open, based on recent wake times, and can notify you shortly before. Streaks & weekly wins shows a quiet card for days logged, to-dos done, and a light logging streak — it only ever celebrates what happened, never calls out a day you missed. Morning brief sends one short notification each morning with the day's events, to-dos due, the grocery count, and yesterday's feeds and diapers."
+                    message: "Supply nudges estimate days of diapers, wipes, and formula left from what you've logged, and offer a one-tap add to Groceries when diapers or wipes are about 3 days from running out. Nap window nudges estimate when the next nap is likely to open, based on recent wake times, and can notify you shortly before. Streaks & weekly wins shows a quiet card for days logged, to-dos done, and a light logging streak — it only ever celebrates what happened, never calls out a day you missed. Morning brief sends one short notification each morning with the day's events, to-dos due, the grocery count, and yesterday's feeds and diapers. Sunday reset sends a Sunday notification (5 PM by default) that opens a short guided plan: review the week, plan groceries, and plan to-dos. It's separate from the Sunday digest."
                 )
             }
         } footer: {
@@ -78,6 +87,7 @@ struct SettingsNotificationsView: View {
                 Text("Nap window nudges: estimate when the next nap is likely to open, based on recent wake times.")
                 Text("Streaks & weekly wins: a quiet weekly recap of days logged and to-dos done — never a guilt trip about a day you missed.")
                 Text("Morning brief: one notification each morning summarizing your day.")
+                Text("Sunday reset: a weekly nudge and a 3-step plan for the week ahead.")
             }
         }
     }
@@ -230,6 +240,38 @@ struct SettingsNotificationsView: View {
                 let parts = Calendar.current.dateComponents([.hour, .minute], from: newValue)
                 settings.setMorningBriefTime(hour: parts.hour ?? MorningBrief.defaultHour, minute: parts.minute ?? MorningBrief.defaultMinute)
                 Task { await notifications.rescheduleMorningBrief(reminders: reminders, schedule: schedule, jack: jack, settings: settings) }
+            }
+        )
+    }
+
+    private var sundayResetBinding: Binding<Bool> {
+        Binding(
+            get: { settings.sundayResetEnabled },
+            set: { newValue in
+                settings.setSundayResetEnabled(newValue)
+                Task {
+                    if newValue {
+                        _ = await notifications.requestAuthorization()
+                    }
+                    notificationAuthorization = await notifications.authorizationStatus()
+                    await notifications.rescheduleSundayReset(settings: settings)
+                }
+            }
+        )
+    }
+
+    private var sundayResetTimeBinding: Binding<Date> {
+        Binding(
+            get: {
+                var parts = DateComponents()
+                parts.hour = settings.sundayResetHour
+                parts.minute = settings.sundayResetMinute
+                return Calendar.current.date(from: parts) ?? Date()
+            },
+            set: { newValue in
+                let parts = Calendar.current.dateComponents([.hour, .minute], from: newValue)
+                settings.setSundayResetTime(hour: parts.hour ?? SundayReset.defaultHour, minute: parts.minute ?? SundayReset.defaultMinute)
+                Task { await notifications.rescheduleSundayReset(settings: settings) }
             }
         )
     }

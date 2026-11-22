@@ -16,6 +16,9 @@ enum HubTab: Hashable {
 final class HubNavigation {
     var tab: HubTab = .home
     var showWeeklyReview = false
+    /// Opens the guided `SundayResetView` (Sunday reset notification, Home
+    /// prompt, or Settings).
+    var showSundayReset = false
     /// Set by the `brightdoor://diaper` deep link (the accessory Diaper
     /// widget); `JackView` opens the Kids tab's quick diaper picker when
     /// this flips to true, then flips it back.
