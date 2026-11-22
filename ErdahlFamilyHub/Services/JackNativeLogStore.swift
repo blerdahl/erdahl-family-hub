@@ -241,6 +241,10 @@ final class JackNativeLogStore {
         BrightDoorWidgetStore.writeChildren(kids.map { BrightDoorChildSummary(id: $0.id, name: $0.name) })
         BrightDoorWidgetStore.setDefaultChildID(familyProfile.selectedKidID ?? kids.first?.id)
         guard !kids.isEmpty else { return }
+        // Only with a loaded, non-empty kid list: an empty one can just mean
+        // the profile hasn't loaded yet, and wiping then would blank every
+        // widget. (Delete all my data clears the app group itself.)
+        BrightDoorWidgetStore.pruneSnapshots(keeping: Set(kids.map(\.id)))
         let currentEntries = Self.parseEntries(from: familySync.records)
         for kid in kids {
             let kidEntries = currentEntries.filter { $0.kidID == kid.id }

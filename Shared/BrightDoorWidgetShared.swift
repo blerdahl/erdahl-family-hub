@@ -147,6 +147,17 @@ enum BrightDoorWidgetStore {
         return readAll(from: defaults)[childID]
     }
 
+    /// Drops snapshots for kids no longer in the family, so a widget
+    /// configured for a removed child (or the "any child" fallback) stops
+    /// showing that child's name and last logs.
+    static func pruneSnapshots(keeping childIDs: Set<String>) {
+        guard let defaults = UserDefaults(suiteName: appGroupID) else { return }
+        let all = readAll(from: defaults)
+        let kept = all.filter { childIDs.contains($0.key) }
+        guard kept.count != all.count, let data = try? JSONEncoder().encode(kept) else { return }
+        defaults.set(data, forKey: snapshotsKey)
+    }
+
     static func writeChildren(_ children: [BrightDoorChildSummary]) {
         guard let defaults = UserDefaults(suiteName: appGroupID) else { return }
         guard let data = try? JSONEncoder().encode(children) else { return }
