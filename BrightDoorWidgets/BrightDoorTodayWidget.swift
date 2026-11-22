@@ -10,6 +10,7 @@ struct BrightDoorTodayEntry: TimelineEntry {
     let summary: BrightDoorTodaySummary?
     let childName: String?
     let lastFeedAt: Date?
+    var kidCount: Int = 1
 }
 
 struct BrightDoorTodayProvider: TimelineProvider {
@@ -41,7 +42,8 @@ struct BrightDoorTodayProvider: TimelineProvider {
             date: date,
             summary: BrightDoorTodaySummaryStore.read(),
             childName: kid?.childName,
-            lastFeedAt: kid?.lastFeedAt
+            lastFeedAt: kid?.lastFeedAt,
+            kidCount: BrightDoorWidgetStore.readChildren().count
         )
     }
 }
@@ -112,7 +114,8 @@ struct BrightDoorTodayView: View {
 
     private var feedLine: String? {
         guard let lastFeed = entry.lastFeedAt else { return nil }
-        return "Fed \(BrightDoorTimeText.short(lastFeed))"
+        let lead = BrightDoorTodaySummary.feedLead(childName: entry.childName, kidCount: entry.kidCount)
+        return "\(lead) \(BrightDoorTimeText.short(lastFeed))"
     }
 
     private var smallView: some View {

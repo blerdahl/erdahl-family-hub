@@ -9,9 +9,11 @@ struct WeeklyWinsCard: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(JackStore.self) private var jack
     @Environment(HubSettings.self) private var settings
+    @Environment(JackNativeLogStore.self) private var nativeLog
+    @Environment(FamilyProfileStore.self) private var familyProfile
 
     private var stats: EngagementStreaksData {
-        EngagementStreaks.load(reminders: reminders, jack: jack)
+        EngagementStreaks.load(reminders: reminders, jack: jack, nativeLog: nativeLog, familyProfile: familyProfile)
     }
 
     private func winLines(_ stats: EngagementStreaksData) -> [String] {

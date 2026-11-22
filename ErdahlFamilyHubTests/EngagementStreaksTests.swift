@@ -106,7 +106,7 @@ final class EngagementStreaksTests: XCTestCase {
         let now = date(2026, 11, 18) // a Wednesday
         let week = EngagementStreaks.currentWeek(containing: now, calendar: calendar)
 
-        let mondayStart = date(2026, 11, 16)
+        let mondayStart = date(2026, 11, 16, 0)
         let previousSunday = date(2026, 11, 15)
         XCTAssertEqual(week.start, mondayStart)
         XCTAssertTrue(week.containsHalfOpen(mondayStart))

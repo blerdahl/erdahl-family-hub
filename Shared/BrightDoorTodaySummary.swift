@@ -23,6 +23,16 @@ struct BrightDoorTodaySummary: Codable, Equatable {
 
     static let maxStoredEvents = 8
 
+    /// Lead-in for the Today widget's last-feed line: just "Fed" for a
+    /// one-kid family, "<Name> fed" once there's more than one kid so the
+    /// line says whose feed it was.
+    static func feedLead(childName: String?, kidCount: Int) -> String {
+        let name = childName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard kidCount > 1, !name.isEmpty else { return "Fed" }
+        let first = name.split(separator: " ").first.map(String.init) ?? name
+        return "\(first) fed"
+    }
+
     /// Timed events that haven't started by `now` — empty once `now` is on
     /// a later day than `day`, so a stale summary never shows yesterday's
     /// schedule.

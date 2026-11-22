@@ -124,18 +124,46 @@ enum EngagementStreaks {
         )
     }
 
-    /// Reads the tracked kid's full native log and completed to-dos, then
-    /// builds the stats the same way regardless of call site (Home card,
-    /// Sunday digest).
+    /// Reads every kid's native log and completed to-dos, then builds the
+    /// stats the same way regardless of call site (Home card, Week in
+    /// Review, Sunday reset). The first kid's events come from `JackStore`
+    /// (see `FamilyProfileStore.isFirstKid`); every other kid's come from
+    /// `JackNativeLogStore`, so a two-kid family's wins count both kids.
     @MainActor
-    static func load(reminders: ReminderStore, jack: JackStore, now: Date = Date(), calendar: Calendar = .current) -> EngagementStreaksData {
-        make(
-            feedDates: jack.feedEvents.map(\.start),
-            diaperDates: jack.diaperEvents.map(\.start),
-            sleepDates: jack.sleepEvents.map(\.start),
+    static func load(
+        reminders: ReminderStore,
+        jack: JackStore,
+        nativeLog: JackNativeLogStore,
+        familyProfile: FamilyProfileStore,
+        now: Date = Date(),
+        calendar: Calendar = .current
+    ) -> EngagementStreaksData {
+        var feedDates = jack.feedEvents.map(\.start)
+        var diaperDates = jack.diaperEvents.map(\.start)
+        var sleepDates = jack.sleepEvents.map(\.start)
+        for kidID in otherKidIDs(allKidIDs: familyProfile.profile?.kids.map(\.id) ?? [], firstKidID: familyProfile.firstKidID) {
+            feedDates += nativeLog.feedEvents(forKidID: kidID).map(\.start)
+            diaperDates += nativeLog.diaperEvents(forKidID: kidID).map(\.start)
+            sleepDates += nativeLog.sleepEvents(forKidID: kidID).map(\.start)
+        }
+        return make(
+            feedDates: feedDates,
+            diaperDates: diaperDates,
+            sleepDates: sleepDates,
             completedTodoDates: reminders.todos.filter(\.isCompleted).compactMap(\.completionDate),
             now: now,
             calendar: calendar
         )
+    }
+
+    /// Every kid except the first one (whose logs `JackStore` already
+    /// carries), de-duplicated and in profile order.
+    static func otherKidIDs(allKidIDs: [String], firstKidID: String?) -> [String] {
+        var seen = Set<String>()
+        return allKidIDs.filter { id in
+            guard id != firstKidID, !seen.contains(id) else { return false }
+            seen.insert(id)
+            return true
+        }
     }
 }

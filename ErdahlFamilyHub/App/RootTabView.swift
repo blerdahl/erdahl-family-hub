@@ -19,6 +19,10 @@ struct RootTabView: View {
     @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(\.scenePhase) private var scenePhase
     @State private var showingAsk = false
+    @State private var activeSheet: RootSheet?
+    /// True between a sheet starting to close and its `onDismiss`, so a
+    /// queued request waits for the close animation instead of colliding.
+    @State private var sheetIsClosing = false
     /// Foreground fallback while silent push is not yet confirmed working
     /// — see `startForegroundSyncPollingIfNeeded()`.
     @State private var foregroundPollTask: Task<Void, Never>?
@@ -37,20 +41,28 @@ struct RootTabView: View {
                 }
             }
         }
-        .sheet(isPresented: $showingAsk) {
-            // `AskView` owns its own `.presentationDetents` and background
-            // — it always opens at `.large` so the snapshot and conversation
-            // can fill the sheet.
-            AskView()
+        // One item-driven sheet for Ask, Week in Review, Sunday reset, and
+        // the trial offer. Several `.sheet(isPresented:)` on one view can
+        // fight when two fire together (e.g. a Sunday notification tap and
+        // the trial offer); here the extra request waits and opens after
+        // the current sheet closes.
+        .sheet(item: activeSheetBinding, onDismiss: presentNextSheetIfNeeded) { sheet in
+            switch sheet {
+            case .ask:
+                // `AskView` owns its own `.presentationDetents` and background
+                // — it always opens at `.large` so the snapshot and conversation
+                // can fill the sheet.
+                AskView()
+            case .weeklyReview:
+                WeekInReviewView()
+            case .sundayReset:
+                SundayResetView()
+            case .trialOffer:
+                TrialOfferView()
+            }
         }
-        .sheet(isPresented: $hub.showWeeklyReview) {
-            WeekInReviewView()
-        }
-        .sheet(isPresented: $hub.showSundayReset) {
-            SundayResetView()
-        }
-        .sheet(isPresented: $hub.showTrialOffer) {
-            TrialOfferView()
+        .onChange(of: sheetRequests, initial: true) { _, _ in
+            syncActiveSheet()
         }
         .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in
             Task {
@@ -444,3 +456,93 @@ private struct SageTabBar: View {
         }
     }
 }
+
+// MARK: - Root sheet
+
+/// The sheets `RootTabView` presents, in the order they're offered when
+/// more than one is requested at once.
+enum RootSheet: String, Identifiable, CaseIterable {
+    case ask
+    case sundayReset
+    case weeklyReview
+    case trialOffer
+
+    var id: String { rawValue }
+
+    /// The first requested sheet in priority order, or nil.
+    static func next(requests: [RootSheet: Bool]) -> RootSheet? {
+        allCases.first { requests[$0] == true }
+    }
+}
+
+extension RootTabView {
+    /// Every sheet flag, so one `onChange` notices any new request.
+    fileprivate var sheetRequests: [Bool] {
+        RootSheet.allCases.map { isRequested($0) }
+    }
+
+    fileprivate func isRequested(_ sheet: RootSheet) -> Bool {
+        switch sheet {
+        case .ask: return showingAsk
+        case .sundayReset: return navigation.showSundayReset
+        case .weeklyReview: return navigation.showWeeklyReview
+        case .trialOffer: return navigation.showTrialOffer
+        }
+    }
+
+    fileprivate func clearRequest(_ sheet: RootSheet) {
+        switch sheet {
+        case .ask: showingAsk = false
+        case .sundayReset: navigation.showSundayReset = false
+        case .weeklyReview: navigation.showWeeklyReview = false
+        case .trialOffer: navigation.showTrialOffer = false
+        }
+    }
+
+    fileprivate var activeSheetBinding: Binding<RootSheet?> {
+        Binding(
+            get: { activeSheet },
+            set: { newValue in
+                if newValue == nil, let current = activeSheet {
+                    beginClosing()
+                    clearRequest(current)
+                }
+                activeSheet = newValue
+            }
+        )
+    }
+
+    /// Opens the first requested sheet when nothing is showing, and closes
+    /// the showing one if its flag was cleared from elsewhere.
+    fileprivate func syncActiveSheet() {
+        if let current = activeSheet {
+            if !isRequested(current) {
+                beginClosing()
+                activeSheet = nil
+            }
+            return
+        }
+        guard !sheetIsClosing else { return }
+        activeSheet = RootSheet.next(requests: Dictionary(uniqueKeysWithValues: RootSheet.allCases.map { ($0, isRequested($0)) }))
+    }
+
+    /// Marks a sheet as closing, with a fallback in case `onDismiss` never
+    /// arrives (e.g. a sheet cleared before it finished presenting), so a
+    /// stuck flag can never block Ask or the other sheets.
+    fileprivate func beginClosing() {
+        sheetIsClosing = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1))
+            if sheetIsClosing {
+                presentNextSheetIfNeeded()
+            }
+        }
+    }
+
+    fileprivate func presentNextSheetIfNeeded() {
+        sheetIsClosing = false
+        guard activeSheet == nil else { return }
+        syncActiveSheet()
+    }
+}
+

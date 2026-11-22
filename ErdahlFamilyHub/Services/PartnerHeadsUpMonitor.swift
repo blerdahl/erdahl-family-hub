@@ -17,6 +17,8 @@ final class PartnerHeadsUpMonitor {
         static let seenLogKeys = "partnerHeadsUp.recentLogKeys"
         static let completedIDs = "partnerHeadsUp.completedIDs"
         static let lastFired = "partnerHeadsUp.lastFired"
+        static let pending = "partnerHeadsUp.pending"
+        static let pendingFireDate = "partnerHeadsUp.pendingFireDate"
     }
 
     /// A burst bigger than this is a resync or first big download, not one
@@ -33,7 +35,28 @@ final class PartnerHeadsUpMonitor {
     private var pending: [PartnerActivity] = []
     private var pendingFireDate: Date?
 
-    private init() {}
+    private init() {
+        // Restore anything held for the morning so a relaunch overnight
+        // doesn't drop it from the batched heads-up.
+        if let data = defaults.data(forKey: Key.pending),
+           let saved = try? JSONDecoder().decode([PartnerActivity].self, from: data) {
+            pending = saved
+        }
+        pendingFireDate = defaults.object(forKey: Key.pendingFireDate) as? Date
+    }
+
+    private func persistPending() {
+        if pending.isEmpty {
+            defaults.removeObject(forKey: Key.pending)
+        } else if let data = try? JSONEncoder().encode(pending) {
+            defaults.set(data, forKey: Key.pending)
+        }
+        if let pendingFireDate {
+            defaults.set(pendingFireDate, forKey: Key.pendingFireDate)
+        } else {
+            defaults.removeObject(forKey: Key.pendingFireDate)
+        }
+    }
 
     func start(familySync: FamilySyncStore, settings: HubSettings, familyProfile: FamilyProfileStore) {
         self.settings = settings
@@ -96,15 +119,26 @@ final class PartnerHeadsUpMonitor {
     /// Called from `RootTabView` whenever `ReminderStore.revision` changes.
     func remindersChanged(_ items: [ReminderItem], hasLoaded: Bool) {
         guard hasLoaded else { return }
-        let completed = Set(items.filter(\.isCompleted).map(\.id))
+        let completedItems = items.filter(\.isCompleted)
+        let completed = Set(completedItems.map(\.id))
         let previous = defaults.stringArray(forKey: Key.completedIDs).map { Set($0) }
-        defaults.set(Array(completed), forKey: Key.completedIDs)
+        defaults.set(
+            PartnerHeadsUp.completedSnapshot(completedItems.map { (id: $0.id, completedAt: $0.completionDate) }),
+            forKey: Key.completedIDs
+        )
 
         guard let settings, settings.partnerHeadsUpsEnabled else { return }
         let newIDs = PartnerHeadsUp.newPartnerCompletions(previousCompleted: previous, currentCompleted: completed, localIDs: localCompletionIDs)
         guard !newIDs.isEmpty, newIDs.count <= Self.resyncThreshold else { return }
+        let now = Date()
         let titles = items
             .filter { newIDs.contains($0.id) }
+            // An old completion resurfacing (e.g. after the capped snapshot
+            // dropped it) isn't news.
+            .filter { item in
+                guard let done = item.completionDate else { return true }
+                return now.timeIntervalSince(done) <= PartnerHeadsUp.maximumAge
+            }
             .map { PartnerActivity.checkedOff(title: $0.displayTitle) }
         enqueue(titles, loggedBy: nil)
     }
@@ -115,7 +149,6 @@ final class PartnerHeadsUpMonitor {
         guard !items.isEmpty, let settings else { return }
         let now = Date()
         let calendar = Calendar.current
-        guard !PartnerHeadsUp.isQuiet(now: now, startHour: settings.nightModeStartHour, endHour: settings.nightModeEndHour, calendar: calendar) else { return }
 
         var lastFired = defaults.object(forKey: Key.lastFired) as? Date
         if let pendingFireDate, pendingFireDate <= now {
@@ -126,7 +159,18 @@ final class PartnerHeadsUpMonitor {
             self.pendingFireDate = nil
         }
         pending.append(contentsOf: items)
-        let fireDate = PartnerHeadsUp.fireDate(now: now, lastFired: lastFired)
+        if pending.count > PartnerHeadsUp.pendingLimit {
+            pending.removeFirst(pending.count - PartnerHeadsUp.pendingLimit)
+        }
+        // During 3 AM mode hours this is held until the window ends instead
+        // of being dropped, so overnight activity arrives in the morning.
+        let fireDate = PartnerHeadsUp.deliveryDate(
+            now: now,
+            lastFired: lastFired,
+            startHour: settings.nightModeStartHour,
+            endHour: settings.nightModeEndHour,
+            calendar: calendar
+        )
         guard let body = PartnerHeadsUp.body(pending, calendar: calendar) else { return }
         let title = PartnerHeadsUp.title(partnerName: partnerFirstName(loggedBy: loggedBy))
 
@@ -137,6 +181,7 @@ final class PartnerHeadsUpMonitor {
         } else {
             pendingFireDate = fireDate
         }
+        persistPending()
         let interval = max(1, fireDate.timeIntervalSince(now))
         Task {
             let center = UNUserNotificationCenter.current()
@@ -172,6 +217,7 @@ final class PartnerHeadsUpMonitor {
     func cancelPending() {
         pending = []
         pendingFireDate = nil
+        persistPending()
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [PartnerHeadsUp.notificationID])
     }
 }

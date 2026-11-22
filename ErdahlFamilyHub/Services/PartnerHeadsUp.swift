@@ -1,7 +1,7 @@
 import Foundation
 
 /// One thing the other household member did, for a heads-up.
-enum PartnerActivity: Equatable {
+enum PartnerActivity: Equatable, Codable {
     /// A baby log ("a feed", "a diaper change", "a sleep") with its time.
     case logged(what: String, at: Date)
     /// A to-do or grocery item checked off.
@@ -10,13 +10,18 @@ enum PartnerActivity: Equatable {
 
 /// Pure logic behind Settings > Notifications > Engagement "Partner
 /// heads-ups": what counts as new partner activity, when a heads-up may
-/// fire (at most one per `minimumInterval`, batched, never in quiet hours),
+/// fire (at most one per `minimumInterval`, batched, and held until the
+/// quiet hours end rather than dropped),
 /// and its wording. `PartnerHeadsUpMonitor` owns the I/O.
 enum PartnerHeadsUp {
     static let notificationID = "partner-heads-up"
     static let minimumInterval: TimeInterval = 20 * 60
     /// A synced record older than this is a catch-up/import, not news.
     static let maximumAge: TimeInterval = 2 * 60 * 60
+    /// Most completed to-do / grocery ids kept in the snapshot, newest first.
+    static let completedSnapshotLimit = 500
+    /// Most activities held for one batched (or overnight) heads-up.
+    static let pendingLimit = 50
 
     /// Baby-log keys that are new since `previousKeys`, recent, and weren't
     /// saved from this device. Never anything on the first look
@@ -51,6 +56,40 @@ enum PartnerHeadsUp {
     /// Hour-of-day quiet window (e.g. 22...6), same wrap rule as Night Mode.
     static func isQuiet(now: Date, startHour: Int, endHour: Int, calendar: Calendar) -> Bool {
         NightModeSchedule.isWithinWindow(hour: calendar.component(.hour, from: now), startHour: startHour, endHour: endHour)
+    }
+
+    /// The next moment the quiet window ends (`endHour:00`) after `date`, or
+    /// nil when there's no quiet window. `nextDate(matching:)` keeps this on
+    /// the wall-clock hour across DST changes.
+    static func quietEnd(after date: Date, startHour: Int, endHour: Int, calendar: Calendar) -> Date? {
+        guard startHour != endHour else { return nil }
+        return calendar.nextDate(
+            after: date,
+            matching: DateComponents(hour: endHour, minute: 0, second: 0),
+            matchingPolicy: .nextTime,
+            direction: .forward
+        )
+    }
+
+    /// When a heads-up may go out, honouring both the throttle and the quiet
+    /// window: anything that would land during quiet hours is held until
+    /// they end, so overnight activity arrives as one morning heads-up.
+    static func deliveryDate(now: Date, lastFired: Date?, startHour: Int, endHour: Int, calendar: Calendar) -> Date {
+        let throttled = fireDate(now: now, lastFired: lastFired)
+        guard isQuiet(now: throttled, startHour: startHour, endHour: endHour, calendar: calendar),
+              let end = quietEnd(after: throttled, startHour: startHour, endHour: endHour, calendar: calendar) else {
+            return throttled
+        }
+        return end
+    }
+
+    /// Completed ids worth remembering: newest first, at most `limit`, so
+    /// the UserDefaults snapshot can't grow without bound.
+    static func completedSnapshot(_ completed: [(id: String, completedAt: Date?)], limit: Int = completedSnapshotLimit) -> [String] {
+        completed
+            .sorted { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) }
+            .prefix(limit)
+            .map { $0.id }
     }
 
     /// When the next heads-up may go out: right away if the last one was at
