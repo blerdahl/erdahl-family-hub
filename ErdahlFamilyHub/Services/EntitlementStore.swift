@@ -107,7 +107,10 @@ final class EntitlementStore {
         do {
             products = try await Product.products(for: Entitlements.productIDs)
         } catch {
-            purchaseError = error.localizedDescription
+            // Offline or the store is unreachable. Stay quiet: this isn't a
+            // purchase, and an alert titled "Couldn't complete purchase"
+            // would pop the next time the paywall opens. The store view
+            // shows its own unavailable state, and the next open retries.
         }
     }
 
