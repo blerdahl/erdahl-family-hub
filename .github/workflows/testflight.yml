@@ -194,6 +194,11 @@ jobs:
       - name: Upload to TestFlight
         run: bash scripts/testflight_codemagic.sh upload
 
+      - name: Run UI smoke tests (informational, after upload)
+        continue-on-error: true
+        timeout-minutes: 20
+        run: bash scripts/testflight_codemagic.sh ui-smoke
+
       - name: Remove the API key and signing keychain
         if: always()
         run: bash scripts/testflight_codemagic.sh cleanup

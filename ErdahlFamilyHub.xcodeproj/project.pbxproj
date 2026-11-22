@@ -10,6 +10,7 @@
 		EFUI00000000000000000002 /* ScreenshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFUI00000000000000000001 /* ScreenshotTests.swift */; };
 		EFUI00000000000000000022 /* AppTourUATTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFUI00000000000000000021 /* AppTourUATTests.swift */; };
 		EFUI00000000000000000032 /* BrightDoorUATTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFUI00000000000000000031 /* BrightDoorUATTests.swift */; };
+		57EA6FCAC3F541C615F79ED2 /* SmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5F8735BA2E354332AC51147 /* SmokeTests.swift */; };
 		EFUI00000000000000000042 /* AppStoreScreenshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFUI00000000000000000041 /* AppStoreScreenshotTests.swift */; };
 		EFDM00000000000000000002 /* DemoSeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDM00000000000000000001 /* DemoSeed.swift */; };
 		EFDM00000000000000000004 /* DemoSeedBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDM00000000000000000003 /* DemoSeedBuilder.swift */; };
@@ -656,6 +657,7 @@
 		EFUI00000000000000000001 /* ScreenshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotTests.swift; sourceTree = "<group>"; };
 		EFUI00000000000000000021 /* AppTourUATTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTourUATTests.swift; sourceTree = "<group>"; };
 		EFUI00000000000000000031 /* BrightDoorUATTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorUATTests.swift; sourceTree = "<group>"; };
+		B5F8735BA2E354332AC51147 /* SmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmokeTests.swift; sourceTree = "<group>"; };
 		EFUI00000000000000000041 /* AppStoreScreenshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStoreScreenshotTests.swift; sourceTree = "<group>"; };
 		EFUI00000000000000000003 /* ErdahlFamilyHubUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ErdahlFamilyHubUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		EFED00000000000000000001 /* BrightDoorWatchShared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorWatchShared.swift; sourceTree = "<group>"; };
@@ -1141,6 +1143,7 @@
 				EFUI00000000000000000001 /* ScreenshotTests.swift */,
 				EFUI00000000000000000021 /* AppTourUATTests.swift */,
 				EFUI00000000000000000031 /* BrightDoorUATTests.swift */,
+				B5F8735BA2E354332AC51147 /* SmokeTests.swift */,
 				EFUI00000000000000000041 /* AppStoreScreenshotTests.swift */,
 			);
 			path = ErdahlFamilyHubUITests;
@@ -1791,6 +1794,7 @@
 				EFUI00000000000000000002 /* ScreenshotTests.swift in Sources */,
 				EFUI00000000000000000022 /* AppTourUATTests.swift in Sources */,
 				EFUI00000000000000000032 /* BrightDoorUATTests.swift in Sources */,
+				57EA6FCAC3F541C615F79ED2 /* SmokeTests.swift in Sources */,
 				EFUI00000000000000000042 /* AppStoreScreenshotTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

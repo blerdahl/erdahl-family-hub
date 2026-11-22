@@ -37,7 +37,7 @@ LAST_TESTFLIGHT_BUILD=6701
 BUILD_NUMBER_OFFSET=7000
 
 usage() {
-  echo "Usage: testflight_codemagic.sh check-secrets | verify-xcode | prepare-key-dir | write-key | register-bundle-id | revoke-distribution-certs | prepare-signing | resolve-packages | archive | export-ipa | upload | cleanup | report-store-setup | unit-tests | ui-screenshots | print-build-number" >&2
+  echo "Usage: testflight_codemagic.sh check-secrets | verify-xcode | prepare-key-dir | write-key | register-bundle-id | revoke-distribution-certs | prepare-signing | resolve-packages | archive | export-ipa | upload | cleanup | report-store-setup | unit-tests | ui-smoke | ui-screenshots | print-build-number" >&2
   exit 1
 }
 
@@ -442,6 +442,36 @@ unit_tests() {
   return "$rc"
 }
 
+# XCUITest smoke run (SmokeTests only): launch, every tab, Ask open/close,
+# feed/diaper/sleep logs, completing a to-do and a grocery, and the paywall.
+# Informational, like unit-tests; never blocks the upload.
+ui_smoke() {
+  drop_private_key
+  cd "$ROOT"
+  local build_dir="${CM_BUILD_DIR:-$ROOT}/build"
+  mkdir -p "$build_dir/tests"
+  local sim
+  sim="$(xcrun simctl list devices available | grep -E '^\s+iPhone' | head -1 | sed -E 's/^ +//; s/ \(.*$//')"
+  if [ -z "$sim" ]; then
+    echo "No available iPhone simulator on this machine." >&2
+    exit 1
+  fi
+  echo "Running UI smoke tests on $sim."
+  local log="$build_dir/tests/ui-smoke.log"
+  local rc=0
+  xcodebuild test \
+    -project ErdahlFamilyHub.xcodeproj \
+    -scheme ErdahlFamilyHubUITests \
+    -destination "platform=iOS Simulator,name=$sim" \
+    -only-testing:ErdahlFamilyHubUITests/SmokeTests \
+    -resultBundlePath "$build_dir/tests/UISmoke.xcresult" \
+    CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+    > "$log" 2>&1 || rc=$?
+  grep -E "Test Case .*(passed|failed)|error:|Executed [0-9]+ test|TEST (SUCCEEDED|FAILED)|BUILD FAILED" "$log" | tail -200 || true
+  echo "xcodebuild UI smoke exit code: $rc"
+  return "$rc"
+}
+
 # Finds an available simulator name for the screenshot run: the exact
 # preferred name if it exists on this machine's runtimes, otherwise the
 # newest-sounding simulator matching the fallback pattern (`sort -V` on the
@@ -702,6 +732,7 @@ case "$command" in
   cleanup) cleanup ;;
   report-store-setup) report_store_setup ;;
   unit-tests) unit_tests ;;
+  ui-smoke) ui_smoke ;;
   ui-screenshots) ui_screenshots ;;
   report-crashes) report_crashes ;;
   print-build-number)
