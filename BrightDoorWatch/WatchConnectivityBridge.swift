@@ -26,6 +26,12 @@ final class WatchConnectivityBridge: NSObject {
         pending = Self.loadPending()
     }
 
+    #if DEBUG
+    func applyDemoSnapshot(_ snapshot: BrightDoorWatchSnapshot) {
+        self.snapshot = snapshot
+    }
+    #endif
+
     func activate() {
         guard WCSession.isSupported() else { return }
         let session = WCSession.default
@@ -81,6 +87,9 @@ extension WatchConnectivityBridge: WCSessionDelegate {
         let context = session.receivedApplicationContext
         Task { @MainActor in
             isReachable = session.isReachable
+            #if DEBUG
+            if WatchDemoSeed.isActive { flushPending(); return }
+            #endif
             if let decoded = BrightDoorWatchSnapshot.decode(from: context) {
                 snapshot = decoded
             }
@@ -90,7 +99,12 @@ extension WatchConnectivityBridge: WCSessionDelegate {
 
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
         guard let decoded = BrightDoorWatchSnapshot.decode(from: applicationContext) else { return }
-        Task { @MainActor in snapshot = decoded }
+        Task { @MainActor in
+            #if DEBUG
+            if WatchDemoSeed.isActive { return }
+            #endif
+            snapshot = decoded
+        }
     }
 
     nonisolated func sessionReachabilityDidChange(_ session: WCSession) {

@@ -1,0 +1,133 @@
+# BrightDoor App Store screenshots from the real app in the iOS Simulator.
+#
+# Captures Home, Kids night mode, Groceries + Pantry, Schedule, Ask, the
+# partner handoff, Settings / sharing, and the Premium paywall on the
+# required iPhone and iPad sizes, plus Apple Watch quick-log screens.
+# No signing and no App Store Connect upload.
+#
+# Start it by hand only:
+#   gh workflow run screenshots.yml --ref cursor/brightdoor
+# There is no push or pull_request trigger.
+
+name: App Store Screenshots
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: appstore-screenshots-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    name: Screenshots (${{ matrix.device_tag }})
+    if: github.repository == 'blerdahl/erdahl-family-hub'
+    runs-on: macos-26
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device_tag: iphone-69
+          - device_tag: iphone-63
+          - device_tag: ipad-13
+          - device_tag: watch-ultra
+    env:
+      CM_BUILD_DIR: ${{ github.workspace }}
+      DEVICE_TAG: ${{ matrix.device_tag }}
+
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Select the newest stable Xcode 26 or later
+        run: |
+          set -euo pipefail
+          newest=""
+          newest_ver=""
+          version_ge() {
+            local IFS=.
+            local -a a=(${1:-0}) b=(${2:-0})
+            local i
+            for ((i = 0; i < 3; i++)); do
+              local ai="${a[i]:-0}" bi="${b[i]:-0}"
+              if [ "$ai" -gt "$bi" ]; then return 0; fi
+              if [ "$ai" -lt "$bi" ]; then return 1; fi
+            done
+            return 0
+          }
+          shopt -s nullglob
+          for app in /Applications/Xcode_*.app; do
+            base="$(basename "$app" .app)"
+            case "$base" in
+              *beta*|*Beta*|*RC*|*rc*|*GM*|*gm*) continue ;;
+            esac
+            info="$app/Contents/Info.plist"
+            if [ ! -f "$info" ]; then
+              continue
+            fi
+            ver="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$info" 2>/dev/null || true)"
+            if [ -z "$ver" ]; then
+              continue
+            fi
+            major="${ver%%.*}"
+            if ! [[ "$major" =~ ^[0-9]+$ ]] || [ "$major" -lt 26 ]; then
+              continue
+            fi
+            if [ -z "$newest_ver" ] || version_ge "$ver" "$newest_ver"; then
+              if [ "$ver" != "$newest_ver" ]; then
+                newest="$app"
+                newest_ver="$ver"
+              fi
+            fi
+          done
+          if [ -z "$newest" ]; then
+            for app in \
+              /Applications/Xcode_26.6.app \
+              /Applications/Xcode_26.5.app \
+              /Applications/Xcode_26.4.1.app \
+              /Applications/Xcode_26.3.app
+            do
+              if [ -d "$app" ]; then
+                newest="$app"
+                info="$app/Contents/Info.plist"
+                if [ -f "$info" ]; then
+                  newest_ver="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$info" 2>/dev/null || true)"
+                fi
+                break
+              fi
+            done
+          fi
+          if [ -z "$newest" ]; then
+            echo "This runner has no stable Xcode 26 or later."
+            ls -d /Applications/Xcode*.app || true
+            exit 1
+          fi
+          sudo xcode-select -s "$newest"
+          echo "DEVELOPER_DIR=$newest/Contents/Developer" >> "$GITHUB_ENV"
+          echo "Selected $newest ($newest_ver)"
+
+      - name: Check Xcode is 26 or later
+        run: bash scripts/testflight_codemagic.sh verify-xcode
+
+      - name: Resolve Swift packages
+        run: bash scripts/testflight_codemagic.sh resolve-packages
+
+      - name: Capture screenshots
+        run: bash scripts/appstore_screenshots.sh
+
+      - name: Upload screenshot PNGs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: appstore-screenshots-${{ matrix.device_tag }}
+          path: |
+            build/screenshots/**
+            build/tests/appstore-screenshots-${{ matrix.device_tag }}.log
+          if-no-files-found: warn
+          retention-days: 14

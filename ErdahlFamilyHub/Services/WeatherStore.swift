@@ -61,6 +61,9 @@ final class WeatherStore: NSObject {
     /// succeeded within `cacheLifetime`, later calls are a no-op so the
     /// cached snapshot already on screen is left alone.
     func start() {
+        #if DEBUG
+        if DemoSeed.isActive { return }
+        #endif
         guard shouldFetch, !isFetching else { return }
         isFetching = true
         if snapshot == nil { isLoading = true }
@@ -164,6 +167,18 @@ final class WeatherStore: NSObject {
             locationManager.requestLocation()
         }
     }
+
+    #if DEBUG
+    /// Seeds a fixed forecast for App Store / UI-test screenshots so Home
+    /// never shows a location prompt or "Weather unavailable" card.
+    func applyDemoSnapshot(_ snapshot: Snapshot) {
+        self.snapshot = snapshot
+        isLoading = false
+        failure = nil
+        isFetching = false
+        lastFetchAt = Date()
+    }
+    #endif
 
     // MARK: - Disk cache
 

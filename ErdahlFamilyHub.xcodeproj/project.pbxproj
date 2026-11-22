@@ -10,6 +10,7 @@
 		EFUI00000000000000000002 /* ScreenshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFUI00000000000000000001 /* ScreenshotTests.swift */; };
 		EFUI00000000000000000022 /* AppTourUATTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFUI00000000000000000021 /* AppTourUATTests.swift */; };
 		EFUI00000000000000000032 /* BrightDoorUATTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFUI00000000000000000031 /* BrightDoorUATTests.swift */; };
+		EFUI00000000000000000042 /* AppStoreScreenshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFUI00000000000000000041 /* AppStoreScreenshotTests.swift */; };
 		EFDM00000000000000000002 /* DemoSeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDM00000000000000000001 /* DemoSeed.swift */; };
 		EFDM00000000000000000004 /* DemoSeedBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDM00000000000000000003 /* DemoSeedBuilder.swift */; };
 		EFDM00000000000000000007 /* DemoSeedBuilderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDM00000000000000000006 /* DemoSeedBuilderTests.swift */; };
@@ -336,6 +337,7 @@
 		EFED00000000000000000023 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EFED00000000000000000022 /* Assets.xcassets */; };
 		EFED00000000000000000025 /* WatchNursingTimerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFED00000000000000000024 /* WatchNursingTimerStore.swift */; };
 		EFED00000000000000000027 /* WatchNursingTimerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFED00000000000000000026 /* WatchNursingTimerView.swift */; };
+		EFED00000000000000000041 /* WatchDemoSeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFED00000000000000000040 /* WatchDemoSeed.swift */; };
 		EFED00000000000000000031 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = EFED00000000000000000030 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
@@ -652,6 +654,7 @@
 		EFUI00000000000000000001 /* ScreenshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotTests.swift; sourceTree = "<group>"; };
 		EFUI00000000000000000021 /* AppTourUATTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTourUATTests.swift; sourceTree = "<group>"; };
 		EFUI00000000000000000031 /* BrightDoorUATTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorUATTests.swift; sourceTree = "<group>"; };
+		EFUI00000000000000000041 /* AppStoreScreenshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStoreScreenshotTests.swift; sourceTree = "<group>"; };
 		EFUI00000000000000000003 /* ErdahlFamilyHubUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ErdahlFamilyHubUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		EFED00000000000000000001 /* BrightDoorWatchShared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorWatchShared.swift; sourceTree = "<group>"; };
 		EFED00000000000000000004 /* WatchLogRequestHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLogRequestHandler.swift; sourceTree = "<group>"; };
@@ -669,6 +672,7 @@
 		EFED00000000000000000022 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		EFED00000000000000000024 /* WatchNursingTimerStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchNursingTimerStore.swift; sourceTree = "<group>"; };
 		EFED00000000000000000026 /* WatchNursingTimerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchNursingTimerView.swift; sourceTree = "<group>"; };
+		EFED00000000000000000040 /* WatchDemoSeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDemoSeed.swift; sourceTree = "<group>"; };
 		EFED00000000000000000030 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -1121,6 +1125,7 @@
 				EFED00000000000000000012 /* WatchSageKit.swift */,
 				EFED00000000000000000024 /* WatchNursingTimerStore.swift */,
 				EFED00000000000000000026 /* WatchNursingTimerView.swift */,
+				EFED00000000000000000040 /* WatchDemoSeed.swift */,
 				EFED00000000000000000014 /* Info.plist */,
 				EFED00000000000000000030 /* PrivacyInfo.xcprivacy */,
 				EFED00000000000000000022 /* Assets.xcassets */,
@@ -1134,6 +1139,7 @@
 				EFUI00000000000000000001 /* ScreenshotTests.swift */,
 				EFUI00000000000000000021 /* AppTourUATTests.swift */,
 				EFUI00000000000000000031 /* BrightDoorUATTests.swift */,
+				EFUI00000000000000000041 /* AppStoreScreenshotTests.swift */,
 			);
 			path = ErdahlFamilyHubUITests;
 			sourceTree = "<group>";
@@ -1781,6 +1787,7 @@
 				EFUI00000000000000000002 /* ScreenshotTests.swift in Sources */,
 				EFUI00000000000000000022 /* AppTourUATTests.swift in Sources */,
 				EFUI00000000000000000032 /* BrightDoorUATTests.swift in Sources */,
+				EFUI00000000000000000042 /* AppStoreScreenshotTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1796,6 +1803,7 @@
 				EFED00000000000000000003 /* BrightDoorWatchShared.swift in Sources */,
 				EFED00000000000000000025 /* WatchNursingTimerStore.swift in Sources */,
 				EFED00000000000000000027 /* WatchNursingTimerView.swift in Sources */,
+				EFED00000000000000000041 /* WatchDemoSeed.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -54,10 +54,14 @@ enum DemoSeed {
             groceryItems: seed.groceryItems,
             houseItems: seed.houseItems,
             taskItems: seed.taskItems,
-            milestoneItems: seed.milestoneItems
+            milestoneItems: seed.milestoneItems,
+            pantryItems: seed.pantryItems
         )
         applyDemoListMappings(seed.lists, to: graph.settings)
         graph.schedule.applyDemoEvents(seed.events)
+        graph.weather.applyDemoSnapshot(
+            WeatherStore.Snapshot(symbolName: "sun.max.fill", temperature: "68°", high: "74°", low: "55°")
+        )
 
         if let appearance = seedAppearance(in: arguments) {
             graph.settings.setAppearanceMode(appearance)
@@ -101,7 +105,8 @@ enum DemoSeed {
                 groceryItems: [],
                 houseItems: [],
                 taskItems: [],
-                milestoneItems: seed.milestoneItems
+                milestoneItems: seed.milestoneItems,
+                pantryItems: []
             )
         }
         // Set after the first frame so SwiftUI's alert actually presents
@@ -126,6 +131,8 @@ enum DemoSeed {
             switch list.id {
             case "demo-list-groceries":
                 settings.setGroceriesList(id: list.id, name: list.title)
+            case "demo-list-pantry":
+                settings.setPantryList(id: list.id, name: list.title)
             case "demo-list-house":
                 settings.setHouseList(id: list.id, name: list.title)
             case "demo-list-tasks":
@@ -159,6 +166,9 @@ enum DemoSeed {
         switch screen {
         case .tour:
             break
+        case .handoff:
+            graph.navigation.tab = .kids
+            graph.navigation.pendingOpenScreen = screen
         case .growth, .milestones, .memories, .logFeed, .logSleep, .logDiaper, .familyEdit, .pdfExport, .paywall:
             graph.navigation.tab = .kids
             if screen == .paywall {

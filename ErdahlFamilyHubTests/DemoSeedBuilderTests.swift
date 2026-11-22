@@ -53,6 +53,34 @@ final class DemoSeedBuilderTests: XCTestCase {
         }
     }
 
+    func testAppStoreScenarioUsesFictionalNamesAndPantryOverlap() {
+        let seed = DemoSeedBuilder.build(scenario: .appStore)
+        XCTAssertEqual(Set(seed.profile.adults.map(\.name)), Set(["Sam", "Alex"]))
+        XCTAssertEqual(Set(seed.profile.kids.map(\.name)), Set(["Wren", "Theo"]))
+        XCTAssertEqual(seed.profile.familyName, "Parker")
+        let groceryTitles = Set(seed.groceryItems.map(\.displayTitle))
+        let pantryTitles = Set(seed.pantryItems.map(\.displayTitle))
+        XCTAssertTrue(groceryTitles.contains("Milk"))
+        XCTAssertTrue(groceryTitles.contains("Diapers"))
+        XCTAssertFalse(pantryTitles.isEmpty)
+        XCTAssertFalse(groceryTitles.isDisjoint(with: pantryTitles), "Some grocery items should also be in the pantry so the In pantry badge can show")
+        XCTAssertTrue(seed.groceryItems.contains { $0.assignee != nil }, "At least one grocery item should be assigned")
+        guard let wren = seed.profile.kids.first(where: { $0.name == "Wren" }) else {
+            return XCTFail("Expected Wren")
+        }
+        XCTAssertEqual(seed.selectedKidID, wren.id)
+        let wrenLog = seed.nativeLogEntries.filter { $0.kidID == wren.id }
+        XCTAssertTrue(wrenLog.contains { $0.kind == .feed })
+        XCTAssertTrue(wrenLog.contains { $0.kind == .sleep })
+        XCTAssertTrue(wrenLog.contains { $0.kind == .diaper })
+        XCTAssertFalse(seed.events.isEmpty)
+        for name in seed.profile.adults.map(\.name) + seed.profile.kids.map(\.name) + [seed.profile.familyName] {
+            let folded = name.lowercased()
+            XCTAssertFalse(folded.contains("erdahl"))
+            XCTAssertFalse(["ben", "jack", "jordyn"].contains(folded))
+        }
+    }
+
     func testEmptyFamilyHasZeroKidsAndNoSelection() {
         let seed = DemoSeedBuilder.build(scenario: .emptyFamily)
         XCTAssertTrue(seed.profile.kids.isEmpty)

@@ -306,6 +306,8 @@ struct JackView: View {
         case .familyEdit:
             familyEditStartsWithNewChild = false
             showingFamilyEdit = true
+        case .handoff:
+            showingHandoff = true
         case .paywall:
             showingPDFPaywall = true
         case .pdfExport:

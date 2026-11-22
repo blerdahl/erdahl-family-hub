@@ -10,6 +10,8 @@ enum DemoScenario: String {
     case twins
     case fourKids
     case emptyFamily
+    /// Marketing screenshots: Sam & Alex, baby Wren, toddler Theo.
+    case appStore
 }
 
 /// Everything `DemoSeed` hands to `AppGraph`'s stores for one scenario.
@@ -28,6 +30,7 @@ struct DemoSeedBundle {
     var growthEntries: [GrowthEntry]
     var memoryEntries: [MemoryEntry]
     var solidFoodEntries: [SolidFoodEntry]
+    var pantryItems: [ReminderItem] = []
 }
 
 /// Builds the in-memory demo data for each `DemoScenario`, relative to a
@@ -42,6 +45,7 @@ enum DemoSeedBuilder {
         case .twins: twins(now: now)
         case .fourKids: fourKids(now: now)
         case .emptyFamily: emptyFamily(now: now)
+        case .appStore: appStore(now: now)
         }
     }
 
@@ -365,6 +369,101 @@ enum DemoSeedBuilder {
         )
     }
 
+
+    /// Fictional Parker family used for App Store screenshots. Names are
+    /// Sam, Alex, Wren, and Theo — never real family names.
+    private static func appStore(now: Date) -> DemoSeedBundle {
+        let samID = "demo-adult-sam"
+        let alexID = "demo-adult-alex"
+        let sam = FamilyAdultProfile(id: samID, name: "Sam", color: .teal)
+        let alex = FamilyAdultProfile(id: alexID, name: "Alex", color: .blue)
+        let wren = kid(name: "Wren", birthday: daysAgo(56, from: now), sex: .female)
+        let theo = kid(name: "Theo", birthday: daysAgo(730, from: now), sex: .male)
+        let adults = [sam, alex]
+        let profile = FamilyProfile(familyName: "Parker", adults: adults, kids: [wren, theo])
+        let lists = demoLists()
+        let samPerson = HouseholdPerson(adultID: samID)
+        let alexPerson = HouseholdPerson(adultID: alexID)
+
+        var log: [NativeLogEntry] = []
+        // Wren: a current night-friendly log — last feed, a nap earlier,
+        // recent diaper — so 3 AM mode and the handoff card look lived-in.
+        log.append(.feed(kidID: wren.id, start: hoursAgo(1.1, from: now), fields: bottleFields(amount: 3.5)))
+        log.append(.feed(kidID: wren.id, start: hoursAgo(4.2, from: now), fields: breastFields(leftSeconds: 480, rightSeconds: 360)))
+        log.append(.feed(kidID: wren.id, start: hoursAgo(7.0, from: now), fields: bottleFields(amount: 3)))
+        log.append(.sleep(kidID: wren.id, start: hoursAgo(3.8, from: now), end: hoursAgo(2.4, from: now)))
+        log.append(.diaper(kidID: wren.id, start: hoursAgo(0.7, from: now), kind: .pee))
+        log.append(.diaper(kidID: wren.id, start: hoursAgo(4.0, from: now), kind: .both))
+        // Theo: a lighter daytime log so switching kids isn't empty.
+        log.append(.feed(kidID: theo.id, start: hoursAgo(3.0, from: now), fields: solidsFields()))
+        log.append(.sleep(kidID: theo.id, start: hoursAgo(5.5, from: now), end: hoursAgo(4.0, from: now)))
+        log.append(.diaper(kidID: theo.id, start: hoursAgo(2.5, from: now), kind: .poo))
+
+        let groceries = [
+            grocery("Milk", checked: false, createdAt: daysAgo(1, from: now), assignee: samPerson, adults: adults),
+            grocery("Bananas", checked: false, createdAt: daysAgo(1, from: now)),
+            grocery("Diapers", checked: false, createdAt: daysAgo(1, from: now), assignee: alexPerson, adults: adults),
+            grocery("Coffee", checked: false, createdAt: daysAgo(2, from: now)),
+            grocery("Chicken thighs", checked: false, createdAt: daysAgo(1, from: now), assignee: samPerson, adults: adults),
+            grocery("Sourdough", checked: false, createdAt: daysAgo(1, from: now)),
+            grocery("Paper towels", checked: false, createdAt: daysAgo(2, from: now)),
+            grocery("Oatmeal", checked: false, createdAt: daysAgo(1, from: now)),
+            grocery("Spinach", checked: true, createdAt: daysAgo(2, from: now))
+        ]
+
+        // Overlap Milk, Coffee, and Oatmeal so the grocery list shows
+        // "In pantry" badges, with more stock only on the Pantry tab.
+        let pantry = [
+            pantryItem("Milk", createdAt: daysAgo(3, from: now)),
+            pantryItem("Coffee", createdAt: daysAgo(8, from: now)),
+            pantryItem("Oatmeal", createdAt: daysAgo(5, from: now)),
+            pantryItem("Pasta", createdAt: daysAgo(10, from: now)),
+            pantryItem("Olive oil", createdAt: daysAgo(12, from: now)),
+            pantryItem("Rice", createdAt: daysAgo(9, from: now)),
+            pantryItem("Canned tomatoes", createdAt: daysAgo(14, from: now))
+        ]
+
+        let todos = [
+            todo("Pack Theo's swim bag", due: daysFromNow(2, from: now), createdAt: daysAgo(1, from: now)),
+            todo("Buy a birthday card", due: startOfToday(now), createdAt: daysAgo(2, from: now)),
+            todo("Text the sitter", due: startOfToday(now), createdAt: daysAgo(1, from: now))
+        ]
+
+        let events = [
+            calendarEvent(title: "Wren · Pediatrician", start: daysFromNow(1, from: now, hour: 10), end: daysFromNow(1, from: now, hour: 10, minute: 30), calendarTitle: "Family"),
+            calendarEvent(title: "Theo · Swim class", start: daysFromNow(2, from: now, hour: 9, minute: 30), end: daysFromNow(2, from: now, hour: 10, minute: 15), calendarTitle: "Family"),
+            calendarEvent(title: "Family dinner", start: daysFromNow(3, from: now, hour: 18), end: daysFromNow(3, from: now, hour: 19, minute: 30), calendarTitle: "Family"),
+            calendarEvent(title: "Library story time", start: daysFromNow(5, from: now, hour: 11), end: daysFromNow(5, from: now, hour: 11, minute: 45), calendarTitle: "Family")
+        ]
+
+        let growth = [
+            growthEntry(kidID: wren.id, date: wren.birthday ?? now, weightOunces: 120, lengthInches: 20.5),
+            growthEntry(kidID: wren.id, date: daysAgo(7, from: now), weightOunces: 136, lengthInches: 21.25)
+        ]
+
+        let memories = [
+            memoryEntry(kidID: theo.id, title: "First time down the big slide", date: daysAgo(4, from: now), note: "Theo went down twice and asked to go again")
+        ]
+
+        return DemoSeedBundle(
+            profile: profile,
+            selectedKidID: wren.id,
+            lists: lists,
+            groceryItems: groceries,
+            houseItems: todos,
+            taskItems: [],
+            milestoneItems: [],
+            events: events,
+            nativeLogEntries: log,
+            growthEntries: growth,
+            memoryEntries: memories,
+            solidFoodEntries: [
+                solidFood(kidID: theo.id, name: "Avocado", date: daysAgo(40, from: now), reaction: .loved)
+            ],
+            pantryItems: pantry
+        )
+    }
+
     // MARK: - Family profile helpers
 
     private static func familyProfile(kids: [FamilyKidProfile]) -> FamilyProfile {
@@ -385,6 +484,7 @@ enum DemoSeedBuilder {
     // MARK: - Reminders helpers
 
     private static let groceriesListID = "demo-list-groceries"
+    private static let pantryListID = "demo-list-pantry"
     private static let houseListID = "demo-list-house"
     private static let tasksListID = "demo-list-tasks"
     private static let milestonesListID = "demo-list-milestones"
@@ -392,6 +492,7 @@ enum DemoSeedBuilder {
     private static func demoLists() -> [ReminderListInfo] {
         [
             ReminderListInfo(id: groceriesListID, title: ListDefaults.groceries, source: "Demo", allowsModifications: true, tint: HubColor.sage),
+            ReminderListInfo(id: pantryListID, title: ListDefaults.pantry, source: "Demo", allowsModifications: true, tint: HubColor.sage),
             ReminderListInfo(id: houseListID, title: ListDefaults.house, source: "Demo", allowsModifications: true, tint: HubColor.amber),
             ReminderListInfo(id: tasksListID, title: ListDefaults.tasks, source: "Demo", allowsModifications: true, tint: HubColor.plum),
             ReminderListInfo(id: milestonesListID, title: ListDefaults.milestones, source: "Demo", allowsModifications: true, tint: HubColor.sage)
@@ -428,8 +529,14 @@ enum DemoSeedBuilder {
         )
     }
 
-    private static func grocery(_ title: String, checked: Bool, createdAt: Date) -> ReminderItem {
-        reminderItem(
+    private static func grocery(
+        _ title: String,
+        checked: Bool,
+        createdAt: Date,
+        assignee: HouseholdPerson? = nil,
+        adults: [FamilyAdultProfile] = []
+    ) -> ReminderItem {
+        var item = reminderItem(
             title: title,
             isCompleted: checked,
             completionDate: checked ? createdAt : nil,
@@ -437,6 +544,21 @@ enum DemoSeedBuilder {
             listID: groceriesListID,
             listName: ListDefaults.groceries,
             bucket: .groceries
+        )
+        if let assignee {
+            item.notes = AssigneeTag.notes(applying: assignee, to: item.notes, adults: adults)
+            item.assignee = assignee
+        }
+        return item
+    }
+
+    private static func pantryItem(_ title: String, createdAt: Date) -> ReminderItem {
+        reminderItem(
+            title: title,
+            createdAt: createdAt,
+            listID: pantryListID,
+            listName: ListDefaults.pantry,
+            bucket: .pantry
         )
     }
 

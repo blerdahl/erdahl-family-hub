@@ -61,6 +61,7 @@ enum SeedOpenScreen: String {
     case settings
     case familyEdit = "family-edit"
     case paywall
+    case handoff
     case pdfExport = "pdf-export"
     case tour
 }

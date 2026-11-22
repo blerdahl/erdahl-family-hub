@@ -10,7 +10,12 @@ struct BrightDoorWatchApp: App {
             WatchRootView()
                 .environment(connectivity)
                 .environment(nursingTimer)
-                .task { connectivity.activate() }
+                .task {
+                    connectivity.activate()
+                    #if DEBUG
+                    WatchDemoSeed.applyIfNeeded(to: connectivity, nursingTimer: nursingTimer)
+                    #endif
+                }
         }
     }
 }

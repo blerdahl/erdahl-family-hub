@@ -1472,7 +1472,8 @@ extension ReminderStore {
         groceryItems: [ReminderItem],
         houseItems: [ReminderItem],
         taskItems: [ReminderItem],
-        milestoneItems: [ReminderItem]
+        milestoneItems: [ReminderItem],
+        pantryItems: [ReminderItem] = []
     ) {
         authorization = .fullAccess
         self.lists = lists
@@ -1480,7 +1481,7 @@ extension ReminderStore {
         self.houseItems = houseItems
         self.taskItems = taskItems
         self.milestoneItems = milestoneItems
-        self.pantryItems = []
+        self.pantryItems = pantryItems
         isLoading = false
         hasLoaded = true
         revision += 1
