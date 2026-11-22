@@ -78,6 +78,9 @@ final class HubSettings {
     /// opens around …" line and its one local notification ~10 minutes
     /// ahead, replaced whenever a new sleep is logged.
     private(set) var napWindowNudgesEnabled: Bool
+    /// Settings > Notifications > Engagement: the "Weekly wins" card on
+    /// Home and in the Sunday digest, and its light logging-streak chip.
+    private(set) var streaksEnabled: Bool
     /// Whether the post-onboarding how-to tour has been shown (or skipped).
     /// Reset by "Delete all my data" so a fresh family sees the tour again.
     private(set) var hasSeenTour: Bool
@@ -201,6 +204,11 @@ final class HubSettings {
             napWindowNudgesEnabled = true
         } else {
             napWindowNudgesEnabled = defaults.bool(forKey: Key.napWindowNudgesEnabled)
+        }
+        if defaults.object(forKey: Key.streaksEnabled) == nil {
+            streaksEnabled = true
+        } else {
+            streaksEnabled = defaults.bool(forKey: Key.streaksEnabled)
         }
         hasSeenTour = defaults.bool(forKey: Key.hasSeenTour)
         hasShownTrialOffer = defaults.bool(forKey: Key.hasShownTrialOffer)
@@ -425,6 +433,11 @@ final class HubSettings {
         defaults.set(enabled, forKey: Key.napWindowNudgesEnabled)
     }
 
+    func setStreaksEnabled(_ enabled: Bool) {
+        streaksEnabled = enabled
+        defaults.set(enabled, forKey: Key.streaksEnabled)
+    }
+
     func setHasSeenTour(_ seen: Bool) {
         hasSeenTour = seen
         defaults.set(seen, forKey: Key.hasSeenTour)
@@ -545,6 +558,7 @@ final class HubSettings {
         static let formulaBrandName = "formulaBrandName"
         static let supplyNudgesEnabled = "supplyNudgesEnabled"
         static let napWindowNudgesEnabled = "napWindowNudgesEnabled"
+        static let streaksEnabled = "streaksEnabled"
         static let hasSeenTour = "hasSeenTour"
         static let hasShownTrialOffer = "hasShownTrialOffer"
         static let remindersSyncEnabled = "remindersSyncEnabled"

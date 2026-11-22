@@ -191,10 +191,12 @@
 		EFDE00000000000000000002 /* OnDutyShiftViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDE00000000000000000001 /* OnDutyShiftViews.swift */; };
 		EFCD00000000000000000002 /* FormulaSupplyModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFCD00000000000000000001 /* FormulaSupplyModels.swift */; };
 		EFCE00000000000000000002 /* FormulaSupply.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFCE00000000000000000001 /* FormulaSupply.swift */; };
+		EFES00000000000000000004 /* EngagementStreaks.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFES00000000000000000003 /* EngagementStreaks.swift */; };
 		EFCF00000000000000000002 /* FormulaSupplyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFCF00000000000000000001 /* FormulaSupplyStore.swift */; };
 		EFDA00000000000000000002 /* FormulaSupplyCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDA00000000000000000001 /* FormulaSupplyCard.swift */; };
 		EFDB00000000000000000002 /* OnDutyShiftTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDB00000000000000000001 /* OnDutyShiftTests.swift */; };
 		EFDC00000000000000000002 /* FormulaSupplyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDC00000000000000000001 /* FormulaSupplyTests.swift */; };
+		EFES00000000000000000006 /* EngagementStreaksTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFES00000000000000000005 /* EngagementStreaksTests.swift */; };
 		EFDF000000000000000000A2 /* DiaperSupplyModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDF000000000000000000A1 /* DiaperSupplyModels.swift */; };
 		EFDF000000000000000000A4 /* SupplyEstimate.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDF000000000000000000A3 /* SupplyEstimate.swift */; };
 		EFDF000000000000000000A6 /* DiaperSupplyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDF000000000000000000A5 /* DiaperSupplyStore.swift */; };
@@ -252,6 +254,7 @@
 		EFK1000000000000000000002 /* MentalLoadModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFK1000000000000000000001 /* MentalLoadModels.swift */; };
 		EFK1000000000000000000004 /* MentalLoadBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFK1000000000000000000003 /* MentalLoadBuilder.swift */; };
 		EFK1000000000000000000006 /* MentalLoadBalanceCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFK1000000000000000000005 /* MentalLoadBalanceCard.swift */; };
+		EFES00000000000000000002 /* WeeklyWinsCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFES00000000000000000001 /* WeeklyWinsCard.swift */; };
 		EFK1000000000000000000008 /* MentalLoadBalanceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFK1000000000000000000007 /* MentalLoadBalanceView.swift */; };
 		EFL1000000000000000000006 /* HearthNowCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFL1000000000000000000005 /* HearthNowCard.swift */; };
 		EF290544CD5493FA48DF8A52 /* BrightDoorWidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF4481EBB9CDB790A8316B5A /* BrightDoorWidgetShared.swift */; };
@@ -477,10 +480,12 @@
 		EFDE00000000000000000001 /* OnDutyShiftViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnDutyShiftViews.swift; sourceTree = "<group>"; };
 		EFCD00000000000000000001 /* FormulaSupplyModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormulaSupplyModels.swift; sourceTree = "<group>"; };
 		EFCE00000000000000000001 /* FormulaSupply.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormulaSupply.swift; sourceTree = "<group>"; };
+		EFES00000000000000000003 /* EngagementStreaks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngagementStreaks.swift; sourceTree = "<group>"; };
 		EFCF00000000000000000001 /* FormulaSupplyStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormulaSupplyStore.swift; sourceTree = "<group>"; };
 		EFDA00000000000000000001 /* FormulaSupplyCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormulaSupplyCard.swift; sourceTree = "<group>"; };
 		EFDB00000000000000000001 /* OnDutyShiftTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnDutyShiftTests.swift; sourceTree = "<group>"; };
 		EFDC00000000000000000001 /* FormulaSupplyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormulaSupplyTests.swift; sourceTree = "<group>"; };
+		EFES00000000000000000005 /* EngagementStreaksTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngagementStreaksTests.swift; sourceTree = "<group>"; };
 		EFDF000000000000000000A1 /* DiaperSupplyModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaperSupplyModels.swift; sourceTree = "<group>"; };
 		EFDF000000000000000000A3 /* SupplyEstimate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupplyEstimate.swift; sourceTree = "<group>"; };
 		EFDF000000000000000000A5 /* DiaperSupplyStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaperSupplyStore.swift; sourceTree = "<group>"; };
@@ -563,6 +568,7 @@
 		EFK1000000000000000000001 /* MentalLoadModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MentalLoadModels.swift; sourceTree = "<group>"; };
 		EFK1000000000000000000003 /* MentalLoadBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MentalLoadBuilder.swift; sourceTree = "<group>"; };
 		EFK1000000000000000000005 /* MentalLoadBalanceCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MentalLoadBalanceCard.swift; sourceTree = "<group>"; };
+		EFES00000000000000000001 /* WeeklyWinsCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyWinsCard.swift; sourceTree = "<group>"; };
 		EFL1000000000000000000005 /* HearthNowCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HearthNowCard.swift; sourceTree = "<group>"; };
 		EFK1000000000000000000007 /* MentalLoadBalanceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MentalLoadBalanceView.swift; sourceTree = "<group>"; };
 		EF4481EBB9CDB790A8316B5A /* BrightDoorWidgetShared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorWidgetShared.swift; sourceTree = "<group>"; };
@@ -795,6 +801,7 @@
 				EFDF000000000000000000AB /* NapWindowNotifier.swift */,
 				EFEA00000000000000000003 /* MealPlanLogic.swift */,
 				EFEA00000000000000000005 /* MealPlanStore.swift */,
+				EFES00000000000000000003 /* EngagementStreaks.swift */,
 				EFH100000000000000000003 /* FamilyProfileStore.swift */,
 				EFE7E728484C6646AD0B6700 /* LiveActivityManager.swift */,
 				EFG4000000000000000000005 /* JackMedicineNotifier.swift */,
@@ -942,6 +949,7 @@
 				EFJ1000000000000000000005 /* TonightPlanCard.swift */,
 				EFK1000000000000000000005 /* MentalLoadBalanceCard.swift */,
 				EFL1000000000000000000005 /* HearthNowCard.swift */,
+				EFES00000000000000000001 /* WeeklyWinsCard.swift */,
 			);
 			path = Home;
 			sourceTree = "<group>";
@@ -1141,6 +1149,7 @@
 				C174B22229A2FE7386BBDC02 /* AskHealthDisclaimerTests.swift */,
 				EFDB00000000000000000001 /* OnDutyShiftTests.swift */,
 				EFDC00000000000000000001 /* FormulaSupplyTests.swift */,
+				EFES00000000000000000005 /* EngagementStreaksTests.swift */,
 				EFDF000000000000000000B2 /* SupplyEstimateTests.swift */,
 				EFDF000000000000000000B4 /* NapWindowEstimateTests.swift */,
 				EFT100000000000000000003 /* WHOGrowthStandardsTests.swift */,
@@ -1517,6 +1526,7 @@
 				EFNT00000000000000000004 /* NursingTimerView.swift in Sources */,
 				EFCD00000000000000000002 /* FormulaSupplyModels.swift in Sources */,
 				EFCE00000000000000000002 /* FormulaSupply.swift in Sources */,
+				EFES00000000000000000004 /* EngagementStreaks.swift in Sources */,
 				EFCF00000000000000000002 /* FormulaSupplyStore.swift in Sources */,
 				EFCS00000000000000000002 /* ChoreStars.swift in Sources */,
 				EFPG00000000000000000002 /* PregnancyTracker.swift in Sources */,
@@ -1578,6 +1588,7 @@
 				EFK1000000000000000000002 /* MentalLoadModels.swift in Sources */,
 				EFK1000000000000000000004 /* MentalLoadBuilder.swift in Sources */,
 				EFK1000000000000000000006 /* MentalLoadBalanceCard.swift in Sources */,
+				EFES00000000000000000002 /* WeeklyWinsCard.swift in Sources */,
 				EFK1000000000000000000008 /* MentalLoadBalanceView.swift in Sources */,
 				EFL1000000000000000000006 /* HearthNowCard.swift in Sources */,
 				EF290544CD5493FA48DF8A52 /* BrightDoorWidgetShared.swift in Sources */,
@@ -1649,6 +1660,7 @@
 				7FA97F9A7F19A3624045AD2B /* AskHealthDisclaimerTests.swift in Sources */,
 				EFDB00000000000000000002 /* OnDutyShiftTests.swift in Sources */,
 				EFDC00000000000000000002 /* FormulaSupplyTests.swift in Sources */,
+				EFES00000000000000000006 /* EngagementStreaksTests.swift in Sources */,
 				EFDF000000000000000000B3 /* SupplyEstimateTests.swift in Sources */,
 				EFDF000000000000000000B5 /* NapWindowEstimateTests.swift in Sources */,
 				EFCS00000000000000000006 /* ChoreStarsTests.swift in Sources */,

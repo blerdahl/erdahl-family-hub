@@ -67,6 +67,8 @@ struct WeekInReviewView: View {
                 jackCard(summary)
             }
 
+            WeeklyWinsCard()
+
             nextWeekCard(summary)
         }
         .padding(16)

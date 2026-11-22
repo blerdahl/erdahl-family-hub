@@ -58,19 +58,21 @@ struct SettingsNotificationsView: View {
         Section {
             Toggle("Supply nudges", isOn: supplyNudgesBinding)
             Toggle("Nap window nudges", isOn: napWindowNudgesBinding)
+            Toggle("Streaks & weekly wins", isOn: streaksBinding)
         } header: {
             HStack {
                 SageSectionHeader("Engagement")
                 Spacer()
                 InfoButton(
                     title: "Engagement",
-                    message: "Supply nudges estimate days of diapers, wipes, and formula left from what you've logged, and offer a one-tap add to Groceries when diapers or wipes are about 3 days from running out. Nap window nudges estimate when the next nap is likely to open, based on recent wake times, and can notify you shortly before."
+                    message: "Supply nudges estimate days of diapers, wipes, and formula left from what you've logged, and offer a one-tap add to Groceries when diapers or wipes are about 3 days from running out. Nap window nudges estimate when the next nap is likely to open, based on recent wake times, and can notify you shortly before. Streaks & weekly wins shows a quiet card for days logged, to-dos done, and a light logging streak — it only ever celebrates what happened, never calls out a day you missed."
                 )
             }
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Supply nudges: watch diapers, wipes, and formula on hand and suggest restocking before you run out.")
                 Text("Nap window nudges: estimate when the next nap is likely to open, based on recent wake times.")
+                Text("Streaks & weekly wins: a quiet weekly recap of days logged and to-dos done — never a guilt trip about a day you missed.")
             }
         }
     }
@@ -185,6 +187,13 @@ struct SettingsNotificationsView: View {
                     Task { await NapWindowNotifier.cancelAll() }
                 }
             }
+        )
+    }
+
+    private var streaksBinding: Binding<Bool> {
+        Binding(
+            get: { settings.streaksEnabled },
+            set: { newValue in settings.setStreaksEnabled(newValue) }
         )
     }
 

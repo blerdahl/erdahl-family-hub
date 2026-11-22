@@ -105,6 +105,7 @@ struct HomeView: View {
 
                     if showDeferredSections {
                         MentalLoadBalanceCard()
+                        WeeklyWinsCard()
                     }
 
                     // One-time setup nudge; stays out of the way once dismissed.
