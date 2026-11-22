@@ -376,6 +376,8 @@ enum BrightDoorFeedText {
 enum BrightDoorTimeText {
     private static let formatter: DateFormatter = {
         let formatter = DateFormatter()
+        formatter.locale = .autoupdatingCurrent
+        formatter.timeZone = .autoupdatingCurrent
         formatter.dateStyle = .none
         formatter.timeStyle = .short
         return formatter

@@ -7,7 +7,8 @@ import Foundation
 /// `FamilySyncStore` record.
 enum MealPlanWeekKey {
     static func key(for weekStart: Date, calendar: Calendar = .current) -> String {
-        formatter.string(from: calendar.startOfDay(for: weekStart))
+        formatter.timeZone = calendar.timeZone
+        return formatter.string(from: calendar.startOfDay(for: weekStart))
     }
 
     private static let formatter: DateFormatter = {

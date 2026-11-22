@@ -232,6 +232,7 @@ enum JackMedicineSchedule {
     private static let timeFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = .autoupdatingCurrent
         formatter.dateFormat = "h:mm a"
         return formatter
     }()

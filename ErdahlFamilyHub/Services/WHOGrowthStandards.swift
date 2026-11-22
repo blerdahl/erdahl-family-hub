@@ -107,6 +107,7 @@ enum WHOGrowthStandards {
     /// measurement row every time `GrowthSection` renders.
     private static let ordinalFormatter: NumberFormatter = {
         let formatter = NumberFormatter()
+        formatter.locale = .autoupdatingCurrent
         formatter.numberStyle = .ordinal
         return formatter
     }()

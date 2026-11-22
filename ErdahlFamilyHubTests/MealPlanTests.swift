@@ -22,6 +22,31 @@ final class MealPlanWeekKeyTests: XCTestCase {
         let weekTwo = calendar.date(from: DateComponents(year: 2026, month: 11, day: 23))!
         XCTAssertNotEqual(MealPlanWeekKey.key(for: weekOne, calendar: calendar), MealPlanWeekKey.key(for: weekTwo, calendar: calendar))
     }
+
+    /// `key(for:calendar:)` caches its `DateFormatter`, so the formatter must
+    /// pick up each call's injected calendar's time zone rather than
+    /// whichever time zone it happened to have from an earlier call —
+    /// otherwise the same instant reads as a different calendar day than
+    /// the one `calendar.startOfDay(for:)` actually resolved.
+    func testKeyReflectsEachCallsInjectedTimeZoneNotAStaleCachedOne() {
+        var kiritimati = Calendar(identifier: .gregorian)
+        kiritimati.timeZone = TimeZone(identifier: "Pacific/Kiritimati")! // UTC+14
+        var niue = Calendar(identifier: .gregorian)
+        niue.timeZone = TimeZone(identifier: "Pacific/Niue")! // UTC-11
+        // 2026-06-15 12:00 UTC: June 16 in Kiritimati, June 15 in Niue.
+        let moment = Date(timeIntervalSince1970: 1_781_524_800)
+
+        let kiritimatiKey = MealPlanWeekKey.key(for: moment, calendar: kiritimati)
+        let kiritimatiComponents = kiritimati.dateComponents([.year, .month, .day], from: kiritimati.startOfDay(for: moment))
+        let expectedKiritimatiKey = String(format: "%04d-%02d-%02d", kiritimatiComponents.year ?? 0, kiritimatiComponents.month ?? 0, kiritimatiComponents.day ?? 0)
+        XCTAssertEqual(kiritimatiKey, expectedKiritimatiKey)
+
+        // Calling with a very different time zone afterward must not leave
+        // the first call's result (or a cached zone) behind.
+        let niueKey = MealPlanWeekKey.key(for: moment, calendar: niue)
+        XCTAssertNotEqual(kiritimatiKey, niueKey, "Kiritimati and Niue read the same instant as different calendar days")
+        XCTAssertEqual(MealPlanWeekKey.key(for: moment, calendar: kiritimati), expectedKiritimatiKey, "a later call with a different zone must not stick")
+    }
 }
 
 final class MealPlanGroceriesTests: XCTestCase {
