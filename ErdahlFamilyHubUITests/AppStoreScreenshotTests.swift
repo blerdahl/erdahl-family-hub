@@ -131,6 +131,19 @@ final class AppStoreScreenshotTests: XCTestCase {
                 _ = app.navigationBars["Invite Partner"].waitForExistence(timeout: 5)
                 Thread.sleep(forTimeInterval: 0.8)
                 save("invite-partner")
+                // Pop back to Settings so we can also capture Settings > Advanced (export / delete).
+                let back1 = app.navigationBars["Invite Partner"].buttons.element(boundBy: 0)
+                if back1.exists { back1.tap() }
+                Thread.sleep(forTimeInterval: 0.4)
+            }
+            let back2 = app.navigationBars["Sharing"].buttons.element(boundBy: 0)
+            if back2.exists { back2.tap() }
+            Thread.sleep(forTimeInterval: 0.5)
+            let advanced = element(app, "nav-advanced")
+            if tapIfNeededAfterScroll(app, advanced) {
+                _ = app.navigationBars["Advanced"].waitForExistence(timeout: 5)
+                Thread.sleep(forTimeInterval: 0.6)
+                save("advanced")
             }
         } else {
             XCTFail("nav-sharing not found")
@@ -194,6 +207,12 @@ final class AppStoreScreenshotTests: XCTestCase {
         let mid = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.75))
         top.press(forDuration: 0.05, thenDragTo: mid)
         Thread.sleep(forTimeInterval: 1.2)
+
+        let allowLiveActivities = springboard.buttons["Allow"]
+        if allowLiveActivities.waitForExistence(timeout: 1.5) {
+            allowLiveActivities.tap()
+            Thread.sleep(forTimeInterval: 1.0)
+        }
 
         let hasFeed = springboard.staticTexts.containing(
             NSPredicate(format: "label CONTAINS[c] %@", "Wren")
@@ -319,6 +338,9 @@ final class AppStoreScreenshotTests: XCTestCase {
     private func makeSaver(app: XCUIApplication, mode: String, dir: URL?) -> (String) -> Void {
         let device = deviceTag()
         return { name in
+            if self.dismissAlertsIfNeeded(app) {
+                Thread.sleep(forTimeInterval: 0.4)
+            }
             let screenshot = app.screenshot()
             let filename = "appstore__\(device)__\(mode)__\(name).png"
             let attachment = XCTAttachment(screenshot: screenshot)
@@ -435,16 +457,21 @@ final class AppStoreScreenshotTests: XCTestCase {
 
     /// Dismisses any visible system alert without reading `.label` across a
     /// racy monitor dismissal (`No matches found for Identity Binding`).
-    private func dismissAlertsIfNeeded(_ app: XCUIApplication) {
-        let alert = app.alerts.firstMatch
-        guard alert.exists else { return }
-        for title in ["Cancel", "Allow While Using App", "Allow", "Don't Allow", "Not Now", "OK"] {
-            let button = alert.buttons[title]
-            if button.exists {
-                button.tap()
-                return
+    @discardableResult
+    private func dismissAlertsIfNeeded(_ app: XCUIApplication) -> Bool {
+        let titles = ["Cancel", "Allow While Using App", "Allow", "OK", "Not Now", "Don't Allow"]
+        for host in [app, XCUIApplication(bundleIdentifier: "com.apple.springboard")] {
+            let alert = host.alerts.firstMatch
+            guard alert.exists else { continue }
+            for title in titles {
+                let button = alert.buttons[title]
+                if button.exists {
+                    button.tap()
+                    return true
+                }
             }
         }
+        return false
     }
 
     /// Taps the next day chip in the week strip (`schedule.day.yyyy-MM-dd`).

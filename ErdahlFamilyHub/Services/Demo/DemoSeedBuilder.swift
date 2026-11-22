@@ -538,13 +538,18 @@ enum DemoSeedBuilder {
         }
         let mealPlanWeeks = [weekKey: MealPlanWeek(weekStart: weekStart, days: mealDays)]
 
+        let taskTodos = [
+            todo("Pick up dry cleaning", due: startOfToday(now), createdAt: daysAgo(1, from: now), listID: tasksListID, listName: ListDefaults.tasks, bucket: .tasks, assignee: samPerson, adults: adults),
+            todo("Confirm Saturday sitter", due: daysFromNow(1, from: now), createdAt: daysAgo(2, from: now), listID: tasksListID, listName: ListDefaults.tasks, bucket: .tasks, assignee: alexPerson, adults: adults)
+        ]
+
         return DemoSeedBundle(
             profile: profile,
             selectedKidID: wren.id,
             lists: lists,
             groceryItems: groceries,
             houseItems: todos,
-            taskItems: [],
+            taskItems: taskTodos,
             milestoneItems: [],
             events: events,
             nativeLogEntries: log,
@@ -579,8 +584,8 @@ enum DemoSeedBuilder {
 
     private static let groceriesListID = "demo-list-groceries"
     private static let pantryListID = "demo-list-pantry"
-    private static let houseListID = "demo-list-house"
-    private static let tasksListID = "demo-list-tasks"
+    private static let houseListID = ReminderBucket.house.appListID
+    private static let tasksListID = ReminderBucket.tasks.appListID
     private static let milestonesListID = "demo-list-milestones"
 
     private static func demoLists() -> [ReminderListInfo] {
@@ -662,6 +667,9 @@ enum DemoSeedBuilder {
         createdAt: Date,
         isCompleted: Bool = false,
         completionDate: Date? = nil,
+        listID: String = houseListID,
+        listName: String = ListDefaults.house,
+        bucket: ReminderBucket = .house,
         assignee: HouseholdPerson? = nil,
         adults: [FamilyAdultProfile] = []
     ) -> ReminderItem {
@@ -672,9 +680,9 @@ enum DemoSeedBuilder {
             dueHasTime: false,
             completionDate: completionDate,
             createdAt: createdAt,
-            listID: houseListID,
-            listName: ListDefaults.house,
-            bucket: .house
+            listID: listID,
+            listName: listName,
+            bucket: bucket
         )
         if let assignee {
             item.notes = AssigneeTag.notes(applying: assignee, to: item.notes, adults: adults)

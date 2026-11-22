@@ -153,9 +153,9 @@ enum DemoSeed {
                 settings.setGroceriesList(id: list.id, name: list.title)
             case "demo-list-pantry":
                 settings.setPantryList(id: list.id, name: list.title)
-            case "demo-list-house":
+            case "demo-list-house", ReminderBucket.house.appListID:
                 settings.setHouseList(id: list.id, name: list.title)
-            case "demo-list-tasks":
+            case "demo-list-tasks", ReminderBucket.tasks.appListID:
                 settings.setTasksList(id: list.id, name: list.title)
             case "demo-list-milestones":
                 settings.setMilestonesList(id: list.id, name: list.title)
