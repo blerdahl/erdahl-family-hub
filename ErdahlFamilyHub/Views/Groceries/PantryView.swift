@@ -141,6 +141,10 @@ struct PantryView: View {
                 .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
+            DiaperSupplyCard()
+                .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             if reminders.resolvedPantry?.allowsModifications == false {
                 Section {
                     Text("Read-only.")

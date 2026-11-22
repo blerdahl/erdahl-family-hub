@@ -70,6 +70,14 @@ final class HubSettings {
     /// Optional brand name used on the auto-added Groceries reminder
     /// ("Similac Formula" instead of plain "Formula").
     private(set) var formulaBrandName: String
+    /// Settings > Notifications > Engagement: the diaper/wipes/formula
+    /// low-stock nudge cards (Pantry, Kids tab) and their "add to
+    /// Groceries" + one-time local notification per dip.
+    private(set) var supplyNudgesEnabled: Bool
+    /// Settings > Notifications > Engagement: the Kids tab's "Nap window
+    /// opens around …" line and its one local notification ~10 minutes
+    /// ahead, replaced whenever a new sleep is logged.
+    private(set) var napWindowNudgesEnabled: Bool
     /// Whether the post-onboarding how-to tour has been shown (or skipped).
     /// Reset by "Delete all my data" so a fresh family sees the tour again.
     private(set) var hasSeenTour: Bool
@@ -184,6 +192,16 @@ final class HubSettings {
             formulaLowStockThresholdDays = defaults.integer(forKey: Key.formulaLowStockThresholdDays)
         }
         formulaBrandName = defaults.string(forKey: Key.formulaBrandName) ?? ""
+        if defaults.object(forKey: Key.supplyNudgesEnabled) == nil {
+            supplyNudgesEnabled = true
+        } else {
+            supplyNudgesEnabled = defaults.bool(forKey: Key.supplyNudgesEnabled)
+        }
+        if defaults.object(forKey: Key.napWindowNudgesEnabled) == nil {
+            napWindowNudgesEnabled = true
+        } else {
+            napWindowNudgesEnabled = defaults.bool(forKey: Key.napWindowNudgesEnabled)
+        }
         hasSeenTour = defaults.bool(forKey: Key.hasSeenTour)
         hasShownTrialOffer = defaults.bool(forKey: Key.hasShownTrialOffer)
         remindersSyncEnabled = defaults.bool(forKey: Key.remindersSyncEnabled)
@@ -397,6 +415,16 @@ final class HubSettings {
         defaults.set(name, forKey: Key.formulaBrandName)
     }
 
+    func setSupplyNudgesEnabled(_ enabled: Bool) {
+        supplyNudgesEnabled = enabled
+        defaults.set(enabled, forKey: Key.supplyNudgesEnabled)
+    }
+
+    func setNapWindowNudgesEnabled(_ enabled: Bool) {
+        napWindowNudgesEnabled = enabled
+        defaults.set(enabled, forKey: Key.napWindowNudgesEnabled)
+    }
+
     func setHasSeenTour(_ seen: Bool) {
         hasSeenTour = seen
         defaults.set(seen, forKey: Key.hasSeenTour)
@@ -470,6 +498,8 @@ final class HubSettings {
         setMentalLoadHomeVisible(false)
         setFormulaLowStockThresholdDays(FormulaSupply.defaultLowStockThresholdDays)
         setFormulaBrandName("")
+        setSupplyNudgesEnabled(true)
+        setNapWindowNudgesEnabled(true)
         setHasSeenTour(false)
         setRemindersSyncEnabled(false)
         mirrorListIDs = [:]
@@ -513,6 +543,8 @@ final class HubSettings {
         static let mentalLoadHomeVisible = "mentalLoadHomeVisible"
         static let formulaLowStockThresholdDays = "formulaLowStockThresholdDays"
         static let formulaBrandName = "formulaBrandName"
+        static let supplyNudgesEnabled = "supplyNudgesEnabled"
+        static let napWindowNudgesEnabled = "napWindowNudgesEnabled"
         static let hasSeenTour = "hasSeenTour"
         static let hasShownTrialOffer = "hasShownTrialOffer"
         static let remindersSyncEnabled = "remindersSyncEnabled"

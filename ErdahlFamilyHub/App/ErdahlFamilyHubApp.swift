@@ -31,6 +31,7 @@ final class AppGraph {
     let askUsage: AskUsageTracker
     let onDutyShift: OnDutyShiftStore
     let formulaSupply: FormulaSupplyStore
+    let diaperSupply: DiaperSupplyStore
     let mealPlan: MealPlanStore
     let choreStars: ChoreStarsStore
     let watchSync: PhoneWatchSessionManager
@@ -60,6 +61,7 @@ final class AppGraph {
         jackSolids = JackSolidsStore(familySync: familySync, familyProfile: familyProfile)
         onDutyShift = OnDutyShiftStore(familySync: familySync)
         formulaSupply = FormulaSupplyStore(familySync: familySync)
+        diaperSupply = DiaperSupplyStore(familySync: familySync)
         mealPlan = MealPlanStore(familySync: familySync)
         choreStars = ChoreStarsStore(familySync: familySync)
         jackNativeLog = JackNativeLogStore(familySync: familySync, familyProfile: familyProfile, onDutyShift: onDutyShift)
@@ -240,6 +242,7 @@ struct RootView: View {
         .environment(graph.askUsage)
         .environment(graph.onDutyShift)
         .environment(graph.formulaSupply)
+        .environment(graph.diaperSupply)
         .environment(graph.mealPlan)
         .environment(graph.choreStars)
         .environment(graph.nursingTimer)

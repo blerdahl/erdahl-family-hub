@@ -329,6 +329,15 @@ enum FamilySyncKey {
         guard key.hasPrefix(formulaSupplyPrefix) else { return nil }
         return String(key.dropFirst(formulaSupplyPrefix.count))
     }
+    private static let diaperSupplyPrefix = "diapersupply:"
+    /// Single per-kid record of diapers/wipes on hand — see `DiaperSupplyStore`.
+    static func diaperSupply(_ kidID: String) -> String { "\(diaperSupplyPrefix)\(kidID)" }
+    /// The kid id a `diaperSupply(_:)` key was built from, or nil for any
+    /// other key — mirrors `formulaSupplyKidID(fromKey:)`.
+    static func diaperSupplyKidID(fromKey key: String) -> String? {
+        guard key.hasPrefix(diaperSupplyPrefix) else { return nil }
+        return String(key.dropFirst(diaperSupplyPrefix.count))
+    }
     private static let choreStarGoalPrefix = "chorestargoal:"
     /// Single per-kid record of a chore-stars reward goal — see `ChoreStarsStore`.
     static func choreStarGoal(_ kidID: String) -> String { "\(choreStarGoalPrefix)\(kidID)" }

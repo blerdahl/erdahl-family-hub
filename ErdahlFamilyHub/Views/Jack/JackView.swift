@@ -93,6 +93,8 @@ struct JackView: View {
             heroSection
             rightNowSection
             formulaSupplySection
+            diaperSupplySection
+            napWindowSection
             todaySection
             handoffSection
             growthHealthSection
@@ -691,6 +693,24 @@ struct JackView: View {
     private var formulaSupplySection: some View {
         Section {
             FormulaSupplyCard()
+                .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+        }
+    }
+
+    private var diaperSupplySection: some View {
+        Section {
+            DiaperSupplyCard()
+                .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+        }
+    }
+
+    private var napWindowSection: some View {
+        Section {
+            NapWindowCard()
                 .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)

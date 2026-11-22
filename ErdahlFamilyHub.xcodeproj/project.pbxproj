@@ -195,6 +195,16 @@
 		EFDA00000000000000000002 /* FormulaSupplyCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDA00000000000000000001 /* FormulaSupplyCard.swift */; };
 		EFDB00000000000000000002 /* OnDutyShiftTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDB00000000000000000001 /* OnDutyShiftTests.swift */; };
 		EFDC00000000000000000002 /* FormulaSupplyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDC00000000000000000001 /* FormulaSupplyTests.swift */; };
+		EFDF000000000000000000A2 /* DiaperSupplyModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDF000000000000000000A1 /* DiaperSupplyModels.swift */; };
+		EFDF000000000000000000A4 /* SupplyEstimate.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDF000000000000000000A3 /* SupplyEstimate.swift */; };
+		EFDF000000000000000000A6 /* DiaperSupplyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDF000000000000000000A5 /* DiaperSupplyStore.swift */; };
+		EFDF000000000000000000A8 /* SupplyLowStockNotifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDF000000000000000000A7 /* SupplyLowStockNotifier.swift */; };
+		EFDF000000000000000000AA /* NapWindowEstimate.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDF000000000000000000A9 /* NapWindowEstimate.swift */; };
+		EFDF000000000000000000AC /* NapWindowNotifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDF000000000000000000AB /* NapWindowNotifier.swift */; };
+		EFDF000000000000000000AE /* DiaperSupplyCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDF000000000000000000AD /* DiaperSupplyCard.swift */; };
+		EFDF000000000000000000B1 /* NapWindowCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDF000000000000000000AF /* NapWindowCard.swift */; };
+		EFDF000000000000000000B3 /* SupplyEstimateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDF000000000000000000B2 /* SupplyEstimateTests.swift */; };
+		EFDF000000000000000000B5 /* NapWindowEstimateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDF000000000000000000B4 /* NapWindowEstimateTests.swift */; };
 		EFCS00000000000000000002 /* ChoreStars.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFCS00000000000000000001 /* ChoreStars.swift */; };
 		EFCS00000000000000000004 /* ChoreStarsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFCS00000000000000000003 /* ChoreStarsStore.swift */; };
 		EFCS00000000000000000006 /* ChoreStarsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFCS00000000000000000005 /* ChoreStarsTests.swift */; };
@@ -471,6 +481,16 @@
 		EFDA00000000000000000001 /* FormulaSupplyCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormulaSupplyCard.swift; sourceTree = "<group>"; };
 		EFDB00000000000000000001 /* OnDutyShiftTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnDutyShiftTests.swift; sourceTree = "<group>"; };
 		EFDC00000000000000000001 /* FormulaSupplyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormulaSupplyTests.swift; sourceTree = "<group>"; };
+		EFDF000000000000000000A1 /* DiaperSupplyModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaperSupplyModels.swift; sourceTree = "<group>"; };
+		EFDF000000000000000000A3 /* SupplyEstimate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupplyEstimate.swift; sourceTree = "<group>"; };
+		EFDF000000000000000000A5 /* DiaperSupplyStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaperSupplyStore.swift; sourceTree = "<group>"; };
+		EFDF000000000000000000A7 /* SupplyLowStockNotifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupplyLowStockNotifier.swift; sourceTree = "<group>"; };
+		EFDF000000000000000000A9 /* NapWindowEstimate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NapWindowEstimate.swift; sourceTree = "<group>"; };
+		EFDF000000000000000000AB /* NapWindowNotifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NapWindowNotifier.swift; sourceTree = "<group>"; };
+		EFDF000000000000000000AD /* DiaperSupplyCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaperSupplyCard.swift; sourceTree = "<group>"; };
+		EFDF000000000000000000AF /* NapWindowCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NapWindowCard.swift; sourceTree = "<group>"; };
+		EFDF000000000000000000B2 /* SupplyEstimateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupplyEstimateTests.swift; sourceTree = "<group>"; };
+		EFDF000000000000000000B4 /* NapWindowEstimateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NapWindowEstimateTests.swift; sourceTree = "<group>"; };
 		EFCS00000000000000000001 /* ChoreStars.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChoreStars.swift; sourceTree = "<group>"; };
 		EFCS00000000000000000003 /* ChoreStarsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChoreStarsStore.swift; sourceTree = "<group>"; };
 		EFCS00000000000000000005 /* ChoreStarsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChoreStarsTests.swift; sourceTree = "<group>"; };
@@ -716,6 +736,7 @@
 				EFCA00000000000000000001 /* OnDutyShiftModels.swift */,
 				EFCA00000000000000000003 /* HouseholdPremiumModels.swift */,
 				EFCD00000000000000000001 /* FormulaSupplyModels.swift */,
+				EFDF000000000000000000A1 /* DiaperSupplyModels.swift */,
 				EFEA00000000000000000001 /* MealPlanModels.swift */,
 				EFH100000000000000000001 /* FamilyProfileModels.swift */,
 				EFHA00000000000000000001 /* HandoffModels.swift */,
@@ -767,6 +788,11 @@
 				EFNT00000000000000000001 /* NursingTimerStore.swift */,
 				EFCE00000000000000000001 /* FormulaSupply.swift */,
 				EFCF00000000000000000001 /* FormulaSupplyStore.swift */,
+				EFDF000000000000000000A3 /* SupplyEstimate.swift */,
+				EFDF000000000000000000A5 /* DiaperSupplyStore.swift */,
+				EFDF000000000000000000A7 /* SupplyLowStockNotifier.swift */,
+				EFDF000000000000000000A9 /* NapWindowEstimate.swift */,
+				EFDF000000000000000000AB /* NapWindowNotifier.swift */,
 				EFEA00000000000000000003 /* MealPlanLogic.swift */,
 				EFEA00000000000000000005 /* MealPlanStore.swift */,
 				EFH100000000000000000003 /* FamilyProfileStore.swift */,
@@ -997,6 +1023,8 @@
 				EFGB000000000000000000001 /* DiaperLogSection.swift */,
 				EFG7000000000000000000005 /* KidsSectionTilesSection.swift */,
 				EFDA00000000000000000001 /* FormulaSupplyCard.swift */,
+				EFDF000000000000000000AD /* DiaperSupplyCard.swift */,
+				EFDF000000000000000000AF /* NapWindowCard.swift */,
 			);
 			path = Jack;
 			sourceTree = "<group>";
@@ -1113,6 +1141,8 @@
 				C174B22229A2FE7386BBDC02 /* AskHealthDisclaimerTests.swift */,
 				EFDB00000000000000000001 /* OnDutyShiftTests.swift */,
 				EFDC00000000000000000001 /* FormulaSupplyTests.swift */,
+				EFDF000000000000000000B2 /* SupplyEstimateTests.swift */,
+				EFDF000000000000000000B4 /* NapWindowEstimateTests.swift */,
 				EFT100000000000000000003 /* WHOGrowthStandardsTests.swift */,
 				EFP100000000000000000004 /* JackHealthAndSolidsTests.swift */,
 				EFT200000000000000000003 /* WeeklyPatternsTests.swift */,
@@ -1493,6 +1523,14 @@
 				EFPG00000000000000000004 /* PregnancySection.swift in Sources */,
 				EFCS00000000000000000004 /* ChoreStarsStore.swift in Sources */,
 				EFDA00000000000000000002 /* FormulaSupplyCard.swift in Sources */,
+				EFDF000000000000000000A2 /* DiaperSupplyModels.swift in Sources */,
+				EFDF000000000000000000A4 /* SupplyEstimate.swift in Sources */,
+				EFDF000000000000000000A6 /* DiaperSupplyStore.swift in Sources */,
+				EFDF000000000000000000A8 /* SupplyLowStockNotifier.swift in Sources */,
+				EFDF000000000000000000AA /* NapWindowEstimate.swift in Sources */,
+				EFDF000000000000000000AC /* NapWindowNotifier.swift in Sources */,
+				EFDF000000000000000000AE /* DiaperSupplyCard.swift in Sources */,
+				EFDF000000000000000000B1 /* NapWindowCard.swift in Sources */,
 				EFG9000000000000000000002 /* FeedLogSection.swift in Sources */,
 				EFGA000000000000000000002 /* SleepLogSection.swift in Sources */,
 				EFGB000000000000000000002 /* DiaperLogSection.swift in Sources */,
@@ -1611,6 +1649,8 @@
 				7FA97F9A7F19A3624045AD2B /* AskHealthDisclaimerTests.swift in Sources */,
 				EFDB00000000000000000002 /* OnDutyShiftTests.swift in Sources */,
 				EFDC00000000000000000002 /* FormulaSupplyTests.swift in Sources */,
+				EFDF000000000000000000B3 /* SupplyEstimateTests.swift in Sources */,
+				EFDF000000000000000000B5 /* NapWindowEstimateTests.swift in Sources */,
 				EFCS00000000000000000006 /* ChoreStarsTests.swift in Sources */,
 				EFPG00000000000000000006 /* PregnancyTrackerTests.swift in Sources */,
 				EFT100000000000000000004 /* WHOGrowthStandardsTests.swift in Sources */,

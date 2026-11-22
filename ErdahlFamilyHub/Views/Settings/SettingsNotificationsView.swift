@@ -16,6 +16,7 @@ struct SettingsNotificationsView: View {
     var body: some View {
         Form {
             notificationsSection
+            engagementSection
         }
         .navigationTitle("Notifications")
         .navigationBarTitleDisplayMode(.inline)
@@ -49,6 +50,27 @@ struct SettingsNotificationsView: View {
                     title: "Notifications",
                     message: "A due time notifies at that time. A date without a time notifies at 9:00 AM. Items that already have an alarm are left alone. The digest lists your overdue and due-today items. Unassigned items with a due date can notify this phone too. The weekly summary — the Sunday digest — notifies every Sunday with the week’s to-dos, groceries, your child’s feeding and sleep, and what’s coming up next week; the time defaults to 6 PM and can be changed above."
                 )
+            }
+        }
+    }
+
+    private var engagementSection: some View {
+        Section {
+            Toggle("Supply nudges", isOn: supplyNudgesBinding)
+            Toggle("Nap window nudges", isOn: napWindowNudgesBinding)
+        } header: {
+            HStack {
+                SageSectionHeader("Engagement")
+                Spacer()
+                InfoButton(
+                    title: "Engagement",
+                    message: "Supply nudges estimate days of diapers, wipes, and formula left from what you've logged, and offer a one-tap add to Groceries when diapers or wipes are about 3 days from running out. Nap window nudges estimate when the next nap is likely to open, based on recent wake times, and can notify you shortly before."
+                )
+            }
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Supply nudges: watch diapers, wipes, and formula on hand and suggest restocking before you run out.")
+                Text("Nap window nudges: estimate when the next nap is likely to open, based on recent wake times.")
             }
         }
     }
@@ -137,6 +159,30 @@ struct SettingsNotificationsView: View {
                     }
                     notificationAuthorization = await notifications.authorizationStatus()
                     await notifications.rescheduleWeeklySummary(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
+                }
+            }
+        )
+    }
+
+    private var supplyNudgesBinding: Binding<Bool> {
+        Binding(
+            get: { settings.supplyNudgesEnabled },
+            set: { newValue in
+                settings.setSupplyNudgesEnabled(newValue)
+                if !newValue {
+                    Task { await SupplyLowStockNotifier.cancelAll() }
+                }
+            }
+        )
+    }
+
+    private var napWindowNudgesBinding: Binding<Bool> {
+        Binding(
+            get: { settings.napWindowNudgesEnabled },
+            set: { newValue in
+                settings.setNapWindowNudgesEnabled(newValue)
+                if !newValue {
+                    Task { await NapWindowNotifier.cancelAll() }
                 }
             }
         )
