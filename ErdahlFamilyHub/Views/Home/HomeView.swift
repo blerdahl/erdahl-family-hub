@@ -1054,8 +1054,12 @@ struct HomeView: View {
 
     private func consumePendingOpenScreen() {
         guard navigation.pendingOpenScreen == .settings else { return }
-        showingSettings = true
         navigation.pendingOpenScreen = nil
+        // Setting isPresented during the first layout pass can no-op the
+        // sheet (same issue as the tour / Kids paywall). Defer one turn.
+        DispatchQueue.main.async {
+            showingSettings = true
+        }
     }
 }
 

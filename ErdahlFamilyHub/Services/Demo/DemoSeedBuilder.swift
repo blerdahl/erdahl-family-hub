@@ -430,6 +430,7 @@ enum DemoSeedBuilder {
         ]
 
         let events = [
+            calendarEvent(title: "Family brunch", start: daysFromNow(0, from: now, hour: 11), end: daysFromNow(0, from: now, hour: 12, minute: 30), calendarTitle: "Family"),
             calendarEvent(title: "Wren · Pediatrician", start: daysFromNow(1, from: now, hour: 10), end: daysFromNow(1, from: now, hour: 10, minute: 30), calendarTitle: "Family"),
             calendarEvent(title: "Theo · Swim class", start: daysFromNow(2, from: now, hour: 9, minute: 30), end: daysFromNow(2, from: now, hour: 10, minute: 15), calendarTitle: "Family"),
             calendarEvent(title: "Family dinner", start: daysFromNow(3, from: now, hour: 18), end: daysFromNow(3, from: now, hour: 19, minute: 30), calendarTitle: "Family"),

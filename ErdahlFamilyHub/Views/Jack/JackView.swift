@@ -307,9 +307,15 @@ struct JackView: View {
             familyEditStartsWithNewChild = false
             showingFamilyEdit = true
         case .handoff:
-            showingHandoff = true
+            // Setting isPresented during the first layout pass can no-op
+            // the sheet (same issue as the tour). Defer to the next turn.
+            DispatchQueue.main.async {
+                showingHandoff = true
+            }
         case .paywall:
-            showingPDFPaywall = true
+            DispatchQueue.main.async {
+                showingPDFPaywall = true
+            }
         case .pdfExport:
             exportPediatricianPDF()
         case .settings:
