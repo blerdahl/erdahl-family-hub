@@ -142,7 +142,7 @@ struct MilestonesSection: View {
                         }
                     }
                 }
-                ForEach(Array(upcomingItems.enumerated()), id: \.element) { index, item in
+                ForEach(Array(upcomingItems.enumerated()), id: \.offset) { index, item in
                     MilestoneTimelineRow(
                         isFirst: entries.isEmpty && index == 0,
                         isLast: index == upcomingItems.count - 1,

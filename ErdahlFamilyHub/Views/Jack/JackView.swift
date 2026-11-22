@@ -844,7 +844,7 @@ struct JackView: View {
         switch feed.kind {
         case .bottle:
             guard let amount = feed.bottleAmount, amount > 0, let unit = feed.bottleUnit else { return nil }
-            let formatted = amount.rounded() == amount ? String(Int(amount)) : String(format: "%.1f", amount)
+            let formatted = WeeklyTrendSummary.decimalFormat(amount)
             return "\(formatted) \(unit.label)"
         case .breast:
             let seconds = max(feed.leftSeconds ?? 0, feed.rightSeconds ?? 0)
@@ -1160,7 +1160,7 @@ struct JackView: View {
             counted = true
         }
         guard counted, total > 0 else { return nil }
-        let formatted = total.rounded() == total ? String(Int(total)) : String(format: "%.1f", total)
+        let formatted = WeeklyTrendSummary.decimalFormat(total)
         return "\(formatted) \(unit.label)"
     }
 

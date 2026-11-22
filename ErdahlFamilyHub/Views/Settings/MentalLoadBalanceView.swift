@@ -35,6 +35,7 @@ struct MentalLoadBalanceContent: View {
     }
 
     var body: some View {
+        let snapshot = snapshot
         VStack(alignment: .leading, spacing: 12) {
             Picker("Window", selection: $window) {
                 ForEach(MentalLoadWindow.allCases) { option in

@@ -105,6 +105,8 @@ struct TodayTimelineSection: View {
     }
 
     var body: some View {
+        let earlierItems = earlierItems
+        let upcomingItems = upcomingItems
         HubSectionCard(icon: "list.bullet.clipboard.fill", title: "Today", tint: HubColor.sectionHome) {
             VStack(alignment: .leading, spacing: 10) {
                 if !earlierItems.isEmpty {

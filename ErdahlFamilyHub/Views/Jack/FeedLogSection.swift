@@ -49,7 +49,7 @@ struct FeedLogEditorSheet: View {
         _feedKind = State(initialValue: fields?.feedKind ?? .bottle)
         _start = State(initialValue: existing?.start ?? Date())
         if let amount = fields?.bottleAmount, amount > 0 {
-            _bottleAmountText = State(initialValue: amount.rounded() == amount ? String(Int(amount)) : String(format: "%.1f", amount))
+            _bottleAmountText = State(initialValue: WeeklyTrendSummary.decimalFormat(amount))
         } else {
             _bottleAmountText = State(initialValue: "")
         }

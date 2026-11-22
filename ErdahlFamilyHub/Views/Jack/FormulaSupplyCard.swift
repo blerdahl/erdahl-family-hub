@@ -160,7 +160,7 @@ struct FormulaSupplyCard: View {
     }
 
     private static func formatted(_ value: Double) -> String {
-        value.rounded() == value ? String(Int(value)) : String(format: "%.1f", value)
+        WeeklyTrendSummary.decimalFormat(value)
     }
 }
 
@@ -282,7 +282,7 @@ struct FormulaSupplyEditorSheet: View {
     }
 
     private static func formatted(_ value: Double) -> String {
-        value.rounded() == value ? String(Int(value)) : String(format: "%.1f", value)
+        WeeklyTrendSummary.decimalFormat(value)
     }
 }
 

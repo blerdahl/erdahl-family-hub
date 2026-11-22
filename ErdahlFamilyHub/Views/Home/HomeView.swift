@@ -13,6 +13,7 @@ struct HomeView: View {
     @Environment(EntitlementStore.self) private var entitlements
     @Environment(OnDutyShiftStore.self) private var onDutyShift
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var quickAddText = ""
     @State private var quickAddKind: QuickAddKind = .grocery
@@ -170,6 +171,15 @@ struct HomeView: View {
             }
             .onAppear {
                 consumePendingOpenScreen()
+                snapSelectedWeekDayIfPast()
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active {
+                    snapSelectedWeekDayIfPast()
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+                snapSelectedWeekDayIfPast()
             }
             .refreshable {
                 async let remindersRefresh: Void = reminders.refresh()
@@ -894,6 +904,17 @@ struct HomeView: View {
         return openTodos.filter { item in
             guard let due = item.dueDate else { return false }
             return due >= today && due < end
+        }
+    }
+
+    /// The week strip only starts at today, so a day captured in `@State`
+    /// yesterday (or earlier) would leave no chip selected after midnight
+    /// or a time-zone change. Snap forward when the scene becomes active
+    /// and when the system signals a significant time change.
+    private func snapSelectedWeekDayIfPast() {
+        let today = Calendar.current.startOfDay(for: Date())
+        if selectedWeekDay < today {
+            selectedWeekDay = today
         }
     }
 

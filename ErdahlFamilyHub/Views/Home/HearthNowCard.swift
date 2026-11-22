@@ -622,7 +622,7 @@ struct QuickFeedAmountSheet: View {
     }
 
     private static func formatAmount(_ value: Double) -> String {
-        value.rounded() == value ? String(Int(value)) : String(format: "%.1f", value)
+        WeeklyTrendSummary.decimalFormat(value)
     }
 }
 
