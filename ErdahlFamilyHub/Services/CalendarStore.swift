@@ -490,7 +490,19 @@ extension CalendarStore {
     /// EventKit read.
     func applyDemoEvents(_ events: [CalendarEventItem]) {
         authorization = .fullAccess
-        self.calendars = []
+        let family = CalendarInfo(
+            id: "demo-calendar",
+            title: "Family",
+            source: "Demo",
+            sourceID: "demo-source",
+            allowsModifications: true,
+            tint: HubColor.sage,
+            isBirthdayCalendar: false
+        )
+        self.calendars = [family]
+        settings.setScheduleCalendarChoices(
+            ScheduleCalendarPolicy.enablingAll(.unset, calendars: [family.selectionSnapshot])
+        )
         self.events = events
         let horizonStart = Calendar.current.startOfDay(for: Date())
         let horizonEnd = Calendar.current.date(byAdding: .day, value: 7, to: horizonStart) ?? horizonStart.addingTimeInterval(7 * 24 * 3600)

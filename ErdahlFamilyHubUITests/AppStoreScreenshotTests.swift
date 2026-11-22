@@ -31,18 +31,39 @@ final class AppStoreScreenshotTests: XCTestCase {
 
     func testAppStorePaywall() throws {
         try captureOpenScreen(name: "paywall", mode: "light", nightMode: false, openScreen: "paywall") {
-            _ = $0.staticTexts["BrightDoor Premium"].waitForExistence(timeout: 8)
-            _ = $0.descendants(matching: .any).matching(identifier: "paywall-lifetime").firstMatch.waitForExistence(timeout: 6)
-            // Give StoreKit's product picker a beat to populate prices.
+            // Do not wait for the words "BrightDoor Premium" — the Kids
+            // tab's prediction card uses the same title and would match first.
+            let close = $0.descendants(matching: .any).matching(identifier: "paywall-close").firstMatch
+            let lifetime = $0.descendants(matching: .any).matching(identifier: "paywall-lifetime").firstMatch
+            if !close.waitForExistence(timeout: 8) {
+                // Fallback: the in-tab Premium card opens the same paywall.
+                let unlock = $0.buttons["Unlock predictions"]
+                if unlock.waitForExistence(timeout: 3) { unlock.tap() }
+                _ = close.waitForExistence(timeout: 8)
+            }
+            _ = lifetime.waitForExistence(timeout: 6)
             Thread.sleep(forTimeInterval: 2.0)
         }
     }
 
     func testAppStoreHandoff() throws {
         try captureOpenScreen(name: "handoff", mode: "light", nightMode: false, openScreen: "handoff") { app in
-            _ = app.navigationBars["Hand off"].waitForExistence(timeout: 8)
-                || app.staticTexts["Hand off"].waitForExistence(timeout: 4)
-            // Summary text is built asynchronously from the seeded log.
+            var appeared = app.navigationBars["Hand off"].waitForExistence(timeout: 6)
+            if !appeared {
+                // Sheet didn't present on launch; open it from the Kids row.
+                let row = app.buttons["Handoff"]
+                if !row.exists {
+                    app.swipeUp()
+                }
+                if row.waitForExistence(timeout: 4) {
+                    row.tap()
+                }
+                appeared = app.navigationBars["Hand off"].waitForExistence(timeout: 6)
+                    || app.staticTexts["Hand off"].waitForExistence(timeout: 3)
+            }
+            if !appeared {
+                XCTFail("Handoff sheet did not appear")
+            }
             Thread.sleep(forTimeInterval: 1.5)
         }
     }
@@ -74,20 +95,32 @@ final class AppStoreScreenshotTests: XCTestCase {
         selectGroceriesSegment(app, "Groceries & Home")
         Thread.sleep(forTimeInterval: 0.6)
         save("groceries")
+        // Reveal assigned items and In pantry badges below the trip summary.
+        app.swipeUp()
+        Thread.sleep(forTimeInterval: 0.5)
+        save("groceries-list")
 
         selectGroceriesSegment(app, "Pantry")
         Thread.sleep(forTimeInterval: 0.6)
         save("pantry")
+        app.swipeUp()
+        Thread.sleep(forTimeInterval: 0.5)
+        save("pantry-list")
 
         tapTab(app, "tab-schedule")
         Thread.sleep(forTimeInterval: 0.8)
         save("schedule")
 
         captureAsk(app, save: save)
-
-        tapTab(app, "tab-home")
-        openSettings(app: app)
+        // Ask is a sheet; one swipe can leave it half-dismissed with the
+        // keyboard up. Dismiss fully, then go Home before Settings.
+        app.swipeDown()
+        app.swipeDown()
         Thread.sleep(forTimeInterval: 0.6)
+        tapTab(app, "tab-home")
+        Thread.sleep(forTimeInterval: 0.5)
+        openSettings(app: app)
+        Thread.sleep(forTimeInterval: 0.8)
         save("settings")
 
         let sharing = element(app, "nav-sharing")
