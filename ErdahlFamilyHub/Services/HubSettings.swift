@@ -100,6 +100,9 @@ final class HubSettings {
     /// "first" photo prompts plus "On this day" memories on the Kids tab,
     /// and the one monthly-birthday notification.
     private(set) var memoryPromptsEnabled: Bool
+    /// Settings > Notifications > Engagement: show the nursing timer on the
+    /// Lock Screen and Dynamic Island while a feed is running.
+    private(set) var feedLiveActivityEnabled: Bool
     /// Whether the post-onboarding how-to tour has been shown (or skipped).
     /// Reset by "Delete all my data" so a fresh family sees the tour again.
     private(set) var hasSeenTour: Bool
@@ -244,6 +247,11 @@ final class HubSettings {
             memoryPromptsEnabled = true
         } else {
             memoryPromptsEnabled = defaults.bool(forKey: Key.memoryPromptsEnabled)
+        }
+        if defaults.object(forKey: Key.feedLiveActivityEnabled) == nil {
+            feedLiveActivityEnabled = true
+        } else {
+            feedLiveActivityEnabled = defaults.bool(forKey: Key.feedLiveActivityEnabled)
         }
         hasSeenTour = defaults.bool(forKey: Key.hasSeenTour)
         hasShownTrialOffer = defaults.bool(forKey: Key.hasShownTrialOffer)
@@ -511,6 +519,11 @@ final class HubSettings {
         defaults.set(enabled, forKey: Key.memoryPromptsEnabled)
     }
 
+    func setFeedLiveActivityEnabled(_ enabled: Bool) {
+        feedLiveActivityEnabled = enabled
+        defaults.set(enabled, forKey: Key.feedLiveActivityEnabled)
+    }
+
     func setHasSeenTour(_ seen: Bool) {
         hasSeenTour = seen
         defaults.set(seen, forKey: Key.hasSeenTour)
@@ -593,6 +606,7 @@ final class HubSettings {
         setSundayResetTime(hour: SundayReset.defaultHour, minute: SundayReset.defaultMinute)
         markSundayResetCompleted(nil)
         setMemoryPromptsEnabled(true)
+        setFeedLiveActivityEnabled(true)
         setHasSeenTour(false)
         setRemindersSyncEnabled(false)
         mirrorListIDs = [:]
@@ -647,6 +661,7 @@ final class HubSettings {
         static let sundayResetMinute = "sundayResetMinute"
         static let sundayResetLastCompleted = "sundayResetLastCompleted"
         static let memoryPromptsEnabled = "memoryPromptsEnabled"
+        static let feedLiveActivityEnabled = "feedLiveActivityEnabled"
         static let hasSeenTour = "hasSeenTour"
         static let hasShownTrialOffer = "hasShownTrialOffer"
         static let remindersSyncEnabled = "remindersSyncEnabled"

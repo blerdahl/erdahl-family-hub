@@ -69,6 +69,7 @@ struct SettingsNotificationsView: View {
                 DatePicker("Morning brief time", selection: morningBriefTimeBinding, displayedComponents: .hourAndMinute)
             }
             Toggle("Milestone & memory prompts", isOn: memoryPromptsBinding)
+            Toggle("Feed timer Live Activity", isOn: feedLiveActivityBinding)
             Toggle("Sunday reset", isOn: sundayResetBinding)
             if settings.sundayResetEnabled {
                 DatePicker("Sunday reset time", selection: sundayResetTimeBinding, displayedComponents: .hourAndMinute)
@@ -79,7 +80,7 @@ struct SettingsNotificationsView: View {
                 Spacer()
                 InfoButton(
                     title: "Engagement",
-                    message: "Supply nudges estimate days of diapers, wipes, and formula left from what you've logged, and offer a one-tap add to Groceries when diapers or wipes are about 3 days from running out. Nap window nudges estimate when the next nap is likely to open, based on recent wake times, and can notify you shortly before. Streaks & weekly wins shows a quiet card for days logged, to-dos done, and a light logging streak — it only ever celebrates what happened, never calls out a day you missed. Morning brief sends one short notification each morning with the day's events, to-dos due, the grocery count, and yesterday's feeds and diapers. Sunday reset sends a Sunday notification (5 PM by default) that opens a short guided plan: review the week, plan groceries, and plan to-dos. It's separate from the Sunday digest. Milestone & memory prompts suggest a photo on monthly birthdays and after a new first, show \"On this day\" memories from earlier months, and send one notification on the next monthly birthday morning."
+                    message: "Supply nudges estimate days of diapers, wipes, and formula left from what you've logged, and offer a one-tap add to Groceries when diapers or wipes are about 3 days from running out. Nap window nudges estimate when the next nap is likely to open, based on recent wake times, and can notify you shortly before. Streaks & weekly wins shows a quiet card for days logged, to-dos done, and a light logging streak — it only ever celebrates what happened, never calls out a day you missed. Morning brief sends one short notification each morning with the day's events, to-dos due, the grocery count, and yesterday's feeds and diapers. Sunday reset sends a Sunday notification (5 PM by default) that opens a short guided plan: review the week, plan groceries, and plan to-dos. It's separate from the Sunday digest. Milestone & memory prompts suggest a photo on monthly birthdays and after a new first, show \"On this day\" memories from earlier months, and send one notification on the next monthly birthday morning. Feed timer Live Activity shows a running nursing timer on the Lock Screen and Dynamic Island. Widgets (including the new Today widget) are added from your Home Screen or Lock Screen."
                 )
             }
         } footer: {
@@ -90,6 +91,7 @@ struct SettingsNotificationsView: View {
                 Text("Morning brief: one notification each morning summarizing your day.")
                 Text("Sunday reset: a weekly nudge and a 3-step plan for the week ahead.")
                 Text("Milestone & memory prompts: photo prompts and \"On this day\" memories on the Kids tab.")
+                Text("Feed timer Live Activity: the nursing timer on your Lock Screen. Add the Today widget from your Home Screen.")
             }
         }
     }
@@ -253,6 +255,18 @@ struct SettingsNotificationsView: View {
                 settings.setMemoryPromptsEnabled(newValue)
                 if !newValue {
                     MonthlyBirthdayNotifier.cancel()
+                }
+            }
+        )
+    }
+
+    private var feedLiveActivityBinding: Binding<Bool> {
+        Binding(
+            get: { settings.feedLiveActivityEnabled },
+            set: { newValue in
+                settings.setFeedLiveActivityEnabled(newValue)
+                if !newValue {
+                    LiveActivityManager.shared.endFeedActivities()
                 }
             }
         )

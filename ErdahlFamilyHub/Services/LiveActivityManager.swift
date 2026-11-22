@@ -44,6 +44,34 @@ final class LiveActivityManager {
         }
     }
 
+    /// Starts the Lock Screen / Dynamic Island timer for a running nursing
+    /// session (Settings > Notifications > Engagement "Feed timer Live
+    /// Activity"). Best-effort, and never more than one per kid.
+    func startFeed(childName: String, childID: String?, startedAt: Date) {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        guard !Activity<BrightDoorTimerAttributes>.activities.contains(where: { $0.attributes.kind == .feed && $0.attributes.childID == childID }) else { return }
+        let attributes = BrightDoorTimerAttributes(kind: .feed, childName: childName, childID: childID)
+        let state = BrightDoorTimerAttributes.ContentState(startedAt: startedAt)
+        do {
+            _ = try Activity<BrightDoorTimerAttributes>.request(
+                attributes: attributes,
+                content: ActivityContent(state: state, staleDate: nil)
+            )
+        } catch {
+            // Live Activities are optional; the nursing timer works without one.
+        }
+    }
+
+    /// Ends every running feed Live Activity (only one nursing session can
+    /// run on the phone at a time).
+    func endFeedActivities() {
+        Task {
+            for activity in Activity<BrightDoorTimerAttributes>.activities where activity.attributes.kind == .feed {
+                await activity.end(nil, dismissalPolicy: .immediate)
+            }
+        }
+    }
+
     /// Called once at launch: a sleep Live Activity can outlive the sleep it
     /// tracked if the app was killed before the matching "end" ran, so this
     /// clears out any activity whose kid isn't actually asleep anymore —

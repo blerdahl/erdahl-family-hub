@@ -225,6 +225,7 @@ enum BrightDoorWidgetKind: String, CaseIterable {
     case diaper = "BrightDoorDiaperWidget"
     case quickLog = "BrightDoorQuickLogWidget"
     case groceries = "BrightDoorGroceryWidget"
+    case today = "BrightDoorTodayWidget"
 }
 
 /// Centralizes every `WidgetCenter` reload call so a widget `AppIntent`

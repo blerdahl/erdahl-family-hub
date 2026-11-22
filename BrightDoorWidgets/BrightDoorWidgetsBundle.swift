@@ -11,6 +11,7 @@ struct BrightDoorWidgetsBundle: WidgetBundle {
         BrightDoorDiaperWidget()
         BrightDoorQuickLogWidget()
         BrightDoorGroceryWidget()
+        BrightDoorTodayWidget()
         if #available(iOS 18.0, *) {
             BrightDoorLogFeedControlWidget()
             BrightDoorLogDiaperControlWidget()

@@ -199,6 +199,7 @@
 		EFES00000000000000000006 /* EngagementStreaksTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFES00000000000000000005 /* EngagementStreaksTests.swift */; };
 		EFDF000000000000000000A2 /* DiaperSupplyModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDF000000000000000000A1 /* DiaperSupplyModels.swift */; };
 		EFDF000000000000000000A4 /* SupplyEstimate.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDF000000000000000000A3 /* SupplyEstimate.swift */; };
+		EE19E9E0FEBDF2E5494170F7 /* TodayWidgetSummaryWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEA1D681CD3413E796F807F8 /* TodayWidgetSummaryWriter.swift */; };
 		EEE6A4087F88C466627BD6F4 /* MemoryPrompts.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEB10676378EEEDD2C9C0EBB /* MemoryPrompts.swift */; };
 		EE555FF5B770D58A14AB8770 /* SundayReset.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE12D676783911C2C98C7A3A /* SundayReset.swift */; };
 		EEE28D4FA4A6DA00FE2BEE8A /* MorningBrief.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE437856146BFE64DAE33B5E /* MorningBrief.swift */; };
@@ -210,6 +211,7 @@
 		EFDF000000000000000000B1 /* NapWindowCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDF000000000000000000AF /* NapWindowCard.swift */; };
 		EEAB8708AE6C15A8AFB984B5 /* MemoryPromptsCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE7F14E5F29A240F3E345A29 /* MemoryPromptsCard.swift */; };
 		EFDF000000000000000000B3 /* SupplyEstimateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDF000000000000000000B2 /* SupplyEstimateTests.swift */; };
+		EE41D975AC68EB5086DCB0EA /* TodaySummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE230001F6A9FA1E7608F8ED /* TodaySummaryTests.swift */; };
 		EE2131F0C8338E117098B998 /* OnThisDayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE42DBEE854AF79E8E0F224F /* OnThisDayTests.swift */; };
 		EE6A950B45863886694C5A30 /* SundayResetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE972A7BA0A25627094175C9 /* SundayResetTests.swift */; };
 		EE33DE5625FA9FC429AEA84E /* MorningBriefTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEE86F37DC9DD88853FA9CEE /* MorningBriefTests.swift */; };
@@ -266,8 +268,10 @@
 		EFK1000000000000000000008 /* MentalLoadBalanceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFK1000000000000000000007 /* MentalLoadBalanceView.swift */; };
 		EFL1000000000000000000006 /* HearthNowCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFL1000000000000000000005 /* HearthNowCard.swift */; };
 		EF290544CD5493FA48DF8A52 /* BrightDoorWidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF4481EBB9CDB790A8316B5A /* BrightDoorWidgetShared.swift */; };
+		EE799D10381453C52298C532 /* BrightDoorTodaySummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE942D81F5442C76936F7B7B /* BrightDoorTodaySummary.swift */; };
 		EF265A5C86805A3118DAA9D5 /* LiveActivityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE7E728484C6646AD0B6700 /* LiveActivityManager.swift */; };
 		EF5D517B6DE0C2227CFC79AE /* BrightDoorWidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF4481EBB9CDB790A8316B5A /* BrightDoorWidgetShared.swift */; };
+		EEF532E36C96172FA2DD3A1F /* BrightDoorTodaySummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE942D81F5442C76936F7B7B /* BrightDoorTodaySummary.swift */; };
 		EF8B40C1164ABD298F7B20A7 /* BrightDoorWidgetsBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF282D63C6E7B6D5691B4FFA /* BrightDoorWidgetsBundle.swift */; };
 		EFBE70DDFDA7F9F0093E7CD6 /* BrightDoorStatusWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF9B85E50D76E85BDFFFEB3C /* BrightDoorStatusWidget.swift */; };
 		EFBF24AB99A96826AAAE8237 /* BrightDoorLiveActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF1DC3D552B572C1480B1801 /* BrightDoorLiveActivityWidget.swift */; };
@@ -285,6 +289,7 @@
 		EFW3000000000000000000002 /* BrightDoorActionWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFW3000000000000000000001 /* BrightDoorActionWidgets.swift */; };
 		EFW4000000000000000000002 /* BrightDoorQuickLogWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFW4000000000000000000001 /* BrightDoorQuickLogWidget.swift */; };
 		EFACE0000000000000000004 /* BrightDoorGroceryWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFACE0000000000000000003 /* BrightDoorGroceryWidget.swift */; };
+		EE1D3DBC81896EAFE4028762 /* BrightDoorTodayWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE72C86AA30CD601A2BA599B /* BrightDoorTodayWidget.swift */; };
 		EFW5000000000000000000001 /* LiveActivityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE7E728484C6646AD0B6700 /* LiveActivityManager.swift */; };
 		EFS1000000000000000000002 /* NightModeSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFS1000000000000000000001 /* NightModeSchedule.swift */; };
 		EFS2000000000000000000002 /* GroceryPurchaseHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFS2000000000000000000001 /* GroceryPurchaseHistory.swift */; };
@@ -496,6 +501,7 @@
 		EFES00000000000000000005 /* EngagementStreaksTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngagementStreaksTests.swift; sourceTree = "<group>"; };
 		EFDF000000000000000000A1 /* DiaperSupplyModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaperSupplyModels.swift; sourceTree = "<group>"; };
 		EFDF000000000000000000A3 /* SupplyEstimate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupplyEstimate.swift; sourceTree = "<group>"; };
+		EEA1D681CD3413E796F807F8 /* TodayWidgetSummaryWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayWidgetSummaryWriter.swift; sourceTree = "<group>"; };
 		EEB10676378EEEDD2C9C0EBB /* MemoryPrompts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryPrompts.swift; sourceTree = "<group>"; };
 		EE12D676783911C2C98C7A3A /* SundayReset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SundayReset.swift; sourceTree = "<group>"; };
 		EE437856146BFE64DAE33B5E /* MorningBrief.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MorningBrief.swift; sourceTree = "<group>"; };
@@ -507,6 +513,7 @@
 		EFDF000000000000000000AF /* NapWindowCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NapWindowCard.swift; sourceTree = "<group>"; };
 		EE7F14E5F29A240F3E345A29 /* MemoryPromptsCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryPromptsCard.swift; sourceTree = "<group>"; };
 		EFDF000000000000000000B2 /* SupplyEstimateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupplyEstimateTests.swift; sourceTree = "<group>"; };
+		EE230001F6A9FA1E7608F8ED /* TodaySummaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodaySummaryTests.swift; sourceTree = "<group>"; };
 		EE42DBEE854AF79E8E0F224F /* OnThisDayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnThisDayTests.swift; sourceTree = "<group>"; };
 		EE972A7BA0A25627094175C9 /* SundayResetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SundayResetTests.swift; sourceTree = "<group>"; };
 		EEE86F37DC9DD88853FA9CEE /* MorningBriefTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MorningBriefTests.swift; sourceTree = "<group>"; };
@@ -588,6 +595,7 @@
 		EFL1000000000000000000005 /* HearthNowCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HearthNowCard.swift; sourceTree = "<group>"; };
 		EFK1000000000000000000007 /* MentalLoadBalanceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MentalLoadBalanceView.swift; sourceTree = "<group>"; };
 		EF4481EBB9CDB790A8316B5A /* BrightDoorWidgetShared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorWidgetShared.swift; sourceTree = "<group>"; };
+		EE942D81F5442C76936F7B7B /* BrightDoorTodaySummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorTodaySummary.swift; sourceTree = "<group>"; };
 		EFE7E728484C6646AD0B6700 /* LiveActivityManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveActivityManager.swift; sourceTree = "<group>"; };
 		EF282D63C6E7B6D5691B4FFA /* BrightDoorWidgetsBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorWidgetsBundle.swift; sourceTree = "<group>"; };
 		EF9B85E50D76E85BDFFFEB3C /* BrightDoorStatusWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorStatusWidget.swift; sourceTree = "<group>"; };
@@ -600,6 +608,7 @@
 		EFW3000000000000000000001 /* BrightDoorActionWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorActionWidgets.swift; sourceTree = "<group>"; };
 		EFW4000000000000000000001 /* BrightDoorQuickLogWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorQuickLogWidget.swift; sourceTree = "<group>"; };
 		EFACE0000000000000000003 /* BrightDoorGroceryWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorGroceryWidget.swift; sourceTree = "<group>"; };
+		EE72C86AA30CD601A2BA599B /* BrightDoorTodayWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorTodayWidget.swift; sourceTree = "<group>"; };
 		EFW6000000000000000000001 /* BrightDoorChildEntity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorChildEntity.swift; sourceTree = "<group>"; };
 		EFW7000000000000000000001 /* BrightDoorChildConfigurationIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorChildConfigurationIntent.swift; sourceTree = "<group>"; };
 		EFW9000000000000000000001 /* BrightDoorKidLogCategory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorKidLogCategory.swift; sourceTree = "<group>"; };
@@ -811,6 +820,7 @@
 				EFCE00000000000000000001 /* FormulaSupply.swift */,
 				EFCF00000000000000000001 /* FormulaSupplyStore.swift */,
 				EFDF000000000000000000A3 /* SupplyEstimate.swift */,
+				EEA1D681CD3413E796F807F8 /* TodayWidgetSummaryWriter.swift */,
 				EEB10676378EEEDD2C9C0EBB /* MemoryPrompts.swift */,
 				EE12D676783911C2C98C7A3A /* SundayReset.swift */,
 				EE437856146BFE64DAE33B5E /* MorningBrief.swift */,
@@ -1122,6 +1132,7 @@
 			isa = PBXGroup;
 			children = (
 				EF4481EBB9CDB790A8316B5A /* BrightDoorWidgetShared.swift */,
+				EE942D81F5442C76936F7B7B /* BrightDoorTodaySummary.swift */,
 				EFW1000000000000000000001 /* BrightDoorSleepIntent.swift */,
 				EFW6000000000000000000001 /* BrightDoorChildEntity.swift */,
 				EFW2000000000000000000001 /* BrightDoorQuickLogIntents.swift */,
@@ -1139,6 +1150,7 @@
 				EFW3000000000000000000001 /* BrightDoorActionWidgets.swift */,
 				EFW4000000000000000000001 /* BrightDoorQuickLogWidget.swift */,
 				EFACE0000000000000000003 /* BrightDoorGroceryWidget.swift */,
+				EE72C86AA30CD601A2BA599B /* BrightDoorTodayWidget.swift */,
 				EFW7000000000000000000001 /* BrightDoorChildConfigurationIntent.swift */,
 				EFWA000000000000000000001 /* BrightDoorControlWidgets.swift */,
 				EF5FF42475CA4E1B2BD12A76 /* Info.plist */,
@@ -1172,6 +1184,7 @@
 				EFDC00000000000000000001 /* FormulaSupplyTests.swift */,
 				EFES00000000000000000005 /* EngagementStreaksTests.swift */,
 				EFDF000000000000000000B2 /* SupplyEstimateTests.swift */,
+				EE230001F6A9FA1E7608F8ED /* TodaySummaryTests.swift */,
 				EE42DBEE854AF79E8E0F224F /* OnThisDayTests.swift */,
 				EE972A7BA0A25627094175C9 /* SundayResetTests.swift */,
 				EEE86F37DC9DD88853FA9CEE /* MorningBriefTests.swift */,
@@ -1559,6 +1572,7 @@
 				EFDA00000000000000000002 /* FormulaSupplyCard.swift in Sources */,
 				EFDF000000000000000000A2 /* DiaperSupplyModels.swift in Sources */,
 				EFDF000000000000000000A4 /* SupplyEstimate.swift in Sources */,
+				EE19E9E0FEBDF2E5494170F7 /* TodayWidgetSummaryWriter.swift in Sources */,
 				EEE6A4087F88C466627BD6F4 /* MemoryPrompts.swift in Sources */,
 				EE555FF5B770D58A14AB8770 /* SundayReset.swift in Sources */,
 				EEE28D4FA4A6DA00FE2BEE8A /* MorningBrief.swift in Sources */,
@@ -1621,6 +1635,7 @@
 				EFK1000000000000000000008 /* MentalLoadBalanceView.swift in Sources */,
 				EFL1000000000000000000006 /* HearthNowCard.swift in Sources */,
 				EF290544CD5493FA48DF8A52 /* BrightDoorWidgetShared.swift in Sources */,
+				EE799D10381453C52298C532 /* BrightDoorTodaySummary.swift in Sources */,
 				EF265A5C86805A3118DAA9D5 /* LiveActivityManager.swift in Sources */,
 				EFW1000000000000000000002 /* BrightDoorSleepIntent.swift in Sources */,
 				EFW2000000000000000000004 /* BrightDoorQuickLogIntents.swift in Sources */,
@@ -1650,6 +1665,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				EF5D517B6DE0C2227CFC79AE /* BrightDoorWidgetShared.swift in Sources */,
+				EEF532E36C96172FA2DD3A1F /* BrightDoorTodaySummary.swift in Sources */,
 				EF8B40C1164ABD298F7B20A7 /* BrightDoorWidgetsBundle.swift in Sources */,
 				EFBE70DDFDA7F9F0093E7CD6 /* BrightDoorStatusWidget.swift in Sources */,
 				EFBF24AB99A96826AAAE8237 /* BrightDoorLiveActivityWidget.swift in Sources */,
@@ -1658,6 +1674,7 @@
 				EFW3000000000000000000002 /* BrightDoorActionWidgets.swift in Sources */,
 				EFW4000000000000000000002 /* BrightDoorQuickLogWidget.swift in Sources */,
 				EFACE0000000000000000004 /* BrightDoorGroceryWidget.swift in Sources */,
+				EE1D3DBC81896EAFE4028762 /* BrightDoorTodayWidget.swift in Sources */,
 				EFW5000000000000000000001 /* LiveActivityManager.swift in Sources */,
 				EFW6000000000000000000003 /* BrightDoorChildEntity.swift in Sources */,
 				EFW7000000000000000000002 /* BrightDoorChildConfigurationIntent.swift in Sources */,
@@ -1691,6 +1708,7 @@
 				EFDC00000000000000000002 /* FormulaSupplyTests.swift in Sources */,
 				EFES00000000000000000006 /* EngagementStreaksTests.swift in Sources */,
 				EFDF000000000000000000B3 /* SupplyEstimateTests.swift in Sources */,
+				EE41D975AC68EB5086DCB0EA /* TodaySummaryTests.swift in Sources */,
 				EE2131F0C8338E117098B998 /* OnThisDayTests.swift in Sources */,
 				EE6A950B45863886694C5A30 /* SundayResetTests.swift in Sources */,
 				EE33DE5625FA9FC429AEA84E /* MorningBriefTests.swift in Sources */,

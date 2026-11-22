@@ -15,6 +15,8 @@ struct RootTabView: View {
     @Environment(HubSettings.self) private var settings
     @Environment(HubNavigation.self) private var navigation
     @Environment(TaskNotificationScheduler.self) private var notifications
+    @Environment(NursingTimerStore.self) private var nursingTimer
+    @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(\.scenePhase) private var scenePhase
     @State private var showingAsk = false
     /// Foreground fallback while silent push is not yet confirmed working
@@ -68,7 +70,18 @@ struct RootTabView: View {
             await notifications.rescheduleWeeklySummary(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
             await notifications.rescheduleMorningBrief(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
             await notifications.rescheduleSundayReset(settings: settings)
+            TodayWidgetSummaryWriter.write(reminders: reminders, schedule: schedule)
+            syncFeedLiveActivity()
             startForegroundSyncPollingIfNeeded()
+        }
+        .onChange(of: nursingSessionKey) { _, _ in
+            syncFeedLiveActivity()
+        }
+        .onChange(of: settings.feedLiveActivityEnabled) { _, _ in
+            syncFeedLiveActivity()
+        }
+        .onChange(of: schedule.events.count) { _, _ in
+            TodayWidgetSummaryWriter.write(reminders: reminders, schedule: schedule)
         }
         .onChange(of: reminders.revision) { _, _ in
             Task {
@@ -76,6 +89,7 @@ struct RootTabView: View {
                 await notifications.rescheduleWeeklySummary(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
                 await notifications.rescheduleMorningBrief(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
                 await notifications.rescheduleSundayReset(settings: settings)
+                TodayWidgetSummaryWriter.write(reminders: reminders, schedule: schedule)
             }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -102,6 +116,7 @@ struct RootTabView: View {
                     await notifications.rescheduleWeeklySummary(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
                     await notifications.rescheduleMorningBrief(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
                     await notifications.rescheduleSundayReset(settings: settings)
+                    TodayWidgetSummaryWriter.write(reminders: reminders, schedule: schedule)
                 }
                 startForegroundSyncPollingIfNeeded()
             case .background:
@@ -191,6 +206,29 @@ struct RootTabView: View {
     /// working — registration succeeded *and* the subscription this device
     /// needs is confirmed saved — so a failed registration or subscription
     /// save doesn't leave a silent gap with nothing covering it.
+    /// Identifies the running nursing session (nil when none), so a start
+    /// or stop flips the feed Live Activity.
+    private var nursingSessionKey: String? {
+        guard let session = nursingTimer.session else { return nil }
+        return "\(session.kidID)-\(session.startedAt.timeIntervalSince1970)"
+    }
+
+    /// Settings > Notifications > Engagement "Feed timer Live Activity":
+    /// mirrors the phone's nursing timer on the Lock Screen / Dynamic Island.
+    private func syncFeedLiveActivity() {
+        guard settings.feedLiveActivityEnabled, let session = nursingTimer.session else {
+            LiveActivityManager.shared.endFeedActivities()
+            return
+        }
+        let kid = familyProfile.profile?.kids.first { $0.id == session.kidID }
+        let rawName = kid?.name.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        LiveActivityManager.shared.startFeed(
+            childName: rawName.isEmpty ? "Baby" : rawName,
+            childID: session.kidID,
+            startedAt: session.startedAt
+        )
+    }
+
     private func startForegroundSyncPollingIfNeeded() {
         guard FamilyCloudPushReadiness.shouldPollForeground(
             pushFlagEnabled: FeatureFlags.cloudKitPushEnabled,
