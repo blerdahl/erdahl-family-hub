@@ -531,19 +531,30 @@ enum AskSpeech {
         return parts.joined(separator: " ")
     }
 
-    static func overdue(_ items: [ReminderItem], label: String?, adults: [FamilyAdultProfile]) -> String {
+    static func overdue(
+        _ items: [ReminderItem],
+        label: String?,
+        adults: [FamilyAdultProfile],
+        now: Date = Date(),
+        calendar: Calendar = .current
+    ) -> String {
         if items.isEmpty {
             if let label {
                 return "Nothing overdue for \(label)."
             }
             return "Nothing overdue."
         }
-        var sentence = "\(items.count) overdue"
+        var heading = "\(items.count) overdue"
         if let label {
-            sentence += " for \(label)"
+            heading += " for \(label)"
         }
-        sentence += ": \(names(items, includeAssignee: label == nil, adults: adults))."
-        return sentence
+        let includeAssignee = label == nil
+        if items.count == 1, let item = items.first {
+            return "\(heading): \(taskLine(item, includeAssignee: includeAssignee, adults: adults, now: now, calendar: calendar))."
+        }
+        return bulleted(heading: heading, lines: items.prefix(8).map {
+            taskLine($0, includeAssignee: includeAssignee, adults: adults, now: now, calendar: calendar)
+        }, extra: items.count > 8 ? items.count - 8 : 0)
     }
 
     static func groceries(_ items: [ReminderItem]) -> String {
@@ -574,18 +585,28 @@ enum AskSpeech {
         return "Yes. " + list(matches) + "."
     }
 
-    static func schedule(_ events: [CalendarEventItem], heading: String, includeWeekday: Bool) -> String {
+    static func schedule(
+        _ events: [CalendarEventItem],
+        heading: String,
+        includeWeekday: Bool,
+        calendar: Calendar = .current
+    ) -> String {
         if events.isEmpty {
-            return "\(heading): nothing."
+            switch heading {
+            case "Today":
+                return "Nothing on the calendar today."
+            case "This week":
+                return "Nothing on the calendar this week."
+            default:
+                return "Nothing on the calendar."
+            }
         }
-        let spoken = events.prefix(8).map { event in
-            line(event, includeWeekday: includeWeekday)
+        if events.count == 1, let event = events.first {
+            return eventLine(event, includeWeekday: includeWeekday, calendar: calendar) + "."
         }
-        var sentence = "\(heading): " + spoken.joined(separator: ". ") + "."
-        if events.count > 8 {
-            sentence += " +\(events.count - 8) more."
-        }
-        return sentence
+        return bulleted(heading: heading, lines: events.prefix(8).map {
+            eventLine($0, includeWeekday: includeWeekday, calendar: calendar)
+        }, extra: events.count > 8 ? events.count - 8 : 0)
     }
 
     static func jack(_ summary: JackSummary?, childName: String) -> String {
@@ -655,17 +676,81 @@ enum AskSpeech {
         return text
     }
 
-    private static func line(_ event: CalendarEventItem, includeWeekday: Bool) -> String {
-        let when: String
-        if event.isAllDay {
-            when = "All day"
+    private static func bulleted(heading: String, lines: [String], extra: Int) -> String {
+        var text = heading + ":\n" + lines.map { "• \($0)" }.joined(separator: "\n")
+        if extra > 0 {
+            text += "\n+\(extra) more."
+        }
+        return text
+    }
+
+    /// Title plus a short due phrase, so an overdue item never reads as a
+    /// bare name dump ("1 overdue: Today's reminder.").
+    private static func taskLine(
+        _ item: ReminderItem,
+        includeAssignee: Bool,
+        adults: [FamilyAdultProfile],
+        now: Date,
+        calendar: Calendar
+    ) -> String {
+        var text = item.displayTitle
+        if includeAssignee, let person = item.assignee {
+            text += " (\(person.name(in: adults)))"
+        }
+        if let due = duePhrase(item, now: now, calendar: calendar) {
+            text += " (\(due))"
+        }
+        return text
+    }
+
+    private static func dateFormat(date: Date.FormatStyle.DateStyle = .omitted, time: Date.FormatStyle.TimeStyle = .omitted, weekday: Bool = false, calendar: Calendar) -> Date.FormatStyle {
+        var style = Date.FormatStyle(date: date, time: time)
+        if weekday {
+            style = style.weekday(.abbreviated)
+        }
+        style.locale = calendar.locale ?? .current
+        style.calendar = calendar
+        style.timeZone = calendar.timeZone
+        return style
+    }
+
+    private static func duePhrase(_ item: ReminderItem, now: Date, calendar: Calendar) -> String? {
+        guard let due = item.dueDate else { return nil }
+        let today = calendar.startOfDay(for: now)
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: today)
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: today)
+        let day: String
+        if calendar.isDate(due, inSameDayAs: now) {
+            day = "due today"
+        } else if let yesterday, calendar.isDate(due, inSameDayAs: yesterday) {
+            day = "due yesterday"
+        } else if let tomorrow, calendar.isDate(due, inSameDayAs: tomorrow) {
+            day = "due tomorrow"
         } else {
-            when = event.start.formatted(date: .omitted, time: .shortened)
+            let date = due.formatted(dateFormat(date: .abbreviated, calendar: calendar))
+            day = "due \(date)"
         }
+        guard item.dueHasTime else { return day }
+        let time = due.formatted(dateFormat(time: .shortened, calendar: calendar))
+        return "\(day), \(time)"
+    }
+
+    /// One short event line: "Sun · Rosie’s birthday (all day)" or, for a
+    /// timed event today, "Swim lesson at 3:00 PM".
+    private static func eventLine(_ event: CalendarEventItem, includeWeekday: Bool, calendar: Calendar) -> String {
+        let title = event.displayTitle
         if includeWeekday {
-            let day = event.start.formatted(.dateTime.weekday(.abbreviated))
-            return "\(day) \(when) \(event.displayTitle)"
+            let day = event.start.formatted(dateFormat(weekday: true, calendar: calendar))
+            if event.isAllDay {
+                return "\(day) · \(title) (all day)"
+            }
+            let time = event.start.formatted(dateFormat(time: .shortened, calendar: calendar))
+            return "\(day) · \(title) (\(time))"
         }
-        return "\(when) \(event.displayTitle)"
+        if event.isAllDay {
+            return "\(title) (all day)"
+        }
+        let time = event.start.formatted(dateFormat(time: .shortened, calendar: calendar))
+        return "\(title) at \(time)"
     }
 }

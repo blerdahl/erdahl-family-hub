@@ -1,10 +1,12 @@
 import Foundation
 import Observation
 
-/// Tracks how many Ask messages the free tier has sent today, resetting at
-/// local midnight. `AskView` skips this check entirely once `.unlimitedAsk`
-/// is unlocked; this tracker only enforces the free `Entitlements
-/// .freeAskDailyLimit` budget.
+/// Tracks how many on-device *model* questions the free tier has sent today,
+/// resetting at local midnight. Instant local answers (parsed commands and
+/// `AskInstantAnswers`) do not count — `AskView` only calls
+/// `recordMessage(isPremium:)` on the model path. It skips this check
+/// entirely once `.unlimitedAsk` is unlocked; this tracker only enforces
+/// the free `Entitlements.freeAskDailyLimit` budget.
 @MainActor
 @Observable
 final class AskUsageTracker {
@@ -46,8 +48,9 @@ final class AskUsageTracker {
         effectiveCountToday >= Entitlements.freeAskDailyLimit
     }
 
-    /// Call once per user-sent message. Returns whether this message is
-    /// allowed under the free limit; always `true` once Premium is unlocked.
+    /// Call once per on-device model question. Instant local answers must
+    /// not call this. Returns whether this question is allowed under the
+    /// free limit; always `true` once Premium is unlocked.
     func recordMessage(isPremium: Bool) -> Bool {
         countToday = currentCount()
         if isPremium { return true }

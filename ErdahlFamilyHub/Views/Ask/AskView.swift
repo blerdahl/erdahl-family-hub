@@ -342,19 +342,16 @@ struct AskView: View {
     private func send(_ raw: String) {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !busy else { return }
-        guard askUsage.recordMessage(isPremium: entitlements.isUnlocked(.unlimitedAsk)) else {
-            showPaywall = true
-            return
-        }
         draft = ""
+        let userID = UUID()
         let assistantID = UUID()
         hubWithAnimation(Motion.standard, reduceMotion: reduceMotion) {
-            messages.append(AskMessage(id: UUID(), role: .user, text: text))
+            messages.append(AskMessage(id: userID, role: .user, text: text))
             messages.append(AskMessage(id: assistantID, role: .assistant, text: ""))
         }
         busy = true
         Task {
-            await reply(to: text, assistantID: assistantID)
+            await reply(to: text, userID: userID, assistantID: assistantID)
             refreshBrief()
             busy = false
         }
@@ -366,7 +363,7 @@ struct AskView: View {
     /// read-only questions `AskInstantAnswers` recognizes, then the model —
     /// given a compact facts block instead of read-only tools, so it rarely
     /// needs a tool-call round trip either.
-    private func reply(to text: String, assistantID: UUID) async {
+    private func reply(to text: String, userID: UUID, assistantID: UUID) async {
         if !reminders.hasLoaded {
             await reminders.prepare()
         }
@@ -405,6 +402,13 @@ struct AskView: View {
         }
 
         if #available(iOS 26, *), AskAvailability.modelIsReady {
+            // Instant command and AskInstantAnswers replies above do not
+            // consume the free on-device model budget — only this path does.
+            guard askUsage.recordMessage(isPremium: entitlements.isUnlocked(.unlimitedAsk)) else {
+                abandonPendingExchange(userID: userID, assistantID: assistantID)
+                showPaywall = true
+                return
+            }
             let input = dailyBriefInput(now: Date())
             let lists = host.factsLists(now: input.now)
             let facts = AskDailyBrief.modelFacts(
@@ -435,6 +439,12 @@ struct AskView: View {
         case .nextEvent, .nextFeed, .lastDiaper, .lastSleep:
             return AskInstantAnswers.answer(intent, input: input)
         }
+    }
+
+    /// Drops the just-sent exchange when a free-tier model question is
+    /// blocked, so the chat isn't left with an empty assistant bubble.
+    private func abandonPendingExchange(userID: UUID, assistantID: UUID) {
+        messages.removeAll { $0.id == userID || $0.id == assistantID }
     }
 
     /// Sets the follow-up topic and picks up whatever

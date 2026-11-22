@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import ErdahlFamilyHub
 
@@ -238,3 +239,116 @@ final class AskInstantAnswersTests: XCTestCase {
         XCTAssertLessThanOrEqual(facts.count, 700)
     }
 }
+
+final class AskSpeechTests: XCTestCase {
+    private var calendar: Calendar!
+
+    override func setUp() {
+        super.setUp()
+        calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Chicago")!
+        calendar.locale = Locale(identifier: "en_US_POSIX")
+    }
+
+    private func chicago(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 9, _ minute: Int = 0) -> Date {
+        var parts = DateComponents()
+        parts.year = year
+        parts.month = month
+        parts.day = day
+        parts.hour = hour
+        parts.minute = minute
+        return calendar.date(from: parts)!
+    }
+
+    private func event(title: String, start: Date, isAllDay: Bool) -> CalendarEventItem {
+        CalendarEventItem(
+            id: title,
+            calendarItemIdentifier: title,
+            title: title,
+            location: "",
+            notes: "",
+            start: start,
+            end: start,
+            isAllDay: isAllDay,
+            calendarID: "cal",
+            calendarTitle: "Family",
+            tint: .clear,
+            isRecurring: false
+        )
+    }
+
+    private func reminder(title: String, due: Date, dueHasTime: Bool) -> ReminderItem {
+        ReminderItem(
+            id: title,
+            title: title,
+            notes: "",
+            isCompleted: false,
+            dueDate: due,
+            dueHasTime: dueHasTime,
+            completionDate: nil,
+            createdAt: .distantPast,
+            listID: ReminderBucket.house.appListID,
+            listName: "House",
+            bucket: .house,
+            hasAlarm: false,
+            choreFrequency: nil,
+            assignee: nil
+        )
+    }
+
+    func testScheduleEmptyTodayAndThisWeekUseAFriendlySentence() {
+        XCTAssertEqual(
+            AskSpeech.schedule([], heading: "Today", includeWeekday: false, calendar: calendar),
+            "Nothing on the calendar today."
+        )
+        XCTAssertEqual(
+            AskSpeech.schedule([], heading: "This week", includeWeekday: true, calendar: calendar),
+            "Nothing on the calendar this week."
+        )
+    }
+
+    func testScheduleThisWeekListsEachEventOnItsOwnLine() {
+        // Sunday Nov 22 and Thursday Nov 26, 2026 in America/Chicago.
+        let events = [
+            event(title: "Rosie's Birthday", start: chicago(2026, 11, 22), isAllDay: true),
+            event(title: "Tina's Birthday", start: chicago(2026, 11, 26), isAllDay: true)
+        ]
+        let text = AskSpeech.schedule(events, heading: "This week", includeWeekday: true, calendar: calendar)
+        XCTAssertEqual(
+            text,
+            """
+            This week:
+            • Sun · Rosie's Birthday (all day)
+            • Thu · Tina's Birthday (all day)
+            """
+        )
+    }
+
+    func testScheduleSingleTimedEventTodayReadsNaturally() {
+        let events = [event(title: "Swim lesson", start: chicago(2026, 11, 18, 15), isAllDay: false)]
+        let text = AskSpeech.schedule(events, heading: "Today", includeWeekday: false, calendar: calendar)
+        XCTAssertEqual(text, "Swim lesson at 3:00 PM.")
+    }
+
+    func testOverdueIncludesTheRealTitleAndDueDate() {
+        let now = chicago(2026, 11, 18, 15)
+        let item = reminder(title: "Today's reminder", due: chicago(2026, 11, 17), dueHasTime: false)
+        XCTAssertEqual(
+            AskSpeech.overdue([item], label: nil, adults: [], now: now, calendar: calendar),
+            "1 overdue: Today's reminder (due yesterday)."
+        )
+    }
+
+    func testMultipleOverdueItemsAreBulleted() {
+        let now = chicago(2026, 11, 18, 15)
+        let items = [
+            reminder(title: "Pay rent", due: chicago(2026, 11, 17), dueHasTime: false),
+            reminder(title: "Call dentist", due: chicago(2026, 11, 10), dueHasTime: false)
+        ]
+        let text = AskSpeech.overdue(items, label: nil, adults: [], now: now, calendar: calendar)
+        XCTAssertTrue(text.hasPrefix("2 overdue:\n"))
+        XCTAssertTrue(text.contains("• Pay rent (due yesterday)"))
+        XCTAssertTrue(text.contains("• Call dentist (due"))
+    }
+}
+
