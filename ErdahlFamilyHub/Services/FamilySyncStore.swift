@@ -127,6 +127,9 @@ final class FamilySyncStore: ObservableObject, HubErrorReporting {
     /// family zone. The local write always succeeds; the cloud push is
     /// best-effort, and never touches the legacy public database.
     func save(key: String, payload: String) async {
+        // Before `applyLocally` publishes it, so partner heads-ups know this
+        // device wrote it.
+        PartnerHeadsUpMonitor.shared.noteLocalSave(key: key)
         let record = FamilyExtraRecord(key: key, payload: payload, updatedAt: Date())
         applyLocally(record)
 

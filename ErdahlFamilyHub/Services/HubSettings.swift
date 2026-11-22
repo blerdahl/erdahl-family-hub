@@ -103,6 +103,10 @@ final class HubSettings {
     /// Settings > Notifications > Engagement: show the nursing timer on the
     /// Lock Screen and Dynamic Island while a feed is running.
     private(set) var feedLiveActivityEnabled: Bool
+    /// Settings > Notifications > Engagement: a gentle notification when the
+    /// other household member logs something or checks something off, at
+    /// most every 20 minutes and never during the night window.
+    private(set) var partnerHeadsUpsEnabled: Bool
     /// Whether the post-onboarding how-to tour has been shown (or skipped).
     /// Reset by "Delete all my data" so a fresh family sees the tour again.
     private(set) var hasSeenTour: Bool
@@ -252,6 +256,11 @@ final class HubSettings {
             feedLiveActivityEnabled = true
         } else {
             feedLiveActivityEnabled = defaults.bool(forKey: Key.feedLiveActivityEnabled)
+        }
+        if defaults.object(forKey: Key.partnerHeadsUpsEnabled) == nil {
+            partnerHeadsUpsEnabled = true
+        } else {
+            partnerHeadsUpsEnabled = defaults.bool(forKey: Key.partnerHeadsUpsEnabled)
         }
         hasSeenTour = defaults.bool(forKey: Key.hasSeenTour)
         hasShownTrialOffer = defaults.bool(forKey: Key.hasShownTrialOffer)
@@ -524,6 +533,11 @@ final class HubSettings {
         defaults.set(enabled, forKey: Key.feedLiveActivityEnabled)
     }
 
+    func setPartnerHeadsUpsEnabled(_ enabled: Bool) {
+        partnerHeadsUpsEnabled = enabled
+        defaults.set(enabled, forKey: Key.partnerHeadsUpsEnabled)
+    }
+
     func setHasSeenTour(_ seen: Bool) {
         hasSeenTour = seen
         defaults.set(seen, forKey: Key.hasSeenTour)
@@ -607,6 +621,7 @@ final class HubSettings {
         markSundayResetCompleted(nil)
         setMemoryPromptsEnabled(true)
         setFeedLiveActivityEnabled(true)
+        setPartnerHeadsUpsEnabled(true)
         setHasSeenTour(false)
         setRemindersSyncEnabled(false)
         mirrorListIDs = [:]
@@ -662,6 +677,7 @@ final class HubSettings {
         static let sundayResetLastCompleted = "sundayResetLastCompleted"
         static let memoryPromptsEnabled = "memoryPromptsEnabled"
         static let feedLiveActivityEnabled = "feedLiveActivityEnabled"
+        static let partnerHeadsUpsEnabled = "partnerHeadsUpsEnabled"
         static let hasSeenTour = "hasSeenTour"
         static let hasShownTrialOffer = "hasShownTrialOffer"
         static let remindersSyncEnabled = "remindersSyncEnabled"

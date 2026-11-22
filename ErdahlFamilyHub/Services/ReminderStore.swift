@@ -189,6 +189,9 @@ final class ReminderStore: HubErrorReporting {
     }
 
     func setCompleted(_ completed: Bool, id: String) async throws {
+        if completed {
+            PartnerHeadsUpMonitor.shared.noteLocalCompletion(id: id)
+        }
         if household.freshCustomListItems.contains(where: { $0.id == id }) {
             try await setCustomListItemCompleted(completed, id: id)
             return

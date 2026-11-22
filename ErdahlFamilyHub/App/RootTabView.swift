@@ -72,6 +72,8 @@ struct RootTabView: View {
             await notifications.rescheduleSundayReset(settings: settings)
             TodayWidgetSummaryWriter.write(reminders: reminders, schedule: schedule)
             syncFeedLiveActivity()
+            PartnerHeadsUpMonitor.shared.start(familySync: familySync, settings: settings, familyProfile: familyProfile)
+            PartnerHeadsUpMonitor.shared.remindersChanged(reminders.todos + reminders.groceryItems, hasLoaded: reminders.hasLoaded)
             startForegroundSyncPollingIfNeeded()
         }
         .onChange(of: nursingSessionKey) { _, _ in
@@ -84,6 +86,7 @@ struct RootTabView: View {
             TodayWidgetSummaryWriter.write(reminders: reminders, schedule: schedule)
         }
         .onChange(of: reminders.revision) { _, _ in
+            PartnerHeadsUpMonitor.shared.remindersChanged(reminders.todos + reminders.groceryItems, hasLoaded: reminders.hasLoaded)
             Task {
                 await notifications.reschedule(reminders: reminders, settings: settings)
                 await notifications.rescheduleWeeklySummary(reminders: reminders, schedule: schedule, jack: jack, settings: settings)
