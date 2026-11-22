@@ -7,7 +7,7 @@ import Foundation
 /// the parent's password are the access boundary. Nothing here is a parent
 /// password, and nothing here is saved as an app preference.
 enum HuckleberryFirebaseConfig {
-    static let apiKey = "AIzaSyApGVHktXeekGyAt-G6dIeWHUkq2oXqcjg"
+    static let apiKey = "" // removed: leaked key, revoked
     static let projectID = "simpleintervals"
     static let projectNumber = "219218185774"
     static let storageBucket = "simpleintervals.appspot.com"

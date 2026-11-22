@@ -421,7 +421,7 @@ final class HuckleberryChildPickerTests: XCTestCase {
 
 final class HuckleberryConfigTests: XCTestCase {
     func testPublishedFirebaseConfigMatchesTheCommunityClients() {
-        XCTAssertEqual(HuckleberryFirebaseConfig.apiKey, "AIzaSyApGVHktXeekGyAt-G6dIeWHUkq2oXqcjg")
+        XCTAssertEqual(HuckleberryFirebaseConfig.apiKey, "")
         XCTAssertEqual(HuckleberryFirebaseConfig.apiKey.count, 39)
         XCTAssertEqual(HuckleberryFirebaseConfig.projectID, "simpleintervals")
         XCTAssertEqual(HuckleberryFirebaseConfig.projectNumber, "219218185774")
