@@ -775,13 +775,21 @@ enum AskSpeech {
             if event.isAllDay {
                 return "\(day) · \(title) (all day)"
             }
-            let time = event.start.formatted(dateFormat(time: .shortened, calendar: calendar))
+            let time = spokenTime(event.start, calendar: calendar)
             return "\(day) · \(title) (\(time))"
         }
         if event.isAllDay {
             return "\(title) (all day)"
         }
-        let time = event.start.formatted(dateFormat(time: .shortened, calendar: calendar))
+        let time = spokenTime(event.start, calendar: calendar)
         return "\(title) at \(time)"
+    }
+
+    /// `Date.formatted` uses a narrow no-break space before AM/PM
+    /// (U+202F). Ask speaks and tests compare against a regular space.
+    private static func spokenTime(_ date: Date, calendar: Calendar) -> String {
+        date.formatted(dateFormat(time: .shortened, calendar: calendar))
+            .replacingOccurrences(of: "\u{202F}", with: " ")
+            .replacingOccurrences(of: "\u{00A0}", with: " ")
     }
 }

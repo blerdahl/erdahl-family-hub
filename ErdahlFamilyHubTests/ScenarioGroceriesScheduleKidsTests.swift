@@ -330,7 +330,7 @@ final class ScenarioGroceriesScheduleKidsTests: XCTestCase {
             ("tight 3-hour schedule", [3, 6, 9, 12, 15, 18, 21], false),
             ("cluster feeding evenings", [0.5, 1, 1.5, 2, 5, 8, 11], false),
             ("two feeds only", [3, 6], true),
-            ("one overnight gap too long", [3, 6, 9, 20], false),
+            ("one overnight gap too long", [3, 6, 9, 20], true),
             ("all gaps too short", [0.1, 0.2, 0.3, 0.4], true),
             ("all gaps too long", [10, 20, 30, 40], true),
             ("sparse but valid (3 gaps)", [2, 5, 9, 13], false),

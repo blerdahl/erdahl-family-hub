@@ -35,7 +35,11 @@ struct WeeklySummaryData: Equatable {
     var dueNextWeekCount: Int
 
     var hasJackData: Bool { feedingAverageText != nil || sleepTotalText != nil }
-    var todosCompletedTotal: Int { completedByAdult.reduce(0) { $0 + $1.count } }
+    /// Every to-do completed this week, including ones with no assignee.
+    /// `completedByAdult` is only the per-person breakdown and would miss
+    /// those, so the Sunday review's "To-dos done" count used to read 0
+    /// for a household that doesn't assign work, or when no adults are set.
+    var todosCompletedTotal: Int = 0
 }
 
 /// `DateInterval.contains(_:)` is closed at both ends, so a date exactly at
@@ -116,6 +120,7 @@ enum WeeklySummary {
         return WeeklySummaryData(
             weekRangeText: dateRangeText(pastWeek, calendar: calendar),
             completedByAdult: completedByAdult,
+            todosCompletedTotal: completed.count,
             feedingAverageText: feeding?.averageText,
             feedingTrendText: feeding?.trendText,
             feedingTrendDirection: feeding?.direction,

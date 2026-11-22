@@ -196,3 +196,53 @@ final class BrightDoorLoggingTests: XCTestCase {
         return snapshot
     }
 }
+
+/// Per-entry UserDefaults keys so a widget append during an app drain isn't lost.
+final class PendingWidgetLogStoreTests: XCTestCase {
+    private var suiteName: String!
+
+    override func setUp() {
+        super.setUp()
+        suiteName = "brightDoorPendingLogTests.\(UUID().uuidString)"
+        BrightDoorPendingLogStore.defaultsSuiteName = suiteName
+        UserDefaults(suiteName: suiteName)?.removePersistentDomain(forName: suiteName)
+    }
+
+    override func tearDown() {
+        UserDefaults(suiteName: suiteName)?.removePersistentDomain(forName: suiteName)
+        BrightDoorPendingLogStore.defaultsSuiteName = BrightDoorWidgetStore.appGroupID
+        super.tearDown()
+    }
+
+    func testDrainLeavesAnEntryAppendedAfterTheQueueWasRead() {
+        BrightDoorPendingLogStore.append(entry(id: "a", action: .diaper, at: Date()))
+        // The app has already snapshotted the queue; a widget then appends
+        // before the app removes those ids — the new log must stay.
+        let alreadyRead = BrightDoorPendingLogStore.peekAllForTesting()
+        XCTAssertEqual(alreadyRead.map(\.id), ["a"])
+        BrightDoorPendingLogStore.append(entry(id: "b", action: .feed, at: Date().addingTimeInterval(1)))
+        BrightDoorPendingLogStore.removeForTesting(Set(alreadyRead.map(\.id)))
+        XCTAssertEqual(BrightDoorPendingLogStore.drainAll().map(\.id), ["b"])
+    }
+
+    func testAppendAfterPartialDrainKeepsTheNewLog() {
+        BrightDoorPendingLogStore.append(entry(id: "old", action: .diaper, at: Date()))
+        let drained = BrightDoorPendingLogStore.drainAll()
+        XCTAssertEqual(drained.map(\.id), ["old"])
+        BrightDoorPendingLogStore.append(entry(id: "new", action: .sleepStart, at: Date()))
+        XCTAssertEqual(BrightDoorPendingLogStore.pendingSleepKidIDs(), ["kid-1"])
+        XCTAssertEqual(BrightDoorPendingLogStore.drainAll().map(\.id), ["new"])
+    }
+
+    func testMigratesTheLegacyArrayKeyWithoutDroppingEntries() {
+        let legacy = [entry(id: "legacy-1", action: .diaper, at: Date())]
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defaults.set(try? JSONEncoder().encode(legacy), forKey: "brightDoorPendingWidgetLogs")
+        XCTAssertEqual(BrightDoorPendingLogStore.drainAll().map(\.id), ["legacy-1"])
+        XCTAssertNil(defaults.data(forKey: "brightDoorPendingWidgetLogs"))
+    }
+
+    private func entry(id: String, action: PendingWidgetLogAction, at: Date) -> PendingWidgetLogEntry {
+        PendingWidgetLogEntry(id: id, kidID: "kid-1", action: action, at: at)
+    }
+}

@@ -65,7 +65,10 @@ final class SmokeTests: XCTestCase {
         let diaper = tileButton(app, titlePrefix: "Diaper", fallbackID: "log-diaper")
         XCTAssertTrue(waitUntilHittable(diaper, timeout: 6), "Diaper log button missing or obscured")
         diaper.tap()
-        let wet = app.staticTexts["Wet"].firstMatch
+        // Use the sheet button's identifier, not staticTexts["Wet"]: the
+        // oneBaby seed already shows "Wet" on the Kids tile (last diaper
+        // was a pee), so that label never disappears after the sheet closes.
+        let wet = element(app, "diaper-choice-wet")
         XCTAssertTrue(wet.waitForExistence(timeout: 5), "Diaper choice sheet should open")
         wet.tap()
         XCTAssertTrue(wet.waitForNonExistence(timeout: 5), "Diaper choice sheet should close")

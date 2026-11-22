@@ -443,50 +443,102 @@ struct PendingWidgetLogEntry: Codable, Equatable, Identifiable {
 /// extension process, which can append here but has nothing else able to
 /// reach the family's synced data.
 enum BrightDoorPendingLogStore {
-    private static let key = "brightDoorPendingWidgetLogs"
+    /// Legacy single-array key, still read once and split into per-entry
+    /// keys so a log queued by an older build isn't dropped.
+    private static let legacyKey = "brightDoorPendingWidgetLogs"
+    /// One UserDefaults key per queued log. Append and drain then only
+    /// touch their own keys, so a widget log at the exact moment the app
+    /// drains the queue is no longer overwritten and lost.
+    private static let keyPrefix = "brightDoorPendingWidgetLog."
     /// Defensive cap: the app drains this queue every time it's foregrounded,
     /// so it should never realistically approach this size.
     private static let maxQueueLength = 200
 
+    /// Tests replace this with a throwaway suite so they don't touch the
+    /// real app group.
+    static var defaultsSuiteName = BrightDoorWidgetStore.appGroupID
+
     static func append(_ entry: PendingWidgetLogEntry) {
-        guard let defaults = UserDefaults(suiteName: BrightDoorWidgetStore.appGroupID) else { return }
-        var queue = readQueue(from: defaults)
-        queue.append(entry)
-        if queue.count > maxQueueLength {
-            queue.removeFirst(queue.count - maxQueueLength)
-        }
-        write(queue, to: defaults)
+        guard let defaults = UserDefaults(suiteName: defaultsSuiteName) else { return }
+        migrateLegacyArray(in: defaults)
+        writeEntry(entry, to: defaults)
+        capQueueIfNeeded(in: defaults)
     }
 
-    /// Returns every queued entry and clears the queue. Called once, from
-    /// the app, each time it drains the queue into `JackNativeLogStore`.
+    /// Returns every queued entry and clears the keys that were read.
+    /// Entries appended after the read are left in place.
     static func drainAll() -> [PendingWidgetLogEntry] {
-        guard let defaults = UserDefaults(suiteName: BrightDoorWidgetStore.appGroupID) else { return [] }
-        let queue = readQueue(from: defaults)
+        guard let defaults = UserDefaults(suiteName: defaultsSuiteName) else { return [] }
+        migrateLegacyArray(in: defaults)
+        let queue = allEntries(in: defaults)
         guard !queue.isEmpty else { return [] }
-        defaults.removeObject(forKey: key)
+        let drainedIDs = Set(queue.map(\.id))
+        removeEntries(drainedIDs, from: defaults)
         return queue
     }
 
     /// Kids whose most recent queued sleep action is a start the app
     /// hasn't drained yet. Read-only: leaves the queue as it is.
     static func pendingSleepKidIDs() -> Set<String> {
-        guard let defaults = UserDefaults(suiteName: BrightDoorWidgetStore.appGroupID) else { return [] }
+        guard let defaults = UserDefaults(suiteName: defaultsSuiteName) else { return [] }
+        migrateLegacyArray(in: defaults)
         var latest: [String: PendingWidgetLogEntry] = [:]
-        for entry in readQueue(from: defaults) where entry.action == .sleepStart || entry.action == .sleepEnd {
+        for entry in allEntries(in: defaults) where entry.action == .sleepStart || entry.action == .sleepEnd {
             if let current = latest[entry.kidID], current.at > entry.at { continue }
             latest[entry.kidID] = entry
         }
         return Set(latest.values.filter { $0.action == .sleepStart }.map { $0.kidID })
     }
 
-    private static func readQueue(from defaults: UserDefaults) -> [PendingWidgetLogEntry] {
-        guard let data = defaults.data(forKey: key) else { return [] }
-        return (try? JSONDecoder().decode([PendingWidgetLogEntry].self, from: data)) ?? []
+    private static func migrateLegacyArray(in defaults: UserDefaults) {
+        guard let data = defaults.data(forKey: legacyKey) else { return }
+        defaults.removeObject(forKey: legacyKey)
+        let legacy = (try? JSONDecoder().decode([PendingWidgetLogEntry].self, from: data)) ?? []
+        for entry in legacy {
+            writeEntry(entry, to: defaults)
+        }
     }
 
-    private static func write(_ queue: [PendingWidgetLogEntry], to defaults: UserDefaults) {
-        guard let data = try? JSONEncoder().encode(queue) else { return }
-        defaults.set(data, forKey: key)
+    private static func writeEntry(_ entry: PendingWidgetLogEntry, to defaults: UserDefaults) {
+        guard let data = try? JSONEncoder().encode(entry) else { return }
+        defaults.set(data, forKey: keyPrefix + entry.id)
     }
+
+    private static func allEntries(in defaults: UserDefaults) -> [PendingWidgetLogEntry] {
+        var entries: [PendingWidgetLogEntry] = []
+        for (key, value) in defaults.dictionaryRepresentation() {
+            guard key.hasPrefix(keyPrefix), let data = value as? Data,
+                  let entry = try? JSONDecoder().decode(PendingWidgetLogEntry.self, from: data) else { continue }
+            entries.append(entry)
+        }
+        return entries.sorted { $0.at < $1.at }
+    }
+
+    private static func removeEntries(_ ids: Set<String>, from defaults: UserDefaults) {
+        for id in ids {
+            defaults.removeObject(forKey: keyPrefix + id)
+        }
+    }
+
+    private static func capQueueIfNeeded(in defaults: UserDefaults) {
+        let queue = allEntries(in: defaults)
+        guard queue.count > maxQueueLength else { return }
+        let overflow = queue.prefix(queue.count - maxQueueLength)
+        removeEntries(Set(overflow.map(\.id)), from: defaults)
+    }
+
+    #if DEBUG
+    /// Read the queue without clearing it, so a test can append in the
+    /// window between "the app already read these ids" and "it removes them".
+    static func peekAllForTesting() -> [PendingWidgetLogEntry] {
+        guard let defaults = UserDefaults(suiteName: defaultsSuiteName) else { return [] }
+        migrateLegacyArray(in: defaults)
+        return allEntries(in: defaults)
+    }
+
+    static func removeForTesting(_ ids: Set<String>) {
+        guard let defaults = UserDefaults(suiteName: defaultsSuiteName) else { return }
+        removeEntries(ids, from: defaults)
+    }
+    #endif
 }

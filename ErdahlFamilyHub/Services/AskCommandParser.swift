@@ -190,7 +190,22 @@ enum AskCommandParser {
             let split = kidNameSuffix(from: raw, kidNames: kidNames)
             return .logFeed(amountOz: feedAmountOz(in: split.title), kidName: split.kidName)
         }
+        // "log 4.5 oz for Sammy" / "log 120 ml" — an amount with a unit, no
+        // "feed" or "bottle" word. Require a unit so "log 2 tasks" stays out.
+        if folded.hasPrefix("log "), let raw = dropPrefix("log ", from: text) {
+            let split = kidNameSuffix(from: raw, kidNames: kidNames)
+            let body = fold(split.title)
+            if hasFeedUnit(body), let amount = feedAmountOz(in: split.title) {
+                return .logFeed(amountOz: amount, kidName: split.kidName)
+            }
+        }
         return nil
+    }
+
+    private static func hasFeedUnit(_ folded: String) -> Bool {
+        folded.split(whereSeparator: \.isWhitespace).contains { token in
+            token == "oz" || token.hasPrefix("ounce") || token == "ml" || token.hasPrefix("milliliter")
+        }
     }
 
     private static func feedAmountOz(in text: String) -> Double? {
@@ -213,6 +228,15 @@ enum AskCommandParser {
             guard let raw = remainder(afterPrefix: prefix, text: text, folded: folded) else { continue }
             let split = kidNameSuffix(from: raw, kidNames: kidNames)
             return .logDiaper(kind: diaperKind(in: fold(split.title)), kidName: split.kidName)
+        }
+        // "log a wet diaper", "log dirty diaper for Zoe" — the kind sits
+        // between "log" and "diaper"/"nappy", so the prefixes above miss it.
+        for prefix in ["log a ", "log "] {
+            guard let raw = dropPrefix(prefix, from: text) else { continue }
+            let split = kidNameSuffix(from: raw, kidNames: kidNames)
+            let body = fold(split.title)
+            guard body.contains("diaper") || body.contains("nappy") else { continue }
+            return .logDiaper(kind: diaperKind(in: body), kidName: split.kidName)
         }
         return nil
     }
@@ -309,6 +333,11 @@ enum AskCommandParser {
         for name in ordered {
             let foldedName = fold(name)
             guard !foldedName.isEmpty else { continue }
+            // A remainder that is exactly "for Sammy" (sleep/feed after the
+            // verb) has no leading space, so a " for <name>" suffix misses it.
+            if folded == "for \(foldedName)" {
+                return ("", name)
+            }
             let suffix = " for \(foldedName)"
             guard folded.hasSuffix(suffix) else { continue }
             let title = String(text.dropLast(suffix.count)).trimmingCharacters(in: .whitespacesAndNewlines)
