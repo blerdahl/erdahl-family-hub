@@ -1,3 +1,4 @@
+import ActivityKit
 import AppIntents
 
 struct AddGroceryIntent: AppIntent {
@@ -294,3 +295,10 @@ struct ErdahlShortcuts: AppShortcutsProvider {
         )
     }
 }
+
+@available(iOS 17.2, *)
+extension StartSleepIntent: LiveActivityIntent {}
+
+@available(iOS 17.2, *)
+extension StopSleepIntent: LiveActivityIntent {}
+

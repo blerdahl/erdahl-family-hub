@@ -79,7 +79,8 @@ final class AppGraph {
         #endif
         familyProfile.prepareForLaunch(settings: settings)
         let activeKidIDs = Set(jackNativeLog.entries.filter { $0.kind == .sleep && $0.sleep?.end == nil }.map(\.kidID))
-        LiveActivityManager.shared.endStaleActivities(activeKidIDs: activeKidIDs)
+        let activeFeed = nursingTimer.session.map { (childID: $0.kidID, startedAt: $0.startedAt) }
+        LiveActivityManager.shared.endStaleActivities(activeKidIDs: activeKidIDs, activeFeed: activeFeed)
         let profile = familyProfile
         let nativeLog = jackNativeLog
         let householdSettings = settings

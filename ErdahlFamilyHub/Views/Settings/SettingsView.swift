@@ -21,6 +21,8 @@ struct SettingsView: View {
 
     @State private var showPaywall = false
     @State private var showManageSubscriptions = false
+    @State private var isRestoringPurchases = false
+    @State private var restoreNotice: String?
 
     var body: some View {
         Form {
@@ -52,6 +54,22 @@ struct SettingsView: View {
             PaywallView()
         }
         .manageSubscriptionsSheet(isPresented: $showManageSubscriptions)
+        .alert("Couldn't restore purchases", isPresented: Binding(
+            get: { entitlements.purchaseError != nil },
+            set: { if !$0 { entitlements.clearPurchaseError() } }
+        )) {
+            Button("OK", role: .cancel) { entitlements.clearPurchaseError() }
+        } message: {
+            Text(entitlements.purchaseError ?? "")
+        }
+        .alert("Purchases", isPresented: Binding(
+            get: { restoreNotice != nil },
+            set: { if !$0 { restoreNotice = nil } }
+        )) {
+            Button("OK", role: .cancel) { restoreNotice = nil }
+        } message: {
+            Text(restoreNotice ?? "")
+        }
         .task {
             if reminders.access == .granted {
                 await reminders.refresh()
@@ -64,6 +82,17 @@ struct SettingsView: View {
             }
             await familyProfileStore.fetch()
         }
+    }
+
+    @MainActor
+    private func restorePurchases() async {
+        isRestoringPurchases = true
+        defer { isRestoringPurchases = false }
+        await entitlements.restorePurchases()
+        guard entitlements.purchaseError == nil else { return }
+        restoreNotice = entitlements.isPremiumActive
+            ? "Purchases restored."
+            : "No purchases were found for this Apple ID."
     }
 
     /// Hills + sun family card at the top of Settings, in the same
@@ -169,7 +198,7 @@ struct SettingsView: View {
     /// your household" when it's covered by a partner's purchase instead
     /// (`EntitlementStore.isPremiumViaHousehold`).
     private var premiumStatusValue: String {
-        guard entitlements.isPremiumViaHousehold else { return "Active" }
+        guard entitlements.isPremiumActiveViaHousehold else { return "Active" }
         if let name = entitlements.householdPremiumOwnerName?.nilIfBlank {
             return "Premium (shared by \(name))"
         }
@@ -178,7 +207,7 @@ struct SettingsView: View {
 
     private var premiumSection: some View {
         Section {
-            if entitlements.isPremiumActive {
+            if entitlements.isPremiumActiveActive {
                 LabeledContent("BrightDoor Premium", value: premiumStatusValue)
                 Button("Manage Subscription") {
                     showManageSubscriptions = true
@@ -221,8 +250,9 @@ struct SettingsView: View {
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                 Button("Restore Purchases") {
-                    Task { await entitlements.restorePurchases() }
+                    Task { await restorePurchases() }
                 }
+                .disabled(isRestoringPurchases)
             }
             Button("Preview Premium paywall") {
                 showPaywall = true

@@ -18,6 +18,7 @@ struct SettingsAdvancedView: View {
     @Environment(JackTeethStore.self) private var jackTeeth
     @Environment(JackSolidsStore.self) private var jackSolids
     @Environment(JackNativeLogStore.self) private var jackNativeLog
+    @Environment(WiFiCredentialStore.self) private var wifi
     @Environment(JackMemoryStore.self) private var jackMemories
     @EnvironmentObject private var familySync: FamilySyncStore
 
@@ -103,6 +104,8 @@ struct SettingsAdvancedView: View {
         await familyCloud.deleteFamilyData()
         familySync.deleteAllLocalData()
         milestonePhotos.deleteAllLocalData()
+        wifi.deleteAllLocalData()
+        familyProfileStore.resetAfterLeavingFamily()
         DeviceSurfacesWipe.run()
         if let bundleID = Bundle.main.bundleIdentifier {
             UserDefaults.standard.removePersistentDomain(forName: bundleID)

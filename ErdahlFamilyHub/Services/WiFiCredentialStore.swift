@@ -48,6 +48,13 @@ final class WiFiCredentialStore: HubErrorReporting {
         networks = updated
     }
 
+    /// Called from Settings' "Delete all my data": drops every saved
+    /// network from the Keychain and this phone's in-memory list.
+    func deleteAllLocalData() {
+        networks = []
+        try? KeychainStore.delete(account: Self.account)
+    }
+
     private func persist(_ networks: [WiFiNetwork]) throws {
         let data = try JSONEncoder().encode(networks)
         try KeychainStore.write(data, account: Self.account)

@@ -110,14 +110,27 @@ final class LiveActivityManager {
     /// sleep start that the app hasn't drained yet count as asleep, and a
     /// just-started activity gets a short grace period: a widget's
     /// `StartStopSleepIntent` starts the activity before it queues the log.
-    func endStaleActivities(activeKidIDs: Set<String>, now: Date = Date()) {
+    func endStaleActivities(
+        activeKidIDs: Set<String>,
+        activeFeed: (childID: String, startedAt: Date)? = nil,
+        now: Date = Date()
+    ) {
         let asleep = activeKidIDs.union(BrightDoorPendingLogStore.pendingSleepKidIDs())
         Task {
-            for activity in Activity<BrightDoorTimerAttributes>.activities where activity.attributes.kind == .sleep {
+            for activity in Activity<BrightDoorTimerAttributes>.activities {
                 if now.timeIntervalSince(activity.content.state.startedAt) < 120 { continue }
-                guard let childID = activity.attributes.childID, asleep.contains(childID) else {
-                    await activity.end(nil, dismissalPolicy: .immediate)
-                    continue
+                switch activity.attributes.kind {
+                case .sleep:
+                    guard let childID = activity.attributes.childID, asleep.contains(childID) else {
+                        await activity.end(nil, dismissalPolicy: .immediate)
+                        continue
+                    }
+                case .feed:
+                    let sameSession = activity.attributes.childID == activeFeed?.childID
+                        && activity.content.state.startedAt == activeFeed?.startedAt
+                    if !sameSession {
+                        await activity.end(nil, dismissalPolicy: .immediate)
+                    }
                 }
             }
         }
