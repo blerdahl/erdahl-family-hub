@@ -47,18 +47,36 @@ final class LiveActivityManager {
     /// Starts the Lock Screen / Dynamic Island timer for a running nursing
     /// session (Settings > Notifications > Engagement "Feed timer Live
     /// Activity"). Best-effort, and never more than one per kid.
+    ///
+    /// Ending an existing activity is async, so a quick stop-then-start (or
+    /// a session that replaces another) can still see the old one in
+    /// `Activity.activities`. The previous version returned early in that
+    /// case and never started the new timer, and the in-flight end then
+    /// dismissed whatever was left. End any feed activity that isn't this
+    /// exact session, then start if needed.
     func startFeed(childName: String, childID: String?, startedAt: Date) {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        guard !Activity<BrightDoorTimerAttributes>.activities.contains(where: { $0.attributes.kind == .feed && $0.attributes.childID == childID }) else { return }
-        let attributes = BrightDoorTimerAttributes(kind: .feed, childName: childName, childID: childID)
-        let state = BrightDoorTimerAttributes.ContentState(startedAt: startedAt)
-        do {
-            _ = try Activity<BrightDoorTimerAttributes>.request(
-                attributes: attributes,
-                content: ActivityContent(state: state, staleDate: nil)
-            )
-        } catch {
-            // Live Activities are optional; the nursing timer works without one.
+        Task {
+            var alreadyShowing = false
+            for activity in Activity<BrightDoorTimerAttributes>.activities where activity.attributes.kind == .feed {
+                let sameSession = activity.attributes.childID == childID && activity.content.state.startedAt == startedAt
+                if sameSession, !alreadyShowing {
+                    alreadyShowing = true
+                    continue
+                }
+                await activity.end(nil, dismissalPolicy: .immediate)
+            }
+            guard !alreadyShowing else { return }
+            let attributes = BrightDoorTimerAttributes(kind: .feed, childName: childName, childID: childID)
+            let state = BrightDoorTimerAttributes.ContentState(startedAt: startedAt)
+            do {
+                _ = try Activity<BrightDoorTimerAttributes>.request(
+                    attributes: attributes,
+                    content: ActivityContent(state: state, staleDate: nil)
+                )
+            } catch {
+                // Live Activities are optional; the nursing timer works without one.
+            }
         }
     }
 

@@ -139,12 +139,7 @@ struct SettingsNotificationsView: View {
 
     private var digestTimeBinding: Binding<Date> {
         Binding(
-            get: {
-                var parts = DateComponents()
-                parts.hour = settings.digestHour
-                parts.minute = settings.digestMinute
-                return Calendar.current.date(from: parts) ?? Date()
-            },
+            get: { timePickerDate(hour: settings.digestHour, minute: settings.digestMinute) },
             set: { newValue in
                 let parts = Calendar.current.dateComponents([.hour, .minute], from: newValue)
                 settings.setDigestTime(hour: parts.hour ?? 18, minute: parts.minute ?? 0)
@@ -155,12 +150,7 @@ struct SettingsNotificationsView: View {
 
     private var weeklySummaryTimeBinding: Binding<Date> {
         Binding(
-            get: {
-                var parts = DateComponents()
-                parts.hour = settings.weeklySummaryHour
-                parts.minute = settings.weeklySummaryMinute
-                return Calendar.current.date(from: parts) ?? Date()
-            },
+            get: { timePickerDate(hour: settings.weeklySummaryHour, minute: settings.weeklySummaryMinute) },
             set: { newValue in
                 let parts = Calendar.current.dateComponents([.hour, .minute], from: newValue)
                 settings.setWeeklySummaryTime(hour: parts.hour ?? 18, minute: parts.minute ?? 0)
@@ -236,12 +226,7 @@ struct SettingsNotificationsView: View {
 
     private var morningBriefTimeBinding: Binding<Date> {
         Binding(
-            get: {
-                var parts = DateComponents()
-                parts.hour = settings.morningBriefHour
-                parts.minute = settings.morningBriefMinute
-                return Calendar.current.date(from: parts) ?? Date()
-            },
+            get: { timePickerDate(hour: settings.morningBriefHour, minute: settings.morningBriefMinute) },
             set: { newValue in
                 let parts = Calendar.current.dateComponents([.hour, .minute], from: newValue)
                 settings.setMorningBriefTime(hour: parts.hour ?? MorningBrief.defaultHour, minute: parts.minute ?? MorningBrief.defaultMinute)
@@ -309,12 +294,7 @@ struct SettingsNotificationsView: View {
 
     private var sundayResetTimeBinding: Binding<Date> {
         Binding(
-            get: {
-                var parts = DateComponents()
-                parts.hour = settings.sundayResetHour
-                parts.minute = settings.sundayResetMinute
-                return Calendar.current.date(from: parts) ?? Date()
-            },
+            get: { timePickerDate(hour: settings.sundayResetHour, minute: settings.sundayResetMinute) },
             set: { newValue in
                 let parts = Calendar.current.dateComponents([.hour, .minute], from: newValue)
                 settings.setSundayResetTime(hour: parts.hour ?? SundayReset.defaultHour, minute: parts.minute ?? SundayReset.defaultMinute)
@@ -330,6 +310,19 @@ struct SettingsNotificationsView: View {
         notificationAuthorization = await notifications.authorizationStatus()
         await notifications.reschedule(reminders: reminders, settings: settings)
     }
+
+    /// DatePicker needs a full date, not hour/minute alone. A DateComponents
+    /// with only a time lands in year 1, where America/Chicago (and others)
+    /// use a historical local-mean offset, so the compact picker can show
+    /// the wrong clock time. Pin the time to today in the current calendar.
+    private func timePickerDate(hour: Int, minute: Int, now: Date = Date(), calendar: Calendar = .current) -> Date {
+        var parts = calendar.dateComponents([.year, .month, .day], from: now)
+        parts.hour = hour
+        parts.minute = minute
+        parts.second = 0
+        return calendar.date(from: parts) ?? now
+    }
+
 }
 
 #Preview("Settings Notifications") {
