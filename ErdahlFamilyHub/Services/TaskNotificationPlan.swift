@@ -57,7 +57,12 @@ enum TaskNotificationPlan {
     static let centralTimeZoneID = "America/Chicago"
     /// A date-only reminder has no clock time. 9:00 AM on that day is the alert.
     static let dateOnlyHour = 9
-    static let maxDueAlerts = 60
+    /// Due-date and use-by alerts share this budget (soonest first). iOS
+    /// keeps at most 64 pending local notifications per app and silently
+    /// drops the rest, so this leaves room for the digest, weekly summary,
+    /// morning brief (3), Sunday reset, nap window, monthly birthday,
+    /// partner heads-up, medicine, and supply alerts.
+    static let maxDueAlerts = 40
 
     static func make(
         tasks: [NotifiableTask],
@@ -77,14 +82,11 @@ enum TaskNotificationPlan {
             let due = tasks.compactMap { task -> PlannedAlert? in
                 dueAlert(for: task, identity: identity, now: now, calendar: calendar)
             }
-            .sorted { $0.fireDate < $1.fireDate }
-            alerts.append(contentsOf: due.prefix(maxDueAlerts))
-
             let useBy = useByItems.compactMap { item -> PlannedAlert? in
                 useByAlert(for: item, now: now, calendar: calendar)
             }
-            .sorted { $0.fireDate < $1.fireDate }
-            alerts.append(contentsOf: useBy.prefix(maxDueAlerts))
+            let combined = (due + useBy).sorted { $0.fireDate < $1.fireDate }
+            alerts.append(contentsOf: combined.prefix(maxDueAlerts))
         }
         if digestEnabled, let digest = digestAlert(
             tasks: tasks,

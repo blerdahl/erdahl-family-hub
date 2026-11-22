@@ -295,9 +295,11 @@ struct HearthNowCard: View {
             let entry = NativeLogEntry.sleep(kidID: kid.id)
             Task {
                 await nativeLog.save(entry)
+                jack.recomputeFromCache()
             }
             beginUndo(message: "Started sleep") {
                 await nativeLog.delete(id: entry.id)
+                jack.recomputeFromCache()
             }
         }
     }

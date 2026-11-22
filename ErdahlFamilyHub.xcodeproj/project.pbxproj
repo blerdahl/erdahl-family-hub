@@ -78,6 +78,7 @@
 		EFFC00000000000000000002 /* JackInsightsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFFC00000000000000000001 /* JackInsightsTests.swift */; };
 		EFFD00000000000000000002 /* AllergenTrackerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFFD00000000000000000001 /* AllergenTrackerTests.swift */; };
 		843909117F44A2B5822ADF5F /* QAEdgeCaseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3891766630A84C3CB5F43E3B /* QAEdgeCaseTests.swift */; };
+		FACE4EBECE38EA6BE033FDC4 /* QADay1AppTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71C0054957C05EE8D7E7F400 /* QADay1AppTests.swift */; };
 		1740DD0C7C459BA1F650F704 /* QADay1Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02B477AEAA5FDAEE281E1C35 /* QADay1Tests.swift */; };
 		EFFE00000000000000000002 /* JackSleepPatternTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFFE00000000000000000001 /* JackSleepPatternTests.swift */; };
 		EFF200000000000000000002 /* WeatherStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF200000000000000000001 /* WeatherStore.swift */; };
@@ -548,6 +549,7 @@
 		EFFC00000000000000000001 /* JackInsightsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackInsightsTests.swift; sourceTree = "<group>"; };
 		EFFD00000000000000000001 /* AllergenTrackerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AllergenTrackerTests.swift; sourceTree = "<group>"; };
 		3891766630A84C3CB5F43E3B /* QAEdgeCaseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QAEdgeCaseTests.swift; sourceTree = "<group>"; };
+		71C0054957C05EE8D7E7F400 /* QADay1AppTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QADay1AppTests.swift; sourceTree = "<group>"; };
 		02B477AEAA5FDAEE281E1C35 /* QADay1Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QADay1Tests.swift; sourceTree = "<group>"; };
 		EFFE00000000000000000001 /* JackSleepPatternTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackSleepPatternTests.swift; sourceTree = "<group>"; };
 		EFF800000000000000000001 /* JackMonthlyRecapTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackMonthlyRecapTests.swift; sourceTree = "<group>"; };
@@ -1198,6 +1200,7 @@
 				EFFC00000000000000000001 /* JackInsightsTests.swift */,
 				EFFD00000000000000000001 /* AllergenTrackerTests.swift */,
 				3891766630A84C3CB5F43E3B /* QAEdgeCaseTests.swift */,
+				71C0054957C05EE8D7E7F400 /* QADay1AppTests.swift */,
 				02B477AEAA5FDAEE281E1C35 /* QADay1Tests.swift */,
 				EFFE00000000000000000001 /* JackSleepPatternTests.swift */,
 				EFG1000000000000000000007 /* JackGrowthTests.swift */,
@@ -1716,6 +1719,7 @@
 				EFFC00000000000000000002 /* JackInsightsTests.swift in Sources */,
 				EFFD00000000000000000002 /* AllergenTrackerTests.swift in Sources */,
 				843909117F44A2B5822ADF5F /* QAEdgeCaseTests.swift in Sources */,
+				FACE4EBECE38EA6BE033FDC4 /* QADay1AppTests.swift in Sources */,
 				1740DD0C7C459BA1F650F704 /* QADay1Tests.swift in Sources */,
 				EFFE00000000000000000002 /* JackSleepPatternTests.swift in Sources */,
 				EFC000000000000000000012 /* ScheduleMergeTests.swift in Sources */,

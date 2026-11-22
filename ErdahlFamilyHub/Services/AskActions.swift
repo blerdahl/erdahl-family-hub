@@ -118,6 +118,7 @@ final class AskToolHost {
     /// `HearthNowCard`'s quick Feed button use, so the entry and its
     /// widgets stay consistent regardless of whether it was tapped or typed.
     func logFeed(amountOz: Double?, kidName: String?) async -> String {
+        if let problem = kidLookupProblem(named: kidName) { return problem }
         guard let kid = resolveKid(named: kidName) else { return "Add a kid first." }
         var fields = NativeFeedFields(feedKind: .bottle)
         if let amountOz, amountOz > 0 {
@@ -142,6 +143,7 @@ final class AskToolHost {
     }
 
     func logDiaper(kind: JackDiaperKind, kidName: String?) async -> String {
+        if let problem = kidLookupProblem(named: kidName) { return problem }
         guard let kid = resolveKid(named: kidName) else { return "Add a kid first." }
         let entry = NativeLogEntry.diaper(kidID: kid.id, kind: kind)
         await nativeLog.save(entry)
@@ -165,6 +167,7 @@ final class AskToolHost {
     }
 
     func startSleep(kidName: String?) async -> String {
+        if let problem = kidLookupProblem(named: kidName) { return problem }
         guard let kid = resolveKid(named: kidName) else { return "Add a kid first." }
         let name = displayName(kid)
         if nativeLog.activeSleep(forKidID: kid.id) != nil {
@@ -180,6 +183,7 @@ final class AskToolHost {
     }
 
     func stopSleep(kidName: String?) async -> String {
+        if let problem = kidLookupProblem(named: kidName) { return problem }
         guard let kid = resolveKid(named: kidName) else { return "Add a kid first." }
         let name = displayName(kid)
         guard let active = nativeLog.activeSleep(forKidID: kid.id) else {
@@ -263,9 +267,36 @@ final class AskToolHost {
         guard let raw, !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return familyProfile.selectedKid
         }
-        let folded = fold(raw)
-        return kids.first { fold($0.name) == folded } ?? familyProfile.selectedKid
+        return matchKid(named: raw, in: kids) ?? familyProfile.selectedKid
     }
+
+    /// Exact name first, then first name ("Ava" for "Ava Rose").
+    private func matchKid(named raw: String, in kids: [FamilyKidProfile]) -> FamilyKidProfile? {
+        let folded = fold(raw)
+        if let exact = kids.first(where: { fold($0.name) == folded }) { return exact }
+        return kids.first { kid in
+            fold(kid.name).split(separator: " ").first.map(String.init) == folded
+        }
+    }
+
+    /// With two or more kids, a name that matches none of them (a typo, a
+    /// nickname, or a misheard name) would otherwise silently log for
+    /// whichever kid is selected. Ask which kid instead. Generic words
+    /// ("the baby", "him") still mean the selected kid.
+    private func kidLookupProblem(named raw: String?) -> String? {
+        let kids = familyProfile.profile?.kids ?? []
+        guard kids.count > 1, let raw else { return nil }
+        let folded = fold(raw).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !folded.isEmpty, !Self.genericKidWords.contains(folded) else { return nil }
+        guard matchKid(named: raw, in: kids) == nil else { return nil }
+        let names = kids.map { displayName($0) }.joined(separator: " or ")
+        return "I couldn't tell which kid you meant. Try again with \(names)."
+    }
+
+    private static let genericKidWords: Set<String> = [
+        "baby", "the baby", "my baby", "our baby", "kid", "the kid", "child", "the child",
+        "little one", "the little one", "him", "her", "them", "he", "she"
+    ]
 
     private func displayName(_ kid: FamilyKidProfile) -> String {
         kid.name.nilIfBlank ?? "the baby"

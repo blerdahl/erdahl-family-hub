@@ -122,7 +122,7 @@ struct SettingsSharingView: View {
         if familyCloud.isParticipant {
             return "You'll stop seeing this family's reminders, calendar, and data on this phone and will need a new invite to rejoin. The family's data isn't deleted — it stays with whoever set it up."
         } else {
-            return "This phone set up this family's sharing, so leaving stops sharing it with everyone you've invited — they'll lose access right away. This phone's family data is cleared and you'll start over in setup. This can't be undone."
+            return "This phone set up this family's sharing, so leaving stops sharing it with everyone you've invited — they'll lose access right away. This phone goes back to setup. Your family's data stays in your iCloud account (to erase it, use “Delete all my data” in Settings > Advanced). Stopping sharing can't be undone."
         }
     }
 

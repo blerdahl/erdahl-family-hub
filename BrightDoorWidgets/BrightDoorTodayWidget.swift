@@ -32,7 +32,7 @@ struct BrightDoorTodayProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<BrightDoorTodayEntry>) -> Void) {
-        let entries = BrightDoorTimelineSchedule.entryDates().map { entry(at: $0) }
+        let entries = BrightDoorTodaySummary.timelineDates(BrightDoorTimelineSchedule.entryDates()).map { entry(at: $0) }
         completion(Timeline(entries: entries, policy: .after(entries.last?.date ?? Date().addingTimeInterval(15 * 60))))
     }
 

@@ -22,6 +22,8 @@ final class EntitlementStore {
     private(set) var products: [Product] = []
     private(set) var isLoadingProducts = false
     private(set) var purchaseError: String?
+    /// A non-error purchase message, e.g. Ask to Buy waiting for approval.
+    private(set) var purchaseNotice: String?
     private(set) var unlocksEverythingForTesting = false
     #if DEBUG
     private var demoOverrideActive = false
@@ -49,6 +51,9 @@ final class EntitlementStore {
 
     private enum Key {
         static let debugForceFreeTier = "entitlements.debugForceFreeTier"
+        /// The `premiumUntil` this device last wrote to the household record,
+        /// so a refund or early end can pull back what it shared.
+        static let sharedHouseholdUntil = "entitlements.sharedHouseholdPremiumUntil"
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -124,9 +129,41 @@ final class EntitlementStore {
             }
         }
         isPremium = active
+        await retractSharedPremiumIfNeeded(ownUntil: active ? ownPremiumUntil : nil)
         if active {
             await shareOwnPremiumWithHouseholdIfNeeded(until: ownPremiumUntil)
         }
+    }
+
+    /// After a refund, revocation, or a plan ending earlier than what this
+    /// device shared, shortens (or clears) the household record — but only
+    /// while that record is still the one this device wrote, so a partner's
+    /// own longer purchase is never touched.
+    private func retractSharedPremiumIfNeeded(ownUntil: Date?) async {
+        guard let familySync, let shared = defaults.object(forKey: Key.sharedHouseholdUntil) as? Date else { return }
+        // Household record not loaded yet (e.g. right at launch): decide later.
+        guard let existing = householdPremiumUntil else { return }
+        guard abs(existing.timeIntervalSince(shared)) < 1 else {
+            // Someone else's purchase now backs the household record.
+            defaults.removeObject(forKey: Key.sharedHouseholdUntil)
+            return
+        }
+        guard Self.shouldRetract(sharedUntil: shared, ownUntil: ownUntil) else { return }
+        let record = HouseholdPremiumRecord(premiumUntil: ownUntil, ownerName: ownUntil == nil ? nil : householdOwnerNameProvider?())
+        guard let payload = record.encode() else { return }
+        await familySync.save(key: FamilySyncKey.householdPremium, payload: payload)
+        if let ownUntil {
+            defaults.set(ownUntil, forKey: Key.sharedHouseholdUntil)
+        } else {
+            defaults.removeObject(forKey: Key.sharedHouseholdUntil)
+        }
+    }
+
+    /// Whether what this device shared now reaches further than its own
+    /// coverage (none at all when `ownUntil` is nil).
+    nonisolated static func shouldRetract(sharedUntil: Date, ownUntil: Date?) -> Bool {
+        guard let ownUntil else { return true }
+        return ownUntil < sharedUntil.addingTimeInterval(-1)
     }
 
     /// Wires this device to the family's shared `FamilySyncStore` so a
@@ -164,6 +201,7 @@ final class EntitlementStore {
         let record = HouseholdPremiumRecord(premiumUntil: until, ownerName: householdOwnerNameProvider?())
         guard let payload = record.encode() else { return }
         await familySync.save(key: FamilySyncKey.householdPremium, payload: payload)
+        defaults.set(until, forKey: Key.sharedHouseholdUntil)
     }
 
     #if DEBUG
@@ -185,6 +223,7 @@ final class EntitlementStore {
 
     func purchase(_ product: Product) async {
         purchaseError = nil
+        purchaseNotice = nil
         do {
             let result = try await product.purchase()
             switch result {
@@ -192,8 +231,14 @@ final class EntitlementStore {
                 if case .verified(let transaction) = verification {
                     await refreshEntitlements()
                     await transaction.finish()
+                } else {
+                    purchaseError = "The App Store couldn't verify this purchase. Try Restore Purchases, or try again later."
                 }
-            case .userCancelled, .pending:
+            case .pending:
+                // Ask to Buy or another approval step; `Transaction.updates`
+                // unlocks Premium once it's approved.
+                purchaseNotice = "Your purchase is waiting for approval. Premium turns on automatically once it's approved."
+            case .userCancelled:
                 break
             @unknown default:
                 break
@@ -205,6 +250,10 @@ final class EntitlementStore {
 
     func clearPurchaseError() {
         purchaseError = nil
+    }
+
+    func clearPurchaseNotice() {
+        purchaseNotice = nil
     }
 
     func restorePurchases() async {

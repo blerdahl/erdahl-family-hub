@@ -7,7 +7,12 @@ import SwiftUI
 /// as a sheet from `RootTabView`, same pattern as `PaywallView` elsewhere.
 struct TrialOfferView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(EntitlementStore.self) private var entitlements
     @State private var showPaywall = false
+    /// Only promise a free trial once StoreKit confirms this Apple ID can
+    /// still get it (same check as `PaywallView`); a resubscriber sees
+    /// plain Premium copy instead.
+    @State private var isEligibleForFreeTrial = false
 
     private let benefits = [
         "Full history beyond 7 days",
@@ -20,13 +25,13 @@ struct TrialOfferView: View {
             symbolBadge
 
             VStack(spacing: 8) {
-                Text("Try BrightDoor Premium free for 14 days")
+                Text(isEligibleForFreeTrial ? "Try BrightDoor Premium free for 14 days" : "Get more with BrightDoor Premium")
                     .font(.title3.weight(.bold))
                     .fontDesign(.serif)
                     .foregroundStyle(HubColor.ink)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("No charge until the trial ends. Cancel anytime.")
+                Text(isEligibleForFreeTrial ? "No charge until the trial ends. Cancel anytime." : "Cancel anytime.")
                     .font(.subheadline)
                     .foregroundStyle(HubColor.ink.opacity(0.7))
                     .multilineTextAlignment(.center)
@@ -42,7 +47,7 @@ struct TrialOfferView: View {
             .sageCard(radius: SageMetrics.tileRadius, fill: HubColor.amber.opacity(0.08))
 
             VStack(spacing: 12) {
-                Button("Start free trial") { showPaywall = true }
+                Button(isEligibleForFreeTrial ? "Start free trial" : "See Premium") { showPaywall = true }
                     .buttonStyle(.sagePrimary)
                     .accessibilityIdentifier("tour.trialOffer.start")
                 Button("Not now") { dismiss() }
@@ -58,6 +63,11 @@ struct TrialOfferView: View {
         .accessibilityIdentifier("tour.trialOffer")
         .sheet(isPresented: $showPaywall) {
             PaywallView()
+        }
+        .task {
+            await entitlements.loadProducts()
+            let yearly = entitlements.products.first { $0.id == Entitlements.yearlyProductID }
+            isEligibleForFreeTrial = await PaywallView.isEligibleForIntroOffer(yearly)
         }
     }
 

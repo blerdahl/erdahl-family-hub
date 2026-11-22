@@ -106,10 +106,50 @@ enum MealIdeaSuggestions {
         let ranked = PantryUseByPriority.ranked(pantryItems)
         guard !ranked.isEmpty else { return ([], .builtIn) }
 
-        if let generated = await MealIdeaModel.suggest(rankedPantryItems: ranked, limit: limit) {
+        if let generated = await suggestWithTimeout(rankedPantryItems: ranked, limit: limit) {
             return (generated, .onDeviceModel)
         }
         return (MealIdeaBook.suggest(rankedPantryItems: ranked, limit: limit), .builtIn)
+    }
+
+    /// Same guard as `PantryRestockSuggestions`: a hang in the on-device
+    /// model can't leave "Meal ideas" spinning forever — after this long
+    /// the built-in recipe list shows instead.
+    static let modelTimeoutSeconds: UInt64 = 8
+
+    private static func suggestWithTimeout(rankedPantryItems: [ReminderItem], limit: Int) async -> [MealIdea]? {
+        await withCheckedContinuation { (continuation: CheckedContinuation<[MealIdea]?, Never>) in
+            let resumer = MealIdeaTimeoutResumer(continuation: continuation)
+            let modelTask = Task {
+                let result = await MealIdeaModel.suggest(rankedPantryItems: rankedPantryItems, limit: limit)
+                resumer.resume(with: result)
+            }
+            Task {
+                try? await Task.sleep(nanoseconds: modelTimeoutSeconds * 1_000_000_000)
+                modelTask.cancel()
+                resumer.resume(with: nil)
+            }
+        }
+    }
+}
+
+/// Resumes a `suggestWithTimeout` continuation exactly once, whichever of
+/// the model call and the timer finishes first.
+private final class MealIdeaTimeoutResumer: @unchecked Sendable {
+    private let lock = NSLock()
+    private var didResume = false
+    private let continuation: CheckedContinuation<[MealIdea]?, Never>
+
+    init(continuation: CheckedContinuation<[MealIdea]?, Never>) {
+        self.continuation = continuation
+    }
+
+    func resume(with value: [MealIdea]?) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !didResume else { return }
+        didResume = true
+        continuation.resume(returning: value)
     }
 }
 

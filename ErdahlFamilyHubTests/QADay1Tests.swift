@@ -165,4 +165,97 @@ final class QADay1Tests: XCTestCase {
         XCTAssertEqual(BrightDoorTodaySummary.feedLead(childName: nil, kidCount: 2), "Fed")
         XCTAssertEqual(BrightDoorTodaySummary.feedLead(childName: "Avery", kidCount: 0), "Fed")
     }
+
+    // MARK: - Notification budget (iOS keeps 64 pending)
+
+    func testDueAndUseByAlertsShareOneBudgetSoonestFirst() {
+        let calendar = chicago()
+        let now = date(calendar, 2026, 11, 22, 8)
+        let tasks = (1...50).map { index in
+            NotifiableTask(
+                id: "t\(index)",
+                title: "Task \(index)",
+                listName: "To-Dos",
+                isCompleted: false,
+                dueDate: now.addingTimeInterval(Double(index) * 3600),
+                dueHasTime: true,
+                assignee: nil,
+                hasAlarm: false
+            )
+        }
+        let useBy = (1...50).map { index in
+            NotifiableUseBy(id: "u\(index)", title: "Item \(index)", useByDate: calendar.date(byAdding: .day, value: index + 1, to: now) ?? now)
+        }
+        let alerts = TaskNotificationPlan.make(
+            tasks: tasks,
+            useByItems: useBy,
+            identity: .seededBen,
+            identityName: "Alex",
+            dueAlertsEnabled: true,
+            digestEnabled: true,
+            digestHour: 18,
+            digestMinute: 0,
+            now: now,
+            calendar: calendar
+        )
+        let dueAndUseBy = alerts.filter { $0.id.hasPrefix(TaskNotificationPlan.duePrefix) || $0.id.hasPrefix(TaskNotificationPlan.useByPrefix) }
+        XCTAssertEqual(dueAndUseBy.count, TaskNotificationPlan.maxDueAlerts)
+        XCTAssertLessThanOrEqual(alerts.count, 41)
+        // Soonest first: the earliest due to-do is in, the latest use-by is out.
+        XCTAssertTrue(dueAndUseBy.contains { $0.id == TaskNotificationPlan.duePrefix + "t1" })
+        XCTAssertFalse(dueAndUseBy.contains { $0.id == TaskNotificationPlan.useByPrefix + "u50" })
+        let fireDates = dueAndUseBy.map(\.fireDate)
+        XCTAssertEqual(fireDates, fireDates.sorted())
+    }
+
+    // MARK: - Today widget midnight entry
+
+    func testTodayTimelineAddsExactMidnight() {
+        let calendar = chicago()
+        let start = date(calendar, 2026, 11, 22, 22, 50)
+        let dates = (0...16).map { start.addingTimeInterval(Double($0) * 15 * 60) }
+        let withMidnight = BrightDoorTodaySummary.timelineDates(dates, calendar: calendar)
+        XCTAssertEqual(withMidnight.count, dates.count + 1)
+        XCTAssertTrue(withMidnight.contains(date(calendar, 2026, 11, 23, 0)))
+        XCTAssertEqual(withMidnight, withMidnight.sorted())
+        // A span that doesn't cross midnight is left alone.
+        let morning = (0...16).map { date(calendar, 2026, 11, 22, 8).addingTimeInterval(Double($0) * 15 * 60) }
+        XCTAssertEqual(BrightDoorTodaySummary.timelineDates(morning, calendar: calendar), morning)
+    }
+
+    func testTodayTimelineMidnightOnDSTNights() {
+        let calendar = chicago()
+        for (year, month, day) in [(2026, 10, 31), (2027, 3, 7)] {
+            let start = date(calendar, year, month, day, 22, 5)
+            let dates = (0...16).map { start.addingTimeInterval(Double($0) * 15 * 60) }
+            let result = BrightDoorTodaySummary.timelineDates(dates, calendar: calendar)
+            let midnight = result.first { !dates.contains($0) }
+            XCTAssertNotNil(midnight)
+            if let midnight {
+                XCTAssertEqual(calendar.component(.hour, from: midnight), 0)
+                XCTAssertEqual(calendar.component(.minute, from: midnight), 0)
+            }
+        }
+    }
+
+    // MARK: - Monthly birthdays on the 29th–31st
+
+    func testMonthlyBirthdayForA31stBabyLandsOnMonthEnd() {
+        let calendar = chicago()
+        let birth = date(calendar, 2026, 1, 31, 4)
+        let next = MonthlyBirthday.next(birthDate: birth, after: date(calendar, 2026, 2, 1, 12), calendar: calendar)
+        XCTAssertEqual(next?.months, 1)
+        XCTAssertEqual(next.map { calendar.component(.month, from: $0.date) }, 2)
+        XCTAssertEqual(next.map { calendar.component(.day, from: $0.date) }, 28)
+        // And the in-app flag agrees that Feb 28 is the 1-month birthday.
+        XCTAssertEqual(MonthlyBirthday.monthsOldToday(birthDate: birth, today: date(calendar, 2026, 2, 28, 9), calendar: calendar), 1)
+    }
+
+    func testMonthlyBirthdayFiresAtNineAcrossDST() {
+        let calendar = chicago()
+        let birth = date(calendar, 2026, 10, 8, 13)
+        let next = MonthlyBirthday.next(birthDate: birth, after: date(calendar, 2026, 11, 2, 12), calendar: calendar)
+        XCTAssertEqual(next.map { calendar.component(.hour, from: $0.date) }, MonthlyBirthday.notificationHour)
+        XCTAssertEqual(next.map { calendar.component(.day, from: $0.date) }, 8)
+    }
 }

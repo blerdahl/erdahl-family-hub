@@ -64,6 +64,12 @@ struct RootTabView: View {
         .onChange(of: sheetRequests, initial: true) { _, _ in
             syncActiveSheet()
         }
+        .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
+            // Travel with the app open: "today", ages, and counts follow the
+            // phone's new time zone right away.
+            adoptCurrentTimeZoneIfChanged()
+            jack.recomputeFromCache()
+        }
         .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in
             Task {
                 await reminders.refresh()
@@ -116,6 +122,7 @@ struct RootTabView: View {
                     await reminders.refresh()
                     schedule.reloadAnchor()
                     family.refresh()
+                    adoptCurrentTimeZoneIfChanged()
                     await jack.refreshIfSignedIn()
                     // Still catch up on foreground: a silent push can be
                     // delayed or missed, and reminders / calendar are not
@@ -536,6 +543,17 @@ extension RootTabView {
             if sheetIsClosing {
                 presentNextSheetIfNeeded()
             }
+        }
+    }
+
+    /// `JackStore` is built once at launch with a snapshot of
+    /// `Calendar.current`; after a time-zone change (travel), swap in the
+    /// phone's current calendar so day boundaries match local midnight.
+    fileprivate func adoptCurrentTimeZoneIfChanged() {
+        NSTimeZone.resetSystemTimeZone()
+        let current = Calendar.current
+        if jack.calendar.timeZone.identifier != current.timeZone.identifier {
+            jack.calendar = current
         }
     }
 

@@ -119,7 +119,9 @@ struct HomeView: View {
                     }
 
                     // One-time setup nudge; stays out of the way once dismissed.
-                    if settings.householdPerson == nil {
+                    // Hidden when no adults exist yet (onboarding skipped with
+                    // no name), since there'd be nothing to pick.
+                    if settings.householdPerson == nil, !(familyProfile.profile?.adults ?? []).isEmpty {
                         identityCard
                     }
                 }

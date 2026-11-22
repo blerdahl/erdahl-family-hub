@@ -66,7 +66,7 @@ struct SettingsAdvancedView: View {
         } header: {
             SageSectionHeader("Your Data")
         } footer: {
-            Text("Export is a JSON file with every log, measurement, milestone, memory, and photo BrightDoor has stored for your family.")
+            Text("Export is a JSON file with every log, measurement, milestone, and memory BrightDoor has stored for your family. Photos aren’t included — save any you want to keep to your photo library first.")
         }
     }
 

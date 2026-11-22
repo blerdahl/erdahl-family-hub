@@ -9,6 +9,7 @@ struct SettingsNotificationsView: View {
     @Environment(CalendarStore.self) private var schedule
     @Environment(JackStore.self) private var jack
     @Environment(TaskNotificationScheduler.self) private var notifications
+    @Environment(FamilyProfileStore.self) private var familyProfile
 
     @State private var notificationAuthorization: UNAuthorizationStatus = .notDetermined
     @State private var showingWeeklyReview = false
@@ -257,7 +258,20 @@ struct SettingsNotificationsView: View {
             get: { settings.memoryPromptsEnabled },
             set: { newValue in
                 settings.setMemoryPromptsEnabled(newValue)
-                if !newValue {
+                if newValue {
+                    // Same as the other engagement toggles: ask for permission
+                    // now and schedule the next monthly-birthday note right
+                    // away, instead of waiting for a Kids tab visit.
+                    Task {
+                        _ = await notifications.requestAuthorization()
+                        notificationAuthorization = await notifications.authorizationStatus()
+                        await MonthlyBirthdayNotifier.reschedule(
+                            birthDate: familyProfile.kidBirthday ?? jack.birthdate,
+                            childName: MonthlyBirthdayNotifier.childName(familyProfile.selectedKid?.name),
+                            enabled: true
+                        )
+                    }
+                } else {
                     MonthlyBirthdayNotifier.cancel()
                 }
             }

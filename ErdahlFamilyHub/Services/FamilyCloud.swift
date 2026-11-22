@@ -500,9 +500,12 @@ final class FamilyCloud: HubErrorReporting {
                     try? FileManager.default.removeItem(at: url)
                 }
             }
-            if let newRecord = outcome.record {
-                _ = try await destination.save(newRecord)
+            guard let newRecord = outcome.record else {
+                // Nothing copyable came out of this record: keep the public
+                // original rather than deleting the only copy of its data.
+                return
             }
+            _ = try await destination.save(newRecord)
         }
         await deleteRecordRetrying(record.recordID, from: source)
     }
@@ -595,6 +598,8 @@ final class FamilyCloud: HubErrorReporting {
                 }
                 isParticipant = false
                 participantZoneID = nil
+                // Back on this device's own zone, which may not exist yet.
+                hasEnsuredZone = false
             } else {
                 let ownZoneID = CKRecordZone.ID(zoneName: Self.zoneName, ownerName: CKCurrentUserDefaultName)
                 var existingShare = share

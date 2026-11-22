@@ -64,6 +64,11 @@ struct PaywallView: View {
         } message: {
             Text(entitlements.purchaseError ?? "")
         }
+        .alert("Waiting for approval", isPresented: purchaseNoticePresented) {
+            Button("OK", role: .cancel) { entitlements.clearPurchaseNotice() }
+        } message: {
+            Text(entitlements.purchaseNotice ?? "")
+        }
         .task {
             await entitlements.loadProducts()
             isEligibleForFreeTrial = await Self.isEligibleForIntroOffer(yearlyProduct)
@@ -104,6 +109,13 @@ struct PaywallView: View {
         .accessibilityIdentifier("paywall-lifetime")
     }
 
+    private var purchaseNoticePresented: Binding<Bool> {
+        Binding(
+            get: { entitlements.purchaseNotice != nil },
+            set: { if !$0 { entitlements.clearPurchaseNotice() } }
+        )
+    }
+
     private var purchaseErrorPresented: Binding<Bool> {
         Binding(
             get: { entitlements.purchaseError != nil },
@@ -128,7 +140,7 @@ struct PaywallView: View {
     /// trial) and the current Apple ID hasn't already used it — the one
     /// signal StoreKit exposes for "already used this subscription group's
     /// trial".
-    private static func isEligibleForIntroOffer(_ product: Product?) async -> Bool {
+    static func isEligibleForIntroOffer(_ product: Product?) async -> Bool {
         guard let subscription = product?.subscription, subscription.introductoryOffer != nil else {
             return false
         }

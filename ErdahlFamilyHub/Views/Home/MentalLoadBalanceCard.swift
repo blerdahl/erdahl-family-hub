@@ -26,6 +26,7 @@ struct MentalLoadBalanceCard: View {
                         .foregroundStyle(HubColor.textTertiary)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("See mental load balance")
             } content: {
                 Button {
                     showingDetail = true

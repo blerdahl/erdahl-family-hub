@@ -23,6 +23,16 @@ struct BrightDoorTodaySummary: Codable, Equatable {
 
     static let maxStoredEvents = 8
 
+    /// The regular widget refresh dates plus the exact next local midnight
+    /// when it falls inside that span, so the Today widget flips to the new
+    /// day at 12:00 AM instead of up to one refresh step later.
+    static func timelineDates(_ dates: [Date], calendar: Calendar = .current) -> [Date] {
+        guard let first = dates.min(), let last = dates.max(),
+              let midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: first)),
+              midnight > first, midnight < last, !dates.contains(midnight) else { return dates }
+        return (dates + [midnight]).sorted()
+    }
+
     /// Lead-in for the Today widget's last-feed line: just "Fed" for a
     /// one-kid family, "<Name> fed" once there's more than one kid so the
     /// line says whose feed it was.

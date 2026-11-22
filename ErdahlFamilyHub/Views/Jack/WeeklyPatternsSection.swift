@@ -200,13 +200,20 @@ struct WeeklyPatternsSection: View {
         return "\(weekday): \(parts.joined(separator: ", "))"
     }
 
+    /// The real end of `dayStart`'s day — 23 or 25 hours on a DST change
+    /// (Mar 8 2027 / Nov 1 2026 in the US), not a fixed 86,400 seconds.
+    private func endOfDay(startingAt dayStart: Date) -> Date {
+        jack.calendar.date(byAdding: .day, value: 1, to: dayStart) ?? dayStart.addingTimeInterval(86400)
+    }
+
     private func fraction(of date: Date, dayStart: Date) -> CGFloat {
         let seconds = date.timeIntervalSince(dayStart)
-        return CGFloat(max(0, min(1, seconds / 86400)))
+        let length = max(1, endOfDay(startingAt: dayStart).timeIntervalSince(dayStart))
+        return CGFloat(max(0, min(1, seconds / length)))
     }
 
     private func sleepBar(_ interval: WeeklyPatternSleepInterval, dayStart: Date, width: CGFloat) -> some View {
-        let dayEnd = dayStart.addingTimeInterval(86400)
+        let dayEnd = endOfDay(startingAt: dayStart)
         let clippedStart = max(interval.start, dayStart)
         let clippedEnd = min(interval.end, dayEnd)
         let startX = fraction(of: clippedStart, dayStart: dayStart) * width

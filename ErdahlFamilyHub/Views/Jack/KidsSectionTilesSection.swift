@@ -14,6 +14,7 @@ struct KidsSectionTilesSection: View {
     @Environment(JackStore.self) private var jack
     @Environment(JackSectionOrderStore.self) private var order
     @Environment(FamilyProfileStore.self) private var familyProfile
+    @Environment(JackNativeLogStore.self) private var nativeLog
 
     @State private var showingMore = false
 
@@ -35,7 +36,7 @@ struct KidsSectionTilesSection: View {
     private var lastActivity: [JackSectionKind: Date?] {
         [
             .growth: order.latestUpdate(keyPrefix: "growth:"),
-            .sleep: (jack.sleepPattern?.hasData == true) ? jack.clock() : nil,
+            .sleep: sleepLastActivity,
             .solids: order.latestUpdate(keyPrefix: "solidfood:"),
             .vaccines: order.latestUpdate(keyPrefix: "vaccine:"),
             .medicine: [
@@ -45,6 +46,17 @@ struct KidsSectionTilesSection: View {
             .teeth: order.latestUpdate(keyPrefix: "tooth:"),
             .memories: order.latestUpdate(keyPrefix: "memory:")
         ]
+    }
+
+    /// `jack` only tracks the first kid, so every other kid's Sleep tile
+    /// reads that kid's own latest sleep log instead.
+    private var sleepLastActivity: Date? {
+        let kidID = familyProfile.selectedKid?.id
+        if kidID == nil || familyProfile.isFirstKid(kidID) {
+            return (jack.sleepPattern?.hasData == true) ? jack.clock() : nil
+        }
+        guard let kidID else { return nil }
+        return nativeLog.sleepEvents(forKidID: kidID).map(\.end).max()
     }
 
     private var plan: JackKidsSectionPlan {

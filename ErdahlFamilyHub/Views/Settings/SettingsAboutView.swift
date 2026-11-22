@@ -28,7 +28,9 @@ struct SettingsAboutView: View {
                         versionTapCount = 0
                     }
                 }
-            if showDebugEntitlements {
+            // Stays visible while it's on, so anyone who found the hidden
+            // toggle can always see why Premium looks locked and undo it.
+            if showDebugEntitlements || entitlements.debugForceFreeTier {
                 Toggle("Preview free tier", isOn: debugForceFreeTierBinding)
             }
             Text("Groceries, pantry, to-dos, the calendar, family, Wi-Fi, kids, and Ask.")

@@ -133,11 +133,62 @@ final class FamilySyncStore: ObservableObject, HubErrorReporting {
         let record = FamilyExtraRecord(key: key, payload: payload, updatedAt: Date())
         applyLocally(record)
 
-        guard await familyCloud.ensureZoneReady(), let database = familyCloud.database, let zoneID = familyCloud.zoneID else { return }
+        guard await familyCloud.ensureZoneReady(), let database = familyCloud.database, let zoneID = familyCloud.zoneID else {
+            // Offline or CloudKit not ready yet: remember to push this later
+            // instead of leaving it only on this phone.
+            if EFHCloudKit.isAvailable { markPendingPush(key) }
+            return
+        }
         do {
             try await push(record, to: database, zoneID: zoneID)
+            clearPendingPush(key)
         } catch {
+            markPendingPush(key)
             report(error)
+        }
+    }
+
+    // MARK: - Pending pushes
+
+    /// Keys whose last cloud push failed (offline, a CloudKit hiccup, or a
+    /// conflict), persisted so a log made with no signal still reaches the
+    /// partner on a later sync instead of staying only on this phone.
+    private static let pendingPushKeysKey = "familySync.pendingPushKeys"
+
+    private var pendingPushKeys: Set<String> {
+        get { Set(defaults.stringArray(forKey: Self.pendingPushKeysKey) ?? []) }
+        set { defaults.set(Array(newValue), forKey: Self.pendingPushKeysKey) }
+    }
+
+    private func markPendingPush(_ key: String) {
+        var keys = pendingPushKeys
+        guard keys.insert(key).inserted else { return }
+        pendingPushKeys = keys
+    }
+
+    private func clearPendingPush(_ key: String) {
+        var keys = pendingPushKeys
+        guard keys.remove(key) != nil else { return }
+        pendingPushKeys = keys
+    }
+
+    /// Re-pushes anything a previous save couldn't, oldest key order not
+    /// guaranteed. Stops at the first failure (most likely still offline)
+    /// and stays quiet about it — the original save already reported.
+    private func retryPendingPushes(database: CKDatabase, zoneID: CKRecordZone.ID) async {
+        let keys = pendingPushKeys
+        guard !keys.isEmpty else { return }
+        for key in keys.sorted() {
+            guard let record = records[key] else {
+                clearPendingPush(key)
+                continue
+            }
+            do {
+                try await push(record, to: database, zoneID: zoneID)
+                clearPendingPush(key)
+            } catch {
+                break
+            }
         }
     }
 
@@ -204,6 +255,9 @@ final class FamilySyncStore: ObservableObject, HubErrorReporting {
                 removeLocally(key: deletedID.recordName)
             }
             zoneChangeToken = changes.token
+            if let database = familyCloud.database, let zoneID = familyCloud.zoneID {
+                await retryPendingPushes(database: database, zoneID: zoneID)
+            }
         }
 
         guard !familyCloud.hasMigratedPublicRecords, let legacyDatabase = EFHCloudKit.publicDatabase else { return }
@@ -224,6 +278,7 @@ final class FamilySyncStore: ObservableObject, HubErrorReporting {
         let recordID = CKRecord.ID(recordName: record.key, zoneID: zoneID)
         let ckRecord: CKRecord
         if let existing = try? await database.record(for: recordID) {
+            if keepsNewerRemote(existing, over: record) { return }
             ckRecord = existing
         } else {
             ckRecord = CKRecord(recordType: Self.recordType, recordID: recordID)
@@ -231,7 +286,26 @@ final class FamilySyncStore: ObservableObject, HubErrorReporting {
         ckRecord[Field.key] = record.key
         ckRecord[Field.payload] = record.payload
         ckRecord[Field.updatedAt] = record.updatedAt
-        _ = try await database.save(ckRecord)
+        do {
+            _ = try await database.save(ckRecord)
+        } catch let error as CKError where error.code == .serverRecordChanged {
+            // Another device saved this key in between: last writer (by
+            // `updatedAt`) wins, retried once on top of the server's copy.
+            guard let server = error.serverRecord else { throw error }
+            if keepsNewerRemote(server, over: record) { return }
+            server[Field.key] = record.key
+            server[Field.payload] = record.payload
+            server[Field.updatedAt] = record.updatedAt
+            _ = try await database.save(server)
+        }
+    }
+
+    /// When the cloud already holds a newer write for this key, adopts it
+    /// locally and skips the push instead of overwriting it.
+    private func keepsNewerRemote(_ ckRecord: CKRecord, over record: FamilyExtraRecord) -> Bool {
+        guard let remote = FamilyExtraRecord(ckRecord: ckRecord), remote.updatedAt > record.updatedAt else { return false }
+        applyLocally(remote)
+        return true
     }
 
     /// Last-writer-wins: only replaces the cached record if the incoming one
@@ -258,6 +332,7 @@ final class FamilySyncStore: ObservableObject, HubErrorReporting {
     func deleteAllLocalData() {
         records = [:]
         zoneChangeToken = nil
+        pendingPushKeys = []
         try? FileManager.default.removeItem(at: cacheURL)
     }
 
