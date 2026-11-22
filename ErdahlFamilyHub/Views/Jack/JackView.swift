@@ -308,12 +308,12 @@ struct JackView: View {
             showingFamilyEdit = true
         case .handoff:
             // Setting isPresented during the first layout pass can no-op
-            // the sheet (same issue as the tour). Defer to the next turn.
-            DispatchQueue.main.async {
+            // the sheet (same issue as the tour). Wait for the tab to mount.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
                 showingHandoff = true
             }
         case .paywall:
-            DispatchQueue.main.async {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
                 showingPDFPaywall = true
             }
         case .pdfExport:

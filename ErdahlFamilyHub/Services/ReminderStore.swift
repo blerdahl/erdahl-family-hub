@@ -797,7 +797,10 @@ final class ReminderStore: HubErrorReporting {
 
     private func performReload() async {
         #if DEBUG
-        if DemoSeed.isActive { return }
+        if DemoSeed.isActive {
+            applyDemoHouseholdMutations()
+            return
+        }
         #endif
         authorization = EKEventStore.authorizationStatus(for: .reminder)
         if !hasLoaded {
@@ -1460,6 +1463,26 @@ final class ReminderStore: HubErrorReporting {
 
 #if DEBUG
 extension ReminderStore {
+    /// Merges in-memory `HouseholdListStore` writes made during a seeded UI
+    /// test (`addGrocery`, `saveTodo`, `setCompleted`) into the demo arrays so
+    /// UI smoke tests see items they add or complete without touching EventKit
+    /// or CloudKit.
+    private func applyDemoHouseholdMutations() {
+        let fresh = household.freshItems
+        guard !fresh.isEmpty else { return }
+        let freshIDs = Set(fresh.map(\.id))
+        func merged(_ current: [ReminderItem], bucket: ReminderBucket) -> [ReminderItem] {
+            current.filter { !freshIDs.contains($0.id) }
+                + fresh.filter { $0.bucket == bucket }.map(makeItem(from:))
+        }
+        groceryItems = merged(groceryItems, bucket: .groceries).sortedForShopping()
+        houseItems = merged(houseItems, bucket: .house).sortedForTodos()
+        taskItems = merged(taskItems, bucket: .tasks).sortedForTodos()
+        milestoneItems = merged(milestoneItems, bucket: .milestones)
+        pantryItems = merged(pantryItems, bucket: .pantry)
+        revision += 1
+    }
+
     /// `DemoSeed`'s entry point: sets every published collection directly
     /// and marks authorization as granted, so Groceries/To-Dos/Milestones
     /// render the sample rows immediately instead of a "connect Reminders"

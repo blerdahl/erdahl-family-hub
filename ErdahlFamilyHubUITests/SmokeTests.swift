@@ -55,28 +55,31 @@ final class SmokeTests: XCTestCase {
             let log = element(app, "quick-feed-log")
             if log.waitForExistence(timeout: 4), log.isEnabled {
                 log.tap()
+                XCTAssertTrue(log.waitForNonExistence(timeout: 5), "Feed sheet should close")
             } else if app.buttons["Log"].waitForExistence(timeout: 3) {
                 app.buttons["Log"].tap()
+                _ = app.buttons["Log"].waitForNonExistence(timeout: 5)
             } else if app.buttons["Save"].waitForExistence(timeout: 2) {
                 app.buttons["Save"].tap()
+                _ = app.buttons["Save"].waitForNonExistence(timeout: 5)
             }
-            _ = app.buttons["Log"].waitForNonExistence(timeout: 3)
         }
 
         let diaper = element(app, "log-diaper")
-        XCTAssertTrue(diaper.waitForExistence(timeout: 8), "Diaper log button missing")
+        XCTAssertTrue(waitUntilHittable(diaper, timeout: 6), "Diaper log button missing or obscured")
         diaper.tap()
-        let wet = element(app, "diaper-choice-wet")
+        let wet = app.staticTexts["Wet"].firstMatch
         XCTAssertTrue(wet.waitForExistence(timeout: 5), "Diaper choice sheet should open")
         wet.tap()
+        XCTAssertTrue(wet.waitForNonExistence(timeout: 5), "Diaper choice sheet should close")
         XCTAssertTrue(element(app, "quick-log-undo").waitForExistence(timeout: 4), "Undo bar after diaper log")
 
         let sleep = element(app, "log-sleep")
-        XCTAssertTrue(sleep.waitForExistence(timeout: 5), "Sleep log button missing")
+        XCTAssertTrue(waitUntilHittable(sleep, timeout: 5), "Sleep log button missing or obscured")
         sleep.tap()
         XCTAssertTrue(element(app, "quick-log-undo").waitForExistence(timeout: 4), "Undo bar after sleep start")
         // Stop the sleep again so the seeded state is left as found.
-        if sleep.waitForExistence(timeout: 3) { sleep.tap() }
+        if waitUntilHittable(sleep, timeout: 3) { sleep.tap() }
     }
 
     func testCompleteAToDoAndAGrocery() {
@@ -87,7 +90,7 @@ final class SmokeTests: XCTestCase {
         type(app, into: todoField, "Smoke to-do")
         let todoAdd = element(app, "todo-add-button")
         if todoAdd.waitForExistence(timeout: 3) { todoAdd.tap() } else { todoField.typeText("\n") }
-        let todo = app.staticTexts["Smoke to-do"].firstMatch
+        let todo = findByScrolling(app, label: "Smoke to-do")
         XCTAssertTrue(todo.waitForExistence(timeout: 6), "Added to-do should appear")
         todo.swipeRight()
         if app.buttons["Done"].waitForExistence(timeout: 3) { app.buttons["Done"].tap() }
@@ -99,13 +102,7 @@ final class SmokeTests: XCTestCase {
         let groceryAdd = element(app, "grocery-add-button")
         XCTAssertTrue(groceryAdd.waitForExistence(timeout: 3), "Grocery add button missing")
         groceryAdd.tap()
-        var grocery = app.staticTexts["Smoke apples"].firstMatch
-        var swipes = 0
-        while !grocery.exists && swipes < 8 {
-            app.swipeUp()
-            swipes += 1
-            grocery = app.staticTexts["Smoke apples"].firstMatch
-        }
+        let grocery = findByScrolling(app, label: "Smoke apples")
         XCTAssertTrue(grocery.waitForExistence(timeout: 6), "Added grocery should appear")
         grocery.swipeRight()
         if app.buttons["Done"].waitForExistence(timeout: 3) { app.buttons["Done"].tap() }
@@ -113,12 +110,24 @@ final class SmokeTests: XCTestCase {
     }
 
     func testPaywallDisplays() {
-        let app = launchSeeded("oneBaby", extra: ["-SeedOpenScreen", "paywall"])
-        let shown = app.buttons["Subscribe"].waitForExistence(timeout: 10)
-            || app.staticTexts["BrightDoor Premium"].waitForExistence(timeout: 3)
-            || app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "Premium")).firstMatch.waitForExistence(timeout: 3)
+        let app = launchSeeded("oneBaby", extra: ["-SeedForceFreeTier"])
+        tap(app, "nav-settings")
+        let upgrade = app.staticTexts["Upgrade to BrightDoor Premium"].firstMatch
+        let preview = app.buttons["Preview Premium paywall"].firstMatch
+        if upgrade.waitForExistence(timeout: 6) {
+            upgrade.tap()
+        } else if preview.waitForExistence(timeout: 4) {
+            preview.tap()
+        } else {
+            XCTFail("Could not find Paywall trigger in Settings")
+            return
+        }
+        let close = element(app, "paywall-close")
+        let closeVisible = close.waitForExistence(timeout: 8) || app.buttons["Close"].waitForExistence(timeout: 3)
+        XCTAssertTrue(closeVisible, "Paywall should have a Close button")
+        let shown = app.navigationBars["BrightDoor Premium"].exists
+            || app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "Premium")).firstMatch.exists
         XCTAssertTrue(shown, "Paywall should appear")
-        XCTAssertTrue(element(app, "paywall-close").waitForExistence(timeout: 4), "Paywall should have a Close button")
     }
 
     // MARK: - Helpers
@@ -139,6 +148,26 @@ final class SmokeTests: XCTestCase {
         let target = element(app, identifier)
         XCTAssertTrue(target.waitForExistence(timeout: 10), "\(identifier) missing")
         target.tap()
+    }
+
+    private func waitUntilHittable(_ target: XCUIElement, timeout: TimeInterval) -> Bool {
+        guard target.waitForExistence(timeout: timeout) else { return false }
+        let deadline = Date().addingTimeInterval(timeout)
+        while !target.isHittable && Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+        }
+        return target.isHittable
+    }
+
+    private func findByScrolling(_ app: XCUIApplication, label: String) -> XCUIElement {
+        let match = app.staticTexts[label].firstMatch
+        if match.waitForExistence(timeout: 3) { return match }
+        var swipes = 0
+        while !match.exists && swipes < 8 {
+            app.swipeUp()
+            swipes += 1
+        }
+        return match
     }
 
     private func type(_ app: XCUIApplication, into field: XCUIElement, _ text: String) {
