@@ -144,6 +144,7 @@ struct SettingsSharingView: View {
         case .success:
             familySync.deleteAllLocalData()
             milestonePhotos.deleteAllLocalData()
+            DeviceSurfacesWipe.run()
             settings.setHouseholdPerson(nil)
             familyProfileStore.resetAfterLeavingFamily()
         case .failure(let error):

@@ -90,6 +90,16 @@ final class LiveActivityManager {
         }
     }
 
+    /// Ends every BrightDoor Live Activity (used when this phone's data is
+    /// deleted or it leaves the family).
+    func endAllActivities() {
+        Task {
+            for activity in Activity<BrightDoorTimerAttributes>.activities {
+                await activity.end(nil, dismissalPolicy: .immediate)
+            }
+        }
+    }
+
     /// Called once at launch: a sleep Live Activity can outlive the sleep it
     /// tracked if the app was killed before the matching "end" ran, so this
     /// clears out any activity whose kid isn't actually asleep anymore —

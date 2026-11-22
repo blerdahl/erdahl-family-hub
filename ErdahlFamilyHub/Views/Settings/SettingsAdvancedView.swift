@@ -1,4 +1,6 @@
 import SwiftUI
+import UserNotifications
+import WidgetKit
 
 /// Settings > Advanced: exporting the full data backup and deleting all
 /// BrightDoor data from this phone and iCloud. Rarely needed, so it's
@@ -101,6 +103,7 @@ struct SettingsAdvancedView: View {
         await familyCloud.deleteFamilyData()
         familySync.deleteAllLocalData()
         milestonePhotos.deleteAllLocalData()
+        DeviceSurfacesWipe.run()
         if let bundleID = Bundle.main.bundleIdentifier {
             UserDefaults.standard.removePersistentDomain(forName: bundleID)
         }
@@ -108,6 +111,25 @@ struct SettingsAdvancedView: View {
         entitlements.debugForceFreeTier = false
         isDeletingData = false
         infoMessage = "All your BrightDoor data has been deleted from this phone and iCloud."
+    }
+}
+
+/// The copies of family data that live outside the synced store: the app
+/// group the widgets read (child names, last feed and sleep, the Today
+/// summary, queued widget logs), scheduled and delivered notifications
+/// (which name kids and partners), and running Live Activities. Without
+/// this, "Delete all my data" or leaving a family left a child's name and
+/// latest logs on the Lock Screen until the next relaunch rewrote them.
+@MainActor
+enum DeviceSurfacesWipe {
+    static func run() {
+        let center = UNUserNotificationCenter.current()
+        center.removeAllPendingNotificationRequests()
+        center.removeAllDeliveredNotifications()
+        UserDefaults(suiteName: BrightDoorWidgetStore.appGroupID)?
+            .removePersistentDomain(forName: BrightDoorWidgetStore.appGroupID)
+        LiveActivityManager.shared.endAllActivities()
+        WidgetCenter.shared.reloadAllTimelines()
     }
 }
 
