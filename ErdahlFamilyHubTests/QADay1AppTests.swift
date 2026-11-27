@@ -31,7 +31,7 @@ final class QADay1AppTests: XCTestCase {
         XCTAssertFalse(JackSectionOrderStore.payload("deleted", belongsTo: "kid-b", isFirstKid: false))
     }
 
-    func testToDoMergeKeepsTitleAndDueDateFromDifferentDevices() {
+    func testToDoMergeKeepsTitleAndDueDateFromDifferentDevices() throws {
         let base = HouseholdListRecord(bucket: .house, title: "Milk")
         var local = base
         local.title = "Milk 2%"
@@ -44,13 +44,13 @@ final class QADay1AppTests: XCTestCase {
             remote: extra(payload: encode(remote), at: Date(timeIntervalSince1970: 10)),
             basePayload: encode(base)
         )
-        let merged: HouseholdListRecord = decode(resolved.payload)
+        let merged: HouseholdListRecord = try decode(resolved.payload)
         XCTAssertEqual(merged.title, "Milk 2%")
         XCTAssertEqual(merged.dueDate, due)
         XCTAssertTrue(merged.dueHasTime)
     }
 
-    func testToDoMergeSameFieldPrefersTheNewerWrite() {
+    func testToDoMergeSameFieldPrefersTheNewerWrite() throws {
         let base = HouseholdListRecord(bucket: .house, title: "Milk")
         var local = base
         local.title = "Milk local"
@@ -61,11 +61,11 @@ final class QADay1AppTests: XCTestCase {
             remote: extra(payload: encode(remote), at: Date(timeIntervalSince1970: 20)),
             basePayload: encode(base)
         )
-        let merged: HouseholdListRecord = decode(resolved.payload)
+        let merged: HouseholdListRecord = try decode(resolved.payload)
         XCTAssertEqual(merged.title, "Milk remote")
     }
 
-    func testSleepEndMergesOntoTheSameStart() {
+    func testSleepEndMergesOntoTheSameStart() throws {
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         let end = start.addingTimeInterval(3600)
         let base = NativeLogEntry.sleep(id: "s1", kidID: "kid", start: start, end: nil)
@@ -77,9 +77,38 @@ final class QADay1AppTests: XCTestCase {
             remote: extra(payload: encode(remote), at: Date(timeIntervalSince1970: 10)),
             basePayload: encode(base)
         )
-        let merged: NativeLogEntry = decode(resolved.payload)
+        let merged: NativeLogEntry = try decode(resolved.payload)
         XCTAssertEqual(merged.start, start)
         XCTAssertEqual(merged.sleep?.end, end)
+    }
+
+    func testPartnerStoppingASleepSurvivesALocalStartEdit() throws {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let base = NativeLogEntry.sleep(id: "s1", kidID: "kid", start: start, end: nil)
+        var local = base
+        local.start = start.addingTimeInterval(-600)
+        var remote = base
+        remote.sleep = NativeSleepFields(end: start.addingTimeInterval(3600))
+        let resolved = FamilyRecordMerge.resolve(
+            local: extra(payload: encode(local), at: Date(timeIntervalSince1970: 20)),
+            remote: extra(payload: encode(remote), at: Date(timeIntervalSince1970: 10)),
+            basePayload: encode(base)
+        )
+        let merged: NativeLogEntry = try decode(resolved.payload)
+        XCTAssertEqual(merged.kidID, "kid")
+        XCTAssertEqual(merged.start, start.addingTimeInterval(-600))
+        XCTAssertEqual(merged.sleep?.end, start.addingTimeInterval(3600))
+    }
+
+    func testNonListRecordIsNeverRewrittenAsAToDo() {
+        let local = #"{"id":"g1","kidID":"kid","weight":4.2}"#
+        let remote = #"{"id":"g1","kidID":"kid","weight":4.5}"#
+        let resolved = FamilyRecordMerge.resolve(
+            local: extra(payload: local, at: Date(timeIntervalSince1970: 10)),
+            remote: extra(payload: remote, at: Date(timeIntervalSince1970: 20)),
+            basePayload: nil
+        )
+        XCTAssertEqual(resolved.payload, remote)
     }
 
     private func extra(payload: String, at: Date) -> FamilyExtraRecord {
@@ -92,9 +121,11 @@ final class QADay1AppTests: XCTestCase {
         return String(data: try! encoder.encode(value), encoding: .utf8)!
     }
 
-    private func decode<T: Decodable>(_ payload: String) -> T {
+    /// Throws (instead of `try!`) so a bad merge fails this test rather
+    /// than crashing the whole unit-test run.
+    private func decode<T: Decodable>(_ payload: String) throws -> T {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        return try! decoder.decode(T.self, from: payload.data(using: .utf8)!)
+        return try decoder.decode(T.self, from: Data(payload.utf8))
     }
 }

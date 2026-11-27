@@ -582,6 +582,11 @@ enum FamilyRecordMerge {
     }
 
     private static func mergeHousehold(local: String, remote: String, base: String?, preferLocal: Bool) -> String? {
+        // `HouseholdListRecord` decodes every field with a fallback, so any
+        // JSON object (a sleep log, a growth entry) would "decode" as an
+        // empty to-do. Only merge payloads that really are list items, or a
+        // partner's edit to another record type gets rewritten as a to-do.
+        guard looksLikeHouseholdItem(local), looksLikeHouseholdItem(remote) else { return nil }
         guard let localItem = decode(local, as: HouseholdListRecord.self),
               let remoteItem = decode(remote, as: HouseholdListRecord.self) else { return nil }
         let baseItem = base.flatMap { decode($0, as: HouseholdListRecord.self) }
@@ -600,6 +605,7 @@ enum FamilyRecordMerge {
     }
 
     private static func mergeNativeLog(local: String, remote: String, base: String?, preferLocal: Bool) -> String? {
+        guard looksLikeNativeLog(local), looksLikeNativeLog(remote) else { return nil }
         guard let localEntry = decode(local, as: NativeLogEntry.self),
               let remoteEntry = decode(remote, as: NativeLogEntry.self) else { return nil }
         let baseEntry = base.flatMap { decode($0, as: NativeLogEntry.self) }
@@ -611,8 +617,12 @@ enum FamilyRecordMerge {
         merged.feed = pickField(baseEntry, localEntry, remoteEntry, \.feed, preferLocal: preferLocal)
         merged.diaper = pickField(baseEntry, localEntry, remoteEntry, \.diaper, preferLocal: preferLocal)
         merged.loggedBy = pickField(baseEntry, localEntry, remoteEntry, \.loggedBy, preferLocal: preferLocal)
+        // `map`, not `flatMap`: a base sleep with no end yet must read as
+        // "known, nil" (`.some(nil)`), not "no base", or a partner stopping
+        // the sleep while this device edits its start loses the end time.
+        let baseEnd: Date?? = baseEntry.map { $0.sleep?.end }
         let end = pickValue(
-            baseEntry.flatMap { $0.sleep?.end },
+            baseEnd,
             localEntry.sleep?.end,
             remoteEntry.sleep?.end,
             preferLocal: preferLocal
@@ -621,6 +631,25 @@ enum FamilyRecordMerge {
             merged.sleep = NativeSleepFields(end: end)
         }
         return encode(merged)
+    }
+
+    /// A household list item always carries `bucket` and `title` and never
+    /// the native-log `kidID`/`kind` pair.
+    static func looksLikeHouseholdItem(_ payload: String) -> Bool {
+        guard let keys = topLevelKeys(payload) else { return false }
+        return keys.contains("bucket") && keys.contains("title") && !(keys.contains("kidID") && keys.contains("kind"))
+    }
+
+    /// A feed/sleep/diaper log always carries `kidID`, `kind` and `start`.
+    static func looksLikeNativeLog(_ payload: String) -> Bool {
+        guard let keys = topLevelKeys(payload) else { return false }
+        return keys.contains("kidID") && keys.contains("kind") && keys.contains("start")
+    }
+
+    private static func topLevelKeys(_ payload: String) -> Set<String>? {
+        guard let data = payload.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        return Set(object.keys)
     }
 
     private static func pickField<R, T: Equatable>(_ base: R?, _ local: R, _ remote: R, _ keyPath: KeyPath<R, T>, preferLocal: Bool) -> T {
