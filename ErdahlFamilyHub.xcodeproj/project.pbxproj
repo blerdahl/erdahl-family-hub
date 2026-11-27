@@ -116,6 +116,7 @@
 		EFE00000000000000000000C /* HubShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE00000000000000000000B /* HubShortcuts.swift */; };
 		EFE000000000000000000015 /* BabyStatusIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE000000000000000000014 /* BabyStatusIntents.swift */; };
 		EFE00000000000000000000E /* ChoresView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE00000000000000000000D /* ChoresView.swift */; };
+		EFBD01000000000000000002 /* ChoreBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFBD01000000000000000001 /* ChoreBoard.swift */; };
 		EFE000000000000000000010 /* MilestonesSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE00000000000000000000F /* MilestonesSection.swift */; };
 		EFE000000000000000000012 /* HouseholdFeatureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE000000000000000000011 /* HouseholdFeatureTests.swift */; };
 		EFF100000000000000000002 /* PantryTag.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF100000000000000000001 /* PantryTag.swift */; };
@@ -227,6 +228,7 @@
 		EFCS00000000000000000002 /* ChoreStars.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFCS00000000000000000001 /* ChoreStars.swift */; };
 		EFCS00000000000000000004 /* ChoreStarsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFCS00000000000000000003 /* ChoreStarsStore.swift */; };
 		EFCS00000000000000000006 /* ChoreStarsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFCS00000000000000000005 /* ChoreStarsTests.swift */; };
+		EFBD01000000000000000006 /* ChoreBoardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFBD01000000000000000005 /* ChoreBoardTests.swift */; };
 		EFPG00000000000000000002 /* PregnancyTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFPG00000000000000000001 /* PregnancyTracker.swift */; };
 		EFPG00000000000000000004 /* PregnancySection.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFPG00000000000000000003 /* PregnancySection.swift */; };
 		EFPG00000000000000000006 /* PregnancyTrackerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFPG00000000000000000005 /* PregnancyTrackerTests.swift */; };
@@ -443,6 +445,7 @@
 		EFE00000000000000000000B /* HubShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HubShortcuts.swift; sourceTree = "<group>"; };
 		EFE000000000000000000014 /* BabyStatusIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BabyStatusIntents.swift; sourceTree = "<group>"; };
 		EFE00000000000000000000D /* ChoresView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChoresView.swift; sourceTree = "<group>"; };
+		EFBD01000000000000000001 /* ChoreBoard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChoreBoard.swift; sourceTree = "<group>"; };
 		EFE00000000000000000000F /* MilestonesSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MilestonesSection.swift; sourceTree = "<group>"; };
 		EFE000000000000000000011 /* HouseholdFeatureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HouseholdFeatureTests.swift; sourceTree = "<group>"; };
 		EFF100000000000000000001 /* PantryTag.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantryTag.swift; sourceTree = "<group>"; };
@@ -533,6 +536,7 @@
 		EFCS00000000000000000001 /* ChoreStars.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChoreStars.swift; sourceTree = "<group>"; };
 		EFCS00000000000000000003 /* ChoreStarsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChoreStarsStore.swift; sourceTree = "<group>"; };
 		EFCS00000000000000000005 /* ChoreStarsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChoreStarsTests.swift; sourceTree = "<group>"; };
+		EFBD01000000000000000005 /* ChoreBoardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChoreBoardTests.swift; sourceTree = "<group>"; };
 		EFPG00000000000000000001 /* PregnancyTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PregnancyTracker.swift; sourceTree = "<group>"; };
 		EFPG00000000000000000003 /* PregnancySection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PregnancySection.swift; sourceTree = "<group>"; };
 		EFPG00000000000000000005 /* PregnancyTrackerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PregnancyTrackerTests.swift; sourceTree = "<group>"; };
@@ -808,6 +812,7 @@
 				EFE000000000000000000003 /* ChoreTag.swift */,
 				EFCS00000000000000000001 /* ChoreStars.swift */,
 				EFCS00000000000000000003 /* ChoreStarsStore.swift */,
+				EFBD01000000000000000001 /* ChoreBoard.swift */,
 				EFPG00000000000000000001 /* PregnancyTracker.swift */,
 				EFD00000000000000000000F /* JackDashboard.swift */,
 				EFA10000000000000000001A /* JackInsights.swift */,
@@ -1223,6 +1228,7 @@
 				EFG7000000000000000000007 /* JackKidsSectionPlannerTests.swift */,
 				EFH100000000000000000009 /* FamilyProfileTests.swift */,
 				EFCS00000000000000000005 /* ChoreStarsTests.swift */,
+				EFBD01000000000000000005 /* ChoreBoardTests.swift */,
 				EFPG00000000000000000005 /* PregnancyTrackerTests.swift */,
 				EFB00000000000000000008E /* JackEventMergeTests.swift */,
 				EFB000000000000000000090 /* FamilyCloudRecordCopyTests.swift */,
@@ -1593,6 +1599,7 @@
 				EFES00000000000000000004 /* EngagementStreaks.swift in Sources */,
 				EFCF00000000000000000002 /* FormulaSupplyStore.swift in Sources */,
 				EFCS00000000000000000002 /* ChoreStars.swift in Sources */,
+				EFBD01000000000000000002 /* ChoreBoard.swift in Sources */,
 				EFPG00000000000000000002 /* PregnancyTracker.swift in Sources */,
 				EFPG00000000000000000004 /* PregnancySection.swift in Sources */,
 				EFCS00000000000000000004 /* ChoreStarsStore.swift in Sources */,
@@ -1747,6 +1754,7 @@
 				EE33DE5625FA9FC429AEA84E /* MorningBriefTests.swift in Sources */,
 				EFDF000000000000000000B5 /* NapWindowEstimateTests.swift in Sources */,
 				EFCS00000000000000000006 /* ChoreStarsTests.swift in Sources */,
+				EFBD01000000000000000006 /* ChoreBoardTests.swift in Sources */,
 				EFPG00000000000000000006 /* PregnancyTrackerTests.swift in Sources */,
 				EFT100000000000000000004 /* WHOGrowthStandardsTests.swift in Sources */,
 				EFP100000000000000000003 /* JackHealthAndSolidsTests.swift in Sources */,

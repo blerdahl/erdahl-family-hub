@@ -1,0 +1,191 @@
+import Foundation
+
+/// Who a chore sits under on the Chores board: one adult, one kid, or
+/// Anyone (no one is assigned). Alternating chores use the person who is
+/// up now — the current `ReminderItem.assignee` — not the next turn.
+enum ChoreBoardOwner: Equatable, Hashable, Sendable {
+    case adult(String)
+    case kid(String)
+    case unassigned
+
+    var id: String {
+        switch self {
+        case .adult(let id): return "adult:\(id)"
+        case .kid(let id): return "kid:\(id)"
+        case .unassigned: return "unassigned"
+        }
+    }
+}
+
+/// One family-member (or Anyone) section on the Chores board.
+struct ChoreBoardGroup: Equatable, Identifiable, Sendable {
+    var owner: ChoreBoardOwner
+    var name: String
+    var open: [ReminderItem]
+    var completed: [ReminderItem]
+
+    var id: String { owner.id }
+
+    var openCount: Int { open.count }
+    var overdueCount: Int { open.filter(\.isOverdue).count }
+
+    /// Amber on the section when something is overdue.
+    var needsAttention: Bool { overdueCount > 0 }
+
+    /// Sage on the section when this person has chores and none are left open.
+    var allCaughtUp: Bool { open.isEmpty && !completed.isEmpty }
+}
+
+/// Target for a quick assign/reassign on the Chores board. Reuses the
+/// existing `Assigned:` and `Kid-ID:` note lines — no new storage.
+enum ChoreResponsibility: Equatable, Hashable, Sendable {
+    case adult(HouseholdPerson)
+    case kid(id: String)
+    case unassigned
+}
+
+/// Pure grouping for the Chores board. Only items tagged with a `Chore-ID`
+/// are considered; regular to-dos stay on the To-Dos pane.
+enum ChoreBoard {
+    /// Groups `items` into one section per adult (profile order), then each
+    /// kid, then Anyone. Empty sections are kept so a parent can add a
+    /// chore already aimed at that person. A chore with an adult assignee
+    /// stays under that adult even if a kid also earns stars; a chore with
+    /// no adult assignee and a `Kid-ID` sits under that kid.
+    static func groups(
+        items: [ReminderItem],
+        adults: [FamilyAdultProfile],
+        kids: [FamilyKidProfile],
+        search: String = "",
+        now: Date = Date(),
+        calendar: Calendar = .current
+    ) -> [ChoreBoardGroup] {
+        let chores = items.filter { ChoreTag.choreID(in: $0.notes) != nil }
+        let needle = normalized(search)
+        let visible = needle.isEmpty
+            ? chores
+            : chores.filter { normalized($0.displayTitle).contains(needle) }
+
+        var openByOwner: [ChoreBoardOwner: [ReminderItem]] = [:]
+        var completedByOwner: [ChoreBoardOwner: [ReminderItem]] = [:]
+        for item in visible {
+            let owner = owner(of: item, adults: adults, kids: kids)
+            if item.isCompleted {
+                completedByOwner[owner, default: []].append(item)
+            } else {
+                openByOwner[owner, default: []].append(item)
+            }
+        }
+
+        var result: [ChoreBoardGroup] = []
+        for adult in adults {
+            let owner = ChoreBoardOwner.adult(adult.id)
+            result.append(
+                ChoreBoardGroup(
+                    owner: owner,
+                    name: adult.name,
+                    open: sortedOpen(openByOwner[owner] ?? [], now: now, calendar: calendar),
+                    completed: sortedCompleted(completedByOwner[owner] ?? [])
+                )
+            )
+        }
+        for kid in kids {
+            let owner = ChoreBoardOwner.kid(kid.id)
+            result.append(
+                ChoreBoardGroup(
+                    owner: owner,
+                    name: kid.name,
+                    open: sortedOpen(openByOwner[owner] ?? [], now: now, calendar: calendar),
+                    completed: sortedCompleted(completedByOwner[owner] ?? [])
+                )
+            )
+        }
+        let unassignedOwner = ChoreBoardOwner.unassigned
+        result.append(
+            ChoreBoardGroup(
+                owner: unassignedOwner,
+                name: Self.unassignedTitle,
+                open: sortedOpen(openByOwner[unassignedOwner] ?? [], now: now, calendar: calendar),
+                completed: sortedCompleted(completedByOwner[unassignedOwner] ?? [])
+            )
+        )
+        return result
+    }
+
+    static let unassignedTitle = "Anyone"
+
+    /// Who this chore is listed under. An unknown adult or kid id is treated
+    /// as unassigned so a leftover tag does not invent a section.
+    static func owner(
+        of item: ReminderItem,
+        adults: [FamilyAdultProfile],
+        kids: [FamilyKidProfile]
+    ) -> ChoreBoardOwner {
+        if let assignee = item.assignee, adults.contains(where: { $0.id == assignee.rawValue }) {
+            return .adult(assignee.rawValue)
+        }
+        if let kidID = item.kidID, kids.contains(where: { $0.id == kidID }) {
+            return .kid(kidID)
+        }
+        return .unassigned
+    }
+
+    /// A new-chore draft already aimed at this section's person.
+    static func prefilledDraft(for owner: ChoreBoardOwner, on day: Date = Date()) -> ChoreDraft {
+        switch owner {
+        case .adult(let id):
+            return .create(on: day, assignee: HouseholdPerson(adultID: id))
+        case .kid(let id):
+            return .create(on: day, kidID: id)
+        case .unassigned:
+            return .create(on: day)
+        }
+    }
+
+    static func responsibility(for owner: ChoreBoardOwner) -> ChoreResponsibility {
+        switch owner {
+        case .adult(let id):
+            return .adult(HouseholdPerson(adultID: id))
+        case .kid(let id):
+            return .kid(id: id)
+        case .unassigned:
+            return .unassigned
+        }
+    }
+
+    private static func normalized(_ text: String) -> String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines)
+            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+    }
+
+    private static func sortedOpen(_ items: [ReminderItem], now: Date, calendar: Calendar) -> [ReminderItem] {
+        items.sorted { lhs, rhs in
+            let leftOverdue = lhs.isOverdue(at: now, calendar: calendar)
+            let rightOverdue = rhs.isOverdue(at: now, calendar: calendar)
+            if leftOverdue != rightOverdue {
+                return leftOverdue && !rightOverdue
+            }
+            switch (lhs.dueDate, rhs.dueDate) {
+            case let (left?, right?) where left != right:
+                return left < right
+            case (_?, nil):
+                return true
+            case (nil, _?):
+                return false
+            default:
+                return lhs.displayTitle.localizedCaseInsensitiveCompare(rhs.displayTitle) == .orderedAscending
+            }
+        }
+    }
+
+    private static func sortedCompleted(_ items: [ReminderItem]) -> [ReminderItem] {
+        items.sorted { lhs, rhs in
+            let left = lhs.completionDate ?? lhs.dueDate ?? lhs.createdAt
+            let right = rhs.completionDate ?? rhs.dueDate ?? rhs.createdAt
+            if left != right {
+                return left > right
+            }
+            return lhs.displayTitle.localizedCaseInsensitiveCompare(rhs.displayTitle) == .orderedAscending
+        }
+    }
+}

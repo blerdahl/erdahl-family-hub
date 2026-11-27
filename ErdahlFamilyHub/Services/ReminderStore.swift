@@ -275,6 +275,29 @@ final class ReminderStore: HubErrorReporting {
         }
     }
 
+    /// Quick assign/reassign for a chore. An adult keeps any existing kid
+    /// star credit. A kid becomes both the responsible person and the one
+    /// who earns stars. Anyone clears both the assignee and the kid credit
+    /// so the chore lands in the unassigned group.
+    func setChoreResponsibility(_ target: ChoreResponsibility, id: String) async throws {
+        try await mutate {
+            guard var record = household.item(id: id) else {
+                throw HubError(message: "That item is no longer available.")
+            }
+            switch target {
+            case .adult(let person):
+                record.notes = AssigneeTag.notes(applying: person, to: record.notes, adults: adults)
+            case .kid(let kidID):
+                let cleared = AssigneeTag.notes(applying: nil, to: record.notes, adults: adults)
+                record.notes = ChoreTag.applyingKidID(kidID, to: cleared)
+            case .unassigned:
+                let cleared = AssigneeTag.notes(applying: nil, to: record.notes, adults: adults)
+                record.notes = ChoreTag.applyingKidID(nil, to: cleared)
+            }
+            await household.save(record)
+        }
+    }
+
     /// Adds grocery items, skipping titles that match an open item or an earlier line in this batch.
     func addGroceries(_ additions: [GroceryAddition]) async throws -> GroceryAddResult {
         var seen = Set(groceryItems.filter { !$0.isCompleted }.compactMap { item -> String? in

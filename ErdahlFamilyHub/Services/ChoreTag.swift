@@ -211,17 +211,18 @@ struct ChoreDraft: Equatable, Identifiable {
         return .daily
     }
 
-    static func create(on day: Date = Date()) -> ChoreDraft {
+    static func create(on day: Date = Date(), assignee: HouseholdPerson? = nil, kidID: String? = nil) -> ChoreDraft {
         ChoreDraft(
             choreID: nil,
             reminderID: nil,
             title: "",
-            assignee: nil,
+            assignee: assignee,
             alternates: false,
             weekly: false,
             weekday: Calendar.current.component(.weekday, from: day),
             start: day,
-            hasTime: false
+            hasTime: false,
+            kidID: kidID
         )
     }
 }
@@ -348,6 +349,20 @@ enum ChoreTag {
             starValue: starValue(in: source),
             body: cleaned
         )
+    }
+
+    /// Sets or clears the `Kid-ID:` line, leaving every other chore line
+    /// (and the assignment line) in place.
+    static func applyingKidID(_ kidID: String?, to notes: String) -> String {
+        var kept = lines(in: notes).filter { value(after: "kid-id:", in: $0) == nil }
+        kept = trimmed(kept)
+        if let kidID {
+            let trimmedID = kidID.trimmingCharacters(in: .whitespaces)
+            if !trimmedID.isEmpty {
+                kept.append("Kid-ID: \(trimmedID)")
+            }
+        }
+        return kept.joined(separator: "\n")
     }
 
     /// Swaps the assignee and records which completion caused it, leaving the
