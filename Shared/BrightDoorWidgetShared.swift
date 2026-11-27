@@ -256,8 +256,10 @@ enum BrightDoorWidgetStore {
         let updatedAt = (defaults.object(forKey: groceryUpdatedAtKey) as? TimeInterval)
             .map { Date(timeIntervalSince1970: $0) }
         for key in snapshots.keys {
-            snapshots[key]?.groceryRemainingCount = count
-            snapshots[key]?.groceryUpdatedAt = updatedAt ?? snapshots[key]?.groceryUpdatedAt
+            guard var snapshot = snapshots[key] else { continue }
+            snapshot.groceryRemainingCount = count
+            snapshot.groceryUpdatedAt = updatedAt ?? snapshot.groceryUpdatedAt
+            snapshots[key] = snapshot
         }
     }
 
