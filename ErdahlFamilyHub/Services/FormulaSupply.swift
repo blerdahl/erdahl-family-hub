@@ -94,4 +94,34 @@ enum FormulaSupply {
         updated.lowStockReminderAdded = false
         return updated
     }
+
+    /// Grocery title for a low-stock reminder. When the family has more
+    /// than one kid, the child's name is included so two dips on two kids
+    /// don't share one "Formula" line (and so one kid's existing reminder
+    /// doesn't hide the other's).
+    static func groceryReminderTitle(brand: String?, kidName: String?, includeKidName: Bool) -> String {
+        let trimmedBrand = brand?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let base = trimmedBrand.isEmpty ? "Formula" : "\(trimmedBrand) Formula"
+        let trimmedName = kidName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if includeKidName, !trimmedName.isEmpty {
+            return "\(base) for \(trimmedName)"
+        }
+        return base
+    }
+
+    /// Whether the groceries list already has an open item that covers this
+    /// kid's formula reminder. A generic "Formula" / brand-only title only
+    /// matches when this reminder is also generic (one kid). A title that
+    /// names a child only matches that child.
+    static func hasExistingGroceryReminder(openTitles: [String], kidName: String?, includeKidName: Bool) -> Bool {
+        let trimmedName = kidName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return openTitles.contains { title in
+            let folded = title.lowercased()
+            guard folded.contains("formula") else { return false }
+            if includeKidName, !trimmedName.isEmpty {
+                return folded.contains(trimmedName.lowercased())
+            }
+            return true
+        }
+    }
 }

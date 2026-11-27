@@ -112,15 +112,23 @@ struct FormulaSupplyCard: View {
     }
 
     /// Makes sure a Groceries reminder exists the moment stock first reads
-    /// as low, skipping it when one's already on the list (title containing
-    /// "formula", case-insensitively) and never repeating within the same
-    /// dip. Resets that "already reminded" flag once stock recovers, so the
-    /// next dip gets its own reminder.
+    /// as low, skipping it when one's already on the list for this kid, and
+    /// never repeating within the same dip. With more than one kid, the
+    /// reminder title includes the child's name so one kid's reminder does
+    /// not hide the other's. Resets the "already reminded" flag once stock
+    /// recovers, so the next dip gets its own reminder.
     private func handleLowStockChange(_ isLow: Bool, kidID: String, state: FormulaSupplyState) async {
         if FormulaSupply.shouldCheckGroceryReminder(isLow: isLow, lowStockReminderAdded: state.lowStockReminderAdded) {
-            if !hasExistingFormulaReminder {
-                let brand = settings.formulaBrandName.nilIfBlank
-                let title = brand.map { "\($0) Formula" } ?? "Formula"
+            let kids = familyProfile.profile?.kids ?? []
+            let includeKidName = kids.count > 1
+            let kidName = kids.first(where: { $0.id == kidID })?.name
+            let openTitles = reminders.groceryItems.filter { !$0.isCompleted }.map(\.displayTitle)
+            if !FormulaSupply.hasExistingGroceryReminder(openTitles: openTitles, kidName: kidName, includeKidName: includeKidName) {
+                let title = FormulaSupply.groceryReminderTitle(
+                    brand: settings.formulaBrandName.nilIfBlank,
+                    kidName: kidName,
+                    includeKidName: includeKidName
+                )
                 do {
                     try await reminders.addGrocery(title: title)
                 } catch {
@@ -136,10 +144,6 @@ struct FormulaSupplyCard: View {
                 await formulaSupply.save(reset, forKidID: kidID)
             }
         }
-    }
-
-    private var hasExistingFormulaReminder: Bool {
-        reminders.groceryItems.contains { !$0.isCompleted && $0.displayTitle.localizedCaseInsensitiveContains("formula") }
     }
 
     /// Bottle feeds for `kidID`, converted to prepared-oz with whatever

@@ -77,4 +77,21 @@ final class FormulaSupplyTests: XCTestCase {
         let alreadyClear = FormulaSupplyState(onHandOz: 2, containerYieldOz: nil, updatedAt: now, lowStockReminderAdded: false)
         XCTAssertEqual(FormulaSupply.resetLowStockFlagIfReplenished(alreadyClear, isLow: false), alreadyClear)
     }
+
+
+    func testGroceryReminderTitleIncludesKidNameWhenThereAreSeveralKids() {
+        XCTAssertEqual(FormulaSupply.groceryReminderTitle(brand: nil, kidName: "Sammy", includeKidName: false), "Formula")
+        XCTAssertEqual(FormulaSupply.groceryReminderTitle(brand: "Acme", kidName: "Sammy", includeKidName: false), "Acme Formula")
+        XCTAssertEqual(FormulaSupply.groceryReminderTitle(brand: "Acme", kidName: "Sammy", includeKidName: true), "Acme Formula for Sammy")
+        XCTAssertEqual(FormulaSupply.groceryReminderTitle(brand: nil, kidName: "Sammy", includeKidName: true), "Formula for Sammy")
+        XCTAssertEqual(FormulaSupply.groceryReminderTitle(brand: "Acme", kidName: "  ", includeKidName: true), "Acme Formula")
+    }
+
+    func testExistingFormulaReminderIsPerKidWhenNamesAreIncluded() {
+        let open = ["Acme Formula for Sammy"]
+        XCTAssertTrue(FormulaSupply.hasExistingGroceryReminder(openTitles: open, kidName: "Sammy", includeKidName: true))
+        XCTAssertFalse(FormulaSupply.hasExistingGroceryReminder(openTitles: open, kidName: "Zoe", includeKidName: true))
+        XCTAssertTrue(FormulaSupply.hasExistingGroceryReminder(openTitles: ["Formula"], kidName: nil, includeKidName: false))
+        XCTAssertFalse(FormulaSupply.hasExistingGroceryReminder(openTitles: ["Milk"], kidName: nil, includeKidName: false))
+    }
 }
