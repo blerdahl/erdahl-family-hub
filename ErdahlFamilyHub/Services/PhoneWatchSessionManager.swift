@@ -34,6 +34,13 @@ final class PhoneWatchSessionManager: NSObject {
         session.activate()
     }
 
+    /// Push the current kid roster and last logs. Called after a kid is
+    /// added, renamed, or removed so the watch doesn't keep showing a
+    /// child who is no longer in the family until the next incidental push.
+    func refreshSnapshot() {
+        pushSnapshot()
+    }
+
     private func pushSnapshot() {
         guard WCSession.isSupported() else { return }
         let session = WCSession.default
@@ -140,7 +147,12 @@ extension PhoneWatchSessionManager: WCSessionDelegate {
 
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
         guard let request = BrightDoorWatchLogRequest.decode(from: message) else {
-            replyHandler([:])
+            let failed = BrightDoorWatchLogResponse(
+                requestID: (message["id"] as? String) ?? "",
+                success: false,
+                message: BrightDoorWatchLogReply.fallbackMessage
+            )
+            replyHandler(failed.encodedContext() ?? [:])
             return
         }
         Task { @MainActor in

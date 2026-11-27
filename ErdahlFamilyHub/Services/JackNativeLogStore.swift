@@ -26,6 +26,10 @@ final class JackNativeLogStore {
     private let onDutyShift: OnDutyShiftStore
     private var cancellable: AnyCancellable?
     private var widgetRefreshTask: Task<Void, Never>?
+    /// Optional hook so the phone can also push the Watch application
+    /// context after a roster or log change, without this store importing
+    /// WatchConnectivity.
+    var afterSnapshotRefresh: (() -> Void)?
 
     private(set) var entries: [NativeLogEntry] = []
 
@@ -296,6 +300,7 @@ final class JackNativeLogStore {
         // genuinely needs reloading — unlike a single widget intent, which
         // only touches one kid's one kind (see `BrightDoorWidgetReload`).
         BrightDoorWidgetReload.reloadAll()
+        afterSnapshotRefresh?()
     }
 
     /// Delegates to `BrightDoorFeedText`, shared with `LogFeedIntent`, so

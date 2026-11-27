@@ -134,3 +134,24 @@ final class WatchLogRequestHandlerTests: XCTestCase {
         XCTAssertEqual(outcome, .notAsleep)
     }
 }
+
+final class BrightDoorWatchLogReplyTests: XCTestCase {
+    func testEmptyReplyIsARejection() {
+        XCTAssertEqual(BrightDoorWatchLogReply.rejectionMessage(from: [:]), BrightDoorWatchLogReply.fallbackMessage)
+    }
+
+    func testSuccessfulReplyIsSilent() {
+        let reply = BrightDoorWatchLogResponse(requestID: "1", success: true, message: "").encodedContext() ?? [:]
+        XCTAssertNil(BrightDoorWatchLogReply.rejectionMessage(from: reply))
+    }
+
+    func testFailedReplyUsesThePhoneMessage() {
+        let reply = BrightDoorWatchLogResponse(requestID: "1", success: false, message: "Already asleep.").encodedContext() ?? [:]
+        XCTAssertEqual(BrightDoorWatchLogReply.rejectionMessage(from: reply), "Already asleep.")
+    }
+
+    func testFailedReplyWithBlankMessageUsesFallback() {
+        let reply = BrightDoorWatchLogResponse(requestID: "1", success: false, message: "  ").encodedContext() ?? [:]
+        XCTAssertEqual(BrightDoorWatchLogReply.rejectionMessage(from: reply), BrightDoorWatchLogReply.fallbackMessage)
+    }
+}

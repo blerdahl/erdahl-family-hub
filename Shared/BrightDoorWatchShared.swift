@@ -138,3 +138,22 @@ struct BrightDoorWatchLogResponse: Codable, Equatable, Sendable, BrightDoorWatch
     var success: Bool
     var message: String
 }
+
+/// Interprets the phone's `sendMessage` reply. An empty or undecodable
+/// dictionary used to be treated as success, so a failed decode on the
+/// phone (which replies with `[:]`) left the watch silent after the tap
+/// haptic — no "Not logged" alert.
+enum BrightDoorWatchLogReply {
+    static let fallbackMessage = "Your iPhone couldn't log that."
+
+    /// `nil` means the phone logged the request. Any string should be
+    /// shown on the "Not logged" alert.
+    static func rejectionMessage(from reply: [String: Any]) -> String? {
+        guard let decoded = BrightDoorWatchLogResponse.decode(from: reply) else {
+            return fallbackMessage
+        }
+        guard !decoded.success else { return nil }
+        let message = decoded.message.trimmingCharacters(in: .whitespacesAndNewlines)
+        return message.isEmpty ? fallbackMessage : message
+    }
+}

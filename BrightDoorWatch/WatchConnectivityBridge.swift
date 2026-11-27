@@ -51,10 +51,10 @@ final class WatchConnectivityBridge: NSObject {
             return
         }
         session.sendMessage(payload, replyHandler: { [weak self] reply in
-            guard let decoded = BrightDoorWatchLogResponse.decode(from: reply), !decoded.success else { return }
-            let message = decoded.message.trimmingCharacters(in: .whitespacesAndNewlines)
+            let message = BrightDoorWatchLogReply.rejectionMessage(from: reply)
+            guard let message else { return }
             Task { @MainActor in
-                self?.rejectionMessage = message.isEmpty ? "Your iPhone couldn't log that." : message
+                self?.rejectionMessage = message
             }
         }, errorHandler: { [weak self] _ in
             Task { @MainActor in self?.enqueue(request) }
