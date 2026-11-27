@@ -246,17 +246,13 @@ struct PantryView: View {
                 .submitLabel(.done)
                 .onSubmit(addItem)
             Button(action: addItem) {
-                Image(systemName: "plus.circle.fill")
-                    .font(.title2)
-                    .symbolRenderingMode(.hierarchical)
+                SageAddButtonLabel()
             }
+            .buttonStyle(.plain)
             .disabled(newItem.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             .accessibilityLabel("Add item")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(.ultraThinMaterial)
-        .overlay(alignment: .top) { Divider() }
+        .sageAddField()
     }
 
     private func smartSuggestionsLockedRow(title: String) -> some View {
@@ -472,19 +468,12 @@ private struct PantrySectionHeader: View {
     var count: Int
 
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: aisle.symbolName)
-                .font(.caption.weight(.bold))
-                .foregroundStyle(HubColor.sectionPantry)
-                .frame(width: 22, height: 22)
-                .background(HubColor.sectionPantry.opacity(0.16), in: Circle())
-                .accessibilityHidden(true)
-            Text(aisle.title)
-            Text("\(count)")
-                .foregroundStyle(.secondary)
-        }
-        .font(.subheadline.weight(.semibold))
-        .textCase(nil)
+        SageListSectionHeader(
+            systemImage: aisle.symbolName,
+            title: aisle.title,
+            count: count,
+            tint: HubColor.sectionPantry
+        )
     }
 }
 
@@ -501,6 +490,7 @@ private struct PantryRow: View {
         VStack(alignment: .leading, spacing: 3) {
             Text(item.displayTitle)
                 .font(.body.weight(.semibold))
+                .foregroundStyle(HubColor.ink)
             if let quantity = PantryTag.quantityLabel(in: item.notes) {
                 Text(quantity)
                     .font(.caption.weight(.semibold))
@@ -515,7 +505,10 @@ private struct PantryRow: View {
                 }
             }
         }
+        .padding(.leading, 10)
+        .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .sageListRow()
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             Button(action: markLow) {
                 Label("Running low", systemImage: "cart.badge.plus")

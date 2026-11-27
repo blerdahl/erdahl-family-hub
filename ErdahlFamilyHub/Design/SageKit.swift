@@ -950,6 +950,9 @@ struct SageHillsHeader: View {
     var height: CGFloat = 150
     var showsSun: Bool = true
     var opacity: Double = 1
+    /// Gap between the sun/moon and the header's trailing edge. Compact
+    /// heroes pass a little more so the sun never meets the clipped corner.
+    var sunTrailingPadding: CGFloat = 28
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
@@ -992,7 +995,7 @@ struct SageHillsHeader: View {
                     }
                 }
                 .padding(.top, 12)
-                .padding(.trailing, 28)
+                .padding(.trailing, sunTrailingPadding)
             }
         }
         .frame(height: height)
@@ -1386,5 +1389,374 @@ struct SageTodayTimelineChart: View {
         case 18: return "6p"
         default: return "\(hour)"
         }
+    }
+}
+
+// MARK: - Sage list and filter controls (TestFlight 29901 polish)
+//
+// One shared look for the To-Dos, Chores, and Groceries headers and lists:
+// a Sage segmented control instead of system-blue pills, one height of
+// filter chip, card lists with hairline dividers that line up with the
+// row text, and a section header with an icon, a title, and a count.
+
+extension HubColor {
+    /// Soft divider between rows in a Sage card list, and the stroke around
+    /// unselected chips and the add field. Lighter than the system
+    /// separator, which read as heavy grey lines on the cream cards.
+    static var hairline: Color { HubColor.ink.opacity(0.09) }
+}
+
+/// One option in a `SageSegmentedControl`.
+struct SageSegment<Value: Hashable>: Identifiable {
+    var value: Value
+    var title: String
+    var badge: Int? = nil
+    var accessibilityIdentifier: String? = nil
+
+    var id: String { title }
+}
+
+/// Two- or three-option switch in the Sage palette: a soft track with a
+/// card-colored thumb under the selected option. Replaces the loose
+/// system-blue `FilterChip` pills that used to pick To-Dos or Chores, and
+/// the system segmented picker on Groceries.
+struct SageSegmentedControl<Value: Hashable>: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var thumbNamespace
+    var segments: [SageSegment<Value>]
+    @Binding var selection: Value
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(segments) { segment in
+                segmentButton(segment)
+            }
+        }
+        .padding(4)
+        .background(trackFill, in: Capsule())
+        .overlay {
+            Capsule()
+                .strokeBorder(HubColor.hairline, lineWidth: 1)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private var trackFill: Color {
+        colorScheme == .dark ? Color.white.opacity(0.06) : HubColor.sage.opacity(0.12)
+    }
+
+    private func segmentButton(_ segment: SageSegment<Value>) -> some View {
+        let isSelected = segment.value == selection
+        return Button {
+            hubWithAnimation(Motion.snappy, reduceMotion: reduceMotion) {
+                selection = segment.value
+            }
+        } label: {
+            segmentLabel(segment, isSelected: isSelected)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier(segment.accessibilityIdentifier ?? "sage.segment.\(segment.title)")
+    }
+
+    private func segmentLabel(_ segment: SageSegment<Value>, isSelected: Bool) -> some View {
+        HStack(spacing: 6) {
+            Text(segment.title)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            if let badge = segment.badge, badge > 0 {
+                Text("\(badge)")
+                    .font(.caption2.weight(.bold))
+                    .monospacedDigit()
+                    .foregroundStyle(isSelected ? Color.white : HubColor.sage.readableOnLight(scheme: colorScheme))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(
+                        isSelected ? HubColor.sage.deepened(by: 0.2, scheme: colorScheme) : HubColor.sage.opacity(0.18),
+                        in: Capsule()
+                    )
+            }
+        }
+        .foregroundStyle(isSelected ? HubColor.ink : HubColor.muted)
+        .padding(.horizontal, 10)
+        .frame(maxWidth: .infinity, minHeight: 36)
+        .background {
+            if isSelected {
+                thumb
+            }
+        }
+        .contentShape(Capsule())
+    }
+
+    @ViewBuilder
+    private var thumb: some View {
+        if reduceMotion {
+            thumbShape
+        } else {
+            thumbShape
+                .matchedGeometryEffect(id: "sageSegmentThumb", in: thumbNamespace)
+        }
+    }
+
+    private var thumbShape: some View {
+        Capsule()
+            .fill(HubColor.card)
+            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.25 : 0.10), radius: 4, y: 1)
+    }
+}
+
+/// Chip-shaped label for a `Menu` that sits at the end of a `FilterChip`
+/// row — the person filter on To-Dos. Same height, padding, and colors as
+/// `FilterChip`, plus a small chevron so it reads as a menu. "Active"
+/// (a person or Unassigned is picked) uses the selected Sage fill.
+struct SageMenuChipLabel: View {
+    @Environment(\.colorScheme) private var colorScheme
+    var systemImage: String
+    var title: String
+    var isActive: Bool
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: systemImage)
+                .font(.caption.weight(.bold))
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+            Image(systemName: "chevron.down")
+                .font(.caption2.weight(.bold))
+                .accessibilityHidden(true)
+        }
+        .foregroundStyle(isActive ? Color.white : HubColor.ink)
+        .padding(.horizontal, 14)
+        .frame(minHeight: 36)
+        .background {
+            SageChipBackground(isSelected: isActive)
+        }
+        .padding(.vertical, 4)
+        .contentShape(Rectangle())
+        .fixedSize()
+    }
+}
+
+/// The capsule behind `FilterChip` and `SageMenuChipLabel`: deepened sage
+/// when selected (white text stays readable), otherwise the card fill with
+/// a hairline so unselected chips read as quiet, even outlines rather than
+/// grey blobs.
+struct SageChipBackground: View {
+    @Environment(\.colorScheme) private var colorScheme
+    var isSelected: Bool
+
+    var body: some View {
+        if isSelected {
+            Capsule()
+                .fill(HubColor.sage.deepened(by: 0.2, scheme: colorScheme))
+        } else {
+            Capsule()
+                .fill(HubColor.card)
+                .overlay {
+                    Capsule()
+                        .strokeBorder(HubColor.hairline, lineWidth: 1)
+                }
+        }
+    }
+}
+
+/// Section header for a Sage card list: a tinted icon square, the title,
+/// a count badge, an optional status line, and an optional trailing
+/// control (for example an add button or an options menu).
+struct SageListSectionHeader<Trailing: View>: View {
+    var systemImage: String
+    var title: String
+    var count: Int? = nil
+    var tint: Color = HubColor.sage
+    var subtitle: String? = nil
+    var subtitleTint: Color = HubColor.muted
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        HStack(spacing: 10) {
+            SageRowIcon(systemImage: systemImage, tint: tint, size: 28)
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 8) {
+                    Text(title)
+                        .font(.headline)
+                        .foregroundStyle(HubColor.ink)
+                        .lineLimit(1)
+                    if let count {
+                        SageCountBadge(count: count)
+                    }
+                }
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(subtitleTint)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 8)
+            trailing()
+        }
+        .frame(minHeight: 44)
+        .textCase(nil)
+    }
+}
+
+extension SageListSectionHeader where Trailing == EmptyView {
+    init(systemImage: String, title: String, count: Int? = nil, tint: Color = HubColor.sage, subtitle: String? = nil, subtitleTint: Color = HubColor.muted) {
+        self.init(systemImage: systemImage, title: title, count: count, tint: tint, subtitle: subtitle, subtitleTint: subtitleTint, trailing: { EmptyView() })
+    }
+}
+
+/// Small neutral count pill used in section headers.
+struct SageCountBadge: View {
+    var count: Int
+
+    var body: some View {
+        Text("\(count)")
+            .font(.caption.weight(.bold))
+            .monospacedDigit()
+            .foregroundStyle(HubColor.muted)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(HubColor.ink.opacity(0.07), in: Capsule())
+    }
+}
+
+/// Small round icon for a header button or menu (add, options). The glyph
+/// is drawn in a 30pt circle but the tap target stays 44pt.
+struct SageCircleIconLabel: View {
+    var systemImage: String
+    var tint: Color = HubColor.muted
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.system(size: 13, weight: .bold))
+            .foregroundStyle(tint)
+            .frame(width: 30, height: 30)
+            .background(tint.opacity(0.14), in: Circle())
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
+    }
+}
+
+/// Compact hero for list tabs (To-Dos, Chores): a shorter hills band with
+/// the sun well inside the frame, the tab's one headline, and an optional
+/// accessory such as the tappable summary chips. Sits on the canvas, so
+/// the list cards below stay the quieter layer.
+struct SageCompactHero<Accessory: View>: View {
+    var headline: String
+    var hillsHeight: CGFloat = 96
+    @ViewBuilder var accessory: () -> Accessory
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SageHillsHeader(height: hillsHeight, sunTrailingPadding: 32)
+            Text(headline)
+                .font(.title3.weight(.bold))
+                .foregroundStyle(HubColor.ink)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+                .padding(.horizontal, 16)
+                .accessibilityAddTraits(.isHeader)
+            accessory()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 4)
+        .padding(.bottom, 2)
+    }
+}
+
+extension SageCompactHero where Accessory == EmptyView {
+    init(headline: String, hillsHeight: CGFloat = 96) {
+        self.init(headline: headline, hillsHeight: hillsHeight, accessory: { EmptyView() })
+    }
+}
+
+/// Card-list row styling: card fill, soft hairline divider, and even
+/// insets. Pair with `sageSeparatorAligned()` on the row's text so the
+/// divider starts under the text, not under the checkbox.
+struct SageListRowModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .listRowBackground(HubColor.card)
+            .listRowSeparatorTint(HubColor.hairline)
+            .listRowInsets(EdgeInsets(top: 4, leading: 6, bottom: 4, trailing: 14))
+    }
+}
+
+/// The floating "Add a to-do" / "Add an item" field: a rounded card with a
+/// hairline and a soft shadow, inset from the screen edges so it sits just
+/// above the tab bar like part of the screen instead of a grey bar.
+struct SageAddFieldModifier: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.leading, 16)
+            .padding(.trailing, 4)
+            .frame(minHeight: 50)
+            .background(HubColor.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(colorScheme == .dark ? HubColor.cardStroke : HubColor.hairline, lineWidth: 1)
+                    .allowsHitTesting(false)
+            }
+            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.0 : 0.08), radius: 10, y: 3)
+            .padding(.horizontal, 16)
+            .padding(.top, 6)
+            .padding(.bottom, 8)
+    }
+}
+
+/// Pinned top bar behind the To-Dos/Chores switch and filter chips: the
+/// same material as before, with a soft hairline instead of a full
+/// system divider.
+struct SagePinnedBarModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .background(.ultraThinMaterial)
+            .overlay(alignment: .bottom) {
+                Rectangle()
+                    .fill(HubColor.hairline)
+                    .frame(height: 1)
+                    .allowsHitTesting(false)
+            }
+    }
+}
+
+extension View {
+    func sageListRow() -> some View {
+        modifier(SageListRowModifier())
+    }
+
+    /// Starts the list row divider at this view's leading edge.
+    func sageSeparatorAligned() -> some View {
+        alignmentGuide(.listRowSeparatorLeading) { dimensions in
+            dimensions[.leading]
+        }
+    }
+
+    func sageAddField() -> some View {
+        modifier(SageAddFieldModifier())
+    }
+
+    func sagePinnedBar() -> some View {
+        modifier(SagePinnedBarModifier())
+    }
+}
+
+/// Shared add button for the floating add fields: a sage plus with a
+/// 44pt target.
+struct SageAddButtonLabel: View {
+    var body: some View {
+        Image(systemName: "plus.circle.fill")
+            .font(.title2)
+            .symbolRenderingMode(.hierarchical)
+            .foregroundStyle(HubColor.sage)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
     }
 }

@@ -39,8 +39,7 @@ struct TodosView: View {
                             TodosFilterBar(listFilter: $listFilter, assigneeFilter: $assigneeFilter)
                         }
                     }
-                    .background(.ultraThinMaterial)
-                    .overlay(alignment: .bottom) { Divider() }
+                    .sagePinnedBar()
                 }
                 .sageBrandToolbar(title: showsChores ? "Chores" : "To-Dos")
                 .searchable(text: $search, prompt: "Search")
@@ -215,10 +214,11 @@ struct TodosView: View {
                 ) {
                     toggleStatusFilter(.dueToday)
                 }
+                // Neutral, not mauve: mauve is reserved for care items.
                 SageSummaryChip(
                     value: "\(upcomingItems.count)",
                     label: "Upcoming",
-                    tint: HubColor.plum,
+                    tint: HubColor.muted,
                     isSelected: statusFilter == .upcoming
                 ) {
                     toggleStatusFilter(.upcoming)
@@ -296,19 +296,14 @@ struct TodosView: View {
                 .accessibilityIdentifier("todo-add-field")
                 .coachAnchor("todos.addField")
             Button(action: addQuick) {
-                Image(systemName: "plus.circle.fill")
-                    .font(.title2)
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(HubColor.sectionTodos)
+                SageAddButtonLabel()
             }
+            .buttonStyle(.plain)
             .disabled(newTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             .accessibilityLabel("Add to-do")
             .accessibilityIdentifier("todo-add-button")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(.ultraThinMaterial)
-        .overlay(alignment: .top) { Divider() }
+        .sageAddField()
     }
 
     /// "New chore" + starter suggestions — the only entries the old "⋯"
@@ -334,16 +329,17 @@ struct TodosView: View {
     private var todoList: some View {
         let completedItems = completed
         return List {
-            SageScreenHeader(todosSubtitle)
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-            if !allOpenTodos.isEmpty {
-                statusSummaryRow
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+            // One compact hero: hills, the headline, and the tappable
+            // Overdue/Due today/Upcoming chips together, so the lists start
+            // higher on the screen (TestFlight 29901 feedback).
+            SageCompactHero(headline: todosSubtitle) {
+                if !allOpenTodos.isEmpty {
+                    statusSummaryRow
+                }
             }
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
 
             if visibleLists.isEmpty {
                 Section {
@@ -363,17 +359,19 @@ struct TodosView: View {
                     Section {
                         if section.items.isEmpty {
                             Text("Nothing here yet")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .font(.subheadline)
+                                .foregroundStyle(HubColor.textSecondary)
+                                .padding(.leading, 10)
+                                .frame(minHeight: 44)
+                                .sageListRow()
                         } else {
                             ForEach(section.items) { item in
                                 taskRow(item)
                             }
                         }
                     } header: {
-                        sectionHeader(name: section.listName, icon: section.icon, target: section.target)
+                        sectionHeader(name: section.listName, icon: section.icon, count: section.items.count, target: section.target)
                     }
-                    .headerProminence(.increased)
                 }
 
                 Section {
@@ -381,9 +379,15 @@ struct TodosView: View {
                         showingNewList = true
                     } label: {
                         Label("New list", systemImage: "plus.circle.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.leading, 10)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                     .foregroundStyle(HubColor.sage)
                     .accessibilityIdentifier("customlists.new")
+                    .sageListRow()
                 }
             }
 
@@ -394,21 +398,25 @@ struct TodosView: View {
                             showCompleted.toggle()
                         }
                     } label: {
-                        HStack {
+                        HStack(spacing: 10) {
+                            SageRowIcon(systemImage: "checkmark", tint: HubColor.sage, size: 26)
                             Text("Completed")
                                 .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(HubColor.ink)
                             Spacer()
-                            Text("\(completedItems.count)")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.secondary)
+                            SageCountBadge(count: completedItems.count)
                             Image(systemName: showCompleted ? "chevron.up" : "chevron.down")
                                 .font(.caption.weight(.bold))
                                 .foregroundStyle(HubColor.textTertiary)
                         }
+                        .padding(.leading, 10)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityValue(showCompleted ? "Expanded" : "Collapsed")
                     .accessibilityHint(showCompleted ? "Hides completed items" : "Shows completed items")
+                    .sageListRow()
                     if showCompleted {
                         ForEach(completedItems) { item in
                             taskRow(item)
@@ -418,6 +426,7 @@ struct TodosView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .listSectionSpacing(14)
         // Replaces the old trailing `SageBottomSpacer` row: the floating
         // `SageTabBar`'s `safeAreaInset` (applied outside this view's own
         // `NavigationStack` in `RootTabView`) doesn't reliably reach this
@@ -432,29 +441,18 @@ struct TodosView: View {
         .hubAnimation(Motion.standard, value: incomplete.map(\.id), fadeWhenReduced: true)
     }
 
-    private func sectionHeader(name: String, icon: String, target: TodoListTarget) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: icon)
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(HubColor.sage)
-                .accessibilityHidden(true)
-            Text(name)
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(Color.primary)
-            Spacer(minLength: 8)
+    /// Icon, list name, and open count, with Rename/Delete in a small
+    /// round options button (it used to be a loose "…" glyph).
+    private func sectionHeader(name: String, icon: String, count: Int, target: TodoListTarget) -> some View {
+        SageListSectionHeader(systemImage: icon, title: name, count: count) {
             Menu {
                 Button("Rename…", systemImage: "pencil") { renameTarget = target }
                 Button("Delete List…", systemImage: "trash", role: .destructive) { deleteTarget = target }
             } label: {
-                Image(systemName: "ellipsis")
-                    .font(.body.weight(.bold))
-                    .foregroundStyle(.secondary)
-                    .frame(minWidth: 44, minHeight: 28)
-                    .contentShape(Rectangle())
+                SageCircleIconLabel(systemImage: "ellipsis")
             }
             .accessibilityLabel("\(name) list options")
         }
-        .textCase(nil)
     }
 
     @ViewBuilder
@@ -514,7 +512,7 @@ struct TodosView: View {
     }
 
     private func taskRow(_ item: ReminderItem) -> some View {
-        HStack(alignment: .center, spacing: 12) {
+        HStack(alignment: .center, spacing: 6) {
             CheckCircle(
                 isOn: item.isCompleted,
                 accessibilityLabel: item.isCompleted ? "Mark \(item.displayTitle) not done" : "Mark \(item.displayTitle) done"
@@ -529,25 +527,29 @@ struct TodosView: View {
                     Text(item.displayTitle)
                         .font(.body.weight(.semibold))
                         .strikethrough(item.isCompleted, color: .secondary)
-                        .foregroundStyle(item.isCompleted ? Color.secondary : Color.primary)
+                        .foregroundStyle(item.isCompleted ? HubColor.textSecondary : HubColor.ink)
                         .multilineTextAlignment(.leading)
                     meta(item)
                 }
+                .padding(.vertical, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .sageSeparatorAligned()
 
             if let person = item.assignee {
                 PersonMark(person: person)
             }
         }
+        .sageListRow()
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             Button {
                 toggle(item)
             } label: {
                 Label(item.isCompleted ? "Not Done" : "Done", systemImage: "checkmark")
             }
-            .tint(HubColor.sectionTodos)
+            .tint(HubColor.sage)
         }
         .swipeActions(edge: .trailing) {
             Button(role: .destructive) {
@@ -881,44 +883,45 @@ struct TodosFilterBar: View {
     @Binding var listFilter: TodoListSelection
     @Binding var assigneeFilter: AssigneeFilter
 
+    // One horizontally scrolling row of same-height chips — All, each
+    // list, then the person filter as a menu chip at the end — instead of
+    // list pills plus a separate grey "Everyone" capsule (TestFlight 29901).
     var body: some View {
-        HStack(spacing: 10) {
-            listPicker
-                .frame(maxWidth: .infinity, alignment: .leading)
-            personFilterMenu
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                listChips
+                personFilterMenu
+            }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 4)
-        .padding(.bottom, 10)
+        .contentMargins(.horizontal, 16, for: .scrollContent)
+        .hubAnimation(Motion.standard, value: listFilter, fadeWhenReduced: true)
+        // Keep the bar's height to the chips; a horizontal ScrollView can
+        // otherwise stretch vertically inside the top safe-area inset.
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.bottom, 4)
     }
 
     private var lists: [VisibleList] {
         visibleTodoLists(reminders)
     }
 
-    private var listPicker: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                FilterChip(title: "All", isSelected: listFilter == .all, highlightNamespace: listFilterNamespace) {
-                    hubWithAnimation(Motion.standard, reduceMotion: reduceMotion) {
-                        listFilter = .all
-                    }
+    private var listChips: some View {
+        HStack(spacing: 8) {
+            FilterChip(title: "All", isSelected: listFilter == .all, highlightNamespace: listFilterNamespace) {
+                hubWithAnimation(Motion.standard, reduceMotion: reduceMotion) {
+                    listFilter = .all
                 }
-                ForEach(lists) { list in
-                    FilterChip(title: list.name, isSelected: listFilter == list.selection, highlightNamespace: listFilterNamespace) {
-                        hubWithAnimation(Motion.standard, reduceMotion: reduceMotion) {
-                            listFilter = list.selection
-                        }
+            }
+            ForEach(lists) { list in
+                FilterChip(title: list.name, isSelected: listFilter == list.selection, highlightNamespace: listFilterNamespace) {
+                    hubWithAnimation(Motion.standard, reduceMotion: reduceMotion) {
+                        listFilter = list.selection
                     }
                 }
             }
         }
-        .hubAnimation(Motion.standard, value: listFilter, fadeWhenReduced: true)
-        // Keep the bar's height to the chips; a horizontal ScrollView can
-        // otherwise stretch vertically inside the top safe-area inset.
-        .fixedSize(horizontal: false, vertical: true)
-        .accessibilityIdentifier("todos.segment")
         .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("todos.segment")
         .accessibilityLabel("List filter")
     }
 
@@ -946,19 +949,14 @@ struct TodosFilterBar: View {
                 personMenuLabel("Unassigned", selected: assigneeFilter == .unassigned)
             }
         } label: {
-            HStack(spacing: 4) {
-                Image(systemName: "person.crop.circle")
-                    .font(.caption.weight(.bold))
-                Text(personFilterTitle)
-                    .font(.caption.weight(.semibold))
-                    .lineLimit(1)
-            }
-            .foregroundStyle(assigneeFilter == .all ? Color.secondary : HubColor.sectionTodos)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .background(assigneeFilter == .all ? Color(.tertiarySystemFill) : HubColor.sectionTodos.opacity(0.14), in: Capsule())
+            SageMenuChipLabel(
+                systemImage: assigneeFilter == .all ? "person.2" : "person.crop.circle",
+                title: personFilterTitle,
+                isActive: assigneeFilter != .all
+            )
         }
-        .fixedSize()
+        .buttonStyle(.plain)
+        .accessibilityLabel("Person filter, \(personFilterTitle)")
         .accessibilityIdentifier("todos.personFilter")
     }
 

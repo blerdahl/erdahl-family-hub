@@ -49,9 +49,8 @@ struct GroceriesSegmentedBar: View {
     var body: some View {
         segmentedPicker
             .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .background(.ultraThinMaterial)
-            .overlay(alignment: .bottom) { Divider() }
+            .padding(.vertical, 8)
+            .sagePinnedBar()
     }
 
     @ViewBuilder
@@ -64,11 +63,16 @@ struct GroceriesSegmentedBar: View {
             .pickerStyle(.menu)
             .accessibilityIdentifier("groceries.segment")
         } else {
-            Picker("Section", selection: $selection) {
-                Text("Groceries & Home").tag(GroceriesSection.groceries)
-                Text("Pantry").tag(GroceriesSection.pantry)
-            }
-            .pickerStyle(.segmented)
+            // Same Sage segmented control as To-Dos/Chores, so the two
+            // tabs' headers match (TestFlight 29901 polish).
+            SageSegmentedControl(
+                segments: [
+                    SageSegment(value: GroceriesSection.groceries, title: "Groceries & Home", accessibilityIdentifier: "groceries.segment.groceries"),
+                    SageSegment(value: GroceriesSection.pantry, title: "Pantry", accessibilityIdentifier: "groceries.segment.pantry")
+                ],
+                selection: $selection
+            )
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("groceries.segment")
         }
     }
@@ -327,20 +331,25 @@ private struct GroceryListView: View {
                         showCompleted.toggle()
                     }
                 } label: {
-                    HStack {
+                    HStack(spacing: 10) {
+                        SageRowIcon(systemImage: "checkmark", tint: HubColor.sage, size: 26)
                         Text("Completed")
                             .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(HubColor.ink)
                         Spacer()
-                        Text("\(completed.count)")
-                            .foregroundStyle(.secondary)
+                        SageCountBadge(count: completed.count)
                         Image(systemName: showCompleted ? "chevron.up" : "chevron.down")
                             .font(.caption.weight(.bold))
                             .foregroundStyle(HubColor.textTertiary)
                     }
+                    .padding(.leading, 10)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityValue(showCompleted ? "Expanded" : "Collapsed")
                 .accessibilityHint(showCompleted ? "Hides completed items" : "Shows completed items")
+                .sageListRow()
                 if showCompleted {
                     ForEach(completed) { item in
                         row(item, showsAisle: false)
@@ -348,28 +357,24 @@ private struct GroceryListView: View {
                 }
                 Button("Clear", role: .destructive) { confirmClear = true }
                     .disabled(!canEdit)
+                    .padding(.leading, 10)
+                    .frame(minHeight: 44)
+                    .sageListRow()
             }
         }
     }
 
     private func aisleHeader(_ group: AisleGroup) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: group.aisle.symbolName)
-                .font(.caption.weight(.bold))
-                .foregroundStyle(aisleTint(group.aisle))
-                .frame(width: 22, height: 22)
-                .background(aisleTint(group.aisle).opacity(0.16), in: Circle())
-                .accessibilityHidden(true)
-            Text(group.aisle.title)
-            Text("\(group.items.count)")
-                .foregroundStyle(.secondary)
-        }
-        .font(.subheadline.weight(.semibold))
-        .textCase(nil)
+        SageListSectionHeader(
+            systemImage: group.aisle.symbolName,
+            title: group.aisle.title,
+            count: group.items.count,
+            tint: aisleTint(group.aisle)
+        )
     }
 
     private func row(_ item: ReminderItem, showsAisle: Bool) -> some View {
-        HStack(alignment: .center, spacing: 12) {
+        HStack(alignment: .center, spacing: 6) {
             CheckCircle(
                 isOn: item.isCompleted,
                 accessibilityLabel: item.isCompleted ? "Mark \(item.displayTitle) not done" : "Mark \(item.displayTitle) done",
@@ -383,8 +388,9 @@ private struct GroceryListView: View {
             } label: {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(item.displayTitle)
+                        .font(.body.weight(.medium))
                         .strikethrough(item.isCompleted, color: .secondary)
-                        .foregroundStyle(item.isCompleted ? Color.secondary : Color.primary)
+                        .foregroundStyle(item.isCompleted ? HubColor.textSecondary : HubColor.ink)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .multilineTextAlignment(.leading)
                     if !item.isCompleted && reminders.pantryContains(title: item.displayTitle) {
@@ -402,13 +408,17 @@ private struct GroceryListView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+                .padding(.vertical, 8)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .sageSeparatorAligned()
 
             if let person = item.assignee {
                 PersonMark(person: person)
             }
         }
+        .sageListRow()
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             Button {
                 toggle(item)
@@ -454,18 +464,14 @@ private struct GroceryListView: View {
                 .accessibilityIdentifier("grocery-add-field")
                 .coachAnchor("groceries.addField")
             Button(action: addItem) {
-                Image(systemName: "plus.circle.fill")
-                    .font(.title2)
-                    .symbolRenderingMode(.hierarchical)
+                SageAddButtonLabel()
             }
+            .buttonStyle(.plain)
             .disabled(newItem.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             .accessibilityLabel("Add item")
             .accessibilityIdentifier("grocery-add-button")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(.ultraThinMaterial)
-        .overlay(alignment: .top) { Divider() }
+        .sageAddField()
     }
 
     private var canEdit: Bool {

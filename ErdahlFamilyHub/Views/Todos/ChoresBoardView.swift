@@ -34,7 +34,7 @@ struct ChoresBoardView: View {
 
     var body: some View {
         List {
-            SageScreenHeader("Chores by person")
+            SageCompactHero(headline: "Chores by person")
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
@@ -45,10 +45,10 @@ struct ChoresBoardView: View {
                 } header: {
                     groupHeader(group)
                 }
-                .headerProminence(.increased)
             }
         }
         .listStyle(.insetGrouped)
+        .listSectionSpacing(14)
         .sageTabBarClearance()
         .hubCanvas()
         .hubReadableWidth()
@@ -64,22 +64,25 @@ struct ChoresBoardView: View {
     @ViewBuilder
     private func groupRows(_ group: ChoreBoardGroup) -> some View {
         if group.open.isEmpty && group.completed.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
                 Text("Nothing assigned")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.subheadline)
+                    .foregroundStyle(HubColor.textSecondary)
+                Spacer(minLength: 8)
                 Button {
                     addChore(in: group)
                 } label: {
                     Label("Add chore", systemImage: "plus")
                         .font(.subheadline.weight(.semibold))
                         .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 .foregroundStyle(HubColor.sage)
                 .accessibilityLabel("Add chore for \(group.name)")
             }
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
+            .padding(.leading, 10)
+            .sageListRow()
         } else {
             ForEach(group.open) { item in
                 choreRow(item)
@@ -96,50 +99,48 @@ struct ChoresBoardView: View {
     }
 
     private func groupHeader(_ group: ChoreBoardGroup) -> some View {
-        let tint: Color = {
-            if group.needsAttention { return HubColor.amber }
-            if group.allCaughtUp { return HubColor.sage }
-            return HubColor.ink
-        }()
-        return HStack(spacing: 8) {
-            Image(systemName: group.owner == .unassigned ? "person.2" : (isKid(group.owner) ? "star.fill" : "person.fill"))
-                .font(.body.weight(.semibold))
-                .foregroundStyle(group.needsAttention ? HubColor.amber : HubColor.sage)
-                .frame(width: 28)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(group.name)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(tint)
-                if group.needsAttention {
-                    Text("\(group.overdueCount) overdue")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(HubColor.amber)
-                } else if group.allCaughtUp {
-                    Text("All caught up")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(HubColor.sage)
-                } else if group.openCount > 0 {
-                    Text("\(group.openCount) open")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                }
-            }
-            Spacer(minLength: 8)
+        let icon: String
+        if group.owner == .unassigned {
+            icon = "person.2.fill"
+        } else if isKid(group.owner) {
+            icon = "star.fill"
+        } else {
+            icon = "person.fill"
+        }
+        let iconTint: Color = group.needsAttention ? HubColor.amber : HubColor.sage
+        let statusTint: Color
+        if group.needsAttention {
+            statusTint = HubColor.amber
+        } else if group.allCaughtUp {
+            statusTint = HubColor.sage
+        } else {
+            statusTint = HubColor.muted
+        }
+        let openCount: Int? = group.openCount > 0 ? group.openCount : nil
+        return SageListSectionHeader(
+            systemImage: icon,
+            title: group.name,
+            count: openCount,
+            tint: iconTint,
+            subtitle: groupStatus(group),
+            subtitleTint: statusTint
+        ) {
             Button {
                 addChore(in: group)
             } label: {
-                Image(systemName: "plus.circle.fill")
-                    .font(.title3)
-                    .foregroundStyle(HubColor.sage)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
+                SageCircleIconLabel(systemImage: "plus", tint: HubColor.sage)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Add chore for \(group.name)")
         }
-        .textCase(nil)
         .accessibilityIdentifier("chores.group.\(group.id)")
+    }
+
+    /// Overdue (amber) or caught up (sage); the open count is the badge.
+    private func groupStatus(_ group: ChoreBoardGroup) -> String? {
+        if group.needsAttention { return "\(group.overdueCount) overdue" }
+        if group.allCaughtUp { return "All caught up" }
+        return nil
     }
 
     private func completedToggle(_ group: ChoreBoardGroup) -> some View {
@@ -153,25 +154,28 @@ struct ChoresBoardView: View {
                 }
             }
         } label: {
-            HStack {
+            HStack(spacing: 10) {
+                SageRowIcon(systemImage: "checkmark", tint: HubColor.sage, size: 26)
                 Text("Completed")
                     .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(HubColor.ink)
                 Spacer()
-                Text("\(group.completed.count)")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                SageCountBadge(count: group.completed.count)
                 Image(systemName: expanded ? "chevron.up" : "chevron.down")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(HubColor.textTertiary)
             }
+            .padding(.leading, 10)
             .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+        .sageListRow()
     }
 
     private func choreRow(_ item: ReminderItem) -> some View {
-        HStack(alignment: .center, spacing: 12) {
+        HStack(alignment: .center, spacing: 6) {
             CheckCircle(
                 isOn: item.isCompleted,
                 accessibilityLabel: item.isCompleted ? "Mark \(item.displayTitle) not done" : "Mark \(item.displayTitle) done",
@@ -187,16 +191,20 @@ struct ChoresBoardView: View {
                     Text(item.displayTitle)
                         .font(.body.weight(.semibold))
                         .strikethrough(item.isCompleted, color: .secondary)
-                        .foregroundStyle(item.isCompleted ? Color.secondary : Color.primary)
+                        .foregroundStyle(item.isCompleted ? HubColor.textSecondary : HubColor.ink)
                         .multilineTextAlignment(.leading)
                     meta(item)
                 }
+                .padding(.vertical, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .sageSeparatorAligned()
 
             assignMenu(item)
         }
+        .sageListRow()
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             Button {
                 toggle(item)
@@ -296,11 +304,7 @@ struct ChoresBoardView: View {
         Menu {
             assignMenuButtons(item)
         } label: {
-            Image(systemName: "person.crop.circle")
-                .font(.body.weight(.semibold))
-                .foregroundStyle(HubColor.sage)
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
+            SageCircleIconLabel(systemImage: "person.crop.circle", tint: HubColor.sage)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Assign \(item.displayTitle)")
@@ -387,40 +391,24 @@ struct ChoresBoardView: View {
 /// To-Dos / Chores switch pinned at the top of the To-Dos tab. Chores is a
 /// pane here rather than its own tab so the tab bar stays uncrowded.
 struct TodosPanePicker: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Namespace private var paneNamespace
     @Binding var showsChores: Bool
     var choresOpenCount: Int
 
+    // A Sage segmented control rather than two loose system-blue pills
+    // (TestFlight 29901 feedback).
     var body: some View {
-        HStack(spacing: 8) {
-            FilterChip(
-                title: "To-Dos",
-                isSelected: !showsChores,
-                highlightNamespace: paneNamespace
-            ) {
-                hubWithAnimation(Motion.standard, reduceMotion: reduceMotion) {
-                    showsChores = false
-                }
-            }
-            FilterChip(
-                title: "Chores",
-                isSelected: showsChores,
-                badge: choresOpenCount,
-                highlightNamespace: paneNamespace
-            ) {
-                hubWithAnimation(Motion.standard, reduceMotion: reduceMotion) {
-                    showsChores = true
-                }
-            }
-            Spacer(minLength: 0)
-        }
+        SageSegmentedControl(
+            segments: [
+                SageSegment(value: false, title: "To-Dos", accessibilityIdentifier: "todos.pane.todos"),
+                SageSegment(value: true, title: "Chores", badge: choresOpenCount, accessibilityIdentifier: "todos.pane.chores")
+            ],
+            selection: $showsChores
+        )
         .padding(.horizontal, 16)
-        .padding(.top, 10)
-        .padding(.bottom, showsChores ? 10 : 0)
-        .hubAnimation(Motion.standard, value: showsChores, fadeWhenReduced: true)
-        .accessibilityIdentifier("todos.pane")
+        .padding(.top, 8)
+        .padding(.bottom, showsChores ? 10 : 6)
         .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("todos.pane")
         .accessibilityLabel("To-Dos or Chores")
     }
 }

@@ -771,10 +771,16 @@ struct FilterChip: View {
     var highlightNamespace: Namespace.ID? = nil
     var action: () -> Void
 
+    // Sage look (TestFlight 29901 feedback): one fixed chip height, even
+    // padding, a deepened-sage selected fill instead of the system blue
+    // accent, and a card fill with a hairline for unselected chips. The
+    // visible capsule is 36pt; the extra vertical padding keeps the tap
+    // target at 44pt.
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Text(title)
+                    .lineLimit(1)
                 if let badge, badge > 0 {
                     Text("\(badge)")
                         .font(.caption2.weight(.bold))
@@ -785,10 +791,12 @@ struct FilterChip: View {
                 }
             }
             .font(.subheadline.weight(.semibold))
+            .foregroundStyle(isSelected ? Color.white : HubColor.ink)
             .padding(.horizontal, 14)
-            .padding(.vertical, 8)
+            .frame(minHeight: 36)
             .background { chipBackground }
-            .foregroundStyle(isSelected ? selectedText : Color.primary)
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -797,24 +805,18 @@ struct FilterChip: View {
     @ViewBuilder
     private var chipBackground: some View {
         if isSelected, let highlightNamespace, !reduceMotion {
-            Capsule()
-                .fill(Color.accentColor)
+            SageChipBackground(isSelected: true)
                 .matchedGeometryEffect(id: "filterHighlight", in: highlightNamespace)
         } else {
-            Capsule()
-                .fill(isSelected ? Color.accentColor : Color(.tertiarySystemFill))
+            SageChipBackground(isSelected: isSelected)
         }
-    }
-
-    private var selectedText: Color {
-        colorScheme == .dark ? Color.black.opacity(0.88) : Color.white
     }
 
     private var badgeBackground: Color {
         if isSelected {
-            return colorScheme == .dark ? Color.black.opacity(0.18) : Color.white.opacity(0.22)
+            return Color.white.opacity(0.24)
         }
-        return Color.red.opacity(0.16)
+        return HubColor.sage.opacity(0.18)
     }
 }
 
@@ -1029,7 +1031,7 @@ struct ProgressRing: View {
 struct CheckCircle: View {
     var isOn: Bool
     var accessibilityLabel: String
-    var tint: Color = Color.accentColor
+    var tint: Color = HubColor.sage
     var action: () -> Void
 
     var body: some View {
@@ -1117,7 +1119,7 @@ struct HouseholdFilterBar: View {
         case .person(let person):
             return person.color(in: adults)
         case .all, .unassigned:
-            return Color.accentColor
+            return HubColor.sage
         }
     }
 
