@@ -117,6 +117,7 @@
 		EFE000000000000000000015 /* BabyStatusIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE000000000000000000014 /* BabyStatusIntents.swift */; };
 		EFE00000000000000000000E /* ChoresView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE00000000000000000000D /* ChoresView.swift */; };
 		EFBD01000000000000000002 /* ChoreBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFBD01000000000000000001 /* ChoreBoard.swift */; };
+		EFBD01000000000000000004 /* ChoresBoardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFBD01000000000000000003 /* ChoresBoardView.swift */; };
 		EFE000000000000000000010 /* MilestonesSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE00000000000000000000F /* MilestonesSection.swift */; };
 		EFE000000000000000000012 /* HouseholdFeatureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE000000000000000000011 /* HouseholdFeatureTests.swift */; };
 		EFF100000000000000000002 /* PantryTag.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF100000000000000000001 /* PantryTag.swift */; };
@@ -446,6 +447,7 @@
 		EFE000000000000000000014 /* BabyStatusIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BabyStatusIntents.swift; sourceTree = "<group>"; };
 		EFE00000000000000000000D /* ChoresView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChoresView.swift; sourceTree = "<group>"; };
 		EFBD01000000000000000001 /* ChoreBoard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChoreBoard.swift; sourceTree = "<group>"; };
+		EFBD01000000000000000003 /* ChoresBoardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChoresBoardView.swift; sourceTree = "<group>"; };
 		EFE00000000000000000000F /* MilestonesSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MilestonesSection.swift; sourceTree = "<group>"; };
 		EFE000000000000000000011 /* HouseholdFeatureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HouseholdFeatureTests.swift; sourceTree = "<group>"; };
 		EFF100000000000000000001 /* PantryTag.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantryTag.swift; sourceTree = "<group>"; };
@@ -1058,6 +1060,7 @@
 			children = (
 				EFB00000000000000000002D /* TodosView.swift */,
 				EFE00000000000000000000D /* ChoresView.swift */,
+				EFBD01000000000000000003 /* ChoresBoardView.swift */,
 				AC51DE2F7B3304C9E6071846 /* CustomListEditorSheet.swift */,
 			);
 			path = Todos;
@@ -1600,6 +1603,7 @@
 				EFCF00000000000000000002 /* FormulaSupplyStore.swift in Sources */,
 				EFCS00000000000000000002 /* ChoreStars.swift in Sources */,
 				EFBD01000000000000000002 /* ChoreBoard.swift in Sources */,
+				EFBD01000000000000000004 /* ChoresBoardView.swift in Sources */,
 				EFPG00000000000000000002 /* PregnancyTracker.swift in Sources */,
 				EFPG00000000000000000004 /* PregnancySection.swift in Sources */,
 				EFCS00000000000000000004 /* ChoreStarsStore.swift in Sources */,

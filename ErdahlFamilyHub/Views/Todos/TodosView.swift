@@ -15,6 +15,7 @@ struct TodosView: View {
     @State private var choreEditor: ChoreDraft?
     @State private var showingNewChore = false
     @State private var showingChoreStars = false
+    @State private var showsChores = false
     @State private var infoMessage: String?
     @State private var statusFilter: TodoStatusFilter?
     @State private var pendingUndo: QuickLogUndo?
@@ -32,9 +33,16 @@ struct TodosView: View {
                 // at the top of the list, so switching either while scrolled
                 // down required scrolling back to the top first.
                 .safeAreaInset(edge: .top, spacing: 0) {
-                    TodosFilterBar(listFilter: $listFilter, assigneeFilter: $assigneeFilter)
+                    VStack(spacing: 0) {
+                        TodosPanePicker(showsChores: $showsChores, choresOpenCount: choresOpenCount)
+                        if !showsChores {
+                            TodosFilterBar(listFilter: $listFilter, assigneeFilter: $assigneeFilter)
+                        }
+                    }
+                    .background(.ultraThinMaterial)
+                    .overlay(alignment: .bottom) { Divider() }
                 }
-                .sageBrandToolbar(title: "To-Dos")
+                .sageBrandToolbar(title: showsChores ? "Chores" : "To-Dos")
                 .searchable(text: $search, prompt: "Search")
                 .refreshable { await reminders.refresh() }
                 .infoAlert($infoMessage)
@@ -114,14 +122,20 @@ struct TodosView: View {
     /// `safeAreaInset` (the same pattern Groceries uses) so adding a to-do
     /// stays reachable no matter where the list is scrolled.
     private var browser: some View {
-        todoList
+        Group {
+            if showsChores {
+                ChoresBoardView(search: search, choreEditor: $choreEditor)
+            } else {
+                todoList
+            }
+        }
             .background(HubBackground())
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: 0) {
-                    if let pendingUndo {
+                    if !showsChores, let pendingUndo {
                         SageUndoToast(undo: pendingUndo, onUndo: undoToggle)
                     }
-                    if canAdd {
+                    if !showsChores, canAdd {
                         addField
                     }
                 }
@@ -137,6 +151,13 @@ struct TodosView: View {
 
     private var allOpenTodos: [ReminderItem] {
         reminders.todos.filter { !$0.isCompleted }
+    }
+
+    /// Open chores on the house list, used as the Chores chip badge.
+    private var choresOpenCount: Int {
+        reminders.houseItems.filter { item in
+            !item.isCompleted && ChoreTag.choreID(in: item.notes) != nil
+        }.count
     }
 
     private var overdueItems: [ReminderItem] {
@@ -867,9 +888,8 @@ struct TodosFilterBar: View {
             personFilterMenu
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(.ultraThinMaterial)
-        .overlay(alignment: .bottom) { Divider() }
+        .padding(.top, 4)
+        .padding(.bottom, 10)
     }
 
     private var lists: [VisibleList] {

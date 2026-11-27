@@ -1,0 +1,431 @@
+import SwiftUI
+
+/// Chores grouped by family member, shown when the To-Dos tab is on the
+/// Chores pane. Alternating chores sit with whoever is up now. Adding a
+/// chore from a section prefills that person.
+struct ChoresBoardView: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(ReminderStore.self) private var reminders
+    @Environment(FamilyProfileStore.self) private var familyProfile
+
+    var search: String
+    @Binding var choreEditor: ChoreDraft?
+
+    @State private var expandedCompleted: Set<String> = []
+    @State private var pendingUndo: QuickLogUndo?
+
+    private var adults: [FamilyAdultProfile] {
+        familyProfile.profile?.adults ?? []
+    }
+
+    private var kids: [FamilyKidProfile] {
+        familyProfile.profile?.kids ?? []
+    }
+
+    private var groups: [ChoreBoardGroup] {
+        ChoreBoard.groups(
+            items: reminders.houseItems,
+            adults: adults,
+            kids: kids,
+            search: search
+        )
+    }
+
+    var body: some View {
+        List {
+            SageScreenHeader("Chores by person")
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+
+            ForEach(groups) { group in
+                Section {
+                    groupRows(group)
+                } header: {
+                    groupHeader(group)
+                }
+                .headerProminence(.increased)
+            }
+        }
+        .listStyle(.insetGrouped)
+        .sageTabBarClearance()
+        .hubCanvas()
+        .hubReadableWidth()
+        .accessibilityIdentifier("chores.board")
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let pendingUndo {
+                SageUndoToast(undo: pendingUndo, onUndo: undoToggle)
+                    .hubAnimation(Motion.standard, value: pendingUndo.id, fadeWhenReduced: true)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func groupRows(_ group: ChoreBoardGroup) -> some View {
+        if group.open.isEmpty && group.completed.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Nothing assigned")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Button {
+                    addChore(in: group)
+                } label: {
+                    Label("Add chore", systemImage: "plus")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(minHeight: 44)
+                }
+                .foregroundStyle(HubColor.sage)
+                .accessibilityLabel("Add chore for \(group.name)")
+            }
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+        } else {
+            ForEach(group.open) { item in
+                choreRow(item)
+            }
+            if !group.completed.isEmpty {
+                completedToggle(group)
+                if expandedCompleted.contains(group.id) {
+                    ForEach(group.completed) { item in
+                        choreRow(item)
+                    }
+                }
+            }
+        }
+    }
+
+    private func groupHeader(_ group: ChoreBoardGroup) -> some View {
+        let tint: Color = {
+            if group.needsAttention { return HubColor.amber }
+            if group.allCaughtUp { return HubColor.sage }
+            return HubColor.ink
+        }()
+        return HStack(spacing: 8) {
+            Image(systemName: group.owner == .unassigned ? "person.2" : (isKid(group.owner) ? "star.fill" : "person.fill"))
+                .font(.body.weight(.semibold))
+                .foregroundStyle(group.needsAttention ? HubColor.amber : HubColor.sage)
+                .frame(width: 28)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(group.name)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(tint)
+                if group.needsAttention {
+                    Text("\(group.overdueCount) overdue")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(HubColor.amber)
+                } else if group.allCaughtUp {
+                    Text("All caught up")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(HubColor.sage)
+                } else if group.openCount > 0 {
+                    Text("\(group.openCount) open")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 8)
+            Button {
+                addChore(in: group)
+            } label: {
+                Image(systemName: "plus.circle.fill")
+                    .font(.title3)
+                    .foregroundStyle(HubColor.sage)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Add chore for \(group.name)")
+        }
+        .textCase(nil)
+        .accessibilityIdentifier("chores.group.\(group.id)")
+    }
+
+    private func completedToggle(_ group: ChoreBoardGroup) -> some View {
+        let expanded = expandedCompleted.contains(group.id)
+        return Button {
+            hubWithAnimation(Motion.standard, reduceMotion: reduceMotion) {
+                if expanded {
+                    expandedCompleted.remove(group.id)
+                } else {
+                    expandedCompleted.insert(group.id)
+                }
+            }
+        } label: {
+            HStack {
+                Text("Completed")
+                    .font(.subheadline.weight(.semibold))
+                Spacer()
+                Text("\(group.completed.count)")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(HubColor.textTertiary)
+            }
+            .frame(minHeight: 44)
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+    }
+
+    private func choreRow(_ item: ReminderItem) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            CheckCircle(
+                isOn: item.isCompleted,
+                accessibilityLabel: item.isCompleted ? "Mark \(item.displayTitle) not done" : "Mark \(item.displayTitle) done",
+                tint: HubColor.sage
+            ) {
+                toggle(item)
+            }
+
+            Button {
+                choreEditor = ChoreDraft(item: item)
+            } label: {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(item.displayTitle)
+                        .font(.body.weight(.semibold))
+                        .strikethrough(item.isCompleted, color: .secondary)
+                        .foregroundStyle(item.isCompleted ? Color.secondary : Color.primary)
+                        .multilineTextAlignment(.leading)
+                    meta(item)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.plain)
+
+            assignMenu(item)
+        }
+        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            Button {
+                toggle(item)
+            } label: {
+                Label(item.isCompleted ? "Not Done" : "Done", systemImage: "checkmark")
+            }
+            .tint(HubColor.sage)
+        }
+        .swipeActions(edge: .trailing) {
+            Button(role: .destructive) {
+                remove(item)
+            } label: {
+                Label("Delete", systemImage: "trash")
+            }
+            Button {
+                choreEditor = ChoreDraft(item: item)
+            } label: {
+                Label("Edit", systemImage: "pencil")
+            }
+            .tint(Color("HubHoney"))
+        }
+        .contextMenu {
+            Button("Edit", systemImage: "pencil") { choreEditor = ChoreDraft(item: item) }
+            assignMenuButtons(item)
+            Button("Delete", systemImage: "trash", role: .destructive) { remove(item) }
+        }
+        .transition(Motion.listItem(reduceMotion))
+    }
+
+    @ViewBuilder
+    private func meta(_ item: ReminderItem) -> some View {
+        HStack(spacing: 6) {
+            if let summary = item.choreFrequency?.summary {
+                Image(systemName: "repeat")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("Repeats")
+                Text(summary)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+            if ChoreTag.alternates(in: item.notes) {
+                Image(systemName: "arrow.triangle.2.circlepath")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("Alternates")
+            }
+            if let due = item.dueDescription {
+                dueChip(due, item: item)
+            }
+            if let kidID = item.kidID, let kid = kids.first(where: { $0.id == kidID }) {
+                HStack(spacing: 3) {
+                    Image(systemName: "star.fill")
+                        .font(.caption2)
+                        .foregroundStyle(HubColor.amber)
+                    if item.starValue > 1 {
+                        Text("\(item.starValue)")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(HubColor.amber)
+                    }
+                    // Only name the kid when an adult is also assigned, so
+                    // the star credit is visible in the adult's section.
+                    if item.assignee != nil {
+                        Text(kid.name)
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .accessibilityLabel(item.starValue == 1 ? "Earns a star for \(kid.name)" : "Earns \(item.starValue) stars for \(kid.name)")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func dueChip(_ text: String, item: ReminderItem) -> some View {
+        if item.isOverdue || (item.dueDate.map { Calendar.current.isDateInToday($0) } == true) {
+            Text(text)
+                .font(.caption2.weight(.bold))
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2)
+                .background(dueColor(item).opacity(0.16), in: Capsule())
+                .foregroundStyle(dueColor(item).readableOnLight(scheme: colorScheme))
+        } else {
+            Text(text)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func dueColor(_ item: ReminderItem) -> Color {
+        if item.isOverdue { return HubColor.amber }
+        if let due = item.dueDate, Calendar.current.isDateInToday(due) { return HubColor.sage }
+        return .secondary
+    }
+
+    private func assignMenu(_ item: ReminderItem) -> some View {
+        Menu {
+            assignMenuButtons(item)
+        } label: {
+            Image(systemName: "person.crop.circle")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(HubColor.sage)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Assign \(item.displayTitle)")
+    }
+
+    @ViewBuilder
+    private func assignMenuButtons(_ item: ReminderItem) -> some View {
+        ForEach(adults) { adult in
+            Button("Assign to \(adult.name)") {
+                assign(item, to: .adult(HouseholdPerson(adultID: adult.id)))
+            }
+        }
+        ForEach(kids) { kid in
+            Button("Assign to \(kid.name)") {
+                assign(item, to: .kid(id: kid.id))
+            }
+        }
+        Button("Anyone") {
+            assign(item, to: .unassigned)
+        }
+    }
+
+    private func isKid(_ owner: ChoreBoardOwner) -> Bool {
+        if case .kid = owner { return true }
+        return false
+    }
+
+    private func addChore(in group: ChoreBoardGroup) {
+        choreEditor = ChoreBoard.prefilledDraft(for: group.owner)
+    }
+
+    private func assign(_ item: ReminderItem, to target: ChoreResponsibility) {
+        Task {
+            do { try await reminders.setChoreResponsibility(target, id: item.id) }
+            catch { reminders.report(error) }
+        }
+    }
+
+    private func toggle(_ item: ReminderItem) {
+        Haptics.tap()
+        // Same as the To-Dos tab: completing a repeating chore always
+        // records this occurrence (and awards stars when a kid is credited).
+        // A completed occurrence can be unchecked to take the stars back.
+        let newValue = item.isCompleted ? false : true
+        Task {
+            do {
+                try await reminders.setCompleted(newValue, id: item.id)
+            } catch {
+                reminders.report(error)
+            }
+        }
+        guard newValue, !item.isCompleted else { return }
+        beginUndo(message: "Checked off \(item.displayTitle)") {
+            do { try await reminders.setCompleted(false, id: item.id) }
+            catch { reminders.report(error) }
+        }
+    }
+
+    private func remove(_ item: ReminderItem) {
+        Task {
+            do { try await reminders.delete(id: item.id) }
+            catch { reminders.report(error) }
+        }
+    }
+
+    private func beginUndo(message: String, revert: @escaping () async -> Void) {
+        let undo = QuickLogUndo(message: message, revert: revert)
+        pendingUndo = undo
+        Task {
+            try? await Task.sleep(for: .seconds(4))
+            if pendingUndo?.id == undo.id {
+                pendingUndo = nil
+            }
+        }
+    }
+
+    private func undoToggle() {
+        guard let pendingUndo else { return }
+        self.pendingUndo = nil
+        Task { await pendingUndo.revert() }
+    }
+}
+
+/// To-Dos / Chores switch pinned at the top of the To-Dos tab. Chores is a
+/// pane here rather than its own tab so the tab bar stays uncrowded.
+struct TodosPanePicker: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var paneNamespace
+    @Binding var showsChores: Bool
+    var choresOpenCount: Int
+
+    var body: some View {
+        HStack(spacing: 8) {
+            FilterChip(
+                title: "To-Dos",
+                isSelected: !showsChores,
+                highlightNamespace: paneNamespace
+            ) {
+                hubWithAnimation(Motion.standard, reduceMotion: reduceMotion) {
+                    showsChores = false
+                }
+            }
+            FilterChip(
+                title: "Chores",
+                isSelected: showsChores,
+                badge: choresOpenCount,
+                highlightNamespace: paneNamespace
+            ) {
+                hubWithAnimation(Motion.standard, reduceMotion: reduceMotion) {
+                    showsChores = true
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+        .padding(.bottom, showsChores ? 10 : 0)
+        .hubAnimation(Motion.standard, value: showsChores, fadeWhenReduced: true)
+        .accessibilityIdentifier("todos.pane")
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("To-Dos or Chores")
+    }
+}
+
+#Preview("Chores board") {
+    ChoresBoardView(search: "", choreEditor: .constant(nil))
+        .hubPreview()
+}
