@@ -40,11 +40,43 @@ final class FamilyCloud: HubErrorReporting {
     /// `MilestonePhotoStore` don't each re-check it over the network.
     private var hasEnsuredZone = false
     private var isMigratingPublicRecords = false
+    private var identityObserver: NSObjectProtocol?
 
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+    }
+
+    /// Watches for a mid-session iCloud sign-out or account switch. New
+    /// CloudKit calls already re-check `EFHCloudKit.isAvailable`, but a
+    /// leftover zone-ensured flag or change token from the previous account
+    /// must not be reused — and a switched account must not receive an
+    /// automatic push of the previous family's records.
+    func startObservingiCloudIdentity(familySync: FamilySyncStore) {
+        _ = EFHCloudKit.noteIdentityChange(defaults: defaults)
+        if identityObserver != nil { return }
+        identityObserver = NotificationCenter.default.addObserver(
+            forName: .NSUbiquityIdentityDidChange,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self else { return }
+            Task { @MainActor in
+                self.handleiCloudIdentityChange(familySync: familySync)
+            }
+        }
+    }
+
+    func handleiCloudIdentityChange(familySync: FamilySyncStore) {
+        let change = EFHCloudKit.noteIdentityChange(defaults: defaults)
+        guard change != .unchanged else { return }
+        hasEnsuredZone = false
+        share = nil
+        familySync.resetCloudChangeToken()
+        if change == .switched {
+            errorMessage = "Your iCloud account changed. Family sharing will reconnect on this account."
+        }
     }
 
     /// `nil` whenever CloudKit sharing shouldn't be touched: the entitlement

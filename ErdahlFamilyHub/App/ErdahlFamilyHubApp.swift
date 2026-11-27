@@ -74,6 +74,10 @@ final class AppGraph {
         askUsage = AskUsageTracker(defaults: defaults)
         nursingTimer = NursingTimerStore(defaults: defaults)
         watchSync = PhoneWatchSessionManager(jackNativeLog: jackNativeLog, familyProfile: familyProfile, entitlements: entitlements, jack: jack)
+        jackNativeLog.afterSnapshotRefresh = { [watchSync] in
+            watchSync.refreshSnapshot()
+        }
+        familyCloud.startObservingiCloudIdentity(familySync: familySync)
         #if DEBUG
         DemoSeed.applyIfNeeded(to: self)
         #endif

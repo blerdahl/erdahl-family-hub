@@ -33,6 +33,34 @@ enum EFHCloudKit {
         guard isAvailable else { return nil }
         return CKContainer(identifier: containerIdentifier).publicCloudDatabase
     }
+
+    private static let identityTokenKey = "efh.ubiquityIdentityToken"
+
+    enum IdentityChange: Equatable {
+        case unchanged
+        case signedIn
+        case signedOut
+        case switched
+    }
+
+    static func currentIdentityTokenData() -> Data? {
+        guard let token = FileManager.default.ubiquityIdentityToken else { return nil }
+        return try? NSKeyedArchiver.archivedData(withRootObject: token, requiringSecureCoding: true)
+    }
+
+    /// Records the current iCloud identity and reports whether it changed
+    /// since the last call (including a mid-session sign-out or account switch).
+    static func noteIdentityChange(defaults: UserDefaults = .standard) -> IdentityChange {
+        let current = currentIdentityTokenData()
+        let previous = defaults.data(forKey: identityTokenKey)
+        if previous != current {
+            defaults.set(current, forKey: identityTokenKey)
+        }
+        if previous == current { return .unchanged }
+        if previous == nil { return .signedIn }
+        if current == nil { return .signedOut }
+        return .switched
+    }
 }
 
 /// Syncs small key/value JSON blobs between family members' devices.
@@ -110,6 +138,13 @@ final class FamilySyncStore: ObservableObject, HubErrorReporting {
     }
 
     private static let zoneChangeTokenKey = "familySync.zoneChangeToken"
+
+    /// Called when the signed-in iCloud account disappears or changes, so
+    /// the next fetch does a full pull against the new account rather than
+    /// applying the previous account's zone change token.
+    func resetCloudChangeToken() {
+        zoneChangeToken = nil
+    }
 
     func value(for key: String) -> String? {
         records[key]?.payload
