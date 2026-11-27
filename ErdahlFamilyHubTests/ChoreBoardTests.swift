@@ -228,4 +228,53 @@ final class ChoreBoardTests: XCTestCase {
         XCTAssertEqual(ChoreBoard.responsibility(for: .kid(maxID)), .kid(id: maxID))
         XCTAssertEqual(ChoreBoard.responsibility(for: .unassigned), .unassigned)
     }
+
+    // MARK: - Unchecking a repeating chore
+
+    private func repeatingPair() -> (done: HouseholdListRecord, next: HouseholdListRecord) {
+        let due = Date(timeIntervalSince1970: 1_800_000_000)
+        let done = HouseholdListRecord(
+            id: "occ-1",
+            bucket: .house,
+            title: "Dishes",
+            notes: ChoreTag.choreNotes(id: "c1", alternates: false, rotatedFrom: nil, assignee: nil, body: "", adults: adults),
+            isCompleted: true,
+            dueDate: due,
+            completionDate: due,
+            recurrence: nil
+        )
+        let next = HouseholdListRecord(
+            id: "occ-2",
+            bucket: .house,
+            title: "Dishes",
+            notes: ChoreTag.choreNotes(id: "c1", alternates: false, rotatedFrom: "occ-1", assignee: nil, body: "", adults: adults),
+            dueDate: due.addingTimeInterval(86_400),
+            recurrence: .daily
+        )
+        return (done, next)
+    }
+
+    func testUncheckingARepeatingChoreRestoresTheRepeatAndDropsTheNextCopy() throws {
+        let pair = repeatingPair()
+        let plan = try XCTUnwrap(ChoreReopen.plan(reopening: pair.done, among: [pair.done, pair.next]))
+        XCTAssertEqual(plan.removeNextID, "occ-2")
+        XCTAssertFalse(plan.restored.isCompleted)
+        XCTAssertNil(plan.restored.completionDate)
+        XCTAssertEqual(plan.restored.recurrence, .daily)
+        XCTAssertEqual(plan.restored.id, "occ-1")
+    }
+
+    func testUncheckingLeavesAlreadyCompletedNextOccurrenceAlone() {
+        var pair = repeatingPair()
+        pair.next.isCompleted = true
+        XCTAssertNil(ChoreReopen.plan(reopening: pair.done, among: [pair.done, pair.next]))
+    }
+
+    func testUncheckingAOneOffChoreOrAPlainToDoHasNoPlan() {
+        let pair = repeatingPair()
+        XCTAssertNil(ChoreReopen.plan(reopening: pair.done, among: [pair.done]), "No next copy to remove")
+        let todo = HouseholdListRecord(id: "t", bucket: .house, title: "Call", isCompleted: true)
+        XCTAssertNil(ChoreReopen.plan(reopening: todo, among: [todo, pair.next]))
+        XCTAssertNil(ChoreReopen.plan(reopening: pair.next, among: [pair.done, pair.next]), "Open item isn't being reopened")
+    }
 }

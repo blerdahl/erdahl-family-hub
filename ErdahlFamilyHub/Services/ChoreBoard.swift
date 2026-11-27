@@ -189,3 +189,34 @@ enum ChoreBoard {
         }
     }
 }
+
+/// Unchecking a repeating chore. Completing one closes this occurrence
+/// (dropping its repeat) and saves the next occurrence as a new record that
+/// points back with `rotated-from`. Unchecking it must undo both halves, or
+/// the family ends up with the reopened copy plus the next one.
+enum ChoreReopen {
+    struct Plan: Equatable {
+        var restored: HouseholdListRecord
+        var removeNextID: String
+    }
+
+    /// The restore for `record`, or nil when it isn't a completed occurrence
+    /// of a repeating chore whose next occurrence is still open.
+    static func plan(reopening record: HouseholdListRecord, among records: [HouseholdListRecord]) -> Plan? {
+        guard record.isCompleted,
+              record.recurrence == nil,
+              let choreID = ChoreTag.choreID(in: record.notes) else { return nil }
+        guard let next = records.first(where: {
+            $0.id != record.id
+                && !$0.isCompleted
+                && $0.recurrence != nil
+                && ChoreTag.choreID(in: $0.notes) == choreID
+                && ChoreTag.rotatedFrom(in: $0.notes) == record.id
+        }) else { return nil }
+        var restored = record
+        restored.isCompleted = false
+        restored.completionDate = nil
+        restored.recurrence = next.recurrence
+        return Plan(restored: restored, removeNextID: next.id)
+    }
+}

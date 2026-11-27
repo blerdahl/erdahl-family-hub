@@ -208,6 +208,12 @@ final class ReminderStore: HubErrorReporting {
             let isChore = ChoreTag.choreID(in: record.notes) != nil && record.recurrence != nil
             if completed, isChore {
                 await completeChore(record)
+            } else if !completed,
+                      let reopen = ChoreReopen.plan(reopening: record, among: household.freshItems) {
+                // Undo / uncheck of a repeating chore: put the repeat back on
+                // this occurrence and drop the next one it created.
+                await household.save(reopen.restored)
+                await household.delete(id: reopen.removeNextID)
             } else {
                 var next = record
                 next.isCompleted = completed
