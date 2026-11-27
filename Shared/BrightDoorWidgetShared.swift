@@ -116,23 +116,35 @@ struct BrightDoorChildSummary: Codable, Equatable, Identifiable {
 /// anything.
 enum BrightDoorWidgetStore {
     static let appGroupID = "group.com.erdahl.familyhub"
+    /// Overridable so tests can use an isolated suite without touching the
+    /// real app group. Production always uses `appGroupID`.
+    static var defaultsSuiteName = appGroupID
     private static let snapshotsKey = "brightDoorWidgetSnapshots"
+    private static let snapshotKeyPrefix = "brightDoorWidgetSnapshot."
+    private static let groceryCountKey = "brightDoorGroceryRemainingCount"
+    private static let groceryUpdatedAtKey = "brightDoorGroceryUpdatedAt"
     private static let childrenKey = "brightDoorFamilyChildren"
     private static let defaultChildIDKey = "brightDoorDefaultChildID"
 
+    private static func defaults() -> UserDefaults? {
+        UserDefaults(suiteName: defaultsSuiteName)
+    }
+
+    /// Writes only this child's key, so a concurrent write for a different
+    /// kid (or a grocery-count stamp) can no longer clobber it by replacing
+    /// the whole snapshot dictionary.
     static func write(_ snapshot: BrightDoorWidgetSnapshot, forChildID childID: String) {
-        guard let defaults = UserDefaults(suiteName: appGroupID) else { return }
-        var all = readAll(from: defaults)
-        all[childID] = snapshot
-        guard let data = try? JSONEncoder().encode(all) else { return }
-        defaults.set(data, forKey: snapshotsKey)
+        guard let defaults = defaults() else { return }
+        migrateLegacyIfNeeded(in: defaults)
+        guard let data = try? JSONEncoder().encode(snapshot) else { return }
+        defaults.set(data, forKey: snapshotKeyPrefix + childID)
     }
 
     /// `childID` nil means "whichever widget/intent didn't get configured
     /// with a specific child" — falls back to the app's selected kid, then
     /// to any snapshot at all.
     static func read(childID: String?) -> BrightDoorWidgetSnapshot? {
-        guard let defaults = UserDefaults(suiteName: appGroupID) else { return nil }
+        guard let defaults = defaults() else { return nil }
         let all = readAll(from: defaults)
         if let childID, let match = all[childID] { return match }
         if let defaultChildID = defaultChildID(), let match = all[defaultChildID] { return match }
@@ -143,7 +155,7 @@ enum BrightDoorWidgetStore {
     /// fall back to another kid — Siri asking about one child must not
     /// answer with another's last feed.
     static func readExact(childID: String) -> BrightDoorWidgetSnapshot? {
-        guard let defaults = UserDefaults(suiteName: appGroupID) else { return nil }
+        guard let defaults = defaults() else { return nil }
         return readAll(from: defaults)[childID]
     }
 
@@ -151,27 +163,28 @@ enum BrightDoorWidgetStore {
     /// configured for a removed child (or the "any child" fallback) stops
     /// showing that child's name and last logs.
     static func pruneSnapshots(keeping childIDs: Set<String>) {
-        guard let defaults = UserDefaults(suiteName: appGroupID) else { return }
+        guard let defaults = defaults() else { return }
+        migrateLegacyIfNeeded(in: defaults)
         let all = readAll(from: defaults)
-        let kept = all.filter { childIDs.contains($0.key) }
-        guard kept.count != all.count, let data = try? JSONEncoder().encode(kept) else { return }
-        defaults.set(data, forKey: snapshotsKey)
+        for id in all.keys where !childIDs.contains(id) {
+            defaults.removeObject(forKey: snapshotKeyPrefix + id)
+        }
     }
 
     static func writeChildren(_ children: [BrightDoorChildSummary]) {
-        guard let defaults = UserDefaults(suiteName: appGroupID) else { return }
+        guard let defaults = defaults() else { return }
         guard let data = try? JSONEncoder().encode(children) else { return }
         defaults.set(data, forKey: childrenKey)
     }
 
     static func readChildren() -> [BrightDoorChildSummary] {
-        guard let defaults = UserDefaults(suiteName: appGroupID) else { return [] }
+        guard let defaults = defaults() else { return [] }
         guard let data = defaults.data(forKey: childrenKey) else { return [] }
         return (try? JSONDecoder().decode([BrightDoorChildSummary].self, from: data)) ?? []
     }
 
     static func setDefaultChildID(_ childID: String?) {
-        guard let defaults = UserDefaults(suiteName: appGroupID) else { return }
+        guard let defaults = defaults() else { return }
         if let childID {
             defaults.set(childID, forKey: defaultChildIDKey)
         } else {
@@ -180,25 +193,25 @@ enum BrightDoorWidgetStore {
     }
 
     static func defaultChildID() -> String? {
-        UserDefaults(suiteName: appGroupID)?.string(forKey: defaultChildIDKey)
+        defaults()?.string(forKey: defaultChildIDKey)
     }
 
-    /// Stamps every kid's snapshot with the current incomplete grocery
-    /// count, reloading just the Groceries widget's timeline — and only
-    /// when the count actually changed, so a foreground refresh that found
-    /// nothing new doesn't spend part of the daily reload budget on a
-    /// widget with nothing new to show.
+    /// Stores the household grocery count in its own key rather than
+    /// rewriting every child's snapshot dictionary (which raced with
+    /// `write(_:forChildID:)` and could drop a just-logged feed).
     static func writeGroceryRemainingCount(_ count: Int) {
-        guard let defaults = UserDefaults(suiteName: appGroupID) else { return }
-        var all = readAll(from: defaults)
-        guard needsGroceryRemainingCountUpdate(all, count: count) else { return }
-        let now = Date()
-        for key in all.keys {
-            all[key]?.groceryRemainingCount = count
-            all[key]?.groceryUpdatedAt = now
+        guard let defaults = defaults() else { return }
+        migrateLegacyIfNeeded(in: defaults)
+        if defaults.object(forKey: groceryCountKey) as? Int == count { return }
+        if defaults.object(forKey: groceryCountKey) == nil {
+            let all = readAll(from: defaults)
+            if !all.isEmpty, !needsGroceryRemainingCountUpdate(all, count: count) {
+                defaults.set(count, forKey: groceryCountKey)
+                return
+            }
         }
-        guard let data = try? JSONEncoder().encode(all) else { return }
-        defaults.set(data, forKey: snapshotsKey)
+        defaults.set(count, forKey: groceryCountKey)
+        defaults.set(Date().timeIntervalSince1970, forKey: groceryUpdatedAtKey)
         BrightDoorWidgetReload.reload([.groceries])
     }
 
@@ -217,18 +230,63 @@ enum BrightDoorWidgetStore {
     /// means no snapshot has ever carried one yet (fresh install, or a
     /// device that hasn't foregrounded the app since this field shipped).
     static func readGroceryRemainingCount() -> Int? {
-        read(childID: nil)?.groceryRemainingCount
+        guard let defaults = defaults() else { return nil }
+        migrateLegacyIfNeeded(in: defaults)
+        if defaults.object(forKey: groceryCountKey) != nil {
+            return defaults.object(forKey: groceryCountKey) as? Int
+        }
+        return read(childID: nil)?.groceryRemainingCount
     }
 
     private static func readAll(from defaults: UserDefaults) -> [String: BrightDoorWidgetSnapshot] {
-        guard let data = defaults.data(forKey: snapshotsKey) else { return [:] }
-        return (try? JSONDecoder().decode([String: BrightDoorWidgetSnapshot].self, from: data)) ?? [:]
+        migrateLegacyIfNeeded(in: defaults)
+        var all: [String: BrightDoorWidgetSnapshot] = [:]
+        for (key, value) in defaults.dictionaryRepresentation() {
+            guard key.hasPrefix(snapshotKeyPrefix), let data = value as? Data,
+                  let snapshot = try? JSONDecoder().decode(BrightDoorWidgetSnapshot.self, from: data) else { continue }
+            let id = String(key.dropFirst(snapshotKeyPrefix.count))
+            all[id] = snapshot
+        }
+        overlayGrocery(onto: &all, from: defaults)
+        return all
+    }
+
+    private static func overlayGrocery(onto snapshots: inout [String: BrightDoorWidgetSnapshot], from defaults: UserDefaults) {
+        guard let count = defaults.object(forKey: groceryCountKey) as? Int else { return }
+        let updatedAt = (defaults.object(forKey: groceryUpdatedAtKey) as? TimeInterval)
+            .map { Date(timeIntervalSince1970: $0) }
+        for key in snapshots.keys {
+            snapshots[key]?.groceryRemainingCount = count
+            snapshots[key]?.groceryUpdatedAt = updatedAt ?? snapshots[key]?.groceryUpdatedAt
+        }
+    }
+
+    /// Moves the legacy single-dictionary key into per-child keys and a
+    /// dedicated grocery key, then drops the dictionary so later writes
+    /// cannot clobber the new layout.
+    private static func migrateLegacyIfNeeded(in defaults: UserDefaults) {
+        guard let data = defaults.data(forKey: snapshotsKey),
+              let legacy = try? JSONDecoder().decode([String: BrightDoorWidgetSnapshot].self, from: data) else {
+            return
+        }
+        for (id, snapshot) in legacy {
+            if defaults.data(forKey: snapshotKeyPrefix + id) == nil,
+               let encoded = try? JSONEncoder().encode(snapshot) {
+                defaults.set(encoded, forKey: snapshotKeyPrefix + id)
+            }
+        }
+        if defaults.object(forKey: groceryCountKey) == nil {
+            if let grocery = legacy.values.compactMap(\.groceryRemainingCount).first {
+                defaults.set(grocery, forKey: groceryCountKey)
+                if let at = legacy.values.compactMap(\.groceryUpdatedAt).first {
+                    defaults.set(at.timeIntervalSince1970, forKey: groceryUpdatedAtKey)
+                }
+            }
+        }
+        defaults.removeObject(forKey: snapshotsKey)
     }
 }
 
-/// Every widget kind BrightDoorWidgets declares, named once here so a
-/// kind string typo can't silently desync a `Widget.kind` from the kind a
-/// reload call targets. See `BrightDoorWidgetReload`.
 enum BrightDoorWidgetKind: String, CaseIterable {
     case status = "BrightDoorStatusWidget"
     case sleep = "BrightDoorSleepWidget"

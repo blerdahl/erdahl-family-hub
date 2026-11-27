@@ -246,3 +246,53 @@ final class PendingWidgetLogStoreTests: XCTestCase {
         PendingWidgetLogEntry(id: id, kidID: "kid-1", action: action, at: at)
     }
 }
+
+final class WidgetSnapshotStoreTests: XCTestCase {
+    private var suiteName = ""
+
+    override func setUp() {
+        super.setUp()
+        suiteName = "BrightDoorWidgetStoreTests.\(UUID().uuidString)"
+        BrightDoorWidgetStore.defaultsSuiteName = suiteName
+        UserDefaults(suiteName: suiteName)?.removePersistentDomain(forName: suiteName)
+    }
+
+    override func tearDown() {
+        UserDefaults(suiteName: suiteName)?.removePersistentDomain(forName: suiteName)
+        BrightDoorWidgetStore.defaultsSuiteName = BrightDoorWidgetStore.appGroupID
+        super.tearDown()
+    }
+
+    func testWriteForOneChildLeavesTheOtherChildIntact() {
+        let first = BrightDoorWidgetSnapshot(childName: "Ada", childID: "ada", updatedAt: Date())
+        let second = BrightDoorWidgetSnapshot(childName: "Bea", childID: "bea", updatedAt: Date())
+        BrightDoorWidgetStore.write(first, forChildID: "ada")
+        BrightDoorWidgetStore.write(second, forChildID: "bea")
+        let updated = BrightDoorWidgetSnapshot(childName: "Ada", childID: "ada", lastFeedAmountText: "4 oz", updatedAt: Date())
+        BrightDoorWidgetStore.write(updated, forChildID: "ada")
+        XCTAssertEqual(BrightDoorWidgetStore.readExact(childID: "ada")?.lastFeedAmountText, "4 oz")
+        XCTAssertEqual(BrightDoorWidgetStore.readExact(childID: "bea")?.childName, "Bea")
+    }
+
+    func testGroceryCountDoesNotClobberALaterSnapshotWrite() {
+        let first = BrightDoorWidgetSnapshot(childName: "Ada", childID: "ada", updatedAt: Date())
+        BrightDoorWidgetStore.write(first, forChildID: "ada")
+        BrightDoorWidgetStore.writeGroceryRemainingCount(3)
+        let updated = BrightDoorWidgetSnapshot(childName: "Ada", childID: "ada", lastFeedAmountText: "4 oz", updatedAt: Date())
+        BrightDoorWidgetStore.write(updated, forChildID: "ada")
+        XCTAssertEqual(BrightDoorWidgetStore.readExact(childID: "ada")?.lastFeedAmountText, "4 oz")
+        XCTAssertEqual(BrightDoorWidgetStore.readGroceryRemainingCount(), 3)
+        XCTAssertEqual(BrightDoorWidgetStore.readExact(childID: "ada")?.groceryRemainingCount, 3)
+    }
+
+    func testLegacyDictionaryMigratesToPerChildKeys() {
+        let suite = UserDefaults(suiteName: suiteName)!
+        let legacy = [
+            "ada": BrightDoorWidgetSnapshot(childName: "Ada", childID: "ada", updatedAt: Date(), groceryRemainingCount: 2)
+        ]
+        suite.set(try! JSONEncoder().encode(legacy), forKey: "brightDoorWidgetSnapshots")
+        XCTAssertEqual(BrightDoorWidgetStore.readExact(childID: "ada")?.childName, "Ada")
+        XCTAssertEqual(BrightDoorWidgetStore.readGroceryRemainingCount(), 2)
+        XCTAssertNil(suite.data(forKey: "brightDoorWidgetSnapshots"))
+    }
+}
