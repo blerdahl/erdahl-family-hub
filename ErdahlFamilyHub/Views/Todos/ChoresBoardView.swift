@@ -32,6 +32,14 @@ struct ChoresBoardView: View {
         )
     }
 
+    /// While searching, only people with a matching chore are shown,
+    /// rather than every other section reading "Nothing assigned".
+    private var shownGroups: [ChoreBoardGroup] {
+        let all = groups
+        guard !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return all }
+        return all.filter { !$0.open.isEmpty || !$0.completed.isEmpty }
+    }
+
     var body: some View {
         List {
             SageCompactHero(headline: "Chores by person")
@@ -39,7 +47,15 @@ struct ChoresBoardView: View {
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
 
-            ForEach(groups) { group in
+            if shownGroups.isEmpty {
+                Text("No chores match “\(search)”")
+                    .font(.subheadline)
+                    .foregroundStyle(HubColor.textSecondary)
+                    .padding(.leading, 10)
+                    .frame(minHeight: 44)
+                    .sageListRow()
+            }
+            ForEach(shownGroups) { group in
                 Section {
                     groupRows(group)
                 } header: {
