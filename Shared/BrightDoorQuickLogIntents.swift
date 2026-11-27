@@ -101,7 +101,7 @@ enum BrightDoorFeedLogging {
 
     static func perform(child: ChildEntity?, ounces: Double, now: Date = Date()) -> String {
         guard let resolved = BrightDoorIntentChild.resolve(child) else {
-            return BrightDoorIntentChild.missingMessage
+            return BrightDoorIntentChild.unavailableMessage(for: child)
         }
         let fields = resolvedFields(snapshot: resolved.snapshot, ounces: ounces)
         let message = confirmation(
@@ -228,7 +228,7 @@ enum BrightDoorDiaperLogging {
 
     static func perform(kind: BrightDoorDiaperKind, child: ChildEntity?, now: Date = Date()) -> String {
         guard let resolved = BrightDoorIntentChild.resolve(child) else {
-            return BrightDoorIntentChild.missingMessage
+            return BrightDoorIntentChild.unavailableMessage(for: child)
         }
         let message = confirmation(kind: kind, childName: resolved.snapshot.childName, timeText: BrightDoorTimeText.short(now))
         BrightDoorPendingLogStore.append(

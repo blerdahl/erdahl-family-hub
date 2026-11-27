@@ -1,10 +1,10 @@
 import ActivityKit
 import Foundation
 
-/// Starts and ends the Lock Screen / Dynamic Island Live Activity that
-/// mirrors an in-progress sleep, so it's best-effort by design: a denied or
-/// unavailable Live Activity never blocks logging a sleep in
-/// `JackNativeLogStore`, the only caller.
+/// Starts and ends the Lock Screen / Dynamic Island Live Activities that
+/// mirror an in-progress sleep or a running feed (nursing) timer. Best-effort
+/// by design: a denied or unavailable Live Activity never blocks logging a
+/// sleep in `JackNativeLogStore`, or the on-phone nursing timer.
 @MainActor
 final class LiveActivityManager {
     static let shared = LiveActivityManager()

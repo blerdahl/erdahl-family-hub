@@ -75,6 +75,16 @@ enum BrightDoorSpokenName {
 enum BrightDoorIntentChild {
     static let missingMessage = "Open BrightDoor once so it knows which child to log."
 
+    /// When the user named a specific child who is no longer in the family
+    /// (or whose snapshot was pruned), "Open BrightDoor once so it knows
+    /// which child" is misleading — they already chose one.
+    static func unavailableMessage(for child: ChildEntity?) -> String {
+        guard let child else { return missingMessage }
+        let name = child.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if name.isEmpty { return "That child isn't in the family anymore." }
+        return "\(name) isn't in the family anymore."
+    }
+
     struct Resolved {
         var id: String
         var snapshot: BrightDoorWidgetSnapshot

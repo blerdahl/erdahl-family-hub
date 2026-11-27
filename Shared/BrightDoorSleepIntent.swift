@@ -57,7 +57,7 @@ enum BrightDoorSleepLogging {
     /// Already-asleep / not-asleep return without writing.
     static func perform(child: ChildEntity?, command: BrightDoorSleepCommand, now: Date = Date()) async -> String {
         guard let resolved = BrightDoorIntentChild.resolve(child) else {
-            return BrightDoorIntentChild.missingMessage
+            return BrightDoorIntentChild.unavailableMessage(for: child)
         }
         let decision = decision(activeSleepEntryID: resolved.snapshot.activeSleepEntryID, command: command)
         let message = message(for: decision, leadingName: resolved.leadingName, timeText: BrightDoorTimeText.short(now))
