@@ -131,10 +131,27 @@ final class SmokeTests: XCTestCase {
 
     // MARK: - Helpers
 
+    /// Launches the seeded app and waits until it is really up (foreground
+    /// and the tab bar on screen). A cold CI simulator sometimes times out
+    /// the first launch ("Failed to launch", "Failed to get background
+    /// assertion"), so a launch that doesn't come up is terminated and
+    /// retried, up to three tries, before the test gives up.
     private func launchSeeded(_ scenario: String, extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-SeedScenario", scenario, "-SeedAppearance", "light"] + extra
-        app.launch()
+        for attempt in 1...3 {
+            if attempt > 1 {
+                app.terminate()
+                _ = app.wait(for: .notRunning, timeout: 10)
+                sleep(2)
+            }
+            app.launch()
+            let foreground = app.wait(for: .runningForeground, timeout: 30)
+            if foreground && element(app, "tab-home").waitForExistence(timeout: 30) { break }
+            if attempt == 3 {
+                XCTFail("App did not come up after \(attempt) launch attempts")
+            }
+        }
         if app.alerts.firstMatch.waitForExistence(timeout: 1) {
             let alert = app.alerts.firstMatch
             if alert.buttons["OK"].exists { alert.buttons["OK"].tap() }

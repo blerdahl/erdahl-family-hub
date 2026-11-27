@@ -457,13 +457,22 @@ ui_smoke() {
     exit 1
   fi
   echo "Running UI smoke tests on $sim."
+  # Boot the simulator and wait until it has fully finished booting before
+  # the first launch: on a cold runner the first XCUITest launch could time
+  # out ("Failed to launch", "Failed to get background assertion") and take
+  # the next test down with it.
+  xcrun simctl boot "$sim" >/dev/null 2>&1 || true
+  xcrun simctl bootstatus "$sim" -b >/dev/null 2>&1 || true
   local log="$build_dir/tests/ui-smoke.log"
   local rc=0
+  # A test that fails is retried (up to 3 runs in all); only one that fails
+  # every time counts as a failure.
   xcodebuild test \
     -project ErdahlFamilyHub.xcodeproj \
     -scheme ErdahlFamilyHubUITests \
     -destination "platform=iOS Simulator,name=$sim" \
     -only-testing:ErdahlFamilyHubUITests/SmokeTests \
+    -retry-tests-on-failure -test-iterations 3 \
     -resultBundlePath "$build_dir/tests/UISmoke.xcresult" \
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
     > "$log" 2>&1 || rc=$?
