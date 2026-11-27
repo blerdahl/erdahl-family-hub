@@ -72,12 +72,12 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(wet.waitForExistence(timeout: 5), "Diaper choice sheet should open")
         wet.tap()
         XCTAssertTrue(wet.waitForNonExistence(timeout: 5), "Diaper choice sheet should close")
-        XCTAssertTrue(element(app, "quick-log-undo").waitForExistence(timeout: 4), "Undo bar after diaper log")
+        XCTAssertTrue(waitForUndoBar(app), "Undo bar after diaper log")
 
         let sleep = tileButton(app, titlePrefix: "Sleep", fallbackID: "log-sleep")
         XCTAssertTrue(waitUntilHittable(sleep, timeout: 5), "Sleep log button missing or obscured")
         sleep.tap()
-        XCTAssertTrue(element(app, "quick-log-undo").waitForExistence(timeout: 4), "Undo bar after sleep start")
+        XCTAssertTrue(waitForUndoBar(app), "Undo bar after sleep start")
         // Stop the sleep again so the seeded state is left as found.
         if waitUntilHittable(sleep, timeout: 3) { sleep.tap() }
     }
@@ -187,5 +187,20 @@ final class SmokeTests: XCTestCase {
 
     private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+
+    /// The undo control may be exposed as the bar, the Undo button, or both.
+    /// After a diaper log the bar used to sit in the Kids list below the
+    /// hero, where it could miss a 4-second existence check on a large phone.
+    @discardableResult
+    private func waitForUndoBar(_ app: XCUIApplication, timeout: TimeInterval = 5) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if element(app, "quick-log-undo-bar").exists || element(app, "quick-log-undo").exists {
+                return true
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+        }
+        return element(app, "quick-log-undo-bar").exists || element(app, "quick-log-undo").exists
     }
 }

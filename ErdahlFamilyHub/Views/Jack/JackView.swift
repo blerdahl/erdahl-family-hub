@@ -119,6 +119,14 @@ struct JackView: View {
         // regardless of whether that ancestor inset propagates.
         .contentMargins(.top, 12, for: .scrollContent)
         .sageTabBarClearance()
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let pendingUndo {
+                QuickLogUndoBar(undo: pendingUndo, onUndo: undo)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+                    .padding(.bottom, 8)
+            }
+        }
         .sageBrandToolbar(title: familyProfile.kidName)
         .hubCanvas()
         .hubReadableWidth()
@@ -685,11 +693,6 @@ struct JackView: View {
             if nursingTimer.session != nil {
                 NursingProgressChip { showingFeedAmountSheet = true }
                     .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-            }
-            if let pendingUndo {
-                QuickLogUndoBar(undo: pendingUndo, onUndo: undo)
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             }

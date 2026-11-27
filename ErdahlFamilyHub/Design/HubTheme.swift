@@ -669,6 +669,9 @@ struct QuickLogUndoBar: View {
                 .tint(HubColor.terracotta)
                 .accessibilityIdentifier("quick-log-undo")
         }
+        // Keep the inner Undo button identifiable for UI tests; a single
+        // combined element would hide `quick-log-undo`.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("quick-log-undo-bar")
         .modifier(QuickLogUndoBarTransition())
     }
