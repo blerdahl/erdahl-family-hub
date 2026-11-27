@@ -101,7 +101,15 @@ struct SettingsAdvancedView: View {
     /// the rest of Settings reflects the wipe without needing a relaunch.
     private func deleteAllData() async {
         isDeletingData = true
-        await familyCloud.deleteFamilyData()
+        let wasParticipant = familyCloud.isParticipant
+        guard await familyCloud.deleteFamilyData() else {
+            // iCloud still has everything, so wiping this phone now would
+            // only look like a delete until the next sync restored it.
+            isDeletingData = false
+            familyCloud.errorMessage = nil
+            infoMessage = "Couldn’t reach iCloud, so nothing was deleted. Check your connection and try again."
+            return
+        }
         familySync.deleteAllLocalData()
         milestonePhotos.deleteAllLocalData()
         wifi.deleteAllLocalData()
@@ -113,7 +121,9 @@ struct SettingsAdvancedView: View {
         settings.resetAllToDefaults()
         entitlements.debugForceFreeTier = false
         isDeletingData = false
-        infoMessage = "All your BrightDoor data has been deleted from this phone and iCloud."
+        infoMessage = wasParticipant
+            ? "All your BrightDoor data has been deleted from this phone, and this phone has left the family share. Anything you added to the shared family stays with the person who set up sharing."
+            : "All your BrightDoor data has been deleted from this phone and iCloud."
     }
 }
 

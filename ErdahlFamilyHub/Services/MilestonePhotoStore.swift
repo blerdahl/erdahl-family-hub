@@ -151,7 +151,7 @@ final class MilestonePhotoStore: HubErrorReporting {
         let query = CKQuery(recordType: Self.recordType, predicate: NSPredicate(value: true))
         guard let (matches, _) = try? await legacyDatabase.records(matching: query) else { return }
         for (_, result) in matches {
-            guard case .success(let ckRecord) = result else { continue }
+            guard case .success(let ckRecord) = result, await familyCloud.isOwnLegacyRecord(ckRecord) else { continue }
             await applyRemote(ckRecord)
         }
     }

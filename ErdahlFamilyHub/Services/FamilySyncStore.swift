@@ -272,7 +272,7 @@ final class FamilySyncStore: ObservableObject, HubErrorReporting {
         if !familyCloud.hasMigratedPublicRecords, let legacyDatabase = EFHCloudKit.publicDatabase {
             do {
                 let ckRecord = try await legacyDatabase.record(for: CKRecord.ID(recordName: key))
-                if let remote = FamilyExtraRecord(ckRecord: ckRecord) {
+                if await familyCloud.isOwnLegacyRecord(ckRecord), let remote = FamilyExtraRecord(ckRecord: ckRecord) {
                     applyIncoming(remote)
                 }
             } catch let error as CKError where error.code == .unknownItem {
@@ -324,7 +324,8 @@ final class FamilySyncStore: ObservableObject, HubErrorReporting {
             let query = CKQuery(recordType: Self.recordType, predicate: NSPredicate(value: true))
             let (matches, _) = try await legacyDatabase.records(matching: query)
             for (_, result) in matches {
-                if case .success(let ckRecord) = result, let remote = FamilyExtraRecord(ckRecord: ckRecord) {
+                guard case .success(let ckRecord) = result, await familyCloud.isOwnLegacyRecord(ckRecord) else { continue }
+                if let remote = FamilyExtraRecord(ckRecord: ckRecord) {
                     applyIncoming(remote)
                 }
             }

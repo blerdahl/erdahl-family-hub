@@ -73,6 +73,7 @@ final class FamilyCloud: HubErrorReporting {
         guard change != .unchanged else { return }
         hasEnsuredZone = false
         share = nil
+        ownUserRecordName = nil
         familySync.resetCloudChangeToken()
         if change == .switched {
             errorMessage = "Your iCloud account changed. Family sharing will reconnect on this account."
@@ -412,6 +413,38 @@ final class FamilyCloud: HubErrorReporting {
     /// before zone sharing existed, migrated once by `migratePublicRecordsIfNeeded`.
     private static let migratedRecordTypes = [FamilySyncStore.recordType, MilestonePhotoStore.recordType]
 
+    /// This iCloud user's record name, looked up once, so legacy
+    /// public-database reads only ever take records this user wrote.
+    @ObservationIgnored private var ownUserRecordName: String?
+
+    /// The public database is readable by every install of the app, and a
+    /// partner's old records there can't be deleted by anyone but that
+    /// partner, so "it's empty once the family migrated" doesn't hold. A
+    /// brand-new family must never pull someone else's old records, so
+    /// every legacy read is limited to records this iCloud user created.
+    func isOwnLegacyRecord(_ record: CKRecord) async -> Bool {
+        let creator = record.creatorUserRecordID?.recordName
+        if Self.isOwnLegacyCreator(creator, ownRecordName: nil) { return true }
+        return Self.isOwnLegacyCreator(creator, ownRecordName: await ownUserRecordNameIfKnown())
+    }
+
+    /// Pure rule behind `isOwnLegacyRecord`: CloudKit reports this user's
+    /// own records as `__defaultOwner__`, or by their real record name.
+    /// Anything unknown is someone else's.
+    nonisolated static func isOwnLegacyCreator(_ creator: String?, ownRecordName: String?) -> Bool {
+        guard let creator, !creator.isEmpty else { return false }
+        if creator == CKCurrentUserDefaultName { return true }
+        guard let ownRecordName, !ownRecordName.isEmpty else { return false }
+        return creator == ownRecordName
+    }
+
+    private func ownUserRecordNameIfKnown() async -> String? {
+        if let ownUserRecordName { return ownUserRecordName }
+        guard let container else { return nil }
+        ownUserRecordName = (try? await container.userRecordID())?.recordName
+        return ownUserRecordName
+    }
+
     /// Once per launch, so a migration that keeps failing doesn't re-query
     /// the public database and re-raise its error every time
     /// `FamilySyncStore`/`MilestonePhotoStore` call `fetchAll()` (the
@@ -477,6 +510,9 @@ final class FamilyCloud: HubErrorReporting {
         defer { isMigratingPublicRecords = false }
         guard let publicDatabase = EFHCloudKit.publicDatabase else { return }
         guard await ensureZoneReady(), let zoneID, let privateDatabase = database else { return }
+        // Without knowing who this user is, nothing can be told apart from
+        // another family's records; try again on a later launch.
+        guard await ownUserRecordNameIfKnown() != nil else { return }
         // Flush this before any record is copied so a trap inside
         // copyRecords cannot retry (and re-crash) on the next launch.
         // Deferred until the zone is actually ready so a transient
@@ -503,6 +539,7 @@ final class FamilyCloud: HubErrorReporting {
         while true {
             for (_, result) in page.matchResults {
                 guard case .success(let record) = result else { continue }
+                guard await isOwnLegacyRecord(record) else { continue }
                 try await copySingleRecord(record, to: destination, zoneID: zoneID, from: source)
             }
             guard let cursor = page.queryCursor else { break }
@@ -582,27 +619,38 @@ final class FamilyCloud: HubErrorReporting {
     /// destroy the owner's data and the share out from under them); it only
     /// forgets its own participant state so this device stops reading or
     /// writing the shared zone, leaving the owner's share intact.
-    func deleteFamilyData() async {
+    /// Returns false only when the owner's zone couldn't be deleted (for
+    /// example offline), so the caller can keep everything rather than
+    /// wipe this phone and have iCloud bring it all back on the next sync.
+    @discardableResult
+    func deleteFamilyData() async -> Bool {
         guard !isParticipant else {
+            // Leave the share properly (best effort) so the owner's sharing
+            // screen no longer lists this phone, then forget it locally.
+            _ = await leaveFamily()
             isParticipant = false
             participantZoneID = nil
             hasMigratedPublicRecords = false
             attemptedPublicRecordMigrationPersisted = false
             share = nil
             hasEnsuredZone = false
-            return
+            return true
         }
         if let container, let zoneID {
             do {
                 try await container.privateCloudDatabase.deleteRecordZone(withID: zoneID)
+            } catch let error as CKError where error.code == .zoneNotFound {
+                // Nothing in iCloud to delete.
             } catch {
                 report(error)
+                return false
             }
         }
         share = nil
         hasEnsuredZone = false
         hasMigratedPublicRecords = false
         attemptedPublicRecordMigrationPersisted = false
+        return true
     }
 
     /// Called from Settings' "Leave family": unlike `deleteFamilyData()`

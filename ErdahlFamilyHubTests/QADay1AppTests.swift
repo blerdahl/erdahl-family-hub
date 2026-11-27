@@ -1,3 +1,4 @@
+import CloudKit
 import XCTest
 @testable import ErdahlFamilyHub
 
@@ -109,6 +110,14 @@ final class QADay1AppTests: XCTestCase {
             basePayload: nil
         )
         XCTAssertEqual(resolved.payload, remote)
+    }
+
+    func testLegacyPublicRecordsOnlyCountWhenThisUserWroteThem() {
+        XCTAssertTrue(FamilyCloud.isOwnLegacyCreator(CKCurrentUserDefaultName, ownRecordName: nil))
+        XCTAssertTrue(FamilyCloud.isOwnLegacyCreator("_abc", ownRecordName: "_abc"))
+        XCTAssertFalse(FamilyCloud.isOwnLegacyCreator("_someoneElse", ownRecordName: "_abc"))
+        XCTAssertFalse(FamilyCloud.isOwnLegacyCreator("_someoneElse", ownRecordName: nil), "Unknown user takes nothing")
+        XCTAssertFalse(FamilyCloud.isOwnLegacyCreator(nil, ownRecordName: "_abc"))
     }
 
     private func extra(payload: String, at: Date) -> FamilyExtraRecord {
