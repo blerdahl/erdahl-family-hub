@@ -388,6 +388,83 @@ final class ScenarioAskEntitlementsTimeTests: XCTestCase {
         XCTAssertFalse(overdueReply.isEmpty)
     }
 
+    // MARK: - Multi-kid Ask: no selected child, resolve by name or ask
+
+    @MainActor
+    func testAskToolHostAsksWhichKidThenFinishesTheLogAndUndoes() async throws {
+        let harness = await makeAskHarness()
+        let host = harness.host
+        let kids = try XCTUnwrap(harness.familyProfile.profile?.kids)
+        let lucasID = try XCTUnwrap(kids.first { $0.name == "Lucas" }?.id)
+        let samID = try XCTUnwrap(kids.first { $0.name == "Sam" }?.id)
+
+        // Two kids and no name: ask, log nothing.
+        host.currentQuestion = "log a wet diaper"
+        let question = await host.reply(to: .logDiaper(kind: .pee, kidName: nil))
+        XCTAssertTrue(question.contains("Which kid"))
+        XCTAssertTrue(question.contains("Sam") && question.contains("Lucas"))
+        XCTAssertNil(host.consumeLastActionResult())
+        XCTAssertEqual(harness.freshNativeLog().diaperEvents(forKidID: samID).count, 0)
+        XCTAssertEqual(harness.freshNativeLog().diaperEvents(forKidID: lucasID).count, 0)
+
+        // The next message is just a name: that kid gets the diaper, and Undo works.
+        let finished = await host.completePendingAction(with: "Lucas")
+        XCTAssertEqual(finished, "Logged a wet diaper for Lucas.")
+        XCTAssertEqual(harness.freshNativeLog().diaperEvents(forKidID: lucasID).count, 1)
+        XCTAssertEqual(harness.freshNativeLog().diaperEvents(forKidID: samID).count, 0)
+        let action = try XCTUnwrap(host.consumeLastActionResult())
+        XCTAssertEqual(action.openTab, .kids)
+        await action.undo?()
+        XCTAssertEqual(harness.freshNativeLog().diaperEvents(forKidID: lucasID).count, 0)
+
+        // Anything other than a name drops the pending request.
+        _ = await host.reply(to: .logFeed(amountOz: nil, kidName: nil))
+        let ignored = await host.completePendingAction(with: "what's on today")
+        XCTAssertNil(ignored)
+        let nothingPending = await host.completePendingAction(with: "Lucas")
+        XCTAssertNil(nothingPending)
+    }
+
+    @MainActor
+    func testAskToolHostFindsTheKidNamedInTheSentenceEvenWhenTheToolCallLeftItOut() async throws {
+        let harness = await makeAskHarness()
+        let host = harness.host
+        let kids = try XCTUnwrap(harness.familyProfile.profile?.kids)
+        let lucasID = try XCTUnwrap(kids.first { $0.name == "Lucas" }?.id)
+
+        host.currentQuestion = "Lucas just had a feed, log 4 oz"
+        let reply = await host.reply(to: .logFeed(amountOz: 4, kidName: nil))
+        XCTAssertTrue(reply.contains("Lucas"))
+        XCTAssertEqual(harness.freshNativeLog().feedEvents(forKidID: lucasID).count, 1)
+
+        // A name that matches no kid still asks instead of guessing.
+        host.currentQuestion = "log a feed for Zed"
+        let typo = await host.reply(to: .logFeed(amountOz: nil, kidName: "Zed"))
+        XCTAssertTrue(typo.contains("Which kid"))
+    }
+
+    @MainActor
+    func testAskToolHostCoversEveryKidForReadQuestions() async throws {
+        let harness = await makeAskHarness()
+        let host = harness.host
+        host.currentQuestion = "when did each kid last eat"
+        _ = await host.reply(to: .logFeed(amountOz: 3, kidName: "Sam"))
+        _ = await host.reply(to: .logFeed(amountOz: 5, kidName: "Lucas"))
+
+        let facts = host.kidFacts(now: Date())
+        XCTAssertEqual(facts.map(\.name), ["Sam", "Lucas"])
+        XCTAssertTrue(facts.allSatisfy { $0.lastFeedDate != nil })
+
+        let both = host.jackSummary()
+        XCTAssertTrue(both.contains("Sam:") && both.contains("Lucas:"))
+
+        host.currentQuestion = "when did Lucas last eat"
+        let one = host.jackSummary()
+        XCTAssertTrue(one.contains("Lucas:"))
+        XCTAssertFalse(one.contains("Sam:"))
+        XCTAssertEqual(host.kidFacts(for: "how did Sam sleep", now: Date()).map(\.name), ["Sam"])
+    }
+
     // MARK: - AskUsageTracker daily quota, midnight rollover, and DST
 
     @MainActor

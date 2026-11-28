@@ -12,8 +12,13 @@ struct AskDailyBriefInput {
     var calendar: Calendar
     /// The household person's first name, when one's been set in Settings.
     var userFirstName: String?
-    /// The selected kid's name, when there is one.
+    /// The child's name when the household has exactly one child (or when
+    /// the input describes a single child's state); nil with several children,
+    /// whose state travels in `AskKidFacts` instead of here.
     var kidName: String?
+    /// How many children the household has. With more than one, the starter
+    /// chips ask about every child instead of naming one.
+    var kidCount: Int
     var lastFeedDate: Date?
     /// Median gap between recent feeds from `AskFeedStats.typicalInterval`,
     /// or nil when there isn't enough clean data to say.
@@ -43,6 +48,7 @@ struct AskDailyBriefInput {
         calendar: Calendar,
         userFirstName: String? = nil,
         kidName: String? = nil,
+        kidCount: Int = 0,
         lastFeedDate: Date? = nil,
         typicalFeedInterval: TimeInterval? = nil,
         feedsToday: Int = 0,
@@ -62,6 +68,7 @@ struct AskDailyBriefInput {
         self.calendar = calendar
         self.userFirstName = userFirstName
         self.kidName = kidName
+        self.kidCount = kidCount
         self.lastFeedDate = lastFeedDate
         self.typicalFeedInterval = typicalFeedInterval
         self.feedsToday = feedsToday
@@ -154,6 +161,8 @@ enum AskDailyBrief {
         }
         if let kid = input.trimmedKidName {
             chips.append("When's \(kid)'s next feed?")
+        } else if input.kidCount > 1 {
+            chips.append("When did each kid last eat?")
         }
         return Array(chips.prefix(max(0, limit)))
     }
@@ -196,7 +205,8 @@ enum AskDailyBrief {
         todoTitles: [String],
         groceryTitles: [String],
         pantryTitles: [String],
-        eventLines: [String]
+        eventLines: [String],
+        kids: [AskKidFacts] = []
     ) -> String {
         var lines = ["Facts:", "Now: \(nowLine(input))"]
         if let next = eventLines.first {
@@ -210,6 +220,15 @@ enum AskDailyBrief {
         }
         if !pantryTitles.isEmpty {
             lines.append("Pantry: " + pantryTitles.prefix(6).joined(separator: ", "))
+        }
+        // Every child, not one selected child: one line each, so the model can
+        // answer "when did each kid last eat" or "how did Sam sleep" from facts.
+        if !kids.isEmpty {
+            let household = String(lines.joined(separator: "\n").prefix(700))
+            let kidLines = kids.prefix(6).map { kid in
+                "Kid " + String(kid.factsLine(now: input.now, calendar: input.calendar).prefix(320))
+            }
+            return ([household] + kidLines).joined(separator: "\n")
         }
         if let kid = input.trimmedKidName {
             lines.append("Kid \(kid): \(kidFactsLine(input))")

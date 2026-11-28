@@ -97,6 +97,12 @@ enum AskCommandParser {
         if folded == "last feed" || folded == "when did the baby last eat" || folded == "when did they last eat" {
             return true
         }
+        // "when did each kid last eat", "when did the kids last eat", ...
+        for subject in ["each kid", "each child", "each of the kids", "each of them", "the kids", "both kids", "all the kids", "all kids", "all of the kids", "the children", "everyone", "everybody", "both of them", "they both"] {
+            if folded == "when did \(subject) last eat" || folded == "when did \(subject) eat" || folded == "when did \(subject) last feed" {
+                return true
+            }
+        }
         for name in kidNames {
             let foldedName = fold(name)
             guard !foldedName.isEmpty else { continue }

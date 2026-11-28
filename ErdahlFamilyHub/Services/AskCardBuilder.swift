@@ -112,16 +112,17 @@ enum AskAnswerCard: Equatable {
 /// Contextual chip phrases for the Ask composer: starters for the empty
 /// state, and follow-ups keyed off whatever the previous answer was about.
 /// Every phrase that names the child reads `kidName` rather than a literal
-/// name, so it always matches whichever kid is selected.
+/// name; with more than one child it asks about every child instead.
 enum AskSuggestions {
     /// Starters read like something you'd actually say to an assistant —
     /// a mix of questions and quick actions across the same topics the
     /// quick-log bar covers, so the empty state shows Ask can both answer
     /// and do things — the "do-everything" request.
-    static func starters(kidName: String) -> [String] {
+    static func starters(kidName: String, kidCount: Int = 1) -> [String] {
         let name = childName(kidName)
+        let sleepQuestion = kidCount > 1 ? "How has sleep been this week?" : "How has \(name)'s sleep been this week?"
         return [
-            "How has \(name)'s sleep been this week?",
+            sleepQuestion,
             "When should the next feed be?",
             "What do we need from the store?",
             "What's on today?",
@@ -129,8 +130,10 @@ enum AskSuggestions {
         ]
     }
 
-    static func followUps(after topic: AskCardTopic?, kidName: String) -> [String] {
-        let name = childName(kidName)
+    static func followUps(after topic: AskCardTopic?, kidName: String, kidCount: Int = 1) -> [String] {
+        // With several children there's no one name to put in a chip: ask
+        // about every child at once.
+        let name = kidCount > 1 ? "each kid" : childName(kidName)
         switch topic {
         case .feed:
             return ["Log a feed", "Start sleep", "When was the last diaper?"]
@@ -145,7 +148,7 @@ enum AskSuggestions {
         case .schedule:
             return ["Add pediatrician Thursday 10am", "What's overdue?", "What's on the grocery list?"]
         case nil:
-            return starters(kidName: kidName)
+            return starters(kidName: kidName, kidCount: kidCount)
         }
     }
 

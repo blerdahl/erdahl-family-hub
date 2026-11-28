@@ -140,6 +140,7 @@ final class AskModelChat {
     /// fallback in `catch`.
     func respond(to prompt: String, family: AskFamilyContext, facts: String, update: @escaping @MainActor (String) -> Void) async {
         let session = activeSession(for: family)
+        AskToolHost.current?.currentQuestion = prompt
         turnCount += 1
         do {
             let options = GenerationOptions(maximumResponseTokens: 120)
@@ -198,6 +199,9 @@ final class AskModelChat {
                 You help this family. Be brief and warm.
                 Answer in 1-2 short sentences, using only the facts given
                 with the question — say you don't know rather than guessing.
+                The facts list every child in the family, one "Kid" line
+                each. Use the child the question names. When it names none,
+                answer for every child, one short clause each.
                 Use a tool only to log or add something (a task, a grocery,
                 a feed, a diaper, sleep, a reminder, or an event); never to
                 look things up.
@@ -278,14 +282,14 @@ private struct AddGroceryTool: Tool {
 @available(iOS 26, *)
 private struct LogFeedTool: Tool {
     let name = "log_feed"
-    let description = "Log a feed for the child right now. Amount in ounces is optional."
+    let description = "Log a feed for one child right now. Amount in ounces is optional. If the user didn't name the child, leave the name empty; the app asks which child when there are several."
     let includesSchemaInInstructions = true
 
     @Generable
     struct Arguments {
         @Guide(description: "Amount in ounces, if known")
         var amountOz: Double?
-        @Guide(description: "The child's name, or empty for the currently selected child")
+        @Guide(description: "The child's name exactly as the user said it, or empty if they didn't name a child")
         var childName: String?
     }
 
@@ -300,14 +304,14 @@ private struct LogFeedTool: Tool {
 @available(iOS 26, *)
 private struct LogDiaperTool: Tool {
     let name = "log_diaper"
-    let description = "Log a diaper change for the child right now. Kind is wet, dirty, or both."
+    let description = "Log a diaper change for one child right now. Kind is wet, dirty, or both. If the user didn't name the child, leave the name empty; the app asks which child when there are several."
     let includesSchemaInInstructions = true
 
     @Generable
     struct Arguments {
         @Guide(description: "wet, dirty, or both")
         var kind: String?
-        @Guide(description: "The child's name, or empty for the currently selected child")
+        @Guide(description: "The child's name exactly as the user said it, or empty if they didn't name a child")
         var childName: String?
     }
 
@@ -322,12 +326,12 @@ private struct LogDiaperTool: Tool {
 @available(iOS 26, *)
 private struct StartSleepTool: Tool {
     let name = "start_sleep"
-    let description = "Start a sleep or nap timer for the child right now."
+    let description = "Start a sleep or nap timer for one child right now. If the user didn't name the child, leave the name empty; the app asks which child when there are several."
     let includesSchemaInInstructions = true
 
     @Generable
     struct Arguments {
-        @Guide(description: "The child's name, or empty for the currently selected child")
+        @Guide(description: "The child's name exactly as the user said it, or empty if they didn't name a child")
         var childName: String?
     }
 
@@ -342,12 +346,12 @@ private struct StartSleepTool: Tool {
 @available(iOS 26, *)
 private struct StopSleepTool: Tool {
     let name = "stop_sleep"
-    let description = "Stop or end the child's current sleep, if one is running."
+    let description = "Stop or end one child's current sleep, if one is running. If the user didn't name the child, leave the name empty; the app asks which child when there are several."
     let includesSchemaInInstructions = true
 
     @Generable
     struct Arguments {
-        @Guide(description: "The child's name, or empty for the currently selected child")
+        @Guide(description: "The child's name exactly as the user said it, or empty if they didn't name a child")
         var childName: String?
     }
 

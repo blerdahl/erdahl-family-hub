@@ -27,12 +27,42 @@ final class AskToolHost {
     let nativeLog: JackNativeLogStore
     let settings: HubSettings
     let familyProfile: FamilyProfileStore
+    /// Optional so a host can be built with just the logging stores; Ask
+    /// passes both so the model's facts cover growth, milestones and memories.
+    let growth: JackGrowthStore?
+    let memories: JackMemoryStore?
+
+    /// The sentence being answered right now. Lets a read question or a log
+    /// request find the child it names even when the parser or the model's
+    /// tool call left the name out.
+    var currentQuestion: String?
+
+    /// A logging request Ask stopped on to ask "which kid?" — finished by
+    /// the next message when it's just a child's name.
+    enum PendingKidAction {
+        case feed(amountOz: Double?)
+        case diaper(JackDiaperKind)
+        case startSleep
+        case stopSleep
+    }
+    private(set) var pendingKidAction: PendingKidAction?
 
     /// Set by whichever mutating method last ran; consumed once by
     /// `consumeLastActionResult()` right after a reply finishes.
     private(set) var lastActionResult: AskActionResult?
 
-    init(reminders: ReminderStore, schedule: CalendarStore, jack: JackStore, nativeLog: JackNativeLogStore, settings: HubSettings, familyProfile: FamilyProfileStore) {
+    init(
+        reminders: ReminderStore,
+        schedule: CalendarStore,
+        jack: JackStore,
+        nativeLog: JackNativeLogStore,
+        settings: HubSettings,
+        familyProfile: FamilyProfileStore,
+        growth: JackGrowthStore? = nil,
+        memories: JackMemoryStore? = nil
+    ) {
+        self.growth = growth
+        self.memories = memories
         self.reminders = reminders
         self.schedule = schedule
         self.jack = jack
@@ -113,13 +143,17 @@ final class AskToolHost {
 
     // MARK: - Logging
 
-    /// Logs a feed for `kidName` (or the selected kid when empty/unmatched)
+    /// Logs a feed for `kidName` (the only kid, or the one named; with several
+    /// kids and no clear name it asks which)
     /// through the same `JackNativeLogStore` write `FeedLogSection` and
     /// `HearthNowCard`'s quick Feed button use, so the entry and its
     /// widgets stay consistent regardless of whether it was tapped or typed.
     func logFeed(amountOz: Double?, kidName: String?) async -> String {
-        if let problem = kidLookupProblem(named: kidName) { return problem }
-        guard let kid = resolveKid(named: kidName) else { return "Add a kid first." }
+        let kid: FamilyKidProfile
+        switch resolveKid(named: kidName, pending: .feed(amountOz: amountOz)) {
+        case .reply(let text): return text
+        case .kid(let resolved): kid = resolved
+        }
         var fields = NativeFeedFields(feedKind: .bottle)
         if let amountOz, amountOz > 0 {
             fields.bottleAmount = amountOz
@@ -143,8 +177,11 @@ final class AskToolHost {
     }
 
     func logDiaper(kind: JackDiaperKind, kidName: String?) async -> String {
-        if let problem = kidLookupProblem(named: kidName) { return problem }
-        guard let kid = resolveKid(named: kidName) else { return "Add a kid first." }
+        let kid: FamilyKidProfile
+        switch resolveKid(named: kidName, pending: .diaper(kind)) {
+        case .reply(let text): return text
+        case .kid(let resolved): kid = resolved
+        }
         let entry = NativeLogEntry.diaper(kidID: kid.id, kind: kind)
         await nativeLog.save(entry)
         jack.recomputeFromCache()
@@ -167,8 +204,11 @@ final class AskToolHost {
     }
 
     func startSleep(kidName: String?) async -> String {
-        if let problem = kidLookupProblem(named: kidName) { return problem }
-        guard let kid = resolveKid(named: kidName) else { return "Add a kid first." }
+        let kid: FamilyKidProfile
+        switch resolveKid(named: kidName, pending: .startSleep) {
+        case .reply(let text): return text
+        case .kid(let resolved): kid = resolved
+        }
         let name = displayName(kid)
         if nativeLog.activeSleep(forKidID: kid.id) != nil {
             return "\(name) is already asleep."
@@ -183,8 +223,11 @@ final class AskToolHost {
     }
 
     func stopSleep(kidName: String?) async -> String {
-        if let problem = kidLookupProblem(named: kidName) { return problem }
-        guard let kid = resolveKid(named: kidName) else { return "Add a kid first." }
+        let kid: FamilyKidProfile
+        switch resolveKid(named: kidName, pending: .stopSleep) {
+        case .reply(let text): return text
+        case .kid(let resolved): kid = resolved
+        }
         let name = displayName(kid)
         guard let active = nativeLog.activeSleep(forKidID: kid.id) else {
             return "\(name) isn’t asleep right now."
@@ -261,42 +304,93 @@ final class AskToolHost {
 
     // MARK: - Small helpers
 
-    private func resolveKid(named raw: String?) -> FamilyKidProfile? {
-        let kids = familyProfile.profile?.kids ?? []
-        guard !kids.isEmpty else { return nil }
-        guard let raw, !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            return familyProfile.selectedKid
+    private enum KidResolution {
+        case kid(FamilyKidProfile)
+        case reply(String)
+    }
+
+    private var kidProfiles: [FamilyKidProfile] {
+        familyProfile.profile?.kids ?? []
+    }
+
+    private var kidRefs: [AskKidRef] {
+        kidProfiles.map { AskKidRef(id: $0.id, name: displayName($0)) }
+    }
+
+    /// The child a logging request is for. One child: that child. Several:
+    /// the one named (in the request or the sentence); otherwise stop and ask
+    /// which, remembering `pending` so the next message can finish it.
+    private func resolveKid(named raw: String?, pending: PendingKidAction) -> KidResolution {
+        switch AskKidResolver.actionTarget(named: raw, question: currentQuestion, kids: kidRefs) {
+        case .noKids:
+            return .reply("Add a kid first.")
+        case .kid(let ref):
+            pendingKidAction = nil
+            guard let kid = kidProfiles.first(where: { $0.id == ref.id }) else { return .reply("Add a kid first.") }
+            return .kid(kid)
+        case .askWhich(let names):
+            pendingKidAction = pending
+            return .reply(AskKidResolver.askWhichMessage(names: names))
         }
-        return matchKid(named: raw, in: kids) ?? familyProfile.selectedKid
     }
 
-    /// Exact name first, then first name ("Ava" for "Ava Rose").
-    private func matchKid(named raw: String, in kids: [FamilyKidProfile]) -> FamilyKidProfile? {
-        let folded = fold(raw)
-        if let exact = kids.first(where: { fold($0.name) == folded }) { return exact }
-        return kids.first { kid in
-            fold(kid.name).split(separator: " ").first.map(String.init) == folded
+    /// Finishes a logging request Ask asked "which kid?" about, when `text`
+    /// is just a child's name ("Sam", "for Sam"). Any other message drops the
+    /// pending request. Nil when there was nothing to finish.
+    func completePendingAction(with text: String) async -> String? {
+        guard let pending = pendingKidAction else { return nil }
+        pendingKidAction = nil
+        guard let kid = AskKidResolver.bareAnswer(text, kids: kidRefs) else { return nil }
+        switch pending {
+        case .feed(let amountOz): return await logFeed(amountOz: amountOz, kidName: kid.name)
+        case .diaper(let kind): return await logDiaper(kind: kind, kidName: kid.name)
+        case .startSleep: return await startSleep(kidName: kid.name)
+        case .stopSleep: return await stopSleep(kidName: kid.name)
         }
     }
 
-    /// With two or more kids, a name that matches none of them (a typo, a
-    /// nickname, or a misheard name) would otherwise silently log for
-    /// whichever kid is selected. Ask which kid instead. Generic words
-    /// ("the baby", "him") still mean the selected kid.
-    private func kidLookupProblem(named raw: String?) -> String? {
-        let kids = familyProfile.profile?.kids ?? []
-        guard kids.count > 1, let raw else { return nil }
-        let folded = fold(raw).trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !folded.isEmpty, !Self.genericKidWords.contains(folded) else { return nil }
-        guard matchKid(named: raw, in: kids) == nil else { return nil }
-        let names = kids.map { displayName($0) }.joined(separator: " or ")
-        return "I couldn't tell which kid you meant. Try again with \(names)."
+    // MARK: - Every child's data
+
+    /// Every child's current state — feeds, diapers, sleep, growth, recent
+    /// milestones and memories — for the on-device model's facts, instant
+    /// answers, and `.lastFeed`. Not tied to any "selected" child.
+    func kidFacts(now: Date) -> [AskKidFacts] {
+        let calendar = Calendar.current
+        let firstKidID = familyProfile.firstKidID
+        let milestoneEntries = MilestoneNote.entries(from: reminders.milestoneItems)
+        return kidProfiles.map { kid in
+            let isFirst = familyProfile.isFirstKid(kid.id)
+            let latest = growth?.entries(forKidID: kid.id).max(by: { $0.date < $1.date })
+            var highlights: [(text: String, date: Date)] = []
+            for entry in milestoneEntries where (entry.kidID ?? firstKidID) == kid.id {
+                let detail = entry.value.nilIfBlank.map { ": \($0)" } ?? ""
+                highlights.append((text: "\(entry.kind.title)\(detail)", date: entry.date))
+            }
+            for memory in memories?.entries(forKidID: kid.id) ?? [] {
+                highlights.append((text: memory.title, date: memory.date))
+            }
+            return AskKidFacts.make(
+                id: kid.id,
+                name: displayName(kid),
+                birthday: kid.birthday,
+                feeds: isFirst ? jack.feedEvents : nativeLog.feedEvents(forKidID: kid.id),
+                diapers: isFirst ? jack.diaperEvents : nativeLog.diaperEvents(forKidID: kid.id),
+                sleeps: isFirst ? jack.sleepEvents : nativeLog.sleepEvents(forKidID: kid.id),
+                activeSleepStart: nativeLog.activeSleep(forKidID: kid.id)?.start,
+                latestGrowth: latest.map { (date: $0.date, weightOunces: $0.weightOunces, lengthInches: $0.lengthInches) },
+                highlights: highlights,
+                now: now,
+                calendar: calendar
+            )
+        }
     }
 
-    private static let genericKidWords: Set<String> = [
-        "baby", "the baby", "my baby", "our baby", "kid", "the kid", "child", "the child",
-        "little one", "the little one", "him", "her", "them", "he", "she"
-    ]
+    /// The children a read question is about: the ones it names, or all.
+    func kidFacts(for question: String, now: Date) -> [AskKidFacts] {
+        let all = kidFacts(now: now)
+        let ids = Set(AskKidResolver.readTargets(for: question, kids: all.map(\.ref)).map(\.id))
+        return all.filter { ids.contains($0.id) }
+    }
 
     private func displayName(_ kid: FamilyKidProfile) -> String {
         kid.name.nilIfBlank ?? "the baby"
@@ -391,29 +485,41 @@ final class AskToolHost {
         return AskSpeech.schedule(events, heading: "Today", includeWeekday: false)
     }
 
-    /// `jack` only ever tracks the family's first kid (`familyProfile.firstKidID`),
-    /// so `jack.summary` only applies to that kid; every other kid gets the
-    /// same summary built from their own native log.
+    /// "When did <kid> last eat" across children: the kid named in the
+    /// question, or every kid with one labelled line each. `jack` only tracks
+    /// the family's first kid (`familyProfile.firstKidID`), so every other kid
+    /// gets the same summary built from their own native log.
     func jackSummary() -> String {
-        guard let kidID = familyProfile.selectedKid?.id else {
+        let kids = kidProfiles
+        guard !kids.isEmpty else {
             return AskSpeech.jack(nil, childName: familyProfile.kidName)
         }
-        if familyProfile.isFirstKid(kidID) {
-            return AskSpeech.jack(jack.summary, childName: familyProfile.kidName)
+        let all = kids.map { AskKidRef(id: $0.id, name: displayName($0)) }
+        let targets = AskKidResolver.readTargets(for: currentQuestion ?? "", kids: all)
+        let lines = targets.compactMap { ref -> String? in
+            guard let kid = kids.first(where: { $0.id == ref.id }) else { return nil }
+            let text = AskSpeech.jack(summary(for: kid), childName: ref.name)
+            return kids.count > 1 ? "\(ref.name): \(text)" : text
         }
-        let summary = JackSummary.make(
-            childName: familyProfile.kidName,
-            birthdate: familyProfile.kidBirthday,
+        return lines.joined(separator: "\n")
+    }
+
+    private func summary(for kid: FamilyKidProfile) -> JackSummary? {
+        if familyProfile.isFirstKid(kid.id) {
+            return jack.summary
+        }
+        return JackSummary.make(
+            childName: displayName(kid),
+            birthdate: kid.birthday,
             preferredUnits: nil,
-            feeds: nativeLog.feedEvents(forKidID: kidID),
-            diapers: nativeLog.diaperEvents(forKidID: kidID),
+            feeds: nativeLog.feedEvents(forKidID: kid.id),
+            diapers: nativeLog.diaperEvents(forKidID: kid.id),
             pumps: [],
-            sleeps: nativeLog.sleepEvents(forKidID: kidID),
+            sleeps: nativeLog.sleepEvents(forKidID: kid.id),
             skippedRecords: 0,
             now: jack.clock(),
             calendar: jack.calendar
         )
-        return AskSpeech.jack(summary, childName: familyProfile.kidName)
     }
 
     private func addGroceries(_ titles: [String]) async -> String {

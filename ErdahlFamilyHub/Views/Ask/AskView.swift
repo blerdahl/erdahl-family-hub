@@ -34,12 +34,13 @@ struct AskView: View {
     @Environment(CalendarStore.self) private var schedule
     @Environment(JackStore.self) private var jack
     @Environment(JackNativeLogStore.self) private var nativeLog
+    @Environment(JackGrowthStore.self) private var growth
+    @Environment(JackMemoryStore.self) private var memories
     @Environment(HubSettings.self) private var settings
     @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(EntitlementStore.self) private var entitlements
     @Environment(AskUsageTracker.self) private var askUsage
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -90,7 +91,7 @@ struct AskView: View {
             refreshBrief()
             await reminders.prepare()
             await schedule.prepare()
-            let next = AskToolHost(reminders: reminders, schedule: schedule, jack: jack, nativeLog: nativeLog, settings: settings, familyProfile: familyProfile)
+            let next = makeHost()
             host = next
             AskToolHost.current = next
             refreshBrief()
@@ -116,26 +117,13 @@ struct AskView: View {
             .padding(.top, 8)
     }
 
-    /// One compact header: the "Ask" title plus the kid-selection chip —
-    /// shown for every kid count (not just when there's more than one), so
-    /// it always reads as "which kid this sheet is about", not just as a
-    /// switcher that appears once a household has more than one child.
-    /// Moved up here so the word "Ask" only appears once on screen (it used
-    /// to also head the large nav title and the empty-state mark).
+    /// One compact header: just the "Ask" title. There is no child picker —
+    /// Ask reads every child's data and works out which child a question or
+    /// a log request is about from the name in it (or asks).
     private var header: some View {
-        Group {
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 8) {
-                    askTitle
-                    kidPicker
-                }
-            } else {
-                HStack(spacing: 8) {
-                    askTitle
-                    Spacer(minLength: 8)
-                    kidPicker
-                }
-            }
+        HStack(spacing: 8) {
+            askTitle
+            Spacer(minLength: 8)
         }
         .padding(.horizontal, 16)
         .padding(.top, 14)
@@ -149,73 +137,21 @@ struct AskView: View {
             .foregroundStyle(HubColor.ink)
     }
 
+    private func makeHost() -> AskToolHost {
+        AskToolHost(
+            reminders: reminders,
+            schedule: schedule,
+            jack: jack,
+            nativeLog: nativeLog,
+            settings: settings,
+            familyProfile: familyProfile,
+            growth: growth,
+            memories: memories
+        )
+    }
+
     private var kids: [FamilyKidProfile] {
         familyProfile.profile?.kids ?? []
-    }
-
-    @ViewBuilder
-    private var kidPicker: some View {
-        if let current = familyProfile.selectedKid {
-            Menu {
-                ForEach(kids) { kid in
-                    Button {
-                        selectKid(kid.id)
-                    } label: {
-                        if kid.id == current.id {
-                            Label(displayName(kid), systemImage: "checkmark")
-                        } else {
-                            Text(displayName(kid))
-                        }
-                    }
-                }
-            } label: {
-                kidPickerChip(for: current)
-            }
-            .accessibilityLabel("Logging for \(displayName(current))")
-        }
-    }
-
-    /// A soft sage-tinted capsule with an avatar initial, the kid's name,
-    /// and a down chevron — kept quiet (a wash, not a solid fill) so it
-    /// reads as part of the same gentle palette as every other chip on this
-    /// screen instead of standing out as a saturated block.
-    private func kidPickerChip(for kid: FamilyKidProfile) -> some View {
-        HStack(spacing: 8) {
-            ZStack {
-                Circle().fill(HubColor.sage.opacity(colorScheme == .dark ? 0.32 : 0.22))
-                Text(initial(kid))
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(HubColor.sage.readableOnLight(scheme: colorScheme))
-            }
-            .frame(width: 26, height: 26)
-            .accessibilityHidden(true)
-            Text(displayName(kid))
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(HubColor.ink)
-                .lineLimit(1)
-            Image(systemName: "chevron.down")
-                .font(.caption2.weight(.bold))
-                .foregroundStyle(HubColor.muted)
-        }
-        .padding(.horizontal, 12)
-        .frame(minHeight: 44)
-        .background(HubColor.sage.opacity(colorScheme == .dark ? 0.22 : 0.14), in: Capsule())
-        .contentShape(Capsule())
-    }
-
-    private func initial(_ kid: FamilyKidProfile) -> String {
-        String(displayName(kid).prefix(1)).uppercased()
-    }
-
-    private func displayName(_ kid: FamilyKidProfile) -> String {
-        kid.name.nilIfBlank ?? "Child"
-    }
-
-    private func selectKid(_ id: String) {
-        guard id != familyProfile.selectedKid?.id else { return }
-        familyProfile.selectKid(id)
-        refreshBrief()
-        Task { await jack.refresh() }
     }
 
     /// Fills the space between the header and the composer: one compact
@@ -371,7 +307,7 @@ struct AskView: View {
             await schedule.prepare()
         }
         if host == nil {
-            let next = AskToolHost(reminders: reminders, schedule: schedule, jack: jack, nativeLog: nativeLog, settings: settings, familyProfile: familyProfile)
+            let next = makeHost()
             host = next
             AskToolHost.current = next
         } else {
@@ -379,6 +315,15 @@ struct AskView: View {
         }
         guard let host else {
             replace(assistantID, with: "Household data isn’t loaded.")
+            attachReplyMetadata(to: assistantID, question: text)
+            return
+        }
+
+        host.currentQuestion = text
+
+        // "Sam" after "Which kid is this for?" finishes the log request.
+        if let finished = await host.completePendingAction(with: text) {
+            replace(assistantID, with: finished)
             attachReplyMetadata(to: assistantID, question: text)
             return
         }
@@ -394,7 +339,7 @@ struct AskView: View {
         let kidNames = familyProfile.profile?.kids.map(\.name) ?? []
         if let intent = AskInstantAnswers.intent(for: text, kidNames: kidNames) {
             let input = dailyBriefInput(now: Date())
-            if let answer = instantAnswer(intent, host: host, input: input) {
+            if let answer = instantAnswer(intent, host: host, input: input, question: text) {
                 replace(assistantID, with: answer)
                 attachReplyMetadata(to: assistantID, question: text)
                 return
@@ -416,7 +361,8 @@ struct AskView: View {
                 todoTitles: lists.todos,
                 groceryTitles: lists.groceries,
                 pantryTitles: lists.pantry,
-                eventLines: lists.events
+                eventLines: lists.events,
+                kids: host.kidFacts(now: input.now)
             )
             await AskModelChat.shared.respond(to: text, family: askFamily, facts: facts) { partial in
                 replace(assistantID, with: partial)
@@ -430,14 +376,22 @@ struct AskView: View {
         attachReplyMetadata(to: assistantID, question: text)
     }
 
-    private func instantAnswer(_ intent: AskInstantIntent, host: AskToolHost, input: AskDailyBriefInput) -> String? {
+    private func instantAnswer(_ intent: AskInstantIntent, host: AskToolHost, input: AskDailyBriefInput, question: String) -> String? {
         switch intent {
         case .todos:
             return host.openTasks(person: nil)
         case .groceries:
             return host.listGroceries()
-        case .nextEvent, .nextFeed, .lastDiaper, .lastSleep:
+        case .nextEvent:
             return AskInstantAnswers.answer(intent, input: input)
+        case .nextFeed, .lastDiaper, .lastSleep:
+            // The child named in the question, or every child.
+            return AskMultiKidAnswers.answer(
+                intent,
+                kids: host.kidFacts(for: question, now: input.now),
+                now: input.now,
+                calendar: input.calendar
+            ) ?? AskInstantAnswers.answer(intent, input: input)
         }
     }
 
@@ -477,7 +431,7 @@ struct AskView: View {
             let input = brief ?? dailyBriefInput(now: Date())
             return AskDailyBrief.suggestions(input, limit: 3)
         }
-        return Array(AskSuggestions.followUps(after: last.topic, kidName: familyProfile.kidName).prefix(3))
+        return Array(AskSuggestions.followUps(after: last.topic, kidName: familyProfile.kidName, kidCount: kids.count).prefix(3))
     }
 
     private var askFamily: AskFamilyContext {
@@ -521,7 +475,10 @@ struct AskView: View {
             eventsRemainingToday: remainingEvents.count,
             groceryCount: openGroceryCount
         )
-        guard let kid = familyProfile.selectedKid else { return input }
+        input.kidCount = kids.count
+        // The greeting card's kid line only makes sense with one child; with
+        // several, per-child state lives in `AskToolHost.kidFacts`.
+        guard kids.count == 1, let kid = kids.first else { return input }
         let feeds = feedEvents(for: kid)
         let tallyFeeds = feeds.filter(\.countsTowardFeedTally)
         let diapersToday = diaperEvents(for: kid).filter { calendar.isDate($0.start, inSameDayAs: now) && $0.kind != .dry }
@@ -534,6 +491,10 @@ struct AskView: View {
         input.diapersToday = diapersToday.count
         input.lastDiaperDate = diaperEvents(for: kid).max(by: { $0.start < $1.start })?.start
         return input
+    }
+
+    private func displayName(_ kid: FamilyKidProfile) -> String {
+        kid.name.nilIfBlank ?? "Child"
     }
 
     private func sleepStateSince(for kid: FamilyKidProfile, now: Date) -> Date? {
