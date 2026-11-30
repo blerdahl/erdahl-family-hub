@@ -17,6 +17,7 @@ struct RootTabView: View {
     @Environment(TaskNotificationScheduler.self) private var notifications
     @Environment(NursingTimerStore.self) private var nursingTimer
     @Environment(FamilyProfileStore.self) private var familyProfile
+    @Environment(EntitlementStore.self) private var entitlements
     @Environment(\.scenePhase) private var scenePhase
     @State private var showingAsk = false
     @State private var activeSheet: RootSheet?
@@ -125,6 +126,7 @@ struct RootTabView: View {
                     family.refresh()
                     adoptCurrentTimeZoneIfChanged()
                     await jack.refreshIfSignedIn()
+                    await entitlements.refreshOnForeground()
                     // Still catch up on foreground: a silent push can be
                     // delayed or missed, and reminders / calendar are not
                     // delivered that way.

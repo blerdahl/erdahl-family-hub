@@ -73,6 +73,16 @@ final class EntitlementStore {
         await start()
     }
 
+    /// Re-reads `Transaction.currentEntitlements` when the app comes
+    /// forward. A subscription that lapses (or renews) while the app sits
+    /// in memory doesn't always arrive through `Transaction.updates`, and
+    /// the household record a partner relies on is only extended from here.
+    /// No-op until `startIfNeeded` has run, so it never races the first load.
+    func refreshOnForeground() async {
+        guard hasStarted else { return }
+        await refreshEntitlements()
+    }
+
     deinit {
         updatesTask?.cancel()
     }
