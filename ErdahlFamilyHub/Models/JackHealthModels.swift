@@ -226,18 +226,11 @@ enum JackMedicineSchedule {
         lastDoseTime.addingTimeInterval(intervalHours * 3600)
     }
 
-    /// Fixed "h:mm a" format regardless of locale, matching how the next-dose
-    /// time is described in the UI. Cached rather than built per call — this
-    /// is read once per dose row every time `HealthSection` renders.
-    private static let timeFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = .autoupdatingCurrent
-        formatter.dateFormat = "h:mm a"
-        return formatter
-    }()
-
-    static func timeLabel(_ date: Date) -> String {
-        timeFormatter.string(from: date)
+    /// Same clock as every other baby-log time (`JackSummary.timeLabel`):
+    /// "3:05 PM", or "15:05" when the device uses a 24-hour clock — so the
+    /// next-dose time never reads differently from the feed/sleep times
+    /// beside it.
+    static func timeLabel(_ date: Date, calendar: Calendar = .autoupdatingCurrent) -> String {
+        JackSummary.timeLabel(date, calendar: calendar)
     }
 }

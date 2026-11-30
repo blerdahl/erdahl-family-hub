@@ -190,7 +190,7 @@ struct JackMonthlyRecap: Identifiable, Equatable {
         let formatter = DateFormatter()
         formatter.calendar = calendar
         formatter.timeZone = calendar.timeZone
-        formatter.dateFormat = "MMM d"
+        formatter.setLocalizedDateFormatFromTemplate("MMMd")
         let lastDay = calendar.date(byAdding: .day, value: -1, to: interval.end) ?? interval.end
         return "\(formatter.string(from: interval.start)) – \(formatter.string(from: lastDay))"
     }
