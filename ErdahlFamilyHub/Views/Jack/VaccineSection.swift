@@ -157,7 +157,7 @@ struct VaccineDoseEditorSheet: View {
                 }
 
                 Section {
-                    DatePicker("Given", selection: $givenDate, displayedComponents: .date)
+                    DatePicker("Given", selection: $givenDate, in: ...Date(), displayedComponents: .date)
                     TextField("Note", text: $note, axis: .vertical)
                         .lineLimit(2...4)
                 }

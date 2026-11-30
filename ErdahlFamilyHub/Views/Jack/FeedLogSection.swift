@@ -74,7 +74,7 @@ struct FeedLogEditorSheet: View {
                         Text("Solids").tag(JackFeedKind.solids)
                     }
                     .pickerStyle(.segmented)
-                    DatePicker("Time", selection: $start)
+                    DatePicker("Time", selection: $start, in: ...Date())
                 }
 
                 switch feedKind {

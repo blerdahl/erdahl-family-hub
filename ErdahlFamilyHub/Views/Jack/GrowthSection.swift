@@ -473,7 +473,7 @@ struct GrowthEntryEditorSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    DatePicker("Date", selection: $date, displayedComponents: .date)
+                    DatePicker("Date", selection: $date, in: ...Date(), displayedComponents: .date)
                 }
 
                 Section {

@@ -161,7 +161,7 @@ struct OnboardingView: View {
                             .accessibilityLabel("Remove \(kid.name)")
                         }
                     }
-                    DatePicker("Birthday", selection: $kid.birthday, displayedComponents: .date)
+                    DatePicker("Birthday", selection: $kid.birthday, in: ...Date(), displayedComponents: .date)
                 }
                 .padding(14)
                 .hubCard(radius: 16)

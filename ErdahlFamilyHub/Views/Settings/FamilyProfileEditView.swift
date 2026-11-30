@@ -282,7 +282,7 @@ struct FamilyProfileEditView: View {
                 .accessibilityLabel("Remove \(kid.wrappedValue.name)")
             }
             if kid.wrappedValue.birthday != nil {
-                DatePicker("Birthday", selection: birthdayBinding(kid), displayedComponents: .date)
+                DatePicker("Birthday", selection: birthdayBinding(kid), in: ...Date(), displayedComponents: .date)
                 Button("Remove Birthday", role: .destructive) {
                     kid.wrappedValue.birthday = nil
                 }

@@ -221,7 +221,7 @@ struct SolidFoodEditorSheet: View {
             Form {
                 Section {
                     TextField("Food", text: $name)
-                    DatePicker("First tried", selection: $date, displayedComponents: .date)
+                    DatePicker("First tried", selection: $date, in: ...Date(), displayedComponents: .date)
                 }
 
                 Section("Reaction") {

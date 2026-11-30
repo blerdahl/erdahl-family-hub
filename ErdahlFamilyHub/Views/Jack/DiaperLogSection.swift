@@ -187,7 +187,7 @@ struct DiaperLogEditorSheet: View {
                         Text("Both").tag(JackDiaperKind.both)
                     }
                     .pickerStyle(.segmented)
-                    DatePicker("Time", selection: $start)
+                    DatePicker("Time", selection: $start, in: ...Date())
                 }
 
                 Section {

@@ -152,7 +152,7 @@ struct ToothEruptionEditorSheet: View {
                 }
 
                 Section {
-                    DatePicker("Came in", selection: $eruptedDate, displayedComponents: .date)
+                    DatePicker("Came in", selection: $eruptedDate, in: ...Date(), displayedComponents: .date)
                 }
             }
             .hubCanvas()
