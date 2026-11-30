@@ -44,6 +44,11 @@ enum WatchLogRequestHandler {
             return .write(.sleep(id: request.id, kidID: request.kidID, start: request.at))
         case .sleepStop:
             guard var active = activeSleep else { return .notAsleep }
+            // A stop queued on the watch while the phone was out of reach
+            // can arrive after a newer sleep was started on the phone; it
+            // belongs to the earlier sleep, so it must not end this one
+            // before it began.
+            guard request.at >= active.start else { return .notAsleep }
             active.sleep?.end = request.at
             return .stopSleep(active)
         }
