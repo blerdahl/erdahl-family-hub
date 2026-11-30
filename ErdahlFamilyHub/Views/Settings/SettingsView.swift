@@ -209,8 +209,12 @@ struct SettingsView: View {
         Section {
             if entitlements.isPremiumActive {
                 LabeledContent("BrightDoor Premium", value: premiumStatusValue)
-                Button("Manage Subscription") {
-                    showManageSubscriptions = true
+                // Covered only by a partner's purchase: there's no
+                // subscription on this Apple ID, so Apple's sheet would be empty.
+                if !entitlements.isPremiumViaHousehold {
+                    Button("Manage Subscription") {
+                        showManageSubscriptions = true
+                    }
                 }
             } else {
                 Button {
