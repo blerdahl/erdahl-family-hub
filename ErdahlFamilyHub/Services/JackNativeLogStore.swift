@@ -98,13 +98,30 @@ final class JackNativeLogStore {
         // several queued logs (sleep can be short enough that both its
         // start and end queue before the app ever runs in between) and
         // each one doesn't need its own full `WidgetCenter` reload.
+        var skippedStartIDs = Set<String>()
         for entry in pending.sorted(by: { $0.at < $1.at }) {
             switch entry.action {
             case .sleepStart:
                 let logEntry = NativeLogEntry.sleep(id: entry.id, kidID: entry.kidID, start: entry.at, end: nil)
+                // A widget/Siri start queued while the app (or a partner)
+                // already started this child's sleep: keep the one running.
+                if NativeLogEntry.isDuplicateSleepStart(logEntry, existing: entries, inFlightKidIDs: []) {
+                    skippedStartIDs.insert(entry.id)
+                    continue
+                }
                 await persist(logEntry)
                 applyLiveActivity(for: logEntry)
             case .sleepEnd:
+                if skippedStartIDs.contains(entry.id) {
+                    // Its start was dropped in favour of the sleep already
+                    // running, so this stop ends that one instead.
+                    if var running = entries.activeSleep(forKidID: entry.kidID), entry.at >= running.start {
+                        running.sleep?.end = entry.at
+                        await persist(running)
+                        applyLiveActivity(for: running)
+                    }
+                    continue
+                }
                 if let start = startsByID[entry.id] {
                     let logEntry = NativeLogEntry.sleep(id: entry.id, kidID: entry.kidID, start: start.at, end: entry.at)
                     await persist(logEntry)
