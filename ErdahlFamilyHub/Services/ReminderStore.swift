@@ -104,7 +104,7 @@ final class ReminderStore: HubErrorReporting {
     /// `overdueCount`/widgets/digests — those only ever read `houseItems`/
     /// `taskItems`.
     var customListReminderItems: [ReminderItem] {
-        let namesByID = Dictionary(uniqueKeysWithValues: customLists.map { ($0.id, $0.name) })
+        let namesByID = Dictionary(customLists.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         return customListItems.map { makeItem(from: $0, listName: namesByID[$0.listID] ?? "") }
     }
 
@@ -1059,7 +1059,7 @@ final class ReminderStore: HubErrorReporting {
         let actions = RemindersMirrorPlanner.plan(records: records, mappings: mappings, enabledBuckets: enabledBuckets)
         guard !actions.isEmpty else { return }
 
-        let recordsByID = Dictionary(uniqueKeysWithValues: records.map { ($0.id, $0) })
+        let recordsByID = Dictionary(records.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         for action in actions {
             switch action.kind {
             case .create:
@@ -1134,7 +1134,7 @@ final class ReminderStore: HubErrorReporting {
         let actions = HouseholdCustomListMirrorPlanner.plan(items: items, mappings: mappings, enabledListIDs: enabledListIDs)
         guard !actions.isEmpty else { return }
 
-        let itemsByID = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
+        let itemsByID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         for action in actions {
             switch action.kind {
             case .create:

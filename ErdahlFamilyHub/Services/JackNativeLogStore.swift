@@ -91,7 +91,8 @@ final class JackNativeLogStore {
         let pending = BrightDoorPendingLogStore.drainAll()
         guard !pending.isEmpty else { return }
         let startsByID = Dictionary(
-            uniqueKeysWithValues: pending.filter { $0.action == .sleepStart }.map { ($0.id, $0) }
+            pending.filter { $0.action == .sleepStart }.map { ($0.id, $0) },
+            uniquingKeysWith: { first, _ in first }
         )
         // Persists every queued entry first and reloads widget timelines
         // once at the end, rather than once per entry — a drain can carry

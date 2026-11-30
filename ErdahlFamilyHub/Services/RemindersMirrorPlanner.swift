@@ -49,7 +49,7 @@ enum RemindersMirrorPlanner {
         enabledBuckets: Set<ReminderBucket>
     ) -> [Action] {
         guard !enabledBuckets.isEmpty else { return [] }
-        let mappingByAppID = Dictionary(uniqueKeysWithValues: mappings.map { ($0.appID, $0) })
+        let mappingByAppID = Dictionary(mappings.map { ($0.appID, $0) }, uniquingKeysWith: { first, _ in first })
         let activeRecords = records.filter { enabledBuckets.contains($0.bucket) }
         let activeIDs = Set(activeRecords.map(\.id))
 
@@ -110,7 +110,7 @@ enum HouseholdCustomListMirrorPlanner {
         enabledListIDs: Set<String>
     ) -> [Action] {
         guard !enabledListIDs.isEmpty else { return [] }
-        let mappingByAppID = Dictionary(uniqueKeysWithValues: mappings.map { ($0.appID, $0) })
+        let mappingByAppID = Dictionary(mappings.map { ($0.appID, $0) }, uniquingKeysWith: { first, _ in first })
         let activeItems = items.filter { enabledListIDs.contains($0.listID) }
         let activeIDs = Set(activeItems.map(\.id))
 

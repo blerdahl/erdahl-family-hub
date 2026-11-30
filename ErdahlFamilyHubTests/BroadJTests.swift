@@ -20,4 +20,17 @@ final class BroadJTests: XCTestCase {
         XCTAssertFalse(message.isEmpty)
         for entry in before { BrightDoorPendingLogStore.append(entry) }
     }
+
+    /// A duplicated mirror mapping (or two records sharing an id) used to
+    /// trap in `Dictionary(uniqueKeysWithValues:)` on every reload once
+    /// "Sync with Apple Reminders" was on.
+    func testRemindersMirrorPlanToleratesDuplicateMappings() {
+        let record = HouseholdListRecord(id: "a", bucket: .groceries, title: "Milk")
+        let mappings = [
+            RemindersMirrorMapping(appID: "a", bucket: .groceries, reminderID: "r1"),
+            RemindersMirrorMapping(appID: "a", bucket: .groceries, reminderID: "r2"),
+        ]
+        let actions = RemindersMirrorPlanner.plan(records: [record], mappings: mappings, enabledBuckets: [.groceries])
+        XCTAssertEqual(actions.map(\.kind), [.sync(reminderID: "r1")])
+    }
 }
