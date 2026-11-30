@@ -107,3 +107,18 @@ enum Entitlements {
         return until > now
     }
 }
+
+/// Whether `TrialOfferView` should be offered right now. Shared by both
+/// exit paths from the first-run "Why BrightDoor" tour —
+/// `CoachMarksOverlay.finish()` (after "Show me around") and `AppTourView`'s
+/// own "Skip" button (wired in `ErdahlFamilyHubApp`) — so skipping the tour
+/// up front doesn't silently skip the trial offer for the life of the
+/// install.
+enum TrialOfferPolicy {
+    static func shouldOffer(hasShownTrialOffer: Bool, isPremiumActive: Bool, isDemoActive: Bool) -> Bool {
+        guard !hasShownTrialOffer else { return false }
+        guard !isPremiumActive else { return false }
+        guard !isDemoActive else { return false }
+        return true
+    }
+}

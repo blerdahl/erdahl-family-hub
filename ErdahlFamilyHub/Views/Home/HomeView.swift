@@ -484,7 +484,9 @@ struct HomeView: View {
                 }
                 showQuickAddConfirmation(for: kind)
             } catch {
-                quickAddText = title
+                // Only put the text back if the field is still empty, so a
+                // late failure never overwrites something typed since.
+                if quickAddText.isEmpty { quickAddText = title }
                 reminders.report(error)
             }
         }

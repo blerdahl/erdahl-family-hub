@@ -331,11 +331,14 @@ struct CoachMarksOverlay: View {
     /// (`DemoSeed.isActive`, DEBUG-only) so `AppTourUATTests` isn't fighting
     /// an extra sheet after "Show me around".
     private var shouldOfferTrial: Bool {
-        guard !settings.hasShownTrialOffer else { return false }
-        guard !entitlements.isPremiumActive else { return false }
+        var isDemoActive = false
         #if DEBUG
-        if DemoSeed.isActive { return false }
+        isDemoActive = DemoSeed.isActive
         #endif
-        return true
+        return TrialOfferPolicy.shouldOffer(
+            hasShownTrialOffer: settings.hasShownTrialOffer,
+            isPremiumActive: entitlements.isPremiumActive,
+            isDemoActive: isDemoActive
+        )
     }
 }

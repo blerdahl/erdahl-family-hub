@@ -63,6 +63,7 @@ struct OnboardingView: View {
                     Button("Skip for now") {
                         Task { await finishNow() }
                     }
+                    .disabled(isSaving)
                     .accessibilityIdentifier("onboarding-skip")
                 }
             }
@@ -231,6 +232,7 @@ struct OnboardingView: View {
     }
 
     private func finishNow() async {
+        guard !isSaving else { return }
         isSaving = true
         defer { isSaving = false }
         await familyProfile.finishOnboarding(with: buildProfile())

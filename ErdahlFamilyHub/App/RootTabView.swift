@@ -158,7 +158,10 @@ struct RootTabView: View {
             }
         }
         .alert("Something went wrong", isPresented: errorPresented) {
-            Button("OK", role: .cancel) { clearError() }
+            // The binding's setter already clears the shown error when the
+            // alert closes; clearing here too would also dismiss the next,
+            // never-shown error from another store.
+            Button("OK", role: .cancel) {}
         } message: {
             Text(activeError ?? "")
         }

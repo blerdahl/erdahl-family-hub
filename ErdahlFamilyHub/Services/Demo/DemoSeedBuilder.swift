@@ -75,8 +75,8 @@ enum DemoSeedBuilder {
         ]
 
         let milestones = [
-            milestoneItem(kind: .first, date: daysAgo(2, from: now), value: "First smile", kidID: baby.id, listID: lists[3].id, listName: lists[3].title),
-            milestoneItem(kind: .doctor, date: daysAgo(3, from: now), value: "2-week checkup", kidID: baby.id, listID: lists[3].id, listName: lists[3].title)
+            milestoneItem(kind: .first, date: daysAgo(2, from: now), value: "First smile", kidID: baby.id, listID: lists[4].id, listName: lists[4].title),
+            milestoneItem(kind: .doctor, date: daysAgo(3, from: now), value: "2-week checkup", kidID: baby.id, listID: lists[4].id, listName: lists[4].title)
         ]
 
         let groceries = [
@@ -135,8 +135,8 @@ enum DemoSeedBuilder {
         ]
 
         let milestones = [
-            milestoneItem(kind: .first, date: daysAgo(5, from: now), value: "Took first steps", kidID: toddler.id, listID: lists[3].id, listName: lists[3].title),
-            milestoneItem(kind: .doctor, date: daysAgo(2, from: now), value: "2-week checkup", kidID: newborn.id, listID: lists[3].id, listName: lists[3].title)
+            milestoneItem(kind: .first, date: daysAgo(5, from: now), value: "Took first steps", kidID: toddler.id, listID: lists[4].id, listName: lists[4].title),
+            milestoneItem(kind: .doctor, date: daysAgo(2, from: now), value: "2-week checkup", kidID: newborn.id, listID: lists[4].id, listName: lists[4].title)
         ]
 
         let memories = [
@@ -208,8 +208,8 @@ enum DemoSeedBuilder {
         ]
 
         let milestones = [
-            milestoneItem(kind: .first, date: daysAgo(4, from: now), value: "First giggle", kidID: liam.id, listID: lists[3].id, listName: lists[3].title),
-            milestoneItem(kind: .first, date: daysAgo(6, from: now), value: "Rolled over", kidID: leo.id, listID: lists[3].id, listName: lists[3].title)
+            milestoneItem(kind: .first, date: daysAgo(4, from: now), value: "First giggle", kidID: liam.id, listID: lists[4].id, listName: lists[4].title),
+            milestoneItem(kind: .first, date: daysAgo(6, from: now), value: "Rolled over", kidID: leo.id, listID: lists[4].id, listName: lists[4].title)
         ]
 
         let groceries = [
@@ -286,10 +286,10 @@ enum DemoSeedBuilder {
         ]
 
         let milestones = [
-            milestoneItem(kind: .doctor, date: daysAgo(2, from: now), value: "1-month checkup", kidID: aj.id, listID: lists[3].id, listName: lists[3].title),
-            milestoneItem(kind: .first, date: daysAgo(30, from: now), value: "First words", kidID: nova.id, listID: lists[3].id, listName: lists[3].title),
-            milestoneItem(kind: .first, date: daysAgo(400, from: now), value: "Potty trained", kidID: sam.id, listID: lists[3].id, listName: lists[3].title),
-            milestoneItem(kind: .first, date: daysAgo(60, from: now), value: "Lost first tooth", kidID: maximiliana.id, listID: lists[3].id, listName: lists[3].title)
+            milestoneItem(kind: .doctor, date: daysAgo(2, from: now), value: "1-month checkup", kidID: aj.id, listID: lists[4].id, listName: lists[4].title),
+            milestoneItem(kind: .first, date: daysAgo(30, from: now), value: "First words", kidID: nova.id, listID: lists[4].id, listName: lists[4].title),
+            milestoneItem(kind: .first, date: daysAgo(400, from: now), value: "Potty trained", kidID: sam.id, listID: lists[4].id, listName: lists[4].title),
+            milestoneItem(kind: .first, date: daysAgo(60, from: now), value: "Lost first tooth", kidID: maximiliana.id, listID: lists[4].id, listName: lists[4].title)
         ]
 
         let memories = [

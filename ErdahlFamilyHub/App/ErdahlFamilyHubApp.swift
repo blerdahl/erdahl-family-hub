@@ -202,8 +202,26 @@ struct RootView: View {
         )) {
             AppTourView(
                 onSkip: {
+                    let wasFirstRun = !graph.settings.hasSeenTour
                     graph.settings.setHasSeenTour(true)
                     graph.navigation.showAppTour = false
+                    var isDemoActive = false
+                    #if DEBUG
+                    isDemoActive = DemoSeed.isActive
+                    #endif
+                    guard wasFirstRun, TrialOfferPolicy.shouldOffer(
+                        hasShownTrialOffer: graph.settings.hasShownTrialOffer,
+                        isPremiumActive: graph.entitlements.isPremiumActive,
+                        isDemoActive: isDemoActive
+                    ) else { return }
+                    graph.settings.setHasShownTrialOffer(true)
+                    // Wait for the app-tour cover to finish dismissing so the
+                    // trial-offer sheet isn't fighting it for the same
+                    // presentation slot (same reasoning as the onboarding →
+                    // tour transition above).
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                        graph.navigation.showTrialOffer = true
+                    }
                 },
                 onShowMeAround: {
                     graph.navigation.showAppTour = false
