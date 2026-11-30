@@ -214,6 +214,9 @@ final class ReminderStore: HubErrorReporting {
                 // this occurrence and drop the next one it created.
                 await household.save(reopen.restored)
                 await household.delete(id: reopen.removeNextID)
+            } else if !completed,
+                      ChoreReopen.wouldDuplicate(reopening: record, among: household.freshItems) {
+                throw HubError(message: "This chore has already moved on to its next turn, so this one stays checked off.")
             } else {
                 var next = record
                 next.isCompleted = completed
@@ -294,10 +297,10 @@ final class ReminderStore: HubErrorReporting {
             case .adult(let person):
                 record.notes = AssigneeTag.notes(applying: person, to: record.notes, adults: adults)
             case .kid(let kidID):
-                let cleared = AssigneeTag.notes(applying: nil, to: record.notes, adults: adults)
+                let cleared = ChoreTag.removingAlternates(from: AssigneeTag.notes(applying: nil, to: record.notes, adults: adults))
                 record.notes = ChoreTag.applyingKidID(kidID, to: cleared)
             case .unassigned:
-                let cleared = AssigneeTag.notes(applying: nil, to: record.notes, adults: adults)
+                let cleared = ChoreTag.removingAlternates(from: AssigneeTag.notes(applying: nil, to: record.notes, adults: adults))
                 record.notes = ChoreTag.applyingKidID(nil, to: cleared)
             }
             await household.save(record)

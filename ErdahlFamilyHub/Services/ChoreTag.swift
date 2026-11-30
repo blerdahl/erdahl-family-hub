@@ -56,15 +56,25 @@ enum ChoreFrequency: Equatable, Hashable {
         }
     }
 
+    /// The chore repeat for an imported Apple Reminders rule. Chores only
+    /// repeat every day or on one weekday each week, so anything else
+    /// (monthly, yearly, every other week, several weekdays) imports as a
+    /// one-time item rather than turning into a daily chore.
     static func from(rules: [EKRecurrenceRule]?, due: Date?, calendar: Calendar = .current) -> ChoreFrequency? {
-        guard let rule = rules?.first else { return nil }
-        if rule.frequency == .weekly {
-            let weekday = rule.daysOfTheWeek?.first?.dayOfTheWeek.rawValue
+        guard let rules, rules.count == 1, let rule = rules.first, rule.interval <= 1 else { return nil }
+        switch rule.frequency {
+        case .daily:
+            return .daily
+        case .weekly:
+            let days = rule.daysOfTheWeek ?? []
+            guard days.count <= 1 else { return nil }
+            let weekday = days.first?.dayOfTheWeek.rawValue
                 ?? due.map { calendar.component(.weekday, from: $0) }
                 ?? calendar.firstWeekday
             return .weekly(weekday: weekday)
+        default:
+            return nil
         }
-        return .daily
     }
 }
 
@@ -95,7 +105,7 @@ enum ChoreSchedule {
         guard hasTime else { return day }
         let hour = time.hour ?? 9
         let minute = time.minute ?? 0
-        return calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day) ?? day
+        return ChoreSchedule.at(hour: hour, minute: minute, on: day, calendar: calendar)
     }
 
     /// The occurrence strictly after `date`, keeping the clock time when the
@@ -120,7 +130,17 @@ enum ChoreSchedule {
             day = found
         }
         guard let hour = time.hour else { return day }
-        return calendar.date(bySettingHour: hour, minute: time.minute ?? 0, second: 0, of: day) ?? day
+        return at(hour: hour, minute: time.minute ?? 0, on: day, calendar: calendar)
+    }
+
+    /// `hour:minute` on `day`. When that clock time doesn't exist (the hour
+    /// skipped when clocks spring forward) it lands the same distance past
+    /// midnight instead of collapsing to midnight itself.
+    static func at(hour: Int, minute: Int, on day: Date, calendar: Calendar) -> Date {
+        if let exact = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day) {
+            return exact
+        }
+        return calendar.startOfDay(for: day).addingTimeInterval(TimeInterval(hour * 3600 + minute * 60))
     }
 }
 
@@ -353,6 +373,14 @@ enum ChoreTag {
 
     /// Sets or clears the `Kid-ID:` line, leaving every other chore line
     /// (and the assignment line) in place.
+    /// `notes` without the `Rotate: alternate` line — for a chore handed to a
+    /// kid or to Anyone, where there's no pair of adults left to swap.
+    static func removingAlternates(from notes: String) -> String {
+        guard alternates(in: notes) else { return notes }
+        let kept = trimmed(lines(in: notes).filter { value(after: "rotate:", in: $0) == nil })
+        return kept.joined(separator: "\n")
+    }
+
     static func applyingKidID(_ kidID: String?, to notes: String) -> String {
         var kept = lines(in: notes).filter { value(after: "kid-id:", in: $0) == nil }
         kept = trimmed(kept)

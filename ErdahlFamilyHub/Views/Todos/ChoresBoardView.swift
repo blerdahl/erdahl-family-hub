@@ -14,6 +14,9 @@ struct ChoresBoardView: View {
 
     @State private var expandedCompleted: Set<String> = []
     @State private var pendingUndo: QuickLogUndo?
+    /// Ticks once a minute while the board is on screen so "due today"
+    /// chores turn overdue at midnight without another change to redraw.
+    @State private var clock = Date()
 
     private var adults: [FamilyAdultProfile] {
         familyProfile.profile?.adults ?? []
@@ -28,7 +31,8 @@ struct ChoresBoardView: View {
             items: reminders.houseItems,
             adults: adults,
             kids: kids,
-            search: search
+            search: search,
+            now: clock
         )
     }
 
@@ -69,6 +73,12 @@ struct ChoresBoardView: View {
         .hubCanvas()
         .hubReadableWidth()
         .accessibilityIdentifier("chores.board")
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60))
+                clock = Date()
+            }
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let pendingUndo {
                 SageUndoToast(undo: pendingUndo, onUndo: undoToggle)

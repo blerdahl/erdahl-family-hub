@@ -70,9 +70,13 @@ enum ChoreBoard {
 
         var openByOwner: [ChoreBoardOwner: [ReminderItem]] = [:]
         var completedByOwner: [ChoreBoardOwner: [ReminderItem]] = [:]
+        let completedCutoff = completedWindowStart(now: now, calendar: calendar)
         for item in visible {
             let owner = owner(of: item, adults: adults, kids: kids)
             if item.isCompleted {
+                // Every finished occurrence of a repeating chore is kept for
+                // stars; the board only lists the last week's.
+                if let done = item.completionDate, done < completedCutoff { continue }
                 completedByOwner[owner, default: []].append(item)
             } else {
                 openByOwner[owner, default: []].append(item)
@@ -118,6 +122,15 @@ enum ChoreBoard {
     }
 
     static let unassignedTitle = "Anyone"
+
+    /// How many days of finished chores the board lists under "Completed"
+    /// (today plus the six before it).
+    static let completedWindowDays = 7
+
+    static func completedWindowStart(now: Date, calendar: Calendar) -> Date {
+        let today = calendar.startOfDay(for: now)
+        return calendar.date(byAdding: .day, value: -(completedWindowDays - 1), to: today) ?? today
+    }
 
     /// Who this chore is listed under. An unknown adult or kid id is treated
     /// as unassigned so a leftover tag does not invent a section.
@@ -207,6 +220,21 @@ enum ChoreReopen {
     struct Plan: Equatable {
         var restored: HouseholdListRecord
         var removeNextID: String
+    }
+
+    /// True when `record` is a finished occurrence of a repeating chore
+    /// whose series already has a different open occurrence that this one
+    /// didn't create (the series moved on, or this is older history).
+    /// Reopening it would leave a non-repeating duplicate next to the real
+    /// open chore, so it stays checked off.
+    static func wouldDuplicate(reopening record: HouseholdListRecord, among records: [HouseholdListRecord]) -> Bool {
+        guard record.isCompleted,
+              record.recurrence == nil,
+              let choreID = ChoreTag.choreID(in: record.notes) else { return false }
+        guard plan(reopening: record, among: records) == nil else { return false }
+        return records.contains {
+            $0.id != record.id && !$0.isCompleted && ChoreTag.choreID(in: $0.notes) == choreID
+        }
     }
 
     /// The restore for `record`, or nil when it isn't a completed occurrence

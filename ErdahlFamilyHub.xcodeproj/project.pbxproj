@@ -259,6 +259,7 @@
 		EFGS00000000000000000004 /* HomeGrocerySummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFGS00000000000000000003 /* HomeGrocerySummaryTests.swift */; };
 		EFAB000000000000000000B2 /* AskDailyBriefTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB000000000000000000B1 /* AskDailyBriefTests.swift */; };
 		EFAB00000000000000AA0004 /* AskMultiKidTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB00000000000000AA0003 /* AskMultiKidTests.swift */; };
+		EFAB00000000000000BD1104 /* BroadBTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB00000000000000BD1103 /* BroadBTests.swift */; };
 		EFAB00000000000000BD1004 /* BroadATests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB00000000000000BD1003 /* BroadATests.swift */; };
 		EFAB000000000000000000B4 /* AskInstantAnswersTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB000000000000000000B3 /* AskInstantAnswersTests.swift */; };
 		EFGL00000000000000000004 /* GroceryTripSummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFGL00000000000000000003 /* GroceryTripSummaryTests.swift */; };
@@ -598,6 +599,7 @@
 		EFGS00000000000000000003 /* HomeGrocerySummaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeGrocerySummaryTests.swift; sourceTree = "<group>"; };
 		EFAB000000000000000000B1 /* AskDailyBriefTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskDailyBriefTests.swift; sourceTree = "<group>"; };
 		EFAB00000000000000AA0003 /* AskMultiKidTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskMultiKidTests.swift; sourceTree = "<group>"; };
+		EFAB00000000000000BD1103 /* BroadBTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BroadBTests.swift; sourceTree = "<group>"; };
 		EFAB00000000000000BD1003 /* BroadATests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BroadATests.swift; sourceTree = "<group>"; };
 		EFAB000000000000000000B3 /* AskInstantAnswersTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskInstantAnswersTests.swift; sourceTree = "<group>"; };
 		EFGL00000000000000000003 /* GroceryTripSummaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroceryTripSummaryTests.swift; sourceTree = "<group>"; };
@@ -1249,6 +1251,7 @@
 				EFGS00000000000000000003 /* HomeGrocerySummaryTests.swift */,
 				EFAB000000000000000000B1 /* AskDailyBriefTests.swift */,
 				EFAB00000000000000AA0003 /* AskMultiKidTests.swift */,
+				EFAB00000000000000BD1103 /* BroadBTests.swift */,
 				EFAB00000000000000BD1003 /* BroadATests.swift */,
 				EFAB000000000000000000B3 /* AskInstantAnswersTests.swift */,
 				EFGL00000000000000000003 /* GroceryTripSummaryTests.swift */,
@@ -1785,6 +1788,7 @@
 				EFGS00000000000000000004 /* HomeGrocerySummaryTests.swift in Sources */,
 				EFAB000000000000000000B2 /* AskDailyBriefTests.swift in Sources */,
 				EFAB00000000000000AA0004 /* AskMultiKidTests.swift in Sources */,
+				EFAB00000000000000BD1104 /* BroadBTests.swift in Sources */,
 				EFAB00000000000000BD1004 /* BroadATests.swift in Sources */,
 				EFAB000000000000000000B4 /* AskInstantAnswersTests.swift in Sources */,
 				EFGL00000000000000000004 /* GroceryTripSummaryTests.swift in Sources */,
