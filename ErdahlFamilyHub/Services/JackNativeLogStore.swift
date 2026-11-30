@@ -165,6 +165,7 @@ final class JackNativeLogStore {
     func delete(id: String) async {
         let deletedEntry = entries.first { $0.id == id }
         await familySync.save(key: FamilySyncKey.nativeLog(id), payload: Self.deletedPayload)
+        syncEntriesFromRecords()
         refreshWidgetSnapshots()
         if let deletedEntry, deletedEntry.kind == .sleep, deletedEntry.sleep?.end == nil {
             LiveActivityManager.shared.endSleepActivities(childID: deletedEntry.kidID)
@@ -188,6 +189,22 @@ final class JackNativeLogStore {
         }
         guard let payload = Self.encode(entry) else { return }
         await familySync.save(key: FamilySyncKey.nativeLog(entry.id), payload: payload)
+        syncEntriesFromRecords()
+    }
+
+    /// `familySync.save` applies the record locally right away, but the
+    /// `$records` sink only lands on the next main-queue turn — so anything
+    /// read right after `await save` (Ask's reply, `jack.recomputeFromCache()`,
+    /// the widget snapshot) saw the log without the entry just written.
+    /// Re-parses now; the sink then finds nothing changed.
+    private func syncEntriesFromRecords() {
+        #if DEBUG
+        if DemoSeed.isActive { return }
+        #endif
+        let parsed = Self.parseEntries(from: familySync.records)
+        guard parsed != entries else { return }
+        entries = parsed
+        onEntriesChanged?()
     }
 
     private func applyLiveActivity(for entry: NativeLogEntry) {
