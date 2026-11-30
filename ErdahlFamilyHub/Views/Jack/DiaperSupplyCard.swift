@@ -111,7 +111,7 @@ struct DiaperSupplyCard: View {
                         .foregroundStyle(HubColor.sage)
                 } else {
                     Button {
-                        Task { await addToGroceries(title) }
+                        Task { await addToGroceries(groceryTitle(title)) }
                     } label: {
                         Label("Add \(title) to Groceries", systemImage: "cart.badge.plus")
                             .font(.caption.weight(.bold))
@@ -164,7 +164,7 @@ struct DiaperSupplyCard: View {
             if settings.supplyNudgesEnabled, !hasExistingReminder(matching: matchWord) {
                 await SupplyLowStockNotifier.schedule(
                     itemID: itemID,
-                    title: "\(groceryTitle) running low",
+                    title: "\(self.groceryTitle(groceryTitle)) running low",
                     body: "About 3 days of \(groceryTitle.lowercased()) left. Open Pantry to add them to Groceries."
                 )
             }
@@ -178,8 +178,23 @@ struct DiaperSupplyCard: View {
         }
     }
 
+    /// With more than one kid, reminders name the child (like formula), so
+    /// one kid's "Diapers" on the list doesn't hide another kid's dip.
+    private var includeKidName: Bool {
+        (familyProfile.profile?.kids.count ?? 0) > 1
+    }
+
+    private func groceryTitle(_ base: String) -> String {
+        DiaperSupplyReminder.title(base: base, kidName: familyProfile.selectedKid?.name, includeKidName: includeKidName)
+    }
+
     private func hasExistingReminder(matching word: String) -> Bool {
-        reminders.groceryItems.contains { !$0.isCompleted && $0.displayTitle.localizedCaseInsensitiveContains(word) }
+        DiaperSupplyReminder.hasExisting(
+            openTitles: reminders.groceryItems.filter { !$0.isCompleted }.map(\.displayTitle),
+            matchWord: word,
+            kidName: familyProfile.selectedKid?.name,
+            includeKidName: includeKidName
+        )
     }
 
     /// Diaper changes for `kidID`, the same source `FormulaSupplyCard` uses

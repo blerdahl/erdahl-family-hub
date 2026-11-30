@@ -42,3 +42,25 @@ struct DiaperSupplyState: Codable, Equatable, Sendable {
     var isDiaperConfigured: Bool { updatedAt > .distantPast && diapersPerPack > 0 }
     var isWipeConfigured: Bool { updatedAt > .distantPast && wipesPerPack > 0 }
 }
+
+/// Grocery reminder wording and matching for diapers and wipes — the same
+/// rule `FormulaSupply` uses: a family with several kids gets "Diapers for
+/// Ava", and only that child's (or a generic, one-kid) item counts as
+/// already on the list.
+enum DiaperSupplyReminder {
+    static func title(base: String, kidName: String?, includeKidName: Bool) -> String {
+        let name = kidName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard includeKidName, !name.isEmpty else { return base }
+        return "\(base) for \(name)"
+    }
+
+    static func hasExisting(openTitles: [String], matchWord: String, kidName: String?, includeKidName: Bool) -> Bool {
+        let name = kidName?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+        return openTitles.contains { title in
+            let folded = title.lowercased()
+            guard folded.contains(matchWord.lowercased()) else { return false }
+            guard includeKidName, !name.isEmpty else { return true }
+            return folded.contains(name)
+        }
+    }
+}

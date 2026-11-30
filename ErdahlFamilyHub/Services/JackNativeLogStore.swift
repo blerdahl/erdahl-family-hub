@@ -26,6 +26,9 @@ final class JackNativeLogStore {
     private let onDutyShift: OnDutyShiftStore
     private var cancellable: AnyCancellable?
     private var widgetRefreshTask: Task<Void, Never>?
+    /// Kids whose "start sleep" write is still in flight, so a double tap
+    /// (or two start buttons at once) can't open two sleeps for one child.
+    private var startingSleepKidIDs: Set<String> = []
     /// Optional hook so the phone can also push the Watch application
     /// context after a roster or log change, without this store importing
     /// WatchConnectivity.
@@ -124,6 +127,12 @@ final class JackNativeLogStore {
     }
 
     func save(_ entry: NativeLogEntry) async {
+        let startsSleep = entry.kind == .sleep && entry.sleep?.end == nil
+        if startsSleep {
+            if NativeLogEntry.isDuplicateSleepStart(entry, existing: entries, inFlightKidIDs: startingSleepKidIDs) { return }
+            startingSleepKidIDs.insert(entry.kidID)
+        }
+        defer { if startsSleep { startingSleepKidIDs.remove(entry.kidID) } }
         await persist(entry)
         refreshWidgetSnapshots()
         applyLiveActivity(for: entry)

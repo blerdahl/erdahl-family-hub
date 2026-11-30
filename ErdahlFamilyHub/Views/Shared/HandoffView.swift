@@ -46,10 +46,9 @@ struct HandoffView: View {
                 }
             }
         }
-        .task { await refresh() }
-        .onChange(of: windowHours) { _, _ in
-            Task { await refresh() }
-        }
+        // Restarts (cancelling the previous run) whenever the window changes,
+        // so a slow summary for an old window never replaces the new one.
+        .task(id: windowHours) { await refresh() }
     }
 
     private var windowPicker: some View {
@@ -211,7 +210,9 @@ struct HandoffView: View {
         )
         snapshot = next
         isGenerating = true
-        summaryText = await HandoffSummaryText.generate(for: next)
+        let text = await HandoffSummaryText.generate(for: next)
+        guard !Task.isCancelled else { return }
+        summaryText = text
         isGenerating = false
     }
 

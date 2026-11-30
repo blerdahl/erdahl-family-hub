@@ -53,7 +53,7 @@ struct NapWindowCard: View {
     private func estimatedWindowStart(kidID: String, now: Date) -> Date? {
         guard settings.napWindowNudgesEnabled, nativeLog.activeSleep(forKidID: kidID) == nil else { return nil }
         let sleeps = usesFirstKidData(kidID) ? jack.sleepEvents : nativeLog.sleepEvents(forKidID: kidID)
-        let windows = NapWindowEstimate.wakeWindowsMinutes(sleeps: sleeps, now: now)
+        let windows = NapWindowEstimate.wakeWindowsMinutes(sleeps: sleeps, now: now, calendar: jack.calendar)
         let typical = NapWindowEstimate.median(windows)
         let lastWake = NapWindowEstimate.lastWake(sleeps: sleeps, now: now)
         return NapWindowEstimate.nextWindow(lastWake: lastWake, typicalWakeWindowMinutes: typical, now: now)
@@ -66,11 +66,11 @@ struct NapWindowCard: View {
     /// Card wording: past tense once the estimated window has opened.
     private func displayText(_ windowStart: Date, now: Date) -> String {
         guard windowStart < now else { return bodyText(windowStart) }
-        return "Nap window opened around \(JackSummary.timeLabel(windowStart, calendar: .current))"
+        return "Nap window opened around \(JackSummary.timeLabel(windowStart, calendar: jack.calendar))"
     }
 
     private func bodyText(_ windowStart: Date) -> String {
-        "Nap window opens around \(JackSummary.timeLabel(windowStart, calendar: .current))"
+        "Nap window opens around \(JackSummary.timeLabel(windowStart, calendar: jack.calendar))"
     }
 
     private func usesFirstKidData(_ kidID: String) -> Bool {

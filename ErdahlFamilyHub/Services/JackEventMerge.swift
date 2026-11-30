@@ -50,7 +50,11 @@ enum JackEventMerge {
                     // all-nil case both quick logs hit), keep the earlier
                     // one already in `kept`, as before.
                     if entry.kind == .diaper, diaperDetailScore(entry.diaper) > diaperDetailScore(existing.diaper) {
-                        kept[index] = entry
+                        // `entry` is the latest start seen so far: move it to
+                        // the tail so `kept` stays in start order for the
+                        // early-exit scan above.
+                        kept.remove(at: index)
+                        kept.append(entry)
                     }
                     break
                 }

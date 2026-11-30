@@ -243,3 +243,16 @@ extension [NativeLogEntry] {
         dedupedEntries(forKidID: kidID).last { $0.kind == .sleep && $0.sleep?.end == nil }
     }
 }
+
+extension NativeLogEntry {
+    /// True when `entry` would open a second sleep for a child who already
+    /// has one running (or whose start is still being saved). Re-saving the
+    /// running sleep itself (same id) is never a duplicate.
+    static func isDuplicateSleepStart(_ entry: NativeLogEntry, existing: [NativeLogEntry], inFlightKidIDs: Set<String>) -> Bool {
+        guard entry.kind == .sleep, entry.sleep?.end == nil else { return false }
+        if let running = existing.activeSleep(forKidID: entry.kidID) {
+            return running.id != entry.id
+        }
+        return inFlightKidIDs.contains(entry.kidID)
+    }
+}
