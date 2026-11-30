@@ -23,11 +23,13 @@ struct ChoreBoardGroup: Equatable, Identifiable, Sendable {
     var name: String
     var open: [ReminderItem]
     var completed: [ReminderItem]
+    /// Open chores that are overdue, counted against the same clock the
+    /// board was built with (so sorting and the badge always agree).
+    var overdueCount: Int = 0
 
     var id: String { owner.id }
 
     var openCount: Int { open.count }
-    var overdueCount: Int { open.filter(\.isOverdue).count }
 
     /// Amber on the section when something is overdue.
     var needsAttention: Bool { overdueCount > 0 }
@@ -85,7 +87,8 @@ enum ChoreBoard {
                     owner: owner,
                     name: adult.name,
                     open: sortedOpen(openByOwner[owner] ?? [], now: now, calendar: calendar),
-                    completed: sortedCompleted(completedByOwner[owner] ?? [])
+                    completed: sortedCompleted(completedByOwner[owner] ?? []),
+                    overdueCount: overdueCount(openByOwner[owner] ?? [], now: now, calendar: calendar)
                 )
             )
         }
@@ -96,7 +99,8 @@ enum ChoreBoard {
                     owner: owner,
                     name: kid.name,
                     open: sortedOpen(openByOwner[owner] ?? [], now: now, calendar: calendar),
-                    completed: sortedCompleted(completedByOwner[owner] ?? [])
+                    completed: sortedCompleted(completedByOwner[owner] ?? []),
+                    overdueCount: overdueCount(openByOwner[owner] ?? [], now: now, calendar: calendar)
                 )
             )
         }
@@ -106,7 +110,8 @@ enum ChoreBoard {
                 owner: unassignedOwner,
                 name: Self.unassignedTitle,
                 open: sortedOpen(openByOwner[unassignedOwner] ?? [], now: now, calendar: calendar),
-                completed: sortedCompleted(completedByOwner[unassignedOwner] ?? [])
+                completed: sortedCompleted(completedByOwner[unassignedOwner] ?? []),
+                overdueCount: overdueCount(openByOwner[unassignedOwner] ?? [], now: now, calendar: calendar)
             )
         )
         return result
@@ -156,6 +161,10 @@ enum ChoreBoard {
     private static func normalized(_ text: String) -> String {
         text.trimmingCharacters(in: .whitespacesAndNewlines)
             .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+    }
+
+    private static func overdueCount(_ items: [ReminderItem], now: Date, calendar: Calendar) -> Int {
+        items.filter { $0.isOverdue(at: now, calendar: calendar) }.count
     }
 
     private static func sortedOpen(_ items: [ReminderItem], now: Date, calendar: Calendar) -> [ReminderItem] {
