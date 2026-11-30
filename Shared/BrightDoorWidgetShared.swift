@@ -426,7 +426,8 @@ enum BrightDoorFeedText {
     static func amount(feedKindRaw: String, bottleAmount: Double?, bottleUnitRaw: String?, leftSeconds: Double?, rightSeconds: Double?) -> String? {
         switch feedKindRaw {
         case "bottle":
-            guard let amount = bottleAmount, let unitRaw = bottleUnitRaw else { return nil }
+            guard let amount = bottleAmount, let unitRaw = bottleUnitRaw,
+                  amount.isFinite, abs(amount) < 1_000_000 else { return nil }
             let label = unitRaw == "oz" ? "oz" : "mL"
             let formatted = amount.rounded() == amount ? String(Int(amount)) : String(format: "%.1f", amount)
             return "\(formatted) \(label)"

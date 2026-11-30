@@ -99,9 +99,16 @@ enum BrightDoorFeedLogging {
         return "Logged \(detail) for \(name) at \(timeText)."
     }
 
+    /// Anything past this is a typo in Shortcuts, not a bottle — and a
+    /// huge value would later trap formatting it (`String(Int(amount))`).
+    static let maxOunces: Double = 200
+
     static func perform(child: ChildEntity?, ounces: Double, now: Date = Date()) -> String {
         guard let resolved = BrightDoorIntentChild.resolve(child) else {
             return BrightDoorIntentChild.unavailableMessage(for: child)
+        }
+        if ounces.isFinite, ounces > maxOunces {
+            return "That's more than \(Int(maxOunces)) ounces, so nothing was logged. Try a smaller amount."
         }
         let fields = resolvedFields(snapshot: resolved.snapshot, ounces: ounces)
         let message = confirmation(
