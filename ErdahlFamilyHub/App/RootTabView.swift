@@ -50,8 +50,8 @@ struct RootTabView: View {
             switch sheet {
             case .ask:
                 // `AskView` owns its own `.presentationDetents` and background
-                // — it always opens at `.large` so the snapshot and conversation
-                // can fill the sheet.
+                // — it opens at `.medium` and expands to `.large` on swipe-up
+                // or when typing.
                 AskView()
             case .weeklyReview:
                 WeekInReviewView()

@@ -52,6 +52,7 @@ struct AskView: View {
     /// Cached so the body doesn't rescan every store on every streamed
     /// token — refreshed on appear, every minute, and after each reply.
     @State private var brief: AskDailyBriefInput?
+    @State private var detent: PresentationDetent = .medium
     @FocusState private var focused: Bool
 
     private let briefTick = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
@@ -77,10 +78,16 @@ struct AskView: View {
                 PaywallView()
             }
         }
-        .presentationDetents([.large])
+        .presentationDetents([.medium, .large], selection: $detent)
         .presentationDragIndicator(.visible)
         .presentationBackground {
             HubBackground()
+        }
+        .onChange(of: focused) { _, isFocused in
+            guard isFocused else { return }
+            hubWithAnimation(Motion.standard, reduceMotion: reduceMotion) {
+                detent = .large
+            }
         }
         .task {
             // Warm the on-device model first so its load overlaps the
