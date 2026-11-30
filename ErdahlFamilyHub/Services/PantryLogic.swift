@@ -70,6 +70,13 @@ struct GroceryIntakeLine: Equatable {
 /// Turns “2 cups milk” and “Eggs.” into the same key the grocery list already
 /// uses (`IngredientLineParser.matchKey`), after a leading quantity is set aside.
 enum PantryName {
+    /// Whether `title` matches one of `openTitles` by `matchKey`.
+    static func isAlreadyListed(_ title: String, openTitles: [String]) -> Bool {
+        let key = matchKey(title)
+        guard !key.isEmpty else { return false }
+        return openTitles.contains { matchKey($0) == key }
+    }
+
     struct Parsed: Equatable {
         var name: String
         var quantity: Double?

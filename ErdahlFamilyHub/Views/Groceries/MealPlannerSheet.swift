@@ -45,7 +45,13 @@ struct MealPlannerSheet: View {
                 if plannedCount > 0 {
                     Section {
                         Button {
-                            showingAddMissing = true
+                            // Adding missing ingredients is a Premium smart
+                            // suggestion; typing dinners stays free.
+                            if entitlements.isUnlocked(.smartSuggestions) {
+                                showingAddMissing = true
+                            } else {
+                                showPaywall = true
+                            }
                         } label: {
                             Label("Add missing ingredients to Groceries", systemImage: "cart.badge.plus")
                         }

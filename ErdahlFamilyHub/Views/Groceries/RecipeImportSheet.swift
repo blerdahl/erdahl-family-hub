@@ -117,7 +117,13 @@ struct RecipeImportSheet: View {
                 Section {
                     if UIImagePickerController.isSourceTypeAvailable(.camera) {
                         Button("Take Photo", systemImage: "camera") {
-                            showingCamera = true
+                            Task {
+                                if await BarcodeScanGate.requestCamera() {
+                                    showingCamera = true
+                                } else {
+                                    errorText = "Camera access is off. Turn it on in Settings, or choose a photo instead."
+                                }
+                            }
                         }
                         .disabled(isWorking)
                     }

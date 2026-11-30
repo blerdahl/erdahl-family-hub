@@ -85,6 +85,7 @@ private struct GroceryListView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var newItem = ""
+    @State private var isAdding = false
     @State private var search = ""
     @State private var showCompleted = false
     @State private var showingRecipe = false
@@ -567,8 +568,10 @@ private struct GroceryListView: View {
 
     private func addItem() {
         let title = newItem
-        guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        guard !isAdding, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        isAdding = true
         Task {
+            defer { isAdding = false }
             do {
                 try await reminders.addGrocery(title: title)
                 newItem = ""

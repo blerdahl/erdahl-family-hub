@@ -65,6 +65,7 @@ struct PantryView: View {
     @Environment(EntitlementStore.self) private var entitlements
 
     @State private var newItem = ""
+    @State private var isAdding = false
     @State private var search = ""
     @State private var showingIntake = false
     @State private var infoMessage: String?
@@ -345,8 +346,10 @@ struct PantryView: View {
 
     private func addItem() {
         let title = newItem
-        guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        guard !isAdding, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        isAdding = true
         Task {
+            defer { isAdding = false }
             do {
                 _ = try await reminders.addPantryItems([title])
                 newItem = ""

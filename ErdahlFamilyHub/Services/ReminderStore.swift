@@ -252,10 +252,18 @@ final class ReminderStore: HubErrorReporting {
         }
     }
 
+    /// Adds one grocery item unless an open item with the same name (any
+    /// case, singular or plural) is already on the list — the same match the
+    /// batch, Siri and recipe paths use, so a double tap or a repeat entry
+    /// never makes a second row.
     func addGrocery(title rawTitle: String) async throws {
         let title = rawTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { return }
         try await mutate {
+            let openTitles = household.freshItems
+                .filter { $0.bucket == .groceries && !$0.isCompleted }
+                .map(\.title)
+            guard !PantryName.isAlreadyListed(title, openTitles: openTitles) else { return }
             await household.save(HouseholdListRecord(bucket: .groceries, title: title))
         }
     }

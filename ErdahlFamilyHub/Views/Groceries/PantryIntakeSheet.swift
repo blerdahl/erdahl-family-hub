@@ -57,7 +57,13 @@ struct PantryIntakeSheet: View {
                 .disabled(isWorking || !BarcodeScanGate.isSupported)
                 if UIImagePickerController.isSourceTypeAvailable(.camera) {
                     Button {
-                        showingCamera = true
+                        Task {
+                            if await BarcodeScanGate.requestCamera() {
+                                showingCamera = true
+                            } else {
+                                status = "Camera access is off. Turn it on in Settings, or choose photos instead."
+                            }
+                        }
                     } label: {
                         Label("Take photo", systemImage: "camera")
                     }
