@@ -19,9 +19,20 @@ final class LiveActivityManager {
         // matching entry — guard against ending up with two for the same
         // child's sleep. Scoped to `childID` (rather than "any sleep
         // activity") so two kids can each have their own running at once.
-        guard !Activity<BrightDoorTimerAttributes>.activities.contains(where: { $0.attributes.kind == .sleep && $0.attributes.childID == childID }) else { return }
-        let attributes = BrightDoorTimerAttributes(kind: .sleep, childName: childName, childID: childID)
         let state = BrightDoorTimerAttributes.ContentState(startedAt: startedAt)
+        let existing = Activity<BrightDoorTimerAttributes>.activities.filter { $0.attributes.kind == .sleep && $0.attributes.childID == childID }
+        guard existing.isEmpty else {
+            // Same sleep saved again, e.g. its start time was edited: move
+            // the running timer to the saved start instead of leaving it
+            // counting from the old one.
+            Task {
+                for activity in existing where activity.content.state.startedAt != startedAt {
+                    await activity.update(ActivityContent(state: state, staleDate: nil))
+                }
+            }
+            return
+        }
+        let attributes = BrightDoorTimerAttributes(kind: .sleep, childName: childName, childID: childID)
         do {
             _ = try Activity<BrightDoorTimerAttributes>.request(
                 attributes: attributes,
