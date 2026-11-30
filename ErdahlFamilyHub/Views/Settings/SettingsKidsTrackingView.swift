@@ -72,9 +72,12 @@ struct SettingsKidsTrackingView: View {
                         Text(period.title).tag(period)
                     }
                 }
-                if let pediatricianPDFURL {
+                if familyProfileStore.selectedKid != nil {
                     Button {
-                        pdfTarget = PDFViewerTarget(url: pediatricianPDFURL, title: "Pediatrician PDF")
+                        // Rendered on tap, not in `body` — body re-runs on
+                        // every store change and keystroke in this form.
+                        guard let url = pediatricianPDFURL else { return }
+                        pdfTarget = PDFViewerTarget(url: url, title: "Pediatrician PDF")
                     } label: {
                         SageLabel("Pediatrician PDF", systemImage: "doc.richtext", tint: HubColor.clay)
                     }
@@ -96,9 +99,10 @@ struct SettingsKidsTrackingView: View {
     private var babyBookSection: some View {
         Section {
             if entitlements.isUnlocked(.babyBookPDF) {
-                if let babyBookPDFURL {
+                if let book = babyBook {
                     Button {
-                        pdfTarget = PDFViewerTarget(url: babyBookPDFURL, title: "Baby Book PDF")
+                        guard let url = DataExportService.writeBabyBookPDF(book: book, thumbnail: photos.thumbnail) else { return }
+                        pdfTarget = PDFViewerTarget(url: url, title: "Baby Book PDF")
                     } label: {
                         SageLabel("Baby Book PDF", systemImage: "book.closed.fill", tint: HubColor.clay)
                     }
@@ -171,7 +175,7 @@ struct SettingsKidsTrackingView: View {
     /// Milestones and memories for the selected kid, oldest first, with any
     /// photo already attached — reuses the same data `MilestonesSection` and
     /// `MemoriesSection` show, so there's nothing new to collect.
-    private var babyBookPDFURL: URL? {
+    private var babyBook: BabyBook? {
         guard let kidID = familyProfileStore.selectedKid?.id else { return nil }
         let milestones = MilestoneNote.entries(
             from: reminders.milestoneItems,
@@ -187,8 +191,7 @@ struct SettingsKidsTrackingView: View {
             now: jack.clock(),
             calendar: jack.calendar
         )
-        guard !book.isEmpty else { return nil }
-        return DataExportService.writeBabyBookPDF(book: book, thumbnail: photos.thumbnail)
+        return book.isEmpty ? nil : book
     }
 }
 

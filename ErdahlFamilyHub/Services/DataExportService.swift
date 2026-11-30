@@ -127,7 +127,7 @@ enum DataExportService {
     ) -> URL? {
         let pageRect = CGRect(x: 0, y: 0, width: 612, height: 792)
         let margin: CGFloat = 50
-        let fileName = "BrightDoor-\(kidName)-Summary.pdf".replacingOccurrences(of: " ", with: "-")
+        let fileName = ExportFileName.pdf(kidName: kidName, suffix: "Summary")
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
 
         let dateFormatter = DateFormatter()
@@ -424,7 +424,7 @@ enum DataExportService {
     ) -> URL? {
         let pageRect = CGRect(x: 0, y: 0, width: 612, height: 792)
         let margin: CGFloat = 50
-        let fileName = "BrightDoor-\(book.kidName)-BabyBook.pdf".replacingOccurrences(of: " ", with: "-")
+        let fileName = ExportFileName.pdf(kidName: book.kidName, suffix: "BabyBook")
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
 
         let dateFormatter = DateFormatter()

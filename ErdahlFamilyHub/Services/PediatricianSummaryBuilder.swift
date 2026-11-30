@@ -270,3 +270,16 @@ enum PediatricianSummaryBuilder {
         return "\(hours) hr \(remain) min"
     }
 }
+
+/// File names for the exported PDFs. The kid's name goes in the name, so
+/// anything that isn't safe in a single path component (a "/" or ":" in a
+/// nickname, a leading dot) is replaced — otherwise the write lands in a
+/// folder that doesn't exist and the export silently produces nothing.
+enum ExportFileName {
+    static func pdf(kidName: String, suffix: String) -> String {
+        let unsafe = CharacterSet(charactersIn: "/\\:").union(.whitespacesAndNewlines).union(.controlCharacters)
+        var name = kidName.unicodeScalars.map { unsafe.contains($0) ? "-" : String($0) }.joined()
+        while name.hasPrefix(".") { name.removeFirst() }
+        return "BrightDoor-\(name.isEmpty ? "Kid" : name)-\(suffix).pdf"
+    }
+}
