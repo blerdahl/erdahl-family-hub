@@ -154,6 +154,9 @@ final class AskToolHost {
         case .reply(let text): return text
         case .kid(let resolved): kid = resolved
         }
+        // The model's tool call (or a misheard number) can hand over
+        // anything; only a real, bounded amount is stored.
+        let amountOz = amountOz.flatMap { $0.isFinite && $0 > 0 && $0 <= DecimalInput.maxFeedAmount ? $0 : nil }
         var fields = NativeFeedFields(feedKind: .bottle)
         if let amountOz, amountOz > 0 {
             fields.bottleAmount = amountOz
