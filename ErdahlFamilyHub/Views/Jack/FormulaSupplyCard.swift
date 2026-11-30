@@ -257,7 +257,7 @@ struct FormulaSupplyEditorSheet: View {
     }
 
     private var containerTotalOz: Double? {
-        guard let count = Double(containerCountText), let yield = Double(containerYieldText), count > 0, yield > 0 else {
+        guard let count = DecimalInput.parse(containerCountText, max: DecimalInput.maxFormulaOunces), let yield = DecimalInput.parse(containerYieldText, max: DecimalInput.maxFormulaOunces), count > 0, yield > 0 else {
             return nil
         }
         return count * yield
@@ -265,7 +265,7 @@ struct FormulaSupplyEditorSheet: View {
 
     private var canSave: Bool {
         switch mode {
-        case .totalOz: return Double(totalOzText) != nil
+        case .totalOz: return DecimalInput.parse(totalOzText, max: DecimalInput.maxFormulaOunces) != nil
         case .containers: return containerTotalOz != nil
         }
     }
@@ -273,10 +273,10 @@ struct FormulaSupplyEditorSheet: View {
     private func save() {
         let newOz: Double
         switch mode {
-        case .totalOz: newOz = Double(totalOzText) ?? 0
+        case .totalOz: newOz = DecimalInput.parse(totalOzText, max: DecimalInput.maxFormulaOunces) ?? 0
         case .containers: newOz = containerTotalOz ?? 0
         }
-        let yieldValue = Double(containerYieldText)
+        let yieldValue = DecimalInput.parse(containerYieldText, max: DecimalInput.maxFormulaOunces)
         var updated = state
         updated.onHandOz = max(0, newOz)
         updated.containerYieldOz = (yieldValue ?? 0) > 0 ? yieldValue : nil

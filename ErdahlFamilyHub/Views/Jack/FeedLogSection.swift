@@ -201,7 +201,7 @@ struct FeedLogEditorSheet: View {
     private var canSave: Bool {
         switch feedKind {
         case .bottle:
-            guard let amount = Double(bottleAmountText) else { return false }
+            guard let amount = DecimalInput.parse(bottleAmountText, max: DecimalInput.maxFeedAmount) else { return false }
             return amount.isFinite && amount > 0
         case .breast:
             // A *new* breast feed in Timer mode saves through
@@ -221,7 +221,7 @@ struct FeedLogEditorSheet: View {
         var fields = NativeFeedFields(feedKind: feedKind)
         switch feedKind {
         case .bottle:
-            fields.bottleAmount = Double(bottleAmountText)
+            fields.bottleAmount = DecimalInput.parse(bottleAmountText, max: DecimalInput.maxFeedAmount)
             fields.bottleUnit = bottleUnit
         case .breast:
             fields.leftSeconds = manualEntry.leftSeconds

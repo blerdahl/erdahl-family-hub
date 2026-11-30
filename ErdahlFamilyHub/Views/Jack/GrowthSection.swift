@@ -536,21 +536,21 @@ struct GrowthEntryEditorSheet: View {
     }
 
     private var weightOunces: Double? {
-        let lb = Double(pounds) ?? 0
-        let oz = Double(ounces) ?? 0
+        let lb = DecimalInput.parse(pounds, max: DecimalInput.maxPounds) ?? 0
+        let oz = DecimalInput.parse(ounces, max: DecimalInput.maxOunces) ?? 0
         guard lb > 0 || oz > 0 else { return nil }
         return lb * 16 + oz
     }
 
     private var hasAnyValue: Bool {
-        weightOunces != nil || Double(lengthInches) != nil || Double(headInches) != nil
+        weightOunces != nil || DecimalInput.parse(lengthInches, max: DecimalInput.maxInches) != nil || DecimalInput.parse(headInches, max: DecimalInput.maxInches) != nil
     }
 
     private func save() {
         var entry = GrowthEntry.create(kidID: familyProfile.selectedKid?.id, date: date)
         entry.weightOunces = weightOunces
-        entry.lengthInches = Double(lengthInches)
-        entry.headCircumferenceInches = Double(headInches)
+        entry.lengthInches = DecimalInput.parse(lengthInches, max: DecimalInput.maxInches)
+        entry.headCircumferenceInches = DecimalInput.parse(headInches, max: DecimalInput.maxInches)
         entry.linkedMilestoneID = linkedMilestoneID
         entry.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
         isSaving = true

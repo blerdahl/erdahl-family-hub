@@ -465,7 +465,7 @@ struct TemperatureEditorSheet: View {
     @State private var isSaving = false
 
     private var parsedValue: Double? {
-        Double(valueText.trimmingCharacters(in: .whitespacesAndNewlines))
+        DecimalInput.parse(valueText, max: DecimalInput.maxTemperature)
     }
 
     var body: some View {

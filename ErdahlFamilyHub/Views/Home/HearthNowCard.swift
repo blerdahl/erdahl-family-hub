@@ -589,7 +589,7 @@ struct QuickFeedAmountSheet: View {
     }
 
     private func chipButton(_ amount: Double) -> some View {
-        let isSelected = Double(bottleAmountText) == amount
+        let isSelected = DecimalInput.parse(bottleAmountText, max: DecimalInput.maxFeedAmount) == amount
         return Button {
             bottleAmountText = Self.formatAmount(amount)
         } label: {
@@ -604,18 +604,18 @@ struct QuickFeedAmountSheet: View {
     private var stepSize: Double { bottleUnit == .oz ? 0.5 : 10 }
 
     private func adjustAmount(by delta: Double) {
-        let current = Double(bottleAmountText) ?? 0
+        let current = DecimalInput.parse(bottleAmountText, max: DecimalInput.maxFeedAmount) ?? 0
         bottleAmountText = Self.formatAmount(max(0, current + delta))
     }
 
     private var canSave: Bool {
-        guard let amount = Double(bottleAmountText) else { return false }
+        guard let amount = DecimalInput.parse(bottleAmountText, max: DecimalInput.maxFeedAmount) else { return false }
         return amount.isFinite && amount > 0
     }
 
     private var fields: NativeFeedFields {
         var fields = NativeFeedFields(feedKind: .bottle)
-        fields.bottleAmount = Double(bottleAmountText)
+        fields.bottleAmount = DecimalInput.parse(bottleAmountText, max: DecimalInput.maxFeedAmount)
         fields.bottleUnit = bottleUnit
         return fields
     }

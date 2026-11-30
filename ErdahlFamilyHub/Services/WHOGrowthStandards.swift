@@ -76,6 +76,9 @@ enum WHOGrowthStandards {
     /// "62nd percentile", clamped to "<1st percentile" / ">99th percentile"
     /// at the tails rather than printing a near-0 or near-100 number.
     static func percentileLabel(_ percentile: Double) -> String {
+        // NaN (a zero/negative measurement through the LMS power) would
+        // fall through both comparisons and trap in `Int(...)`.
+        guard percentile.isFinite else { return "—" }
         if percentile < 1 { return "<1st percentile" }
         if percentile > 99 { return ">99th percentile" }
         return "\(ordinal(Int(percentile.rounded()))) percentile"

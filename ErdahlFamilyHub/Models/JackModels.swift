@@ -836,3 +836,30 @@ enum JackCalendar {
         return DateInterval(start: start, end: end)
     }
 }
+
+/// Parses a number typed into a `.decimalPad` field. The decimal pad shows
+/// the locale's separator, so "4,5" (most of Europe) is read the same as
+/// "4.5" — `Double("4,5")` is nil, which silently disabled Save. Anything
+/// that isn't a finite, non-negative number at or below `max` (a pasted
+/// "nan", "1e400", or a 21-digit run that later traps in `Int(...)`) is
+/// rejected rather than stored and synced.
+enum DecimalInput {
+    static func parse(_ text: String, max: Double) -> Double? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let normalized = trimmed.filter { $0 != " " && $0 != "\u{00A0}" }.replacingOccurrences(of: ",", with: ".")
+        guard normalized.allSatisfy({ $0.isASCII && ($0.isNumber || $0 == ".") }),
+              normalized.filter({ $0 == "." }).count <= 1,
+              let value = Double(normalized),
+              value.isFinite, value >= 0, value <= max else { return nil }
+        return value
+    }
+
+    /// Upper bounds well past anything real, only there to keep junk out.
+    static let maxFeedAmount: Double = 5_000      // ml (or oz)
+    static let maxPounds: Double = 400
+    static let maxOunces: Double = 6_400
+    static let maxInches: Double = 100
+    static let maxTemperature: Double = 200
+    static let maxFormulaOunces: Double = 100_000
+}

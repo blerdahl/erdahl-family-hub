@@ -328,7 +328,7 @@ struct AskKidFacts: Equatable {
 
     private var growthText: String? {
         var bits: [String] = []
-        if let oz = latestWeightOunces, oz > 0 {
+        if let oz = latestWeightOunces, oz > 0, oz < 1_000_000 {
             let pounds = Int(oz / 16)
             let ounces = Int((oz - Double(pounds * 16)).rounded())
             bits.append(pounds > 0 ? "weight \(pounds) lb \(ounces) oz" : "weight \(ounces) oz")
