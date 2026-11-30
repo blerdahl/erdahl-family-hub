@@ -40,8 +40,37 @@ final class FamilyCloudAppDelegate: NSObject, UIApplicationDelegate {
         return true
     }
 
+    /// BrightDoor is scene-based (SwiftUI), and for a scene-based iOS app
+    /// CloudKit never calls the app delegate's
+    /// `application(_:userDidAcceptCloudKitShareWith:)` — it hands the
+    /// invite to the window scene's delegate instead (Apple: "Accepting
+    /// Share Invitations in a SwiftUI App"). Every scene gets
+    /// `FamilyCloudSceneDelegate`, which forwards here.
+    func application(
+        _ application: UIApplication,
+        configurationForConnecting connectingSceneSession: UISceneSession,
+        options: UIScene.ConnectionOptions
+    ) -> UISceneConfiguration {
+        let configuration = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
+        configuration.delegateClass = FamilyCloudSceneDelegate.self
+        return configuration
+    }
+
     func application(_ application: UIApplication, userDidAcceptCloudKitShareWith cloudKitShareMetadata: CKShare.Metadata) {
+        Self.handleAcceptedShare(cloudKitShareMetadata)
+    }
+
+    /// Accepts a partner's invite from whichever entry point delivered it
+    /// (warm scene, cold launch, or the non-scene app delegate path). On a
+    /// cold launch from the invite the stores may not be wired yet, so it
+    /// waits briefly for `ErdahlFamilyHubApp.init()` to set them.
+    @MainActor static func handleAcceptedShare(_ cloudKitShareMetadata: CKShare.Metadata) {
         Task { @MainActor in
+            var attempts = 0
+            while sharedFamilyCloud == nil || sharedFamilyProfile == nil || sharedSettings == nil, attempts < 100 {
+                attempts += 1
+                try? await Task.sleep(nanoseconds: 100_000_000)
+            }
             guard let familyCloud = Self.sharedFamilyCloud,
                   let familyProfile = Self.sharedFamilyProfile,
                   let settings = Self.sharedSettings else { return }
@@ -113,5 +142,23 @@ final class FamilyCloudAppDelegate: NSObject, UIApplicationDelegate {
             }
             completionHandler(didRefreshAnything ? .newData : .noData)
         }
+    }
+}
+
+/// The window scene delegate CloudKit actually delivers share invites to
+/// in a scene-based app — see `FamilyCloudAppDelegate.application(_:configurationForConnecting:options:)`.
+/// SwiftUI still builds and owns the window; this only adds the two share
+/// entry points.
+final class FamilyCloudSceneDelegate: NSObject, UIWindowSceneDelegate {
+    /// App already running: the user tapped the invite in Messages or Mail.
+    func windowScene(_ windowScene: UIWindowScene, userDidAcceptCloudKitShareWith cloudKitShareMetadata: CKShare.Metadata) {
+        Task { @MainActor in FamilyCloudAppDelegate.handleAcceptedShare(cloudKitShareMetadata) }
+    }
+
+    /// App launched by tapping the invite: the metadata rides in on the
+    /// first scene's connection options instead.
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+        guard let metadata = connectionOptions.cloudKitShareMetadata else { return }
+        Task { @MainActor in FamilyCloudAppDelegate.handleAcceptedShare(metadata) }
     }
 }
