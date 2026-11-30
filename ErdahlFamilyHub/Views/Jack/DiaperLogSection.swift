@@ -332,7 +332,8 @@ struct DiaperLogEditorSheet: View {
     }
 
     private func save() {
-        guard let kidID = familyProfile.selectedKid?.id else { return }
+        // An edit stays on the entry's own kid, whoever is selected now.
+        guard let kidID = existing?.kidID ?? familyProfile.selectedKid?.id else { return }
         let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
         let entry = NativeLogEntry.diaper(
             id: existing?.id ?? UUID().uuidString,

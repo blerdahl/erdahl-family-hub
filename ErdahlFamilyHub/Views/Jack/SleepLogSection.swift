@@ -138,7 +138,8 @@ struct SleepLogEditorSheet: View {
     }
 
     private func save() {
-        guard let kidID = familyProfile.selectedKid?.id else { return }
+        // An edit stays on the entry's own kid, whoever is selected now.
+        guard let kidID = existing?.kidID ?? familyProfile.selectedKid?.id else { return }
         let entry = NativeLogEntry.sleep(id: existing?.id ?? UUID().uuidString, kidID: kidID, start: start, end: end)
         isSaving = true
         Task {

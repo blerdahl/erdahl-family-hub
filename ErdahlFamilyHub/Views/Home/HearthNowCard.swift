@@ -193,6 +193,9 @@ struct HearthNowCard: View {
         }
         .simultaneousGesture(
             LongPressGesture(minimumDuration: 0.5).onEnded { _ in
+                // The editor logs for the selected kid; make that the kid
+                // this card shows (it can fall back to the youngest).
+                selectChild(id: kid.id)
                 showingFeedSheet = true
             }
         )
@@ -213,6 +216,7 @@ struct HearthNowCard: View {
         }
         .simultaneousGesture(
             LongPressGesture(minimumDuration: 0.5).onEnded { _ in
+                selectChild(id: kid.id)
                 showingSleepSheet = true
             }
         )
@@ -226,8 +230,12 @@ struct HearthNowCard: View {
             detail: nil,
             showingChoice: $showingDiaperChoice,
             onChoose: { kind in quickLogDiaper(kid, kind: kind) },
-            onLongPress: { diaperEditorLaunch = DiaperEditorLaunch(startDetailsExpanded: true) },
+            onLongPress: {
+                selectChild(id: kid.id)
+                diaperEditorLaunch = DiaperEditorLaunch(startDetailsExpanded: true)
+            },
             onLongPressKind: { kind in
+                selectChild(id: kid.id)
                 diaperEditorLaunch = DiaperEditorLaunch(initialKind: kind, startDetailsExpanded: true)
             }
         )

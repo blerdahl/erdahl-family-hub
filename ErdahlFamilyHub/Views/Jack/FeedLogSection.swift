@@ -215,7 +215,8 @@ struct FeedLogEditorSheet: View {
     }
 
     private func save() {
-        guard let kidID = familyProfile.selectedKid?.id else { return }
+        // An edit stays on the entry's own kid, whoever is selected now.
+        guard let kidID = existing?.kidID ?? familyProfile.selectedKid?.id else { return }
 
         var fields = NativeFeedFields(feedKind: feedKind)
         switch feedKind {
