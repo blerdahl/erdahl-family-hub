@@ -188,6 +188,7 @@ struct MonthlyRecapView: View {
             } label: {
                 Image(systemName: "chevron.left")
             }
+            .accessibilityLabel("Previous month")
             .disabled(monthNumber <= 1)
 
             VStack(spacing: 2) {
@@ -204,6 +205,7 @@ struct MonthlyRecapView: View {
             } label: {
                 Image(systemName: "chevron.right")
             }
+            .accessibilityLabel("Next month")
             .disabled(monthNumber >= latestMonth)
         }
         .buttonStyle(.plain)

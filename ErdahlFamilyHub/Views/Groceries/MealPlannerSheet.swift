@@ -373,6 +373,8 @@ struct AddMissingIngredientsSheet: View {
                     .foregroundStyle(line.wrappedValue.include ? HubColor.sectionGroceries : Color.secondary)
             }
             .buttonStyle(.borderless)
+            .accessibilityLabel("Add \(line.wrappedValue.text)")
+            .accessibilityAddTraits(line.wrappedValue.include ? .isSelected : [])
             VStack(alignment: .leading, spacing: 2) {
                 Text(line.wrappedValue.text)
                 if line.wrappedValue.inPantry {
