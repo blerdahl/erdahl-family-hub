@@ -451,6 +451,13 @@ final class ScenarioAskEntitlementsTimeTests: XCTestCase {
         _ = await host.reply(to: .logFeed(amountOz: 3, kidName: "Sam"))
         _ = await host.reply(to: .logFeed(amountOz: 5, kidName: "Lucas"))
 
+        // The app wires JackStore (the first kid's source) to the native log;
+        // the bare test store needs the same wiring.
+        let samID = try XCTUnwrap(harness.familyProfile.profile?.kids.first?.id)
+        let nativeLog = host.nativeLog
+        harness.jack.nativeFeedsProvider = { nativeLog.feedEvents(forKidID: samID) }
+        harness.jack.recomputeFromCache()
+
         let facts = host.kidFacts(now: Date())
         XCTAssertEqual(facts.map(\.name), ["Sam", "Lucas"])
         XCTAssertTrue(facts.allSatisfy { $0.lastFeedDate != nil })
