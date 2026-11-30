@@ -575,8 +575,7 @@ struct ScheduleView: View {
     }
 
     private func shift(_ direction: Int) {
-        let component: Calendar.Component = mode == .week ? .weekOfYear : .month
-        selectedDay = Calendar.current.date(byAdding: component, value: direction, to: selectedDay) ?? selectedDay
+        selectedDay = ScheduleNavigation.shifted(selectedDay, by: direction, month: mode == .month, calendar: .current)
     }
 
     private func isToday(_ day: Date) -> Bool {
@@ -640,6 +639,7 @@ struct EventEditorSheet: View {
     @State private var draft: EventDraft
     @State private var confirmDelete = false
     @State private var localError: String?
+    @State private var isSaving = false
 
     init(draft: EventDraft) {
         _draft = State(initialValue: draft)
@@ -720,7 +720,7 @@ struct EventEditorSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { save() }
-                        .disabled(!canSave)
+                        .disabled(!canSave || isSaving)
                 }
             }
             .onChange(of: draft.isAllDay) { _, isAllDay in
@@ -728,6 +728,11 @@ struct EventEditorSheet: View {
             }
             .onChange(of: draft.start) { _, newStart in
                 keepEndAfterStart(newStart)
+            }
+            .onChange(of: draft.end) { _, _ in
+                // Show the same correction Save would make, instead of
+                // quietly saving a different end than the one on screen.
+                keepEndAfterStart(draft.start)
             }
             .confirmationDialog("Delete this event?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete", role: .destructive) { delete() }
@@ -788,14 +793,15 @@ struct EventEditorSheet: View {
     }
 
     private func save() {
+        guard !isSaving else { return }
+        isSaving = true
         Haptics.tap()
-        Task {
-            do {
-                try schedule.save(draft)
-                dismiss()
-            } catch {
-                localError = error.localizedDescription
-            }
+        do {
+            try schedule.save(draft)
+            dismiss()
+        } catch {
+            isSaving = false
+            localError = error.localizedDescription
         }
     }
 

@@ -69,6 +69,7 @@ struct RootTabView: View {
             // phone's new time zone right away.
             adoptCurrentTimeZoneIfChanged()
             jack.recomputeFromCache()
+            schedule.reloadAnchor()
         }
         .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in
             Task {

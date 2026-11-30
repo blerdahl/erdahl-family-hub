@@ -217,13 +217,14 @@ enum WeeklySummary {
         let dayFormatter = DateFormatter()
         dayFormatter.calendar = calendar
         dayFormatter.timeZone = calendar.timeZone
-        dayFormatter.dateFormat = "EEE"
+        dayFormatter.setLocalizedDateFormatFromTemplate("EEE")
         let day = dayFormatter.string(from: event.start)
         guard !event.isAllDay else { return "\(day) · All day" }
         let timeFormatter = DateFormatter()
         timeFormatter.calendar = calendar
         timeFormatter.timeZone = calendar.timeZone
-        timeFormatter.dateFormat = "h:mm a"
+        // Follows the phone's 12/24-hour setting like every other time label.
+        timeFormatter.setLocalizedDateFormatFromTemplate("jmm")
         return "\(day) \(timeFormatter.string(from: event.start))"
     }
 

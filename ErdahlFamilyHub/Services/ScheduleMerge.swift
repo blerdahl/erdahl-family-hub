@@ -40,8 +40,18 @@ enum ScheduleCalendarPolicy {
 
     static func isReadOnlyHoliday(_ calendar: ScheduleCalendarSnapshot) -> Bool {
         guard !calendar.allowsModifications else { return false }
-        return normalizedTitle(calendar.title).contains("holiday")
+        let name = normalizedTitle(calendar.title)
+        return holidayWords.contains { name.contains($0) }
     }
+
+    /// "Holidays" as Apple's subscribed holiday calendar is titled in common
+    /// device languages (already case- and accent-folded), so it stays off by
+    /// default on a non-English iPhone too.
+    static let holidayWords: [String] = [
+        "holiday", "feiertag", "fetes", "jours feries", "feriados", "festivos",
+        "festivita", "festivi", "feestdagen", "helgdagar", "helligdag", "pyhapaiv",
+        "swieta", "праздн", "祝日", "节假日", "假日", "假期", "공휴일", "tatil"
+    ]
 
     static func reconcile(
         _ choices: ScheduleCalendarChoices,

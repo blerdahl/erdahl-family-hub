@@ -585,6 +585,26 @@ enum WeekCalendar {
     }
 }
 
+/// The Schedule header's previous/next arrows.
+enum ScheduleNavigation {
+    /// One week or one month from `day`. Month steps go from the first of
+    /// the month, so Jan 31 + 1 lands in February instead of skipping to
+    /// early March.
+    static func shifted(_ day: Date, by direction: Int, month: Bool, calendar: Calendar) -> Date {
+        guard month else {
+            return calendar.date(byAdding: .weekOfYear, value: direction, to: day) ?? day
+        }
+        let anchor = MonthCalendar.startOfMonth(containing: day, calendar: calendar)
+        guard let target = calendar.date(byAdding: .month, value: direction, to: anchor) else { return day }
+        // Keep the same day of the month when it exists (Mar 31 -> Apr 30).
+        let wanted = calendar.component(.day, from: day)
+        let length = calendar.range(of: .day, in: .month, for: target)?.count ?? 28
+        let startOfDay = calendar.date(byAdding: .day, value: min(wanted, length) - 1, to: target) ?? target
+        let time = day.timeIntervalSince(calendar.startOfDay(for: day))
+        return time == 0 ? startOfDay : (calendar.date(byAdding: .second, value: Int(time), to: startOfDay) ?? startOfDay)
+    }
+}
+
 enum MonthCalendar {
     static func startOfMonth(containing date: Date, calendar: Calendar = .current) -> Date {
         let components = calendar.dateComponents([.year, .month], from: date)

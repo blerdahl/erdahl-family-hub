@@ -269,6 +269,9 @@ final class CalendarStore: HubErrorReporting {
             // `event` above is the value being edited, so the lookup method
             // has to be called on self. Xcode 26 treats the bare name as the value.
             guard let existing = self.event(matching: draft) else {
+                if draft.isRecurring {
+                    throw HubError(message: "That event changed since it was opened. Close it and try again.")
+                }
                 throw HubError(message: "That event is no longer on the calendar.")
             }
             event = existing
@@ -345,7 +348,13 @@ final class CalendarStore: HubErrorReporting {
     }
 
     func delete(_ draft: EventDraft) throws {
-        guard draft.id != nil, let event = self.event(matching: draft) else { return }
+        guard draft.id != nil else { return }
+        guard let event = self.event(matching: draft) else {
+            if draft.isRecurring {
+                throw HubError(message: "That event changed since it was opened. Close it and try again.")
+            }
+            return
+        }
         guard event.calendar?.allowsContentModifications != false else {
             throw HubError(message: "“\(event.calendar?.title ?? "This calendar")” is read-only.")
         }
@@ -403,7 +412,10 @@ final class CalendarStore: HubErrorReporting {
         if let item = eventStore.calendarItem(withIdentifier: identifier) as? EKEvent, !item.hasRecurrenceRules {
             return item
         }
-        return matches.first
+        // A repeating event whose opened occurrence moved (for example on a
+        // partner's phone) has several same-id occurrences nearby; guessing
+        // could change or delete a different day. Ask for a refresh instead.
+        return nil
     }
 
     private func isSameOccurrence(_ event: EKEvent, as draft: EventDraft) -> Bool {
