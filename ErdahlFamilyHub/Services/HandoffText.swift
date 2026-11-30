@@ -8,10 +8,31 @@ import FoundationModels
 enum HandoffSummaryText {
     static func generate(for snapshot: HandoffSnapshot) async -> String {
         if #available(iOS 26, *), AskAvailability.modelIsReady,
-           let generated = await HandoffModelText.generate(for: snapshot) {
+           let generated = await generateWithTimeout(for: snapshot) {
             return generated
         }
         return template(for: snapshot)
+    }
+
+    /// Same guard as `MealIdeas`/`PantryRestockSuggestions`: a slow or stuck
+    /// on-device model can't leave the Hand off card spinning — after this
+    /// long the plain template shows instead.
+    static let modelTimeoutSeconds: UInt64 = 8
+
+    @available(iOS 26, *)
+    private static func generateWithTimeout(for snapshot: HandoffSnapshot) async -> String? {
+        await withCheckedContinuation { (continuation: CheckedContinuation<String?, Never>) in
+            let resumer = HandoffTimeoutResumer(continuation: continuation)
+            let modelTask = Task {
+                let result = await HandoffModelText.generate(for: snapshot)
+                resumer.resume(with: result)
+            }
+            Task {
+                try? await Task.sleep(nanoseconds: modelTimeoutSeconds * 1_000_000_000)
+                modelTask.cancel()
+                resumer.resume(with: nil)
+            }
+        }
     }
 
     /// Plain-language facts, newline-separated, with no invented numbers —
@@ -136,5 +157,25 @@ private enum HandoffModelText {
         } catch {
             return nil
         }
+    }
+}
+
+/// Resumes `generateWithTimeout`'s continuation exactly once, whichever of
+/// the model call and the timer finishes first.
+private final class HandoffTimeoutResumer: @unchecked Sendable {
+    private let lock = NSLock()
+    private var didResume = false
+    private let continuation: CheckedContinuation<String?, Never>
+
+    init(continuation: CheckedContinuation<String?, Never>) {
+        self.continuation = continuation
+    }
+
+    func resume(with value: String?) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !didResume else { return }
+        didResume = true
+        continuation.resume(returning: value)
     }
 }
