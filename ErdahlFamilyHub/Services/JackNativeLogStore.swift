@@ -28,13 +28,17 @@ final class JackNativeLogStore {
     private var widgetRefreshTask: Task<Void, Never>?
     /// Kids whose "start sleep" write is still in flight, so a double tap
     /// (or two start buttons at once) can't open two sleeps for one child.
-    private var startingSleepKidIDs: Set<String> = []
+    @ObservationIgnored private var startingSleepKidIDs: Set<String> = []
     /// Optional hook so the phone can also push the Watch application
     /// context after a roster or log change, without this store importing
     /// WatchConnectivity.
     var afterSnapshotRefresh: (() -> Void)?
 
     private(set) var entries: [NativeLogEntry] = []
+    /// Called after every records update (including a partner's synced
+    /// log), so the first child's `JackStore` dashboard, Home card and Ask
+    /// facts refresh right away instead of on the next foreground.
+    @ObservationIgnored var onEntriesChanged: (() -> Void)?
 
     init(familySync: FamilySyncStore, familyProfile: FamilyProfileStore, onDutyShift: OnDutyShiftStore) {
         self.familySync = familySync
@@ -48,7 +52,10 @@ final class JackNativeLogStore {
                 if DemoSeed.isActive { return }
                 #endif
                 guard let self else { return }
-                self.entries = Self.parseEntries(from: records)
+                let parsed = Self.parseEntries(from: records)
+                let changed = parsed != self.entries
+                self.entries = parsed
+                if changed { self.onEntriesChanged?() }
                 LiveActivityManager.shared.endStaleActivities(activeKidIDs: self.activeSleepKidIDs)
                 // Catches a partner's CloudKit sync landing (or any other
                 // record change not already followed by a direct

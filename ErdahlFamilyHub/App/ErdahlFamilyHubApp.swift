@@ -126,6 +126,10 @@ final class AppGraph {
         jack.onDataChanged = {
             nativeLog.scheduleWidgetSnapshotRefresh()
         }
+        let jackStore = jack
+        nativeLog.onEntriesChanged = { [weak jackStore] in
+            jackStore?.recomputeFromCache()
+        }
     }
 }
 
