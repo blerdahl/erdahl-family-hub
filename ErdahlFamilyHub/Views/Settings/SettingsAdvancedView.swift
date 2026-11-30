@@ -20,6 +20,7 @@ struct SettingsAdvancedView: View {
     @Environment(JackNativeLogStore.self) private var jackNativeLog
     @Environment(WiFiCredentialStore.self) private var wifi
     @Environment(JackMemoryStore.self) private var jackMemories
+    @Environment(NursingTimerStore.self) private var nursingTimer
     @EnvironmentObject private var familySync: FamilySyncStore
 
     @State private var infoMessage: String?
@@ -113,6 +114,8 @@ struct SettingsAdvancedView: View {
         familySync.deleteAllLocalData()
         milestonePhotos.deleteAllLocalData()
         wifi.deleteAllLocalData()
+        // A running nursing timer names a child; drop it with everything else.
+        nursingTimer.cancel()
         familyProfileStore.resetAfterLeavingFamily()
         DeviceSurfacesWipe.run()
         if let bundleID = Bundle.main.bundleIdentifier {
