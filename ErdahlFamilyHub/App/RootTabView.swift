@@ -415,6 +415,9 @@ private struct SageTabBar: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Ask")
         .accessibilityIdentifier("tab-ask")
+        .accessibilityShowsLargeContentViewer {
+            Label("Ask", systemImage: "sparkles")
+        }
         .coachAnchor("global.ask")
     }
 
@@ -457,8 +460,14 @@ private struct SageTabBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(item.accessibilityTitle ?? item.title)
+        .accessibilityValue(badge > 0 ? "\(badge)" : "")
         .accessibilityIdentifier(item.identifier)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        // The bar's text is fixed-size like the system tab bar, so at the
+        // accessibility text sizes a long press shows the large version.
+        .accessibilityShowsLargeContentViewer {
+            Label(item.title, systemImage: item.systemImage)
+        }
     }
 
     private func badgeCount(for tab: HubTab) -> Int {
