@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct AskMessage: Identifiable, Equatable {
     enum Role: Equatable {
@@ -29,6 +30,14 @@ struct AskMessage: Identifiable, Equatable {
     var showsHealthDisclaimer = false
 }
 
+/// Where the spoken conversation is right now.
+private enum VoiceMode: Equatable {
+    case idle
+    case listening
+    case thinking
+    case speaking
+}
+
 struct AskView: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(CalendarStore.self) private var schedule
@@ -43,6 +52,8 @@ struct AskView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(HubNavigation.self) private var navigation
 
     @State private var messages: [AskMessage] = []
     @State private var draft = ""
@@ -53,6 +64,14 @@ struct AskView: View {
     /// token — refreshed on appear, every minute, and after each reply.
     @State private var brief: AskDailyBriefInput?
     @State private var detent: PresentationDetent = .medium
+    /// Voice mode: a spoken conversation (listen, answer aloud, listen
+    /// again) running through the same pipeline as typed messages.
+    @State private var voiceMode: VoiceMode = .idle
+    @State private var voiceNotice: VoiceReadiness?
+    @State private var voiceTask: Task<Void, Never>?
+    @State private var voiceRunID: UUID?
+    @State private var listener = VoiceListener()
+    @State private var speaker = VoiceSpeaker()
     @FocusState private var focused: Bool
 
     private let briefTick = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
@@ -64,6 +83,9 @@ struct AskView: View {
                 transcript
                 if !AskAvailability.modelIsReady {
                     modelFallbackNotice
+                }
+                if let notice = voiceNotice, let message = notice.message {
+                    voiceNoticeRow(message: message, offersSettings: notice.offersSettings)
                 }
                 if !entitlements.isUnlocked(.unlimitedAsk), askUsage.remaining <= 0 {
                     askLimitFooter
@@ -102,6 +124,18 @@ struct AskView: View {
             host = next
             AskToolHost.current = next
             refreshBrief()
+            // Opened from Home's mic button: start listening right away.
+            if navigation.requestAskListening {
+                navigation.requestAskListening = false
+                startVoiceMode()
+            }
+        }
+        .onDisappear { endVoiceMode() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { endVoiceMode() }
+        }
+        .onChange(of: listener.transcript) { _, text in
+            if voiceMode == .listening { draft = text }
         }
         .onReceive(briefTick) { _ in
             refreshBrief()
@@ -252,6 +286,7 @@ struct AskView: View {
                 .textFieldStyle(.plain)
                 .font(.body)
                 .focused($focused)
+                .disabled(voiceMode != .idle)
                 .submitLabel(.send)
                 .onSubmit { send(draft) }
                 .padding(.horizontal, 14)
@@ -260,6 +295,7 @@ struct AskView: View {
                 .overlay {
                     Capsule().strokeBorder(HubColor.muted.opacity(0.28), lineWidth: 1)
                 }
+            micButton
             Button {
                 send(draft)
             } label: {
@@ -285,7 +321,16 @@ struct AskView: View {
     private func send(_ raw: String) {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !busy else { return }
+        // Typing (or a chip) takes over from a spoken conversation.
+        if voiceMode != .idle { endVoiceMode() }
         draft = ""
+        Task { _ = await submit(text) }
+    }
+
+    /// Sends one user message through the whole Ask pipeline and returns the
+    /// assistant's final text — nil when the free-question limit blocked it.
+    /// Typed and spoken messages both come through here.
+    private func submit(_ text: String) async -> String? {
         let userID = UUID()
         let assistantID = UUID()
         hubWithAnimation(Motion.standard, reduceMotion: reduceMotion) {
@@ -293,11 +338,10 @@ struct AskView: View {
             messages.append(AskMessage(id: assistantID, role: .assistant, text: ""))
         }
         busy = true
-        Task {
-            await reply(to: text, userID: userID, assistantID: assistantID)
-            refreshBrief()
-            busy = false
-        }
+        await reply(to: text, userID: userID, assistantID: assistantID)
+        refreshBrief()
+        busy = false
+        return messages.first(where: { $0.id == assistantID })?.text
     }
 
     /// Three answer paths, fastest first, so only open-ended questions ever
@@ -451,6 +495,212 @@ struct AskView: View {
     private func replace(_ id: UUID, with text: String) {
         guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
         messages[index].text = text
+    }
+
+    // MARK: - Voice
+
+    private var voiceActive: Bool { voiceMode != .idle }
+
+    private var micSymbol: String {
+        switch voiceMode {
+        case .idle: return "mic.fill"
+        case .listening: return "waveform"
+        case .thinking: return "ellipsis"
+        case .speaking: return "speaker.wave.2.fill"
+        }
+    }
+
+    private var micLabel: String {
+        switch voiceMode {
+        case .idle: return "Talk to Ask"
+        case .speaking: return "Stop speaking and listen"
+        case .listening, .thinking: return "Stop voice conversation"
+        }
+    }
+
+    private var micStateText: String {
+        switch voiceMode {
+        case .idle: return ""
+        case .listening: return "Listening"
+        case .thinking: return "Thinking"
+        case .speaking: return "Speaking"
+        }
+    }
+
+    private var micButton: some View {
+        Button {
+            toggleVoice()
+        } label: {
+            Image(systemName: micSymbol)
+                .font(.headline.weight(.bold))
+                .foregroundStyle(voiceActive ? Color.white : HubColor.sectionAsk)
+                .symbolEffect(.pulse, isActive: voiceMode == .listening && !reduceMotion)
+                .frame(width: 34, height: 34)
+                .background(
+                    voiceActive
+                        ? HubColor.sectionAsk
+                        : HubColor.sectionAsk.opacity(colorScheme == .dark ? 0.28 : 0.16),
+                    in: Circle()
+                )
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(micLabel)
+        .accessibilityValue(micStateText)
+        .accessibilityHint("Starts listening. Say done to stop.")
+        .accessibilityIdentifier("ask-mic")
+    }
+
+    private func voiceNoticeRow(message: String, offersSettings: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(message)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            if offersSettings {
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        UIApplication.shared.open(url)
+                    }
+                }
+                .font(.caption.weight(.bold))
+                .foregroundStyle(HubColor.sage.readableOnLight(scheme: colorScheme))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .accessibilityElement(children: .contain)
+    }
+
+    /// Tap: start; tap while it talks: interrupt and listen; tap while it
+    /// listens or thinks: end the conversation.
+    private func toggleVoice() {
+        switch voiceMode {
+        case .idle:
+            startVoiceMode()
+        case .speaking:
+            Haptics.tap()
+            speaker.stop()
+        case .listening, .thinking:
+            endVoiceMode()
+        }
+    }
+
+    private func startVoiceMode() {
+        guard voiceMode == .idle, voiceTask == nil, !busy else { return }
+        let id = UUID()
+        voiceRunID = id
+        voiceNotice = nil
+        focused = false
+        draft = ""
+        Haptics.start()
+        voiceMode = .listening
+        voiceTask = Task { @MainActor in
+            await runVoiceLoop(id: id)
+            finishVoiceRun(id: id)
+        }
+    }
+
+    /// Ends the spoken conversation right away (second tap, typing, leaving
+    /// Ask, backgrounding). The loop's own cleanup is a no-op afterwards.
+    private func endVoiceMode() {
+        guard voiceRunID != nil else { return }
+        let wasActive = voiceMode != .idle
+        let task = voiceTask
+        voiceRunID = nil
+        voiceTask = nil
+        task?.cancel()
+        listener.cancel()
+        speaker.stop()
+        VoiceAudioSession.deactivate()
+        voiceMode = .idle
+        draft = ""
+        if wasActive { Haptics.stop() }
+    }
+
+    private func finishVoiceRun(id: UUID) {
+        guard voiceRunID == id else { return }
+        voiceRunID = nil
+        voiceTask = nil
+        listener.cancel()
+        speaker.stop()
+        VoiceAudioSession.deactivate()
+        voiceMode = .idle
+        draft = ""
+        Haptics.stop()
+    }
+
+    private func voiceIsCurrent(_ id: UUID) -> Bool {
+        !Task.isCancelled && voiceRunID == id
+    }
+
+    /// listen -> Ask -> speak -> listen, until the person ends it.
+    private func runVoiceLoop(id: UUID) async {
+        let names = familyProfile.profile?.kids.map(\.name) ?? []
+        let contextual = names + ["diaper", "bottle", "nap", "grocery", "groceries"]
+        var announced = false
+        while voiceIsCurrent(id) {
+            voiceMode = .listening
+            if !announced {
+                announced = true
+                AccessibilityNotification.Announcement("Listening").post()
+            }
+            let result = await listener.listen(contextualStrings: contextual)
+            guard voiceIsCurrent(id) else { return }
+            draft = ""
+            switch result {
+            case .unavailable(let state):
+                voiceNotice = state
+                return
+            case .noSpeech, .cancelled:
+                return
+            case .heard(let heard):
+                switch VoiceCommand.interpret(heard) {
+                case .end:
+                    return
+                case .undo:
+                    voiceMode = .speaking
+                    await speaker.speak(performVoiceUndo() ? "Undone." : "There’s nothing to undo.")
+                case .open:
+                    if openLatestTab() { return }
+                    voiceMode = .speaking
+                    await speaker.speak("There’s nothing to open.")
+                case .say(let text):
+                    guard !text.isEmpty else { continue }
+                    voiceMode = .thinking
+                    let answer = await submit(text)
+                    guard voiceIsCurrent(id) else { return }
+                    if let answer {
+                        voiceMode = .speaking
+                        await speaker.speak(VoiceSpeech.spoken(from: answer))
+                    } else {
+                        // The free-question limit blocked it (the paywall is up).
+                        voiceMode = .speaking
+                        await speaker.speak("You’ve used today’s free questions.")
+                        return
+                    }
+                }
+            }
+        }
+    }
+
+    /// Voice for the Undo button: the latest reply that did something.
+    private func performVoiceUndo() -> Bool {
+        guard let message = messages.last(where: { $0.role == .assistant && $0.actionResult?.undo != nil && !$0.actionUndone }),
+              let result = message.actionResult else { return false }
+        performUndo(for: message.id, result: result)
+        return true
+    }
+
+    /// Voice for the Open button on the latest reply that has one.
+    private func openLatestTab() -> Bool {
+        guard let tab = messages.last(where: { $0.role == .assistant && $0.actionResult?.openTab != nil })?.actionResult?.openTab else {
+            return false
+        }
+        navigation.tab = tab
+        dismiss()
+        return true
     }
 
     // MARK: - Assistant greeting + brief data

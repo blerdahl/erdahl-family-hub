@@ -65,6 +65,10 @@ struct RootTabView: View {
         .onChange(of: sheetRequests, initial: true) { _, _ in
             syncActiveSheet()
         }
+        // Home's mic button: open Ask (it starts listening on its own).
+        .onChange(of: navigation.requestAskListening) { _, requested in
+            if requested { showingAsk = true }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
             // Travel with the app open: "today", ages, and counts follow the
             // phone's new time zone right away.

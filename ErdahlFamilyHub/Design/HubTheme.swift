@@ -524,6 +524,16 @@ enum Haptics {
     static func tap() {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
+
+    /// Voice mode starting.
+    static func start() {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+    }
+
+    /// Voice mode ending.
+    static func stop() {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
 }
 
 /// Shared motion tokens. Springs stay in the 0.25–0.4s range so

@@ -25,6 +25,9 @@ final class HubNavigation {
     var openDiaperPicker = false
     /// First-run and Settings replay of the how-to tour (`AppTourView`).
     var showAppTour = false
+    /// Set by Home's mic button: opens Ask already listening. Ask consumes
+    /// it (sets it back to false) once it has started voice mode.
+    var requestAskListening = false
     /// Set once by `CoachMarksOverlay.finish()` the first time the tab
     /// coach marks finish, so `RootTabView` presents `TrialOfferView`.
     var showTrialOffer = false

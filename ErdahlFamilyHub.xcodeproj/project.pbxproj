@@ -249,6 +249,8 @@
 		EFP1000000000000000000006 /* AskUsageTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFP1000000000000000000005 /* AskUsageTracker.swift */; };
 		EFAB000000000000000000A2 /* AskDailyBrief.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB000000000000000000A1 /* AskDailyBrief.swift */; };
 		EFAB00000000000000AA0002 /* AskMultiKid.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB00000000000000AA0001 /* AskMultiKid.swift */; };
+		EFAB00000000000000AA0014 /* VoiceSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB00000000000000AA0013 /* VoiceSession.swift */; };
+		EFAB00000000000000AA0012 /* VoiceConversation.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB00000000000000AA0011 /* VoiceConversation.swift */; };
 		EFAB000000000000000000A4 /* AskInstantAnswers.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB000000000000000000A3 /* AskInstantAnswers.swift */; };
 		EFQ1000000000000000000002 /* DataExportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFQ1000000000000000000001 /* DataExportService.swift */; };
 		EFBD000000000000000000002 /* BrandPDFKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFBD000000000000000000001 /* BrandPDFKit.swift */; };
@@ -259,6 +261,7 @@
 		EFGS00000000000000000004 /* HomeGrocerySummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFGS00000000000000000003 /* HomeGrocerySummaryTests.swift */; };
 		EFAB000000000000000000B2 /* AskDailyBriefTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB000000000000000000B1 /* AskDailyBriefTests.swift */; };
 		EFAB00000000000000AA0004 /* AskMultiKidTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB00000000000000AA0003 /* AskMultiKidTests.swift */; };
+		EFAB00000000000000AA0016 /* VoiceConversationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB00000000000000AA0015 /* VoiceConversationTests.swift */; };
 		EFAB00000000000000BD1A04 /* BroadKTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB00000000000000BD1A03 /* BroadKTests.swift */; };
 		EFAB00000000000000BD1904 /* BroadJTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB00000000000000BD1903 /* BroadJTests.swift */; };
 		EFAB00000000000000BD1804 /* BroadITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB00000000000000BD1803 /* BroadITests.swift */; };
@@ -598,6 +601,8 @@
 		EFP1000000000000000000005 /* AskUsageTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskUsageTracker.swift; sourceTree = "<group>"; };
 		EFAB000000000000000000A1 /* AskDailyBrief.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskDailyBrief.swift; sourceTree = "<group>"; };
 		EFAB00000000000000AA0001 /* AskMultiKid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskMultiKid.swift; sourceTree = "<group>"; };
+		EFAB00000000000000AA0013 /* VoiceSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceSession.swift; sourceTree = "<group>"; };
+		EFAB00000000000000AA0011 /* VoiceConversation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceConversation.swift; sourceTree = "<group>"; };
 		EFAB000000000000000000A3 /* AskInstantAnswers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskInstantAnswers.swift; sourceTree = "<group>"; };
 		EFQ1000000000000000000001 /* DataExportService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataExportService.swift; sourceTree = "<group>"; };
 		EFBD000000000000000000001 /* BrandPDFKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrandPDFKit.swift; sourceTree = "<group>"; };
@@ -608,6 +613,7 @@
 		EFGS00000000000000000003 /* HomeGrocerySummaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeGrocerySummaryTests.swift; sourceTree = "<group>"; };
 		EFAB000000000000000000B1 /* AskDailyBriefTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskDailyBriefTests.swift; sourceTree = "<group>"; };
 		EFAB00000000000000AA0003 /* AskMultiKidTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskMultiKidTests.swift; sourceTree = "<group>"; };
+		EFAB00000000000000AA0015 /* VoiceConversationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceConversationTests.swift; sourceTree = "<group>"; };
 		EFAB00000000000000BD1A03 /* BroadKTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BroadKTests.swift; sourceTree = "<group>"; };
 		EFAB00000000000000BD1903 /* BroadJTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BroadJTests.swift; sourceTree = "<group>"; };
 		EFAB00000000000000BD1803 /* BroadITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BroadITests.swift; sourceTree = "<group>"; };
@@ -919,6 +925,8 @@
 				EFP1000000000000000000005 /* AskUsageTracker.swift */,
 				EFAB000000000000000000A1 /* AskDailyBrief.swift */,
 				EFAB00000000000000AA0001 /* AskMultiKid.swift */,
+				EFAB00000000000000AA0013 /* VoiceSession.swift */,
+				EFAB00000000000000AA0011 /* VoiceConversation.swift */,
 				EFAB000000000000000000A3 /* AskInstantAnswers.swift */,
 				EFQ1000000000000000000001 /* DataExportService.swift */,
 				EFBD000000000000000000001 /* BrandPDFKit.swift */,
@@ -1269,6 +1277,7 @@
 				EFGS00000000000000000003 /* HomeGrocerySummaryTests.swift */,
 				EFAB000000000000000000B1 /* AskDailyBriefTests.swift */,
 				EFAB00000000000000AA0003 /* AskMultiKidTests.swift */,
+				EFAB00000000000000AA0015 /* VoiceConversationTests.swift */,
 				EFAB00000000000000BD1A03 /* BroadKTests.swift */,
 				EFAB00000000000000BD1903 /* BroadJTests.swift */,
 				EFAB00000000000000BD1803 /* BroadITests.swift */,
@@ -1694,6 +1703,8 @@
 				EFP1000000000000000000006 /* AskUsageTracker.swift in Sources */,
 				EFAB000000000000000000A2 /* AskDailyBrief.swift in Sources */,
 				EFAB00000000000000AA0002 /* AskMultiKid.swift in Sources */,
+				EFAB00000000000000AA0014 /* VoiceSession.swift in Sources */,
+				EFAB00000000000000AA0012 /* VoiceConversation.swift in Sources */,
 				EFAB000000000000000000A4 /* AskInstantAnswers.swift in Sources */,
 				EFP1000000000000000000008 /* PaywallView.swift in Sources */,
 				EFQ1000000000000000000002 /* DataExportService.swift in Sources */,
@@ -1815,6 +1826,7 @@
 				EFGS00000000000000000004 /* HomeGrocerySummaryTests.swift in Sources */,
 				EFAB000000000000000000B2 /* AskDailyBriefTests.swift in Sources */,
 				EFAB00000000000000AA0004 /* AskMultiKidTests.swift in Sources */,
+				EFAB00000000000000AA0016 /* VoiceConversationTests.swift in Sources */,
 				EFAB00000000000000BD1A04 /* BroadKTests.swift in Sources */,
 				EFAB00000000000000BD1904 /* BroadJTests.swift in Sources */,
 				EFAB00000000000000BD1804 /* BroadITests.swift in Sources */,

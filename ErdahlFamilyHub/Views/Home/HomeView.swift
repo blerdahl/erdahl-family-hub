@@ -14,6 +14,7 @@ struct HomeView: View {
     @Environment(OnDutyShiftStore.self) private var onDutyShift
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var quickAddText = ""
     @State private var quickAddKind: QuickAddKind = .grocery
@@ -278,9 +279,30 @@ struct HomeView: View {
             if let snapshot = weather.snapshot {
                 weatherSummary(snapshot)
             }
+            talkToAskButton
         }
         .padding(.horizontal, 4)
         .padding(.top, 4)
+    }
+
+    /// Opens Ask already listening — a spoken front end to everything Ask
+    /// can do. A soft sage wash, so it reads as part of the header, not an alert.
+    private var talkToAskButton: some View {
+        Button {
+            Haptics.start()
+            navigation.requestAskListening = true
+        } label: {
+            Image(systemName: "mic.fill")
+                .font(.headline.weight(.bold))
+                .foregroundStyle(HubColor.sage.readableOnLight(scheme: colorScheme))
+                .frame(width: 44, height: 44)
+                .background(HubColor.sage.opacity(colorScheme == .dark ? 0.28 : 0.18), in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Talk to Ask")
+        .accessibilityHint("Opens Ask and starts listening")
+        .accessibilityIdentifier("home-mic")
     }
 
     private var greeting: String {

@@ -50,6 +50,10 @@
 	</array>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Lets you talk to Ask hands-free. Your voice is turned into text on this phone and is never sent anywhere.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Turns what you say to Ask into text on this phone, so you can log feeds, add groceries, and ask questions by voice. Nothing leaves your phone.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Photos for groceries, pantry, schedule flyers, and milestones. A pantry photo you use to identify food is sent through BrightDoor's relay to Google; other photos stay on this phone and in your iCloud.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
