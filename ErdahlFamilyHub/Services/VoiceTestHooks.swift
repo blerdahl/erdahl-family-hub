@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import Observation
 
 /// DEBUG-only hooks so XCUITests (and unit tests) can drive voice without a
 /// microphone or speaker. Compiled out of Release / TestFlight. Nothing
