@@ -503,7 +503,6 @@ ui_scenarios() {
     -scheme ErdahlFamilyHubUITests \
     -destination "platform=iOS Simulator,name=$sim" \
     -only-testing:ErdahlFamilyHubUITests/ScenarioUITests \
-    -retry-tests-on-failure -test-iterations 1 \
     -resultBundlePath "$build_dir/tests/UIScenarios.xcresult" \
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
     > "$log" 2>&1 || rc=$?
