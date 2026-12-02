@@ -54,6 +54,43 @@ enum ScenarioUI {
         if target.isHittable { target.tap() } else { target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
     }
 
+    /// Opens Settings and waits until the first row is on screen.
+    static func openSettings(_ app: XCUIApplication) {
+        tap(app, "nav-settings")
+        let family = element(app, "nav-family")
+        let bar = app.navigationBars["Settings"]
+        XCTAssertTrue(family.waitForExistence(timeout: 8) || bar.waitForExistence(timeout: 4), "Settings did not open")
+    }
+
+    /// Scrolls the front screen until `identifier` (or a button titled
+    /// `label`) is hittable, then taps it. Settings rows toward the bottom
+    /// of the list are off-screen on a small iPhone.
+    static func revealAndTap(_ app: XCUIApplication, _ identifier: String, label: String? = nil, timeout: TimeInterval = 10) {
+        let target = element(app, identifier)
+        if target.waitForExistence(timeout: 1.5), target.isHittable {
+            target.tap()
+            return
+        }
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if target.exists, target.isHittable { break }
+            app.swipeUp()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        }
+        if target.exists {
+            if target.isHittable { target.tap() } else { target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+            return
+        }
+        if let label {
+            let button = app.buttons[label].firstMatch
+            if button.waitForExistence(timeout: 2) {
+                if button.isHittable { button.tap() } else { button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+                return
+            }
+        }
+        XCTFail("\(identifier) missing")
+    }
+
     @discardableResult
     static func waitFor(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
         element.waitForExistence(timeout: timeout)

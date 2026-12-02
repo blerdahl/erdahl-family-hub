@@ -201,7 +201,9 @@ jobs:
 
       - name: Run UI scenario tests (informational, after upload)
         continue-on-error: true
-        timeout-minutes: 40
+        # Keep the public window near 30 minutes: this step must finish
+        # quickly after upload. One iteration, iPhone only (iPad is opt-in).
+        timeout-minutes: 12
         run: bash scripts/testflight_codemagic.sh ui-scenarios
 
       - name: Remove the API key and signing keychain

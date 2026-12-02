@@ -152,8 +152,8 @@ final class ScenarioUITests: XCTestCase {
 
     func testPediatricianPDFOpensWhileTypingABrandAndWithASlashInTheKidName() {
         let app = ScenarioUI.launch(self, scenario: "oneBaby", extra: ["-SeedSlashKidName"])
-        ScenarioUI.tap(app, "nav-settings")
-        ScenarioUI.tap(app, "nav-kids-tracking")
+        ScenarioUI.openSettings(app)
+        ScenarioUI.revealAndTap(app, "nav-kids-tracking", label: "Kids & Tracking")
         let brand = ScenarioUI.element(app, "formula-brand-field")
         if brand.waitForExistence(timeout: 6) {
             brand.tap()
@@ -189,9 +189,9 @@ final class ScenarioUITests: XCTestCase {
         let chip = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Nursing")).firstMatch
         let anyTimer = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "Nursing")).firstMatch
         _ = chip.waitForExistence(timeout: 3) || anyTimer.waitForExistence(timeout: 2)
-        ScenarioUI.tap(app, "nav-settings")
-        ScenarioUI.tap(app, "nav-advanced")
-        ScenarioUI.tap(app, "delete-all-my-data")
+        ScenarioUI.openSettings(app)
+        ScenarioUI.revealAndTap(app, "nav-advanced", label: "Advanced")
+        ScenarioUI.revealAndTap(app, "delete-all-my-data", label: "Delete all my data")
         let confirm = app.buttons["Delete Everything"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Confirmation should appear")
         confirm.tap()

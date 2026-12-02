@@ -503,7 +503,7 @@ ui_scenarios() {
     -scheme ErdahlFamilyHubUITests \
     -destination "platform=iOS Simulator,name=$sim" \
     -only-testing:ErdahlFamilyHubUITests/ScenarioUITests \
-    -retry-tests-on-failure -test-iterations 2 \
+    -retry-tests-on-failure -test-iterations 1 \
     -resultBundlePath "$build_dir/tests/UIScenarios.xcresult" \
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
     > "$log" 2>&1 || rc=$?
@@ -511,6 +511,7 @@ ui_scenarios() {
   grep -E "Test Case .*(passed|failed|skipped)|error:|Executed [0-9]+ test|TEST (SUCCEEDED|FAILED)|BUILD FAILED" "$log" | tail -200 || true
   echo "xcodebuild UI scenarios (iPhone) exit code: $rc"
 
+  if [ "${UI_SCENARIOS_IPAD:-}" = "1" ]; then
   local ipad_id ipad_name ipad_line
   ipad_line="$(python3 - <<'PY'
 import json, subprocess
@@ -553,6 +554,9 @@ PY
     fi
   else
     echo "No available iPad simulator; skipped testIPadLaunchShowsTabs."
+  fi
+  else
+    echo "Skipping the extra iPad destination (set UI_SCENARIOS_IPAD=1 to run testIPadLaunchShowsTabs). The test still skips itself on iPhone."
   fi
   return "$rc"
 }
