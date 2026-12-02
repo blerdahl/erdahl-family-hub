@@ -131,7 +131,7 @@ final class ScenarioUITests: XCTestCase {
     // MARK: - German comma (hand-test #8)
 
     func testGermanLocaleAcceptsCommaDecimalsInAFeedAmount() {
-        let app = ScenarioUI.launch(self, scenario: "oneBaby", locale: "de_DE", language: "de", extra: [])
+        let app = ScenarioUI.launch(self, scenario: "oneBaby", extra: [], locale: "de_DE", language: "de")
         let feed = ScenarioUI.element(app, "home-log-feed")
         XCTAssertTrue(feed.waitForExistence(timeout: 8), "Feed tile missing")
         feed.tap()
@@ -245,7 +245,6 @@ final class ScenarioUITests: XCTestCase {
         XCTAssertFalse(groceries.label.isEmpty, "Tab should have an accessibility label")
         _ = value
     }
-}
 
     // MARK: - iPad (hand-test #16)
 
@@ -258,7 +257,7 @@ final class ScenarioUITests: XCTestCase {
             XCTAssertTrue(ScenarioUI.element(app, tab).waitForExistence(timeout: 8), "\(tab) missing on iPad")
         }
     }
-
+}
 
 private extension XCUIElement {
     var hasFocus: Bool { value(forKey: "hasKeyboardFocus") as? Bool ?? false }

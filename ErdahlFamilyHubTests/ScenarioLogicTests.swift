@@ -132,6 +132,7 @@ final class ScenarioLogicTests: XCTestCase {
     }
 
     #if DEBUG
+    @MainActor
     func testScriptedListenerReturnsQueuedTranscriptsThenNoSpeech() async {
         let probe = VoiceTestProbe.shared
         probe.resetForTests()
@@ -146,6 +147,7 @@ final class ScenarioLogicTests: XCTestCase {
         XCTAssertEqual(heard, ["had a bottle", "Nora"])
     }
 
+    @MainActor
     func testScriptedPermissionDeniedNeverListens() async {
         VoiceTestProbe.shared.load(from: ["-SeedVoicePermission", "microphoneDenied"])
         let result = await VoiceTestProbe.shared.nextListen(updating: { _ in XCTFail("must not hear") })
@@ -153,6 +155,7 @@ final class ScenarioLogicTests: XCTestCase {
         XCTAssertEqual(VoiceReadiness.microphoneDenied.message, "Microphone access is off. Turn it on in Settings to talk to Ask.")
     }
 
+    @MainActor
     func testScriptedSpeakerRecordsTextAndHonorsStop() async {
         VoiceTestProbe.shared.load(from: ["-SeedVoiceSpeakDelay", "2"])
         let start = Date()

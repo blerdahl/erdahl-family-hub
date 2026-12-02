@@ -511,18 +511,31 @@ ui_scenarios() {
   grep -E "Test Case .*(passed|failed|skipped)|error:|Executed [0-9]+ test|TEST (SUCCEEDED|FAILED)|BUILD FAILED" "$log" | tail -200 || true
   echo "xcodebuild UI scenarios (iPhone) exit code: $rc"
 
-  local ipad
-  ipad="$(xcrun simctl list devices available | grep -E '^\s+iPad' | head -1 | sed -E 's/^ +//; s/ \(.*$//')"
-  if [ -n "$ipad" ]; then
-    echo "Running iPad launch scenario on $ipad."
-    xcrun simctl boot "$ipad" >/dev/null 2>&1 || true
-    xcrun simctl bootstatus "$ipad" -b >/dev/null 2>&1 || true
+  local ipad_id ipad_name ipad_line
+  ipad_line="$(python3 - <<'PY'
+import json, subprocess
+data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))
+for runtime, devices in data.get("devices", {}).items():
+    if "iOS" not in runtime:
+        continue
+    for device in devices:
+        if device.get("isAvailable") and "iPad" in device.get("name", ""):
+            print(device["udid"] + "\t" + device["name"])
+            raise SystemExit
+PY
+)"
+  if [ -n "$ipad_line" ]; then
+    ipad_id="${ipad_line%%	*}"
+    ipad_name="${ipad_line#*	}"
+    echo "Running iPad launch scenario on $ipad_name ($ipad_id)."
+    xcrun simctl boot "$ipad_id" >/dev/null 2>&1 || true
+    xcrun simctl bootstatus "$ipad_id" -b >/dev/null 2>&1 || true
     local ipad_log="$build_dir/tests/ui-scenarios-ipad.log"
     local ipad_rc=0
     xcodebuild test \
       -project ErdahlFamilyHub.xcodeproj \
       -scheme ErdahlFamilyHubUITests \
-      -destination "platform=iOS Simulator,name=$ipad" \
+      -destination "platform=iOS Simulator,id=$ipad_id" \
       -only-testing:ErdahlFamilyHubUITests/ScenarioUITests/testIPadLaunchShowsTabs \
       -retry-tests-on-failure -test-iterations 2 \
       -resultBundlePath "$build_dir/tests/UIScenariosIPad.xcresult" \
@@ -532,7 +545,11 @@ ui_scenarios() {
     grep -E "Test Case .*(passed|failed|skipped)|error:|Executed [0-9]+ test|TEST (SUCCEEDED|FAILED)|BUILD FAILED" "$ipad_log" | tail -80 || true
     echo "xcodebuild UI scenarios (iPad) exit code: $ipad_rc"
     if [ "$ipad_rc" -ne 0 ]; then
-      rc=$ipad_rc
+      if grep -q "Unable to find a device matching the provided destination" "$ipad_log"; then
+        echo "iPad destination not usable on this runner; skipped testIPadLaunchShowsTabs."
+      else
+        rc=$ipad_rc
+      fi
     fi
   else
     echo "No available iPad simulator; skipped testIPadLaunchShowsTabs."
