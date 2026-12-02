@@ -113,6 +113,7 @@ struct FeedLogEditorSheet: View {
         Section("Bottle") {
             HStack {
                 TextField("Amount", text: $bottleAmountText)
+                    .accessibilityIdentifier("feed-amount-field")
                     .keyboardType(.decimalPad)
                 Picker("Unit", selection: $bottleUnit) {
                     Text(VolumeUnit.oz.label).tag(VolumeUnit.oz)

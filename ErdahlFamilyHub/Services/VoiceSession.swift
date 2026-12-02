@@ -150,6 +150,14 @@ final class VoiceListener {
     /// once something was said, or `.noSpeech` when nothing was said at all.
     func listen(contextualStrings: [String]) async -> VoiceListenResult {
         guard continuation == nil else { return .cancelled }
+        #if DEBUG
+        if VoiceTestProbe.shared.isEnabled {
+            isListening = true
+            let result = await VoiceTestProbe.shared.nextListen(updating: { self.transcript = $0 })
+            isListening = false
+            return result
+        }
+        #endif
         let state = await requestPermissionsIfNeeded()
         guard state == .ready, let recognizer = makeRecognizer() else { return .unavailable(state) }
 
@@ -196,6 +204,13 @@ final class VoiceListener {
     }
 
     func cancel() {
+        #if DEBUG
+        if VoiceTestProbe.shared.isEnabled {
+            VoiceTestProbe.shared.cancelListen()
+            isListening = false
+            return
+        }
+        #endif
         finish(.cancelled)
     }
 
@@ -272,6 +287,12 @@ final class VoiceSpeaker: NSObject, AVSpeechSynthesizerDelegate {
     func speak(_ text: String) async {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
+        #if DEBUG
+        if VoiceTestProbe.shared.isEnabled {
+            await VoiceTestProbe.shared.speak(trimmed)
+            return
+        }
+        #endif
         stop()
         let utterance = AVSpeechUtterance(string: trimmed)
         utterance.voice = AVSpeechSynthesisVoice(language: Locale.current.identifier.replacingOccurrences(of: "_", with: "-"))
@@ -283,6 +304,12 @@ final class VoiceSpeaker: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     func stop() {
+        #if DEBUG
+        if VoiceTestProbe.shared.isEnabled {
+            VoiceTestProbe.shared.stopSpeaking()
+            return
+        }
+        #endif
         if synthesizer.isSpeaking {
             synthesizer.stopSpeaking(at: .immediate)
         }

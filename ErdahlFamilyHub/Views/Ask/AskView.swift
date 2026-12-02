@@ -72,6 +72,9 @@ struct AskView: View {
     @State private var voiceRunID: UUID?
     @State private var listener = VoiceListener()
     @State private var speaker = VoiceSpeaker()
+    #if DEBUG
+    @State private var voiceProbe = VoiceTestProbe.shared
+    #endif
     @FocusState private var focused: Bool
 
     private let briefTick = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
@@ -87,6 +90,9 @@ struct AskView: View {
                 if let notice = voiceNotice, let message = notice.message {
                     voiceNoticeRow(message: message, offersSettings: notice.offersSettings)
                 }
+                #if DEBUG
+                voiceTestProbeChrome
+                #endif
                 if !entitlements.isUnlocked(.unlimitedAsk), askUsage.remaining <= 0 {
                     askLimitFooter
                 }
@@ -129,6 +135,11 @@ struct AskView: View {
                 navigation.requestAskListening = false
                 startVoiceMode()
             }
+            #if DEBUG
+            else if VoiceTestProbe.shared.autoStart {
+                startVoiceMode()
+            }
+            #endif
         }
         .onDisappear { endVoiceMode() }
         .onChange(of: scenePhase) { _, phase in
@@ -552,11 +563,31 @@ struct AskView: View {
         .accessibilityIdentifier("ask-mic")
     }
 
+
+    #if DEBUG
+    /// Hidden, DEBUG-only hook so a UI test can read what voice would have
+    /// spoken without using the real speaker or a physical mic.
+    @ViewBuilder
+    private var voiceTestProbeChrome: some View {
+        if voiceProbe.isEnabled {
+            Text(voiceProbe.lastSpoken)
+                .frame(width: 1, height: 1)
+                .opacity(0)
+                .accessibilityIdentifier("voice-spoken-last")
+                .accessibilityLabel(voiceProbe.lastSpoken)
+                .accessibilityValue(voiceProbe.lastSpoken)
+                .accessibilityHidden(voiceProbe.lastSpoken.isEmpty)
+                .allowsHitTesting(false)
+        }
+    }
+    #endif
+
     private func voiceNoticeRow(message: String, offersSettings: Bool) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(message)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
+                .accessibilityIdentifier("voice-notice")
             if offersSettings {
                 Button("Open Settings") {
                     if let url = URL(string: UIApplication.openSettingsURLString) {
@@ -656,30 +687,30 @@ struct AskView: View {
             case .noSpeech, .cancelled:
                 return
             case .heard(let heard):
-                switch VoiceCommand.interpret(heard) {
-                case .end:
-                    return
-                case .undo:
-                    voiceMode = .speaking
-                    await speaker.speak(performVoiceUndo() ? "Undone." : "There’s nothing to undo.")
-                case .open:
-                    if openLatestTab() { return }
-                    voiceMode = .speaking
-                    await speaker.speak("There’s nothing to open.")
-                case .say(let text):
-                    guard !text.isEmpty else { continue }
-                    voiceMode = .thinking
-                    let answer = await submit(text)
-                    guard voiceIsCurrent(id) else { return }
-                    if let answer {
+                voiceMode = .thinking
+                let step = await VoiceConversationLoop.handleHeard(
+                    heard,
+                    submit: { text in
+                        voiceMode = .thinking
+                        let answer = await submit(text)
+                        guard voiceIsCurrent(id) else { return .cancelled }
+                        if let answer { return .reply(answer) }
+                        return .blocked
+                    },
+                    undo: { performVoiceUndo() },
+                    open: { openLatestTab() },
+                    speak: { text in
+                        guard voiceIsCurrent(id) else { return }
                         voiceMode = .speaking
-                        await speaker.speak(VoiceSpeech.spoken(from: answer))
-                    } else {
-                        // The free-question limit blocked it (the paywall is up).
-                        voiceMode = .speaking
-                        await speaker.speak("You’ve used today’s free questions.")
-                        return
+                        await speaker.speak(text)
                     }
+                )
+                guard voiceIsCurrent(id) else { return }
+                switch step {
+                case .continue:
+                    break
+                case .finished:
+                    return
                 }
             }
         }

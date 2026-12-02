@@ -199,6 +199,11 @@ jobs:
         timeout-minutes: 20
         run: bash scripts/testflight_codemagic.sh ui-smoke
 
+      - name: Run UI scenario tests (informational, after upload)
+        continue-on-error: true
+        timeout-minutes: 40
+        run: bash scripts/testflight_codemagic.sh ui-scenarios
+
       - name: Remove the API key and signing keychain
         if: always()
         run: bash scripts/testflight_codemagic.sh cleanup

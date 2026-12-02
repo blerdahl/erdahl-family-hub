@@ -90,6 +90,7 @@ struct PantryView: View {
                         SageToolbarIcon(systemName: "barcode.viewfinder")
                     }
                     .accessibilityLabel("Scan or photograph")
+                    .accessibilityIdentifier("scan-or-photograph")
                     .disabled(!canEdit)
                 }
             }

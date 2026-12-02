@@ -76,6 +76,14 @@ struct RecipeImportSheet: View {
         }
     }
 
+
+    private var debugForceCameraControls: Bool {
+        #if DEBUG
+        UITestHooks.forceCameraControls
+        #else
+        false
+        #endif
+    }
     private var sourceForm: some View {
         Form {
             Picker("Source", selection: $source) {
@@ -115,7 +123,7 @@ struct RecipeImportSheet: View {
                 }
             case .photo:
                 Section {
-                    if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                    if UIImagePickerController.isSourceTypeAvailable(.camera) || debugForceCameraControls {
                         Button("Take Photo", systemImage: "camera") {
                             Task {
                                 if await BarcodeScanGate.requestCamera() {
@@ -126,6 +134,7 @@ struct RecipeImportSheet: View {
                             }
                         }
                         .disabled(isWorking)
+                        .accessibilityIdentifier("recipe-take-photo")
                     }
                     PhotosPicker(selection: $photoItem, matching: .images) {
                         Label("Choose Photo", systemImage: "photo")

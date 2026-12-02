@@ -576,6 +576,7 @@ struct QuickFeedAmountSheet: View {
 
             HStack(spacing: 12) {
                 TextField("Amount", text: $bottleAmountText)
+                    .accessibilityIdentifier("feed-amount-field")
                     .keyboardType(.decimalPad)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 90)

@@ -43,6 +43,7 @@ struct SettingsKidsTrackingView: View {
                 in: 1...14
             )
             TextField("Brand name (optional)", text: brandNameBinding)
+                .accessibilityIdentifier("formula-brand-field")
         } header: {
             SageSectionHeader("Formula Supply")
         } footer: {
@@ -81,6 +82,7 @@ struct SettingsKidsTrackingView: View {
                     } label: {
                         SageLabel("Pediatrician PDF", systemImage: "doc.richtext", tint: HubColor.clay)
                     }
+                    .accessibilityIdentifier("pediatrician-pdf")
                 }
             } else {
                 Button {

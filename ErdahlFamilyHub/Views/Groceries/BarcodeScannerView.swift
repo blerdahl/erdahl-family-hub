@@ -14,6 +14,9 @@ enum BarcodeScanGate {
     }
 
     static func requestCamera() async -> Bool {
+        #if DEBUG
+        if UITestHooks.cameraDenied { return false }
+        #endif
         let status = AVCaptureDevice.authorizationStatus(for: .video)
         switch status {
         case .authorized:

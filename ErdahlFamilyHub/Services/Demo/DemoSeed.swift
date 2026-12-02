@@ -47,8 +47,28 @@ enum DemoSeed {
 
         let now = Date()
         let seed = DemoSeedBuilder.build(scenario: scenario, now: now)
+        VoiceTestProbe.shared.load(from: arguments)
 
-        graph.familyProfile.applyDemoProfile(seed.profile, selectedKidID: seed.selectedKidID)
+        var profile = seed.profile
+        var selectedKidID = seed.selectedKidID
+        if arguments.contains("-SeedIneligibleSelectedKid") {
+            let older = FamilyKidProfile(
+                id: "seed-ineligible-older",
+                name: "Riley",
+                birthday: Calendar.current.date(byAdding: .year, value: -10, to: now),
+                sex: .female
+            )
+            profile.kids.append(older)
+            selectedKidID = older.id
+        }
+        if arguments.contains("-SeedSlashKidName"), let index = profile.kids.firstIndex(where: { $0.id == selectedKidID }) ?? profile.kids.indices.first {
+            var kid = profile.kids[index]
+            if !kid.name.contains("/") {
+                kid.name = "\(kid.name)/Test"
+                profile.kids[index] = kid
+            }
+        }
+        graph.familyProfile.applyDemoProfile(profile, selectedKidID: selectedKidID)
         graph.reminders.applyDemoData(
             lists: seed.lists,
             groceryItems: seed.groceryItems,

@@ -46,6 +46,14 @@ struct PantryIntakeSheet: View {
         }
     }
 
+
+    private var debugForceCameraControls: Bool {
+        #if DEBUG
+        UITestHooks.forceCameraControls
+        #else
+        false
+        #endif
+    }
     private var intakeList: some View {
         List {
             Section {
@@ -55,7 +63,7 @@ struct PantryIntakeSheet: View {
                     Label("Scan barcode", systemImage: "barcode.viewfinder")
                 }
                 .disabled(isWorking || !BarcodeScanGate.isSupported)
-                if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                if UIImagePickerController.isSourceTypeAvailable(.camera) || debugForceCameraControls {
                     Button {
                         Task {
                             if await BarcodeScanGate.requestCamera() {
@@ -68,6 +76,7 @@ struct PantryIntakeSheet: View {
                         Label("Take photo", systemImage: "camera")
                     }
                     .disabled(isWorking)
+                    .accessibilityIdentifier("pantry-take-photo")
                 }
                 PhotosPicker(selection: $photoItems, maxSelectionCount: 8, matching: .images) {
                     Label("Choose photos", systemImage: "photo")

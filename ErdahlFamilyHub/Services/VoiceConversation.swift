@@ -211,3 +211,70 @@ enum VoiceTiming {
     /// Quiet from the start (nothing said at all): the conversation is over.
     static let noSpeechTimeout: TimeInterval = 8
 }
+
+
+/// One pass of the spoken conversation after something was heard: end,
+/// undo, open, or send the words to Ask and speak the reply. AskView (and
+/// the unit tests) share this so the rules aren't forked.
+enum VoiceLoopStep: Equatable {
+    /// Keep listening after speaking the reply (or a short status).
+    case `continue`
+    case finished(VoiceLoopEnd)
+}
+
+enum VoiceLoopEnd: Equatable {
+    case ended
+    case opened
+    case quotaReached
+    case cancelled
+}
+
+/// What Ask returned for a spoken turn.
+enum VoiceSubmitOutcome: Equatable {
+    /// A reply to speak, then keep listening.
+    case reply(String)
+    /// The free-question limit blocked it.
+    case blocked
+    /// The conversation was ended while Ask was thinking.
+    case cancelled
+}
+
+enum VoiceConversationLoop {
+    static let nothingToUndo = "There’s nothing to undo."
+    static let undone = "Undone."
+    static let nothingToOpen = "There’s nothing to open."
+    static let quotaReached = "You’ve used today’s free questions."
+
+    /// `undo`/`open` return whether there was something to do.
+    static func handleHeard(
+        _ heard: String,
+        submit: (String) async -> VoiceSubmitOutcome,
+        undo: () -> Bool,
+        open: () -> Bool,
+        speak: (String) async -> Void
+    ) async -> VoiceLoopStep {
+        switch VoiceCommand.interpret(heard) {
+        case .end:
+            return .finished(.ended)
+        case .undo:
+            await speak(undo() ? undone : nothingToUndo)
+            return .continue
+        case .open:
+            if open() { return .finished(.opened) }
+            await speak(nothingToOpen)
+            return .continue
+        case .say(let text):
+            guard !text.isEmpty else { return .continue }
+            switch await submit(text) {
+            case .reply(let answer):
+                await speak(VoiceSpeech.spoken(from: answer))
+                return .continue
+            case .blocked:
+                await speak(quotaReached)
+                return .finished(.quotaReached)
+            case .cancelled:
+                return .finished(.cancelled)
+            }
+        }
+    }
+}

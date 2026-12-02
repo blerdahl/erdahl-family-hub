@@ -37,7 +37,7 @@ LAST_TESTFLIGHT_BUILD=6701
 BUILD_NUMBER_OFFSET=7000
 
 usage() {
-  echo "Usage: testflight_codemagic.sh check-secrets | verify-xcode | prepare-key-dir | write-key | register-bundle-id | revoke-distribution-certs | prepare-signing | resolve-packages | archive | export-ipa | upload | cleanup | report-store-setup | unit-tests | ui-smoke | ui-screenshots | print-build-number" >&2
+  echo "Usage: testflight_codemagic.sh check-secrets | verify-xcode | prepare-key-dir | write-key | register-bundle-id | revoke-distribution-certs | prepare-signing | resolve-packages | archive | export-ipa | upload | cleanup | report-store-setup | unit-tests | ui-smoke | ui-scenarios | ui-screenshots | print-build-number" >&2
   exit 1
 }
 
@@ -481,6 +481,65 @@ ui_smoke() {
   return "$rc"
 }
 
+
+ui_scenarios() {
+  drop_private_key
+  cd "$ROOT"
+  local build_dir="${CM_BUILD_DIR:-$ROOT}/build"
+  mkdir -p "$build_dir/tests"
+  local sim
+  sim="$(xcrun simctl list devices available | grep -E '^\s+iPhone' | head -1 | sed -E 's/^ +//; s/ \(.*$//')"
+  if [ -z "$sim" ]; then
+    echo "No available iPhone simulator on this machine." >&2
+    exit 1
+  fi
+  echo "Running UI scenario tests on $sim."
+  xcrun simctl boot "$sim" >/dev/null 2>&1 || true
+  xcrun simctl bootstatus "$sim" -b >/dev/null 2>&1 || true
+  local log="$build_dir/tests/ui-scenarios.log"
+  local rc=0
+  xcodebuild test \
+    -project ErdahlFamilyHub.xcodeproj \
+    -scheme ErdahlFamilyHubUITests \
+    -destination "platform=iOS Simulator,name=$sim" \
+    -only-testing:ErdahlFamilyHubUITests/ScenarioUITests \
+    -retry-tests-on-failure -test-iterations 2 \
+    -resultBundlePath "$build_dir/tests/UIScenarios.xcresult" \
+    CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+    > "$log" 2>&1 || rc=$?
+  echo "===== UI scenario results (iPhone) ====="
+  grep -E "Test Case .*(passed|failed|skipped)|error:|Executed [0-9]+ test|TEST (SUCCEEDED|FAILED)|BUILD FAILED" "$log" | tail -200 || true
+  echo "xcodebuild UI scenarios (iPhone) exit code: $rc"
+
+  local ipad
+  ipad="$(xcrun simctl list devices available | grep -E '^\s+iPad' | head -1 | sed -E 's/^ +//; s/ \(.*$//')"
+  if [ -n "$ipad" ]; then
+    echo "Running iPad launch scenario on $ipad."
+    xcrun simctl boot "$ipad" >/dev/null 2>&1 || true
+    xcrun simctl bootstatus "$ipad" -b >/dev/null 2>&1 || true
+    local ipad_log="$build_dir/tests/ui-scenarios-ipad.log"
+    local ipad_rc=0
+    xcodebuild test \
+      -project ErdahlFamilyHub.xcodeproj \
+      -scheme ErdahlFamilyHubUITests \
+      -destination "platform=iOS Simulator,name=$ipad" \
+      -only-testing:ErdahlFamilyHubUITests/ScenarioUITests/testIPadLaunchShowsTabs \
+      -retry-tests-on-failure -test-iterations 2 \
+      -resultBundlePath "$build_dir/tests/UIScenariosIPad.xcresult" \
+      CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+      > "$ipad_log" 2>&1 || ipad_rc=$?
+    echo "===== UI scenario results (iPad) ====="
+    grep -E "Test Case .*(passed|failed|skipped)|error:|Executed [0-9]+ test|TEST (SUCCEEDED|FAILED)|BUILD FAILED" "$ipad_log" | tail -80 || true
+    echo "xcodebuild UI scenarios (iPad) exit code: $ipad_rc"
+    if [ "$ipad_rc" -ne 0 ]; then
+      rc=$ipad_rc
+    fi
+  else
+    echo "No available iPad simulator; skipped testIPadLaunchShowsTabs."
+  fi
+  return "$rc"
+}
+
 # Finds an available simulator name for the screenshot run: the exact
 # preferred name if it exists on this machine's runtimes, otherwise the
 # newest-sounding simulator matching the fallback pattern (`sort -V` on the
@@ -742,6 +801,7 @@ case "$command" in
   report-store-setup) report_store_setup ;;
   unit-tests) unit_tests ;;
   ui-smoke) ui_smoke ;;
+  ui-scenarios) ui_scenarios ;;
   ui-screenshots) ui_screenshots ;;
   report-crashes) report_crashes ;;
   print-build-number)

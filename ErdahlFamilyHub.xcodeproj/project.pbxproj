@@ -11,6 +11,8 @@
 		EFUI00000000000000000022 /* AppTourUATTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFUI00000000000000000021 /* AppTourUATTests.swift */; };
 		EFUI00000000000000000032 /* BrightDoorUATTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFUI00000000000000000031 /* BrightDoorUATTests.swift */; };
 		57EA6FCAC3F541C615F79ED2 /* SmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5F8735BA2E354332AC51147 /* SmokeTests.swift */; };
+		EFSC00000000000000002302 /* ScenarioUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSC00000000000000002301 /* ScenarioUITests.swift */; };
+		EFSC00000000000000002202 /* ScenarioUITestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSC00000000000000002201 /* ScenarioUITestSupport.swift */; };
 		EFUI00000000000000000042 /* AppStoreScreenshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFUI00000000000000000041 /* AppStoreScreenshotTests.swift */; };
 		EFDM00000000000000000002 /* DemoSeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDM00000000000000000001 /* DemoSeed.swift */; };
 		EFDM00000000000000000004 /* DemoSeedBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDM00000000000000000003 /* DemoSeedBuilder.swift */; };
@@ -251,6 +253,7 @@
 		EFAB00000000000000AA0002 /* AskMultiKid.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB00000000000000AA0001 /* AskMultiKid.swift */; };
 		EFAB00000000000000AA0014 /* VoiceSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB00000000000000AA0013 /* VoiceSession.swift */; };
 		EFAB00000000000000AA0012 /* VoiceConversation.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB00000000000000AA0011 /* VoiceConversation.swift */; };
+		EFSC00000000000000002002 /* VoiceTestHooks.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSC00000000000000002001 /* VoiceTestHooks.swift */; };
 		EFAB000000000000000000A4 /* AskInstantAnswers.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB000000000000000000A3 /* AskInstantAnswers.swift */; };
 		EFQ1000000000000000000002 /* DataExportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFQ1000000000000000000001 /* DataExportService.swift */; };
 		EFBD000000000000000000002 /* BrandPDFKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFBD000000000000000000001 /* BrandPDFKit.swift */; };
@@ -262,6 +265,7 @@
 		EFAB000000000000000000B2 /* AskDailyBriefTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB000000000000000000B1 /* AskDailyBriefTests.swift */; };
 		EFAB00000000000000AA0004 /* AskMultiKidTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB00000000000000AA0003 /* AskMultiKidTests.swift */; };
 		EFAB00000000000000AA0016 /* VoiceConversationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB00000000000000AA0015 /* VoiceConversationTests.swift */; };
+		EFSC00000000000000002102 /* ScenarioLogicTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSC00000000000000002101 /* ScenarioLogicTests.swift */; };
 		EFAB00000000000000BD1A04 /* BroadKTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB00000000000000BD1A03 /* BroadKTests.swift */; };
 		EFAB00000000000000BD1904 /* BroadJTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB00000000000000BD1903 /* BroadJTests.swift */; };
 		EFAB00000000000000BD1804 /* BroadITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB00000000000000BD1803 /* BroadITests.swift */; };
@@ -603,6 +607,7 @@
 		EFAB00000000000000AA0001 /* AskMultiKid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskMultiKid.swift; sourceTree = "<group>"; };
 		EFAB00000000000000AA0013 /* VoiceSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceSession.swift; sourceTree = "<group>"; };
 		EFAB00000000000000AA0011 /* VoiceConversation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceConversation.swift; sourceTree = "<group>"; };
+		EFSC00000000000000002001 /* VoiceTestHooks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceTestHooks.swift; sourceTree = "<group>"; };
 		EFAB000000000000000000A3 /* AskInstantAnswers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskInstantAnswers.swift; sourceTree = "<group>"; };
 		EFQ1000000000000000000001 /* DataExportService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataExportService.swift; sourceTree = "<group>"; };
 		EFBD000000000000000000001 /* BrandPDFKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrandPDFKit.swift; sourceTree = "<group>"; };
@@ -614,6 +619,7 @@
 		EFAB000000000000000000B1 /* AskDailyBriefTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskDailyBriefTests.swift; sourceTree = "<group>"; };
 		EFAB00000000000000AA0003 /* AskMultiKidTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskMultiKidTests.swift; sourceTree = "<group>"; };
 		EFAB00000000000000AA0015 /* VoiceConversationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceConversationTests.swift; sourceTree = "<group>"; };
+		EFSC00000000000000002101 /* ScenarioLogicTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScenarioLogicTests.swift; sourceTree = "<group>"; };
 		EFAB00000000000000BD1A03 /* BroadKTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BroadKTests.swift; sourceTree = "<group>"; };
 		EFAB00000000000000BD1903 /* BroadJTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BroadJTests.swift; sourceTree = "<group>"; };
 		EFAB00000000000000BD1803 /* BroadITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BroadITests.swift; sourceTree = "<group>"; };
@@ -698,6 +704,8 @@
 		EFUI00000000000000000021 /* AppTourUATTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTourUATTests.swift; sourceTree = "<group>"; };
 		EFUI00000000000000000031 /* BrightDoorUATTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorUATTests.swift; sourceTree = "<group>"; };
 		B5F8735BA2E354332AC51147 /* SmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmokeTests.swift; sourceTree = "<group>"; };
+		EFSC00000000000000002301 /* ScenarioUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScenarioUITests.swift; sourceTree = "<group>"; };
+		EFSC00000000000000002201 /* ScenarioUITestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScenarioUITestSupport.swift; sourceTree = "<group>"; };
 		EFUI00000000000000000041 /* AppStoreScreenshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStoreScreenshotTests.swift; sourceTree = "<group>"; };
 		EFUI00000000000000000003 /* ErdahlFamilyHubUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ErdahlFamilyHubUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		EFED00000000000000000001 /* BrightDoorWatchShared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorWatchShared.swift; sourceTree = "<group>"; };
@@ -927,6 +935,7 @@
 				EFAB00000000000000AA0001 /* AskMultiKid.swift */,
 				EFAB00000000000000AA0013 /* VoiceSession.swift */,
 				EFAB00000000000000AA0011 /* VoiceConversation.swift */,
+				EFSC00000000000000002001 /* VoiceTestHooks.swift */,
 				EFAB000000000000000000A3 /* AskInstantAnswers.swift */,
 				EFQ1000000000000000000001 /* DataExportService.swift */,
 				EFBD000000000000000000001 /* BrandPDFKit.swift */,
@@ -1189,6 +1198,8 @@
 				EFUI00000000000000000021 /* AppTourUATTests.swift */,
 				EFUI00000000000000000031 /* BrightDoorUATTests.swift */,
 				B5F8735BA2E354332AC51147 /* SmokeTests.swift */,
+				EFSC00000000000000002301 /* ScenarioUITests.swift */,
+				EFSC00000000000000002201 /* ScenarioUITestSupport.swift */,
 				EFUI00000000000000000041 /* AppStoreScreenshotTests.swift */,
 			);
 			path = ErdahlFamilyHubUITests;
@@ -1278,6 +1289,7 @@
 				EFAB000000000000000000B1 /* AskDailyBriefTests.swift */,
 				EFAB00000000000000AA0003 /* AskMultiKidTests.swift */,
 				EFAB00000000000000AA0015 /* VoiceConversationTests.swift */,
+				EFSC00000000000000002101 /* ScenarioLogicTests.swift */,
 				EFAB00000000000000BD1A03 /* BroadKTests.swift */,
 				EFAB00000000000000BD1903 /* BroadJTests.swift */,
 				EFAB00000000000000BD1803 /* BroadITests.swift */,
@@ -1705,6 +1717,7 @@
 				EFAB00000000000000AA0002 /* AskMultiKid.swift in Sources */,
 				EFAB00000000000000AA0014 /* VoiceSession.swift in Sources */,
 				EFAB00000000000000AA0012 /* VoiceConversation.swift in Sources */,
+				EFSC00000000000000002002 /* VoiceTestHooks.swift in Sources */,
 				EFAB000000000000000000A4 /* AskInstantAnswers.swift in Sources */,
 				EFP1000000000000000000008 /* PaywallView.swift in Sources */,
 				EFQ1000000000000000000002 /* DataExportService.swift in Sources */,
@@ -1827,6 +1840,7 @@
 				EFAB000000000000000000B2 /* AskDailyBriefTests.swift in Sources */,
 				EFAB00000000000000AA0004 /* AskMultiKidTests.swift in Sources */,
 				EFAB00000000000000AA0016 /* VoiceConversationTests.swift in Sources */,
+				EFSC00000000000000002102 /* ScenarioLogicTests.swift in Sources */,
 				EFAB00000000000000BD1A04 /* BroadKTests.swift in Sources */,
 				EFAB00000000000000BD1904 /* BroadJTests.swift in Sources */,
 				EFAB00000000000000BD1804 /* BroadITests.swift in Sources */,
@@ -1875,6 +1889,8 @@
 				EFUI00000000000000000022 /* AppTourUATTests.swift in Sources */,
 				EFUI00000000000000000032 /* BrightDoorUATTests.swift in Sources */,
 				57EA6FCAC3F541C615F79ED2 /* SmokeTests.swift in Sources */,
+				EFSC00000000000000002302 /* ScenarioUITests.swift in Sources */,
+				EFSC00000000000000002202 /* ScenarioUITestSupport.swift in Sources */,
 				EFUI00000000000000000042 /* AppStoreScreenshotTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
