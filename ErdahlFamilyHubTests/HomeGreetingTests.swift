@@ -1,0 +1,105 @@
+import XCTest
+@testable import ErdahlFamilyHub
+
+final class HomeGreetingTests: XCTestCase {
+    private let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Chicago")!
+        return calendar
+    }()
+
+    // MARK: - Salutation
+
+    func testSalutationByHour() {
+        XCTAssertEqual(HomeGreeting.salutation(at: date(hour: 0), calendar: calendar), "Good morning")
+        XCTAssertEqual(HomeGreeting.salutation(at: date(hour: 11, minute: 59), calendar: calendar), "Good morning")
+        XCTAssertEqual(HomeGreeting.salutation(at: date(hour: 12), calendar: calendar), "Good afternoon")
+        XCTAssertEqual(HomeGreeting.salutation(at: date(hour: 16, minute: 59), calendar: calendar), "Good afternoon")
+        XCTAssertEqual(HomeGreeting.salutation(at: date(hour: 17), calendar: calendar), "Good evening")
+        XCTAssertEqual(HomeGreeting.salutation(at: date(hour: 23, minute: 59), calendar: calendar), "Good evening")
+    }
+
+    // MARK: - First name
+
+    func testFirstNameShortAndLong() {
+        XCTAssertEqual(HomeGreeting.firstName(from: "Ben"), "Ben")
+        XCTAssertEqual(HomeGreeting.firstName(from: "Christopher"), "Christopher")
+        XCTAssertEqual(HomeGreeting.firstName(from: "Maximiliano-Alejandro"), "Maximiliano-Alejandro")
+    }
+
+    func testFirstNameStripsFamilyName() {
+        XCTAssertEqual(HomeGreeting.firstName(from: "Christopher Wren"), "Christopher")
+        XCTAssertEqual(HomeGreeting.firstName(from: "Maximiliano-Alejandro Lopez"), "Maximiliano-Alejandro")
+        XCTAssertEqual(HomeGreeting.firstName(from: "  Ben   "), "Ben")
+    }
+
+    func testFirstNameEmptyOrUnknownIsNil() {
+        XCTAssertNil(HomeGreeting.firstName(from: nil))
+        XCTAssertNil(HomeGreeting.firstName(from: ""))
+        XCTAssertNil(HomeGreeting.firstName(from: "   "))
+        XCTAssertNil(HomeGreeting.firstName(from: "Someone"))
+        XCTAssertNil(HomeGreeting.firstName(from: "someone"))
+    }
+
+    func testSpokenPhrase() {
+        let afternoon = date(hour: 14)
+        XCTAssertEqual(
+            HomeGreeting.make(displayName: "Ben", at: afternoon, calendar: calendar).spoken,
+            "Good afternoon, Ben"
+        )
+        XCTAssertEqual(
+            HomeGreeting.make(displayName: "Maximiliano-Alejandro Lopez", at: afternoon, calendar: calendar).spoken,
+            "Good afternoon, Maximiliano-Alejandro"
+        )
+        XCTAssertEqual(
+            HomeGreeting.make(displayName: "", at: afternoon, calendar: calendar).spoken,
+            "Good afternoon"
+        )
+        XCTAssertEqual(
+            HomeGreeting.make(displayName: nil, at: afternoon, calendar: calendar).spoken,
+            "Good afternoon"
+        )
+    }
+
+    // MARK: - Layout at default and accessibility sizes
+
+    func testLayoutMatrixForRepresentativeNames() {
+        let names: [String?] = ["Ben", "Christopher", "Maximiliano-Alejandro", "", nil]
+        let afternoon = date(hour: 14)
+
+        for name in names {
+            let greeting = HomeGreeting.make(displayName: name, at: afternoon, calendar: calendar)
+            let hasName = !(name ?? "").isEmpty
+            XCTAssertEqual(greeting.showsNameLine, hasName, "name \(String(describing: name))")
+            XCTAssertEqual(greeting.firstName, hasName ? name : nil)
+
+            for accessibility in [false, true] {
+                let layout = HomeGreetingLayout.make(greeting: greeting, accessibilitySize: accessibility)
+                XCTAssertEqual(layout.stacksWeather, accessibility, "accessibility \(accessibility) for \(String(describing: name))")
+                XCTAssertEqual(layout.showsNameLine, hasName)
+                XCTAssertEqual(layout.salutationIsLarge, !hasName, "empty name stays large; a name uses the smaller salutation")
+                XCTAssertEqual(layout.nameLineLimit, 1)
+                XCTAssertEqual(layout.nameMinimumScaleFactor, 0.7)
+            }
+        }
+    }
+
+    func testNameMetricsMatchWhatTheHeaderUses() {
+        XCTAssertEqual(HomeGreetingLayout.nameLineLimit, 1)
+        XCTAssertEqual(HomeGreetingLayout.nameMinimumScaleFactor, 0.7)
+        XCTAssertFalse(HomeGreetingLayout.stacksWeather(accessibilitySize: false))
+        XCTAssertTrue(HomeGreetingLayout.stacksWeather(accessibilitySize: true))
+    }
+
+    // MARK: - Helpers
+
+    private func date(hour: Int, minute: Int = 0) -> Date {
+        var components = DateComponents()
+        components.year = 2026
+        components.month = 12
+        components.day = 2
+        components.hour = hour
+        components.minute = minute
+        return calendar.date(from: components)!
+    }
+}
