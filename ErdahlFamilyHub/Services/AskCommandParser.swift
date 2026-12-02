@@ -66,6 +66,9 @@ enum AskCommandParser {
         if let sleep = sleepCommand(text, folded: folded, kidNames: family.kidNames) {
             return sleep
         }
+        if let narrated = narratedLogCommand(folded, kidNames: family.kidNames) {
+            return narrated
+        }
         if let task = taskCommand(text, folded: folded, adults: family.adults) {
             return task
         }
@@ -278,6 +281,82 @@ enum AskCommandParser {
         let split = kidNameSuffix(from: raw, kidNames: kidNames)
         guard split.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         return .some(split.kidName)
+    }
+
+    // MARK: - Said the way people talk ("Sam had a 4 oz bottle")
+
+    private static let questionOpeners: Set<String> = [
+        "when", "what", "whats", "what's", "how", "did", "is", "does", "do", "has", "have",
+        "was", "were", "are", "who", "where", "why", "can", "could", "should", "will", "would"
+    ]
+    private static let numberWords: [String: Double] = [
+        "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
+        "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12
+    ]
+
+    /// Statements spoken to Ask instead of typed commands: "Sam had a 4 oz
+    /// bottle", "Lucas had a dirty diaper", "Sam fell asleep", "Lucas woke up".
+    /// Only confident shapes match, and never a question.
+    private static func narratedLogCommand(_ folded: String, kidNames: [String]) -> AskCommand? {
+        let tokens = folded.split(whereSeparator: { $0 == " " }).map(String.init)
+        guard let first = tokens.first, !questionOpeners.contains(first), !folded.hasPrefix("add ") else { return nil }
+
+        // Which child (if any) the sentence names, and the sentence without the name.
+        let refs = kidNames.map { AskKidRef(id: $0, name: $0) }
+        let named = AskKidResolver.mentioned(in: folded, kids: refs)
+        guard named.count <= 1 else { return nil }
+        let kidName = named.first?.name
+        var words = AskKidResolver.tokenize(folded)
+        if let kid = named.first {
+            let nameTokens = AskKidResolver.tokenize(kid.name)
+            if let start = words.firstIndex(of: nameTokens.first ?? "") {
+                let end = min(words.count, start + max(1, nameTokens.count))
+                words.removeSubrange(start..<end)
+            }
+        }
+        let body = words.joined(separator: " ")
+        let set = Set(words)
+
+        // Sleep
+        if body.contains("fell asleep") || body.contains("went to sleep") || body.contains("went down for a nap")
+            || body.contains("went down for nap") || body.contains("went down for a sleep") {
+            return .startSleep(kidName: kidName)
+        }
+        if body.contains("woke up") || body.contains("is awake") || body.contains("wakes up") || body.contains("just woke") {
+            return .stopSleep(kidName: kidName)
+        }
+
+        // Diaper
+        let diaperWords: Set<String> = ["diaper", "nappy"]
+        let diaperVerbs: Set<String> = ["had", "got", "has", "changed", "needed", "needs", "made", "did"]
+        if !diaperWords.isDisjoint(with: set), !diaperVerbs.isDisjoint(with: set) {
+            return .logDiaper(kind: diaperKind(in: body), kidName: kidName)
+        }
+        if set.contains("pooped") || set.contains("peed") || set.contains("pooed") {
+            let both = (set.contains("pooped") || set.contains("pooed")) && set.contains("peed")
+            let kind: JackDiaperKind = both ? .both : (set.contains("peed") ? .pee : .poo)
+            return .logDiaper(kind: kind, kidName: kidName)
+        }
+
+        // Feed
+        let feedVerbs: Set<String> = ["had", "ate", "drank", "took", "finished", "got", "has"]
+        let feedNouns: Set<String> = ["bottle", "feed", "feeding", "oz", "ounce", "ounces", "ml", "milliliters", "milliliter"]
+        guard !feedVerbs.isDisjoint(with: set), !feedNouns.isDisjoint(with: set) else { return nil }
+        // "we had a bottle of wine" is not a feed.
+        guard set.isDisjoint(with: ["i", "we", "you"]), !body.contains("bottle of") else { return nil }
+        return .logFeed(amountOz: spokenAmountOz(folded: folded, words: words), kidName: kidName)
+    }
+
+    /// "4 oz", "4.5 ounces", "four ounces", "120 ml" — an amount only when a unit follows it.
+    private static func spokenAmountOz(folded: String, words: [String]) -> Double? {
+        if hasFeedUnit(folded), let amount = feedAmountOz(in: folded), amount > 0 { return amount }
+        for (index, word) in words.enumerated() where index + 1 < words.count {
+            guard let value = numberWords[word] else { continue }
+            let unit = words[index + 1]
+            if unit == "oz" || unit.hasPrefix("ounce") { return value }
+            if unit == "ml" || unit.hasPrefix("milliliter") { return value / VolumeUnit.millilitersPerOunce }
+        }
+        return nil
     }
 
     // MARK: - Reminders and events
