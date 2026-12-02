@@ -134,12 +134,13 @@ struct AskView: View {
             if navigation.requestAskListening {
                 navigation.requestAskListening = false
                 startVoiceMode()
+            } else {
+                #if DEBUG
+                if VoiceTestProbe.shared.autoStart {
+                    startVoiceMode()
+                }
+                #endif
             }
-            #if DEBUG
-            else if VoiceTestProbe.shared.autoStart {
-                startVoiceMode()
-            }
-            #endif
         }
         .onDisappear { endVoiceMode() }
         .onChange(of: scenePhase) { _, phase in
