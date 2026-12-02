@@ -154,5 +154,15 @@ enum UITestHooks {
     static var ineligibleSelectedKid: Bool { contains("-SeedIneligibleSelectedKid") }
 
     static var slashKidName: Bool { contains("-SeedSlashKidName") }
+
+    /// Overrides the Home greeting's display name. A missing value, an
+    /// empty string, or `__EMPTY__` means no name (salutation alone).
+    static var greetingNameOverride: String? {
+        guard contains("-SeedGreetingName") else { return nil }
+        guard let index = arguments.firstIndex(of: "-SeedGreetingName") else { return nil }
+        let next = index + 1 < arguments.count ? arguments[index + 1] : ""
+        if next.isEmpty || next == "__EMPTY__" || next.hasPrefix("-") { return "" }
+        return next
+    }
 }
 #endif

@@ -15,6 +15,7 @@ struct HomeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var quickAddText = ""
     @State private var quickAddKind: QuickAddKind = .grocery
@@ -256,33 +257,79 @@ struct HomeView: View {
 
     // MARK: - Header
 
-    /// Greeting + weather readout. The weather column is fixed to its own
-    /// content width (via `weatherSummary`'s `fixedSize`) rather than
-    /// sharing the `HStack`'s flexible space with the greeting, so a long
-    /// greeting's `Spacer` can't squeeze it below its content width and
-    /// wrap mid-number ("5" / "0°").
+    /// Greeting + weather readout. The salutation and first name sit in a
+    /// leading column that takes leftover width; the weather column is
+    /// fixed to its own content width (via `weatherSummary`'s `fixedSize`)
+    /// so it is never squashed mid-number ("5" / "0°"). At accessibility
+    /// Dynamic Type sizes the weather and mic drop under the greeting so
+    /// a long name can use the full width.
     private var header: some View {
-        HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(greeting)
-                    .font(.largeTitle.weight(.bold))
-                    .fontDesign(.serif)
-                    .foregroundStyle(HubColor.ink)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-                Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(HubColor.muted)
+        Group {
+            if HomeGreetingLayout.stacksWeather(accessibilitySize: dynamicTypeSize.isAccessibilitySize) {
+                VStack(alignment: .leading, spacing: 10) {
+                    greetingBlock
+                    HStack(alignment: .top, spacing: 12) {
+                        Spacer(minLength: 0)
+                        headerTrailing
+                    }
+                }
+            } else {
+                HStack(alignment: .top, spacing: 12) {
+                    greetingBlock
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .layoutPriority(1)
+                    headerTrailing
+                }
             }
-            .layoutPriority(1)
-            Spacer(minLength: 8)
-            if let snapshot = weather.snapshot {
-                weatherSummary(snapshot)
-            }
-            talkToAskButton
         }
         .padding(.horizontal, 4)
         .padding(.top, 4)
+    }
+
+    @ViewBuilder
+    private var headerTrailing: some View {
+        if let snapshot = weather.snapshot {
+            weatherSummary(snapshot)
+        }
+        talkToAskButton
+    }
+
+    /// Time of day on its own line (smaller, lighter serif) and the first
+    /// name in large serif beneath it. With no name, the salutation itself
+    /// stays large. The name shrinks to 70% before truncating at the tail.
+    private var greetingBlock: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Group {
+                if let name = greeting.firstName {
+                    Text(greeting.salutation)
+                        .font(.title3)
+                        .fontDesign(.serif)
+                        .foregroundStyle(HubColor.muted)
+                    Text(name)
+                        .font(.largeTitle.weight(.bold))
+                        .fontDesign(.serif)
+                        .foregroundStyle(HubColor.ink)
+                        .lineLimit(HomeGreetingLayout.nameLineLimit)
+                        .minimumScaleFactor(CGFloat(HomeGreetingLayout.nameMinimumScaleFactor))
+                        .truncationMode(.tail)
+                } else {
+                    Text(greeting.salutation)
+                        .font(.largeTitle.weight(.bold))
+                        .fontDesign(.serif)
+                        .foregroundStyle(HubColor.ink)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(greeting.spoken)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("home-greeting")
+
+            Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(HubColor.muted)
+        }
     }
 
     /// Opens Ask already listening — a spoken front end to everything Ask
@@ -305,18 +352,18 @@ struct HomeView: View {
         .accessibilityIdentifier("home-mic")
     }
 
-    private var greeting: String {
-        let hour = Calendar.current.component(.hour, from: Date())
-        let base: String
-        switch hour {
-        case 0..<12: base = "Good morning"
-        case 12..<17: base = "Good afternoon"
-        default: base = "Good evening"
+    private var greeting: HomeGreeting {
+        HomeGreeting.make(displayName: greetingDisplayName)
+    }
+
+    private var greetingDisplayName: String? {
+        #if DEBUG
+        if let seeded = UITestHooks.greetingNameOverride {
+            return seeded
         }
-        guard let person = settings.householdPerson else { return base }
-        let name = person.name(in: familyProfile.profile?.adults ?? [])
-        guard name != "Someone" else { return base }
-        return "\(base), \(name)"
+        #endif
+        guard let person = settings.householdPerson else { return nil }
+        return person.name(in: familyProfile.profile?.adults ?? [])
     }
 
     /// Ticks on its own so the banner disappears within half a minute of
