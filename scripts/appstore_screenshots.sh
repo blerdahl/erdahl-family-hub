@@ -16,7 +16,14 @@ BUILD_DIR="${CM_BUILD_DIR:-$ROOT}/build"
 SCREENSHOTS_DIR="$BUILD_DIR/screenshots"
 TESTS_DIR="$BUILD_DIR/tests"
 DEVICE_TAG="${DEVICE_TAG:-iphone-69}"
-ONLY_TESTING="${ONLY_TESTING:-ErdahlFamilyHubUITests/AppStoreScreenshotTests}"
+if [ "$DEVICE_TAG" = "ipad-qa" ]; then
+  # QA walkthrough (tabs in both orientations, sheets, flows, narrow column).
+  ONLY_TESTING="${ONLY_TESTING:-ErdahlFamilyHubUITests/IPadWalkthroughTests}"
+elif [ "$DEVICE_TAG" = "iphone-qa" ]; then
+  ONLY_TESTING="${ONLY_TESTING:-ErdahlFamilyHubUITests/IPhoneQAScreenshotTests}"
+else
+  ONLY_TESTING="${ONLY_TESTING:-ErdahlFamilyHubUITests/AppStoreScreenshotTests}"
+fi
 
 mkdir -p "$SCREENSHOTS_DIR" "$TESTS_DIR"
 LOG="$TESTS_DIR/appstore-screenshots-$DEVICE_TAG.log"
@@ -115,8 +122,9 @@ for test in tests or []:
         name = suggested.strip()
         lower = name.lower()
         if not (lower.endswith(".png") or lower.endswith(".jpg") or lower.endswith(".jpeg")):
-            if src.suffix.lower() in {".png", ".jpg", ".jpeg"}:
-                name = name + src.suffix
+            if src.suffix.lower() in {".png", ".jpg", ".jpeg", ".txt"}:
+                if not lower.endswith(".txt"):
+                    name = name + src.suffix
             else:
                 continue
         base = Path(name).name.replace(" ", "_")
@@ -137,12 +145,12 @@ pick_ios_simulator() {
       pick_simulator "iPhone 17 Pro Max" 'iPhone 1[7-9] Pro Max' \
         || pick_simulator "iPhone 16 Pro Max" 'iPhone 1[6-9] Pro Max'
       ;;
-    iphone-63)
+    iphone-63|iphone-qa)
       # Prefer a Pro (not Pro Max) so the logical size is 6.3".
       pick_simulator "iPhone 17 Pro" 'iPhone 1[7-9] Pro \(' \
         || pick_simulator "iPhone 16 Pro" 'iPhone 1[6-9] Pro \('
       ;;
-    ipad-13)
+    ipad-13|ipad-qa)
       pick_simulator "iPad Pro 13-inch (M5)" 'iPad Pro 13-inch' \
         || pick_simulator "iPad Pro 13-inch (M4)" 'iPad Pro 13-inch' \
         || pick_simulator "iPad Pro (13-inch) (M4)" 'iPad Pro \(13-inch\)'
@@ -190,6 +198,14 @@ run_ios() {
 }
 
 pick_watch_simulator() {
+  if [ "$DEVICE_TAG" = "watch-small" ]; then
+    # Smallest case: a 40/41/42 mm watch, where text and buttons clip first.
+    pick_simulator "Apple Watch SE 3 (40mm)" 'Apple Watch SE 3 \(40mm\)' \
+      || pick_simulator "Apple Watch SE (40mm) (2nd generation)" 'Apple Watch SE.*40mm' \
+      || pick_simulator "Apple Watch Series 11 (42mm)" 'Apple Watch Series 1[0-9] \(42mm\)' \
+      || pick_simulator "Apple Watch Series 10 (42mm)" 'Apple Watch Series 10 \(42mm\)'
+    return
+  fi
   pick_simulator "Apple Watch Ultra 3 (49mm)" 'Apple Watch Ultra 3' \
     || pick_simulator "Apple Watch Ultra 2 (49mm)" 'Apple Watch Ultra 2' \
     || pick_simulator "Apple Watch Ultra (49mm)" 'Apple Watch Ultra' \
@@ -262,24 +278,50 @@ run_watch() {
   override_status_bar "$udid"
   xcrun simctl install "$udid" "$app_path" >> "$LOG" 2>&1
 
+  local failures=0
   capture_watch() {
     local suffix="$1"
     shift
-    local delay=3
+    local delay=4
     if [ "$suffix" = "nursing-timer" ]; then
       delay=8
     fi
     xcrun simctl terminate "$udid" "$bundle" >/dev/null 2>&1 || true
-    xcrun simctl launch "$udid" "$bundle" "$@" >> "$LOG" 2>&1
+    local out pid
+    out="$(xcrun simctl launch "$udid" "$bundle" "$@" 2>&1 || true)"
+    echo "$out" >> "$LOG"
+    pid="$(echo "$out" | grep -oE ': [0-9]+$' | tr -dc '0-9' || true)"
     sleep "$delay"
-    xcrun simctl io "$udid" screenshot "$dest/appstore__${DEVICE_TAG}__light__${suffix}.png"
-    echo "wrote $dest/appstore__${DEVICE_TAG}__light__${suffix}.png"
+    # The app must still be running after the delay: a crash on launch
+    # (bad snapshot, empty state, long text) leaves no process behind.
+    if [ -n "$pid" ] && ps -p "$pid" >/dev/null 2>&1; then
+      echo "ALIVE: $suffix (pid $pid)"
+    else
+      echo "NOT RUNNING after launch: $suffix (crash?) [$out]" | tee -a "$LOG"
+      failures=$((failures + 1))
+    fi
+    xcrun simctl io "$udid" screenshot "$dest/qa__${DEVICE_TAG}__${suffix}.png"
+    echo "wrote $dest/qa__${DEVICE_TAG}__${suffix}.png"
   }
 
   capture_watch "quick-log" -SeedWatchDemo
+  capture_watch "quick-log-bottom" -SeedWatchDemo -SeedWatchScrollEnd
+  capture_watch "two-kids" -SeedWatchDemo -SeedWatchTwoKids
+  capture_watch "asleep" -SeedWatchDemo -SeedWatchAsleep -SeedWatchScrollEnd
+  capture_watch "long-text" -SeedWatchDemo -SeedWatchLongText
+  capture_watch "long-text-bottom" -SeedWatchDemo -SeedWatchLongText -SeedWatchScrollEnd
   capture_watch "nursing-timer" -SeedWatchDemo -SeedWatchNursing
+  capture_watch "premium-upsell" -SeedWatchDemo -SeedWatchFree
+  capture_watch "no-kids" -SeedWatchDemo -SeedWatchNoKids
+  # Crash reports written by the simulator for the watch app, if any.
+  if ls "$HOME/Library/Logs/DiagnosticReports/" 2>/dev/null | grep -qi "BrightDoorWatch"; then
+    echo "Crash report(s) found for BrightDoorWatch:" | tee -a "$LOG"
+    ls "$HOME/Library/Logs/DiagnosticReports/" | grep -i BrightDoorWatch | tee -a "$LOG"
+    failures=$((failures + 1))
+  fi
+  echo "watch screens captured on $sim; failures: $failures"
   ls -la "$dest" || true
-  return 0
+  [ "$failures" -eq 0 ]
 }
 
 echo "App Store screenshots: DEVICE_TAG=$DEVICE_TAG"
@@ -287,7 +329,7 @@ xcodebuild -version | tee -a "$LOG"
 echo "Available simulators:" | tee -a "$LOG"
 xcrun simctl list devices available | tee -a "$LOG" || true
 
-if [ "$DEVICE_TAG" = "watch-ultra" ]; then
+if [ "$DEVICE_TAG" = "watch-ultra" ] || [ "$DEVICE_TAG" = "watch-small" ]; then
   run_watch
 else
   run_ios

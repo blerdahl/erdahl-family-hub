@@ -15,6 +15,11 @@ name: App Store Screenshots
 
 on:
   workflow_dispatch:
+    inputs:
+      tags:
+        description: "Comma-separated device tags to run (blank = the four App Store sizes)"
+        required: false
+        default: ""
   push:
     branches:
       - cursor/brightdoor
@@ -29,19 +34,38 @@ permissions:
   contents: read
 
 jobs:
+  plan:
+    name: Pick device tags
+    if: github.repository == 'blerdahl/erdahl-family-hub'
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+    steps:
+      - id: pick
+        env:
+          TAGS: ${{ inputs.tags }}
+        run: |
+          set -euo pipefail
+          # Blank = the four App Store sizes. QA tags (ipad-qa, watch-small)
+          # run only when named in the `tags` input.
+          if [ -z "${TAGS// /}" ]; then
+            TAGS="iphone-69,iphone-63,ipad-13,watch-ultra"
+          fi
+          python3 - "$TAGS" >> "$GITHUB_OUTPUT" <<'PY'
+          import json, sys
+          tags = [t.strip() for t in sys.argv[1].split(",") if t.strip()]
+          print("matrix=" + json.dumps({"include": [{"device_tag": t} for t in tags]}))
+          PY
+
   screenshots:
     name: Screenshots (${{ matrix.device_tag }})
+    needs: plan
     if: github.repository == 'blerdahl/erdahl-family-hub'
     runs-on: macos-26
     timeout-minutes: 35
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - device_tag: iphone-69
-          - device_tag: iphone-63
-          - device_tag: ipad-13
-          - device_tag: watch-ultra
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
       CM_BUILD_DIR: ${{ github.workspace }}
       DEVICE_TAG: ${{ matrix.device_tag }}
