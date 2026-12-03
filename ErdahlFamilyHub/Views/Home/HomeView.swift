@@ -340,8 +340,12 @@ struct HomeView: View {
                 .font(font)
                 .fontDesign(.serif)
                 .foregroundStyle(greetingAccent)
-                .lineLimit(large ? 2 : 1)
+                // At accessibility Dynamic Type sizes "Good morning" is wider
+                // than the screen and used to be cut to "Good mor…": let it
+                // wrap onto a second line there instead.
+                .lineLimit(large || dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                 .minimumScaleFactor(0.8)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

@@ -121,13 +121,18 @@ for test in tests or []:
             continue
         name = suggested.strip()
         lower = name.lower()
+        # Only the named screenshots/notes: the xcresult also holds UI
+        # hierarchy dumps and "Debug description" files whose names contain
+        # quotes and backticks, which upload-artifact rejects.
+        if not (lower.startswith("appstore__") or lower.startswith("qa__")):
+            continue
         if not (lower.endswith(".png") or lower.endswith(".jpg") or lower.endswith(".jpeg")):
             if src.suffix.lower() in {".png", ".jpg", ".jpeg", ".txt"}:
                 if not lower.endswith(".txt"):
                     name = name + src.suffix
             else:
                 continue
-        base = Path(name).name.replace(" ", "_")
+        base = "".join(c if (c.isalnum() or c in "._-") else "_" for c in Path(name).name)
         dest_path = dest / base
         shutil.copyfile(src, dest_path)
         copied += 1

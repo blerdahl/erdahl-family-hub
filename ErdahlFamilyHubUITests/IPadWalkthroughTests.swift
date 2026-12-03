@@ -1,5 +1,33 @@
 import XCTest
 
+/// System permission prompts (location for the weather) sit on top of the app
+/// and ruin screenshots; say no to them.
+private func dismissSystemAlerts(wait: TimeInterval) {
+    let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    for _ in 0..<3 {
+        let alert = springboard.alerts.firstMatch
+        let present = wait > 0 ? alert.waitForExistence(timeout: wait) : alert.exists
+        guard present else { return }
+        var tapped = false
+        for title in ["Don\u{2019}t Allow", "Don't Allow", "Not Now", "Cancel", "OK", "Allow"] where alert.buttons[title].exists {
+            alert.buttons[title].tap()
+            tapped = true
+            break
+        }
+        if !tapped { return }
+    }
+}
+
+private func launchQA(
+    _ test: XCTestCase,
+    scenario: String = "newbornAndToddler",
+    extra: [String] = []
+) -> XCUIApplication {
+    let app = ScenarioUI.launch(test, scenario: scenario, extra: extra)
+    dismissSystemAlerts(wait: 2.5)
+    return app
+}
+
 /// iPad simulator pass: every main tab in portrait and landscape, sheets at
 /// iPad width, the Settings / Kids / Groceries / To-Dos flows, and a narrow
 /// column (`-SeedNarrowWidth`, DEBUG only) that approximates a narrow Split
@@ -27,7 +55,7 @@ final class IPadWalkthroughTests: XCTestCase {
     // MARK: - Tabs, portrait and landscape
 
     func testEveryTabInPortraitAndLandscape() {
-        let app = ScenarioUI.launch(self, scenario: "appStore", extra: ["-SeedAppearance", "light"])
+        let app = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", "light"])
         for (orientation, label) in [(UIDeviceOrientation.portrait, "portrait"), (.landscapeLeft, "landscape")] {
             XCUIDevice.shared.orientation = orientation
             pause(1.2)
@@ -46,7 +74,7 @@ final class IPadWalkthroughTests: XCTestCase {
     }
 
     func testTabBarIsCappedAndCenteredOnIPad() {
-        let app = ScenarioUI.launch(self, scenario: "oneBaby")
+        let app = launchQA(self, scenario: "oneBaby")
         let window = app.windows.firstMatch.frame
         let home = ScenarioUI.element(app, "tab-home").frame
         let ask = ScenarioUI.element(app, "tab-ask").frame
@@ -60,7 +88,7 @@ final class IPadWalkthroughTests: XCTestCase {
     // MARK: - Sheets
 
     func testSheetsPresentAndDismissAtIPadWidth() {
-        let app = ScenarioUI.launch(self, scenario: "appStore", extra: ["-SeedAppearance", "light"])
+        let app = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", "light"])
 
         // Ask: opens as a centered sheet and has a Close button on iPad.
         ScenarioUI.tap(app, "tab-ask")
@@ -82,7 +110,7 @@ final class IPadWalkthroughTests: XCTestCase {
         XCTAssertTrue(app.buttons["Done"].firstMatch.waitForNonExistence(timeout: 5), "Settings sheet did not close")
 
         // Paywall from Settings (free-tier preview).
-        let free = ScenarioUI.launch(self, scenario: "oneBaby", extra: ["-SeedForceFreeTier"])
+        let free = launchQA(self, scenario: "oneBaby", extra: ["-SeedForceFreeTier"])
         ScenarioUI.tap(free, "nav-settings")
         let upgrade = free.staticTexts["Upgrade to BrightDoor Premium"].firstMatch
         let preview = free.buttons["Preview Premium paywall"].firstMatch
@@ -104,7 +132,7 @@ final class IPadWalkthroughTests: XCTestCase {
     // MARK: - Flows
 
     func testGroceriesTodosKidsAndSettingsFlows() {
-        let app = ScenarioUI.launch(self, scenario: "newbornAndToddler")
+        let app = launchQA(self, scenario: "newbornAndToddler")
 
         // Groceries: add an item with the keyboard, see it appear.
         ScenarioUI.tap(app, "tab-groceries")
@@ -113,7 +141,7 @@ final class IPadWalkthroughTests: XCTestCase {
         XCTAssertLessThanOrEqual(groceryField.frame.width, 720, "Grocery add field should stay in the readable column")
         groceryField.tap()
         groceryField.typeText("Pad pears\n")
-        let pears = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "Pad pears")).firstMatch
+        let pears = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "Pad pears")).firstMatch
         XCTAssertTrue(pears.waitForExistence(timeout: 6), "Added grocery should appear on iPad")
         attach(app, "ipad-flow-groceries-added")
 
@@ -123,7 +151,7 @@ final class IPadWalkthroughTests: XCTestCase {
         XCTAssertTrue(todoField.waitForExistence(timeout: 8), "To-do add field missing on iPad")
         todoField.tap()
         todoField.typeText("Pad paperwork\n")
-        let todo = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "Pad paperwork")).firstMatch
+        let todo = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "Pad paperwork")).firstMatch
         XCTAssertTrue(todo.waitForExistence(timeout: 6), "Added to-do should appear on iPad")
         attach(app, "ipad-flow-todos-added")
 
@@ -158,7 +186,7 @@ final class IPadWalkthroughTests: XCTestCase {
 
     func testNarrowColumnKeepsTheAppUsable() {
         for width in [320, 375] {
-            let app = ScenarioUI.launch(self, scenario: "appStore", extra: ["-SeedAppearance", "light", "-SeedNarrowWidth", "\(width)"])
+            let app = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", "light", "-SeedNarrowWidth", "\(width)"])
             let window = app.windows.firstMatch.frame
             for tab in tabs {
                 ScenarioUI.tap(app, tab.id)
@@ -181,7 +209,7 @@ final class IPadWalkthroughTests: XCTestCase {
     // MARK: - Home greeting (screenshot for review)
 
     func testHomeGreetingScreenshots() {
-        let app = ScenarioUI.launch(self, scenario: "appStore", extra: ["-SeedAppearance", "light"])
+        let app = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", "light"])
         pause(1.0)
         attach(app, "ipad-home-greeting-portrait")
         XCUIDevice.shared.orientation = .landscapeLeft
@@ -196,6 +224,7 @@ final class IPadWalkthroughTests: XCTestCase {
     }
 
     private func attach(_ app: XCUIApplication, _ name: String) {
+        dismissSystemAlerts(wait: 0)
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = "qa__\(name).png"
         attachment.lifetime = .keepAlways
@@ -274,6 +303,7 @@ final class IPhoneQAScreenshotTests: XCTestCase {
     }
 
     private func attach(_ app: XCUIApplication, _ name: String) {
+        dismissSystemAlerts(wait: 0)
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = "qa__\(name).png"
         attachment.lifetime = .keepAlways
@@ -286,7 +316,7 @@ final class IPhoneQAScreenshotTests: XCTestCase {
             ("dark", [String](), "dark"),
             ("light", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], "xxxl")
         ] {
-            let app = ScenarioUI.launch(self, scenario: "appStore", extra: ["-SeedAppearance", appearance] + extra)
+            let app = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", appearance] + extra)
             RunLoop.current.run(until: Date().addingTimeInterval(1.0))
             attach(app, "iphone-home-greeting-\(label)")
             app.terminate()
@@ -294,7 +324,7 @@ final class IPhoneQAScreenshotTests: XCTestCase {
     }
 
     func testSettingsFeedbackRow() {
-        let app = ScenarioUI.launch(self, scenario: "appStore", extra: ["-SeedAppearance", "light"])
+        let app = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", "light"])
         ScenarioUI.openSettings(app)
         ScenarioUI.revealAndTap(app, "nav-about", label: "About")
         let row = ScenarioUI.element(app, "settings-send-feedback")
