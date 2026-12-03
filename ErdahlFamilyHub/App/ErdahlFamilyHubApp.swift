@@ -172,6 +172,7 @@ struct RootView: View {
         NightModeHost {
             RootTabView()
         }
+        .modifier(SplitViewSimulation())
         .onOpenURL { url in
             // SwiftUI also delivers the launch URL here on a cold start.
             if let requested = BrightDoorDeepLink.parseKids(url) {
@@ -369,4 +370,36 @@ private struct NightModeHost<Content: View>: View {
 
 #Preview {
     RootView(graph: AppGraph(defaults: UserDefaults(suiteName: "ErdahlFamilyHubPreview") ?? .standard))
+}
+
+/// DEBUG-only: `-SeedNarrowWidth 320` squeezes the main UI into a column of
+/// that width with a compact horizontal size class, to approximate a narrow
+/// iPad Split View / Slide Over window (the simulator cannot script a real
+/// split). Compiled to a no-op in Release / TestFlight.
+struct SplitViewSimulation: ViewModifier {
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        #if DEBUG
+        if let width = Self.requestedWidth {
+            content
+                .environment(\.horizontalSizeClass, .compact)
+                .frame(width: width)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .clipped()
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
+    }
+
+    #if DEBUG
+    private static var requestedWidth: CGFloat? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-SeedNarrowWidth"), index + 1 < arguments.count,
+              let value = Double(arguments[index + 1]), value >= 280, value <= 1200 else { return nil }
+        return CGFloat(value)
+    }
+    #endif
 }

@@ -18,6 +18,7 @@ struct WatchQuickLogView: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 if kids.count > 1 {
@@ -28,10 +29,22 @@ struct WatchQuickLogView: View {
                     feedButtons(for: kid)
                     diaperButtons(for: kid)
                     sleepButton(for: kid)
+                        .id("watch-sleep-button")
                 }
             }
             .padding(.horizontal, 2)
             .padding(.bottom, 8)
+        }
+        .onAppear {
+            #if DEBUG
+            if WatchDemoSeed.scrollsToEnd {
+                // Lets a screenshot run see the part below the fold.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                    proxy.scrollTo("watch-sleep-button", anchor: .bottom)
+                }
+            }
+            #endif
+        }
         }
         .navigationTitle(kid?.name ?? "BrightDoor")
         .alert("Not logged", isPresented: rejectionPresented) {
@@ -127,7 +140,14 @@ struct WatchQuickLogView: View {
     }
 
     private func quickButton(_ title: String, tint: Color? = nil, action: @escaping () -> Void) -> some View {
-        Button(title, action: action)
+        // Three buttons share one row; on a 40-42 mm watch "Bottle" and
+        // "Dirty" were wider than their button and got cut to "Bot…", so the
+        // label shrinks to fit instead of truncating.
+        Button(action: action) {
+            Text(title)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
             .buttonStyle(.bordered)
             .tint(tint ?? sage.sage)
             .frame(maxWidth: .infinity)

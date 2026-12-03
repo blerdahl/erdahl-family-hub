@@ -388,6 +388,10 @@ private struct SageTabBar: View {
         }
         .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.04 : 0.16), radius: 16, y: 6)
         .padding(.horizontal, 14)
+        // On iPad (and a wide Split View) the pill used to stretch edge to
+        // edge, with six huge tap targets a thumb-width apart. Cap it to a
+        // phone-like width and center it; on an iPhone it never reaches the cap.
+        .frame(maxWidth: 560)
     }
 
     /// Docked in the tab bar's own row instead of floating over tab

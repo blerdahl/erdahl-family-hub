@@ -133,6 +133,8 @@ struct PantryView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if canEdit {
                     addBar
+                        // Same centered column as the list on iPad; no-op on iPhone.
+                        .hubReadableWidth()
                 }
             }
     }

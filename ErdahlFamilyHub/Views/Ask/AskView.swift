@@ -50,6 +50,7 @@ struct AskView: View {
     @Environment(EntitlementStore.self) private var entitlements
     @Environment(AskUsageTracker.self) private var askUsage
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -177,6 +178,24 @@ struct AskView: View {
         HStack(spacing: 8) {
             askTitle
             Spacer(minLength: 8)
+            // On iPad the sheet is a centered card where swiping down is far
+            // less discoverable (and a keyboard or pointer user has no
+            // gesture at all), so give it a Close button like other iPad sheets.
+            if horizontalSizeClass == .regular || UIDevice.current.userInterfaceIdiom == .pad {
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.title2)
+                        .symbolRenderingMode(.hierarchical)
+                        .foregroundStyle(HubColor.muted)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close")
+                .accessibilityIdentifier("ask-close")
+            }
         }
         .padding(.horizontal, 16)
         .padding(.top, 14)

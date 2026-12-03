@@ -221,6 +221,8 @@ private struct GroceryListView: View {
                     }
                 }
                 .hubAnimation(Motion.standard, value: pendingUndo?.id, fadeWhenReduced: true)
+                // Same centered column as the list above on iPad; no-op on iPhone.
+                .hubReadableWidth()
             }
     }
 
