@@ -203,10 +203,10 @@ jobs:
         continue-on-error: true
         # Keep the public window near 30 minutes: this step must finish
         # quickly after upload. One iteration, iPhone only (iPad is opt-in).
-        timeout-minutes: 16
-        env:
-          # Also run testIPadLaunchShowsTabs on an iPad simulator.
-          UI_SCENARIOS_IPAD: "1"
+        timeout-minutes: 12
+        # The iPad destination is opt-in (UI_SCENARIOS_IPAD=1): on #115 the
+        # extra iPad xcodebuild after the iPhone run took over 8 minutes and
+        # hit the step cap. iPad is covered by `screenshots.yml` tag `ipad-qa`.
         run: bash scripts/testflight_codemagic.sh ui-scenarios
 
       - name: Remove the API key and signing keychain
