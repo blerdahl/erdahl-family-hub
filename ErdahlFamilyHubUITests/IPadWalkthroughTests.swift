@@ -254,16 +254,11 @@ final class IPadWalkthroughTests: XCTestCase {
         return report
     }
 
-    /// Settings, scrolled down until the feedback row (if the build has one)
-    /// is on screen, so the screenshot shows it.
+    /// Settings > About, where "Send feedback" lives, with a screenshot of it.
     private func scrollSettingsToFeedbackAndAttach(_ app: XCUIApplication) {
-        let predicate = NSPredicate(format: "label CONTAINS[c] %@", "feedback")
-        let row = app.descendants(matching: .any).matching(predicate).firstMatch
-        var swipes = 0
-        while !(row.exists && row.isHittable) && swipes < 10 {
-            app.swipeUp()
-            swipes += 1
-        }
+        ScenarioUI.revealAndTap(app, "nav-about", label: "About")
+        let row = ScenarioUI.element(app, "settings-send-feedback")
+        XCTAssertTrue(row.waitForExistence(timeout: 6), "Send feedback row missing in About on iPad")
         attach(app, "ipad-settings-feedback-row")
     }
 }
@@ -301,13 +296,9 @@ final class IPhoneQAScreenshotTests: XCTestCase {
     func testSettingsFeedbackRow() {
         let app = ScenarioUI.launch(self, scenario: "appStore", extra: ["-SeedAppearance", "light"])
         ScenarioUI.openSettings(app)
-        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "feedback")).firstMatch
-        var swipes = 0
-        while !(row.exists && row.isHittable) && swipes < 12 {
-            app.swipeUp()
-            swipes += 1
-        }
-        XCTAssertTrue(row.exists, "No Send feedback row found in Settings")
+        ScenarioUI.revealAndTap(app, "nav-about", label: "About")
+        let row = ScenarioUI.element(app, "settings-send-feedback")
+        XCTAssertTrue(row.waitForExistence(timeout: 6), "No Send feedback row found in Settings > About")
         attach(app, "iphone-settings-feedback-row")
     }
 }
