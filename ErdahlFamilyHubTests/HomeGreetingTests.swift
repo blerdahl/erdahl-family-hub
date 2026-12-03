@@ -19,17 +19,45 @@ final class HomeGreetingTests: XCTestCase {
         XCTAssertEqual(HomeGreeting.salutation(at: date(hour: 23, minute: 59), calendar: calendar), "Good evening")
     }
 
+    func testPeriodByHour() {
+        XCTAssertEqual(HomeGreetingPeriod.at(date(hour: 0), calendar: calendar), .morning)
+        XCTAssertEqual(HomeGreetingPeriod.at(date(hour: 11, minute: 59), calendar: calendar), .morning)
+        XCTAssertEqual(HomeGreetingPeriod.at(date(hour: 12), calendar: calendar), .afternoon)
+        XCTAssertEqual(HomeGreetingPeriod.at(date(hour: 16, minute: 59), calendar: calendar), .afternoon)
+        XCTAssertEqual(HomeGreetingPeriod.at(date(hour: 17), calendar: calendar), .evening)
+        XCTAssertEqual(HomeGreetingPeriod.at(date(hour: 23, minute: 59), calendar: calendar), .evening)
+    }
+
+    func testPeriodAccentAndSymbolStayOnBrand() {
+        XCTAssertEqual(HomeGreetingPeriod.morning.symbolName, "sunrise.fill")
+        XCTAssertEqual(HomeGreetingPeriod.morning.accentName, "ochre")
+        XCTAssertEqual(HomeGreetingPeriod.afternoon.symbolName, "sun.max.fill")
+        XCTAssertEqual(HomeGreetingPeriod.afternoon.accentName, "sage")
+        XCTAssertEqual(HomeGreetingPeriod.evening.symbolName, "moon.stars.fill")
+        XCTAssertEqual(HomeGreetingPeriod.evening.accentName, "plum")
+    }
+
+    func testMakeCarriesThePeriod() {
+        let greeting = HomeGreeting.make(displayName: "Ben", at: date(hour: 8), calendar: calendar)
+        XCTAssertEqual(greeting.period, .morning)
+        XCTAssertEqual(greeting.salutation, "Good morning")
+        XCTAssertEqual(greeting.period.symbolName, "sunrise.fill")
+    }
+
     // MARK: - First name
 
     func testFirstNameShortAndLong() {
         XCTAssertEqual(HomeGreeting.firstName(from: "Ben"), "Ben")
         XCTAssertEqual(HomeGreeting.firstName(from: "Christopher"), "Christopher")
+        XCTAssertEqual(HomeGreeting.firstName(from: "Maximiliano"), "Maximiliano")
+        XCTAssertEqual(HomeGreeting.firstName(from: "Anastasia-Josephine"), "Anastasia-Josephine")
         XCTAssertEqual(HomeGreeting.firstName(from: "Maximiliano-Alejandro"), "Maximiliano-Alejandro")
     }
 
     func testFirstNameStripsFamilyName() {
         XCTAssertEqual(HomeGreeting.firstName(from: "Christopher Wren"), "Christopher")
         XCTAssertEqual(HomeGreeting.firstName(from: "Maximiliano-Alejandro Lopez"), "Maximiliano-Alejandro")
+        XCTAssertEqual(HomeGreeting.firstName(from: "Anastasia-Josephine Hart"), "Anastasia-Josephine")
         XCTAssertEqual(HomeGreeting.firstName(from: "  Ben   "), "Ben")
     }
 
@@ -64,7 +92,7 @@ final class HomeGreetingTests: XCTestCase {
     // MARK: - Layout at default and accessibility sizes
 
     func testLayoutMatrixForRepresentativeNames() {
-        let names: [String?] = ["Ben", "Christopher", "Maximiliano-Alejandro", "", nil]
+        let names: [String?] = ["Ben", "Maximiliano", "Anastasia-Josephine", "Maximiliano-Alejandro", "", nil]
         let afternoon = date(hour: 14)
 
         for name in names {

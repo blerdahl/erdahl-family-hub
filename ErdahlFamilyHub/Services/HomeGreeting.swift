@@ -1,11 +1,58 @@
 import Foundation
 
+/// Morning, afternoon, or evening — drives the salutation, a small SF
+/// Symbol, and a HubTheme accent so the Home greeting has a bit of
+/// time-of-day warmth.
+enum HomeGreetingPeriod: String, Equatable, Sendable, CaseIterable {
+    case morning
+    case afternoon
+    case evening
+
+    var salutation: String {
+        switch self {
+        case .morning: return "Good morning"
+        case .afternoon: return "Good afternoon"
+        case .evening: return "Good evening"
+        }
+    }
+
+    /// Subtle mark next to the salutation. These symbols already appear
+    /// elsewhere on Home (Now, Tonight, on-duty).
+    var symbolName: String {
+        switch self {
+        case .morning: return "sunrise.fill"
+        case .afternoon: return "sun.max.fill"
+        case .evening: return "moon.stars.fill"
+        }
+    }
+
+    /// `HubColor` token the view uses (ochre at sunrise, sage in the day,
+    /// plum at dusk). Kept as a name so tests can check the mapping
+    /// without SwiftUI.
+    var accentName: String {
+        switch self {
+        case .morning: return "ochre"
+        case .afternoon: return "sage"
+        case .evening: return "plum"
+        }
+    }
+
+    static func at(_ date: Date, calendar: Calendar = .current) -> HomeGreetingPeriod {
+        switch calendar.component(.hour, from: date) {
+        case 0..<12: return .morning
+        case 12..<17: return .afternoon
+        default: return .evening
+        }
+    }
+}
+
 /// The Home header's time-of-day greeting and, when we have one, the
 /// person's first name — split onto two lines so a long name never wraps
 /// the salutation ("Good" / "afternoon, …").
 struct HomeGreeting: Equatable, Sendable {
     var salutation: String
     var firstName: String?
+    var period: HomeGreetingPeriod
 
     var showsNameLine: Bool { firstName != nil }
 
@@ -17,11 +64,7 @@ struct HomeGreeting: Equatable, Sendable {
     }
 
     static func salutation(at date: Date, calendar: Calendar = .current) -> String {
-        switch calendar.component(.hour, from: date) {
-        case 0..<12: return "Good morning"
-        case 12..<17: return "Good afternoon"
-        default: return "Good evening"
-        }
+        HomeGreetingPeriod.at(date, calendar: calendar).salutation
     }
 
     /// First whitespace-separated token of a display name. Hyphenated given
@@ -43,9 +86,11 @@ struct HomeGreeting: Equatable, Sendable {
         at date: Date = Date(),
         calendar: Calendar = .current
     ) -> HomeGreeting {
-        HomeGreeting(
-            salutation: salutation(at: date, calendar: calendar),
-            firstName: firstName(from: displayName)
+        let period = HomeGreetingPeriod.at(date, calendar: calendar)
+        return HomeGreeting(
+            salutation: period.salutation,
+            firstName: firstName(from: displayName),
+            period: period
         )
     }
 }

@@ -294,17 +294,16 @@ struct HomeView: View {
         talkToAskButton
     }
 
-    /// Time of day on its own line (smaller, lighter serif) and the first
-    /// name in large serif beneath it. With no name, the salutation itself
-    /// stays large. The name shrinks to 70% before truncating at the tail.
+    /// Time of day on its own line (serif, semibold title, a HubTheme
+    /// accent and a small sunrise/sun/moon mark) and the first name in
+    /// large serif ink beneath it. With no name, the salutation itself
+    /// stays large and keeps the accent. The name shrinks to 70% before
+    /// truncating at the tail. The date is a quiet subline.
     private var greetingBlock: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Group {
+        VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 2) {
                 if let name = greeting.firstName {
-                    Text(greeting.salutation)
-                        .font(.title3)
-                        .fontDesign(.serif)
-                        .foregroundStyle(HubColor.muted)
+                    salutationRow(large: false)
                     Text(name)
                         .font(.largeTitle.weight(.bold))
                         .fontDesign(.serif)
@@ -313,12 +312,7 @@ struct HomeView: View {
                         .minimumScaleFactor(CGFloat(HomeGreetingLayout.nameMinimumScaleFactor))
                         .truncationMode(.tail)
                 } else {
-                    Text(greeting.salutation)
-                        .font(.largeTitle.weight(.bold))
-                        .fontDesign(.serif)
-                        .foregroundStyle(HubColor.ink)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.8)
+                    salutationRow(large: true)
                 }
             }
             .accessibilityElement(children: .ignore)
@@ -327,9 +321,41 @@ struct HomeView: View {
             .accessibilityIdentifier("home-greeting")
 
             Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(HubColor.muted)
+                .font(.subheadline)
+                .foregroundStyle(HubColor.textTertiary)
         }
+    }
+
+    /// Salutation plus a small time-of-day symbol, in the period's accent
+    /// (darkened or lightened just enough to read on the canvas).
+    private func salutationRow(large: Bool) -> some View {
+        let font: Font = large ? .largeTitle.weight(.bold) : .title.weight(.semibold)
+        return HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: greeting.period.symbolName)
+                .font(large ? .title.weight(.semibold) : .title2.weight(.semibold))
+                .foregroundStyle(greetingAccent)
+                .symbolRenderingMode(.hierarchical)
+                .accessibilityHidden(true)
+            Text(greeting.salutation)
+                .font(font)
+                .fontDesign(.serif)
+                .foregroundStyle(greetingAccent)
+                .lineLimit(large ? 2 : 1)
+                .minimumScaleFactor(0.8)
+        }
+    }
+
+    /// Ochre in the morning, sage in the afternoon, plum in the evening —
+    /// all from `HubColor`, bumped with `readableOnLight` so the type
+    /// stays legible on the cream or charcoal canvas.
+    private var greetingAccent: Color {
+        let base: Color
+        switch greeting.period.accentName {
+        case "ochre": base = HubColor.ochre
+        case "plum": base = HubColor.plum
+        default: base = HubColor.sage
+        }
+        return base.readableOnLight(scheme: colorScheme)
     }
 
     /// Opens Ask already listening — a spoken front end to everything Ask
