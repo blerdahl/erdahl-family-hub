@@ -35,7 +35,10 @@ struct RootTabView: View {
                 TabView(selection: $hub.tab) {
                     tabs
                 }
-                .tabViewStyle(.sidebarAdaptable)
+                // The custom SageTabBar replaces the system bar.
+                // `.sidebarAdaptable` also opens a sidebar in iPad landscape,
+                // so both navigators appeared at once (QA, Dec 2).
+                .tabViewStyle(.tabBarOnly)
             } else {
                 TabView(selection: $hub.tab) {
                     tabs

@@ -117,6 +117,9 @@ final class HomeGreetingTests: XCTestCase {
         XCTAssertEqual(HomeGreetingLayout.nameMinimumScaleFactor, 0.7)
         XCTAssertFalse(HomeGreetingLayout.stacksWeather(accessibilitySize: false))
         XCTAssertTrue(HomeGreetingLayout.stacksWeather(accessibilitySize: true))
+        XCTAssertTrue(HomeGreetingLayout.stacksWeather(accessibilitySize: false, compactWidth: true),
+                      "A narrow Split View / compact width should stack weather so 'Good morning' is not truncated")
+        XCTAssertTrue(HomeGreetingLayout.stacksWeather(accessibilitySize: true, compactWidth: true))
     }
 
     // MARK: - Helpers

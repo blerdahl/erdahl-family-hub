@@ -238,9 +238,8 @@ enum HubAppearance {
         navBar.scrollEdgeAppearance = edge
 
         // Tab bar: cream paper, sage selection, muted unselected. Only
-        // reached on iPad's `.sidebarAdaptable` style, since every tab hides
-        // the system tab bar in favor of `SageTabBar`'s own sage-wash
-        // selection — kept in sync so the sidebar fallback isn't red either.
+        // kept in sync with `SageTabBar` for any system tab bar or sidebar
+        // that still appears (iOS 17, or if a future style change shows one).
         let tab = UITabBarAppearance()
         tab.configureWithDefaultBackground()
         tab.backgroundColor = canvas.withAlphaComponent(0.94)

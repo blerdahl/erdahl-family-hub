@@ -16,6 +16,7 @@ struct HomeView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     @State private var quickAddText = ""
     @State private var quickAddKind: QuickAddKind = .grocery
@@ -265,7 +266,7 @@ struct HomeView: View {
     /// a long name can use the full width.
     private var header: some View {
         Group {
-            if HomeGreetingLayout.stacksWeather(accessibilitySize: dynamicTypeSize.isAccessibilitySize) {
+            if HomeGreetingLayout.stacksWeather(accessibilitySize: dynamicTypeSize.isAccessibilitySize, compactWidth: horizontalSizeClass == .compact) {
                 VStack(alignment: .leading, spacing: 10) {
                     greetingBlock
                     HStack(alignment: .top, spacing: 12) {
