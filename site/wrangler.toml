@@ -1,0 +1,10 @@
+# Cloudflare Pages project for brightdoorapp.com (free plan).
+# Deploy from this directory:
+#   python3 build.py
+#   npx wrangler pages deploy dist --project-name brightdoorapp --branch main
+name = "brightdoorapp"
+compatibility_date = "2026-12-04"
+pages_build_output_dir = "dist"
+[[kv_namespaces]]
+binding = "WAITLIST"
+id = "32499e110c914d9688ab941110862901"

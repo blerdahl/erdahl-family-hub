@@ -118,4 +118,57 @@
       observer.observe(el);
     });
   }
+
+  // Waitlist sign-up (no third-party scripts)
+  function setWaitlistStatus(form, message, isError) {
+    var status = form.querySelector('.waitlist-status');
+    if (!status) return;
+    status.hidden = !message;
+    status.textContent = message || '';
+    status.classList.toggle('is-error', !!isError);
+  }
+
+  document.querySelectorAll('.waitlist-form').forEach(function (form) {
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      var emailInput = form.querySelector('input[name="email"]');
+      var honeypot = form.querySelector('input[name="website"]');
+      var button = form.querySelector('button[type="submit"]');
+      var email = emailInput ? emailInput.value.trim() : '';
+      if (!email || !/^[A-Z0-9._%+'!-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(email)) {
+        setWaitlistStatus(form, 'Please enter a valid email address.', true);
+        if (emailInput) emailInput.focus();
+        return;
+      }
+      if (button) button.disabled = true;
+      setWaitlistStatus(form, 'Joining…', false);
+      fetch('/api/waitlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: email,
+          website: honeypot ? honeypot.value : ''
+        })
+      }).then(function (response) {
+        return response.json().then(function (data) {
+          return { ok: response.ok && data && data.ok, data: data || {}, status: response.status };
+        }).catch(function () {
+          return { ok: false, data: {}, status: response.status };
+        });
+      }).then(function (result) {
+        if (result.ok) {
+          setWaitlistStatus(form, result.data.message || "You're on the list. We'll email you when BrightDoor is on the App Store.", false);
+          form.reset();
+        } else if (result.status === 429) {
+          setWaitlistStatus(form, result.data.error || 'Please wait a bit before trying again.', true);
+        } else {
+          setWaitlistStatus(form, result.data.error || 'Something went wrong. Please try again, or email brightdoorapp@gmail.com.', true);
+        }
+      }).catch(function () {
+        setWaitlistStatus(form, 'Something went wrong. Please try again, or email brightdoorapp@gmail.com.', true);
+      }).then(function () {
+        if (button) button.disabled = false;
+      });
+    });
+  });
 })();

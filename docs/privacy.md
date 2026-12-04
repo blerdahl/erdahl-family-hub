@@ -1,12 +1,12 @@
 # BrightDoor Privacy Policy
 
-**Effective date:** November 21, 2026
+**Effective date:** December 4, 2026
 
 BrightDoor ("the app") is built so your family's data stays yours. This policy explains what the app does and does not do with your information.
 
 ## The short version
 
-- BrightDoor has no user accounts and keeps no database of your information. Its only online piece is a small relay that passes pantry photos to Google to identify food (see below), and it doesn't save those photos.
+- BrightDoor has no user accounts and keeps no database of your family's logs, lists, or calendar. Its only online pieces are a small relay that passes pantry photos to Google to identify food (see below), and the website waitlist, which stores only the email address you submit.
 - Your groceries, pantry, to-dos, chores, milestones, and your own custom lists are stored with Apple CloudKit (and, only if you turn it on, copied to Apple Reminders). Your events are stored in Apple Calendar. Baby logs, measurements, and photos are stored with Apple CloudKit. All of it lives in **your own iCloud account**, synced only between devices and family members you invite.
 - Sharing with a partner uses Apple's CloudKit sharing. Each parent signs in with their own Apple ID — nobody shares a login or sends their data through a third-party account.
 - If you use a photo to add pantry items, that photo is sent to Google's Gemini service to pick out the food in it. That's the one time BrightDoor sends something you made to an AI provider.
@@ -36,6 +36,14 @@ When you take or pick a photo to add pantry items, BrightDoor shrinks the photo 
 - **What BrightDoor keeps:** nothing from the photo. The relay passes the photo along and doesn't save it. It keeps only a daily count per random ID, which is cleared each day.
 - **Google:** BrightDoor uses Gemini's free tier. Under Google's terms for the free tier, Google may keep the photos and use them to improve its products, and people at Google may review them. Google's handling is covered by the [Gemini API Additional Terms](https://ai.google.dev/gemini-api/terms) and [Google's Privacy Policy](https://policies.google.com/privacy). Avoid photographing anything you wouldn't want Google to see, such as people, mail, or documents.
 - **Your choice:** this only happens when you use a photo to add pantry items. You can always add items by typing or by scanning a barcode instead. If the photo can't be checked online, the app uses what your phone can find on its own.
+
+## Website waitlist
+
+If you join the waitlist on [brightdoorapp.com](https://brightdoorapp.com), we collect only the email address you type in. We use it only to send you launch notes and other BrightDoor updates, including how to get the Founding Family price when the app is on the App Store. We never sell it, and we do not use it for ads or tracking.
+
+The address is stored in BrightDoor's website database (a Cloudflare key-value store on the same account that hosts the site). It is not mixed with anything from the iPhone app, and it is not shared with other companies.
+
+To be removed, email **brightdoorapp@gmail.com** and ask us to take you off the waitlist. We will delete your address. One email is enough.
 
 ## Location
 
@@ -75,4 +83,4 @@ If this policy changes, the updated version will be posted at the link below wit
 
 BrightDoor is offered by **Ben Erdahl**. Questions about this policy or your data: **brightdoorapp@gmail.com**
 
-This policy is also published at [https://brightdoorapp.pages.dev/privacy](https://brightdoorapp.pages.dev/privacy).
+This policy is also published at [https://brightdoorapp.com/privacy](https://brightdoorapp.com/privacy).
