@@ -16,7 +16,9 @@ struct HomeView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    /// Width offered to the header, so we only stack weather in a very
+    /// narrow column (around 320pt) rather than on every compact iPhone.
+    @State private var headerAvailableWidth: CGFloat = .infinity
 
     @State private var quickAddText = ""
     @State private var quickAddKind: QuickAddKind = .grocery
@@ -258,16 +260,21 @@ struct HomeView: View {
 
     // MARK: - Header
 
-    /// Greeting + weather readout. The salutation and first name sit in a
-    /// leading column that takes leftover width; the weather column is
-    /// fixed to its own content width (via `weatherSummary`'s `fixedSize`)
-    /// so it is never squashed mid-number ("5" / "0°"). At accessibility
-    /// Dynamic Type sizes the weather and mic drop under the greeting so
-    /// a long name can use the full width.
+    /// Greeting + weather readout. At standard iPhone widths the weather
+    /// and mic sit on the same row as the greeting (top-aligned); the
+    /// greeting column takes leftover width and the weather stays
+    /// `fixedSize` so it is never squashed mid-number ("5" / "0°"). They
+    /// drop under the greeting only at accessibility Dynamic Type sizes
+    /// or in a very narrow column (around 320pt), not on every compact
+    /// iPhone.
     private var header: some View {
-        Group {
-            if HomeGreetingLayout.stacksWeather(accessibilitySize: dynamicTypeSize.isAccessibilitySize, compactWidth: horizontalSizeClass == .compact) {
-                VStack(alignment: .leading, spacing: 10) {
+        let stacks = HomeGreetingLayout.stacksWeather(
+            accessibilitySize: dynamicTypeSize.isAccessibilitySize,
+            availableWidth: Double(headerAvailableWidth)
+        )
+        return Group {
+            if stacks {
+                VStack(alignment: .leading, spacing: 8) {
                     greetingBlock
                     HStack(alignment: .top, spacing: 12) {
                         Spacer(minLength: 0)
@@ -285,6 +292,12 @@ struct HomeView: View {
         }
         .padding(.horizontal, 4)
         .padding(.top, 4)
+        .background {
+            GeometryReader { geo in
+                Color.clear.preference(key: HomeHeaderWidthKey.self, value: geo.size.width)
+            }
+        }
+        .onPreferenceChange(HomeHeaderWidthKey.self) { headerAvailableWidth = $0 }
     }
 
     @ViewBuilder
@@ -301,7 +314,7 @@ struct HomeView: View {
     /// stays large and keeps the accent. The name shrinks to 70% before
     /// truncating at the tail. The date is a quiet subline.
     private var greetingBlock: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 2) {
             VStack(alignment: .leading, spacing: 2) {
                 if let name = greeting.firstName {
                     salutationRow(large: false)
@@ -433,23 +446,23 @@ struct HomeView: View {
     /// H/L line. `minimumScaleFactor` is the fallback for a narrow phone at
     /// a large Dynamic Type size instead of ever wrapping again.
     private func weatherSummary(_ snapshot: WeatherStore.Snapshot) -> some View {
-        VStack(alignment: .trailing, spacing: 2) {
-            HStack(spacing: 6) {
+        VStack(alignment: .trailing, spacing: 1) {
+            HStack(spacing: 4) {
                 // Multicolor keeps the sun/cloud colors; the explicit ink
                 // style fills the symbol's non-colored layers (moon, stars,
                 // cloud outlines) so they stay visible on the dark canvas
                 // instead of defaulting to a dim inherited tint.
                 Image(systemName: snapshot.symbolName)
-                    .font(.title3)
+                    .font(.body)
                     .symbolRenderingMode(.multicolor)
                     .foregroundStyle(HubColor.ink)
                 Text(snapshot.temperature)
-                    .font(.title3.weight(.bold))
+                    .font(.body.weight(.bold))
                     .foregroundStyle(HubColor.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
-            HStack(spacing: 6) {
+            HStack(spacing: 4) {
                 Text("H:\(snapshot.high)")
                 Text("L:\(snapshot.low)")
             }
@@ -457,6 +470,8 @@ struct HomeView: View {
             .foregroundStyle(HubColor.muted)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
+            // Visible "Weather" link is the attribution WeatherKit's terms
+            // require; kept compact so it doesn't add a tall trailing column.
             Link("Weather", destination: weatherAttributionURL)
                 .font(.caption2)
                 .foregroundStyle(HubColor.muted)
@@ -1322,4 +1337,14 @@ private struct HomePressableStyle: ButtonStyle {
 #Preview("Home") {
     HomeView()
         .hubPreview()
+}
+
+
+/// Reports the width offered to the Home header, so stacking can use a
+/// point threshold instead of the compact size class (which is every iPhone).
+private struct HomeHeaderWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = .infinity
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
+    }
 }

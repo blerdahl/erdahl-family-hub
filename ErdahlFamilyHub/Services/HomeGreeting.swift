@@ -111,17 +111,26 @@ struct HomeGreetingLayout: Equatable, Sendable {
     static let nameMinimumScaleFactor = 0.7
 
     /// Weather and the mic sit beside the greeting at standard Dynamic
-    /// Type sizes, and drop under it at accessibility sizes or in a compact
-    /// width (iPhone, or iPad Split View / Slide Over) so the name can use
-    /// the full width instead of truncating ("Good morni…").
-    static func stacksWeather(accessibilitySize: Bool, compactWidth: Bool = false) -> Bool {
-        accessibilitySize || compactWidth
+    /// Type sizes. They drop under it only at accessibility sizes, or in a
+    /// very narrow column such as a 320pt iPad Split View / Slide Over —
+    /// not on a regular iPhone (compact size class, 375–430pt), where
+    /// stacking left a big empty gap beside the greeting.
+    static let narrowWidthThreshold: Double = 320
+
+    static func stacksWeather(accessibilitySize: Bool, availableWidth: Double? = nil) -> Bool {
+        if accessibilitySize { return true }
+        if let availableWidth, availableWidth <= narrowWidthThreshold { return true }
+        return false
     }
 
-    static func make(greeting: HomeGreeting, accessibilitySize: Bool, compactWidth: Bool = false) -> HomeGreetingLayout {
+    static func make(
+        greeting: HomeGreeting,
+        accessibilitySize: Bool,
+        availableWidth: Double? = nil
+    ) -> HomeGreetingLayout {
         HomeGreetingLayout(
             showsNameLine: greeting.showsNameLine,
-            stacksWeather: stacksWeather(accessibilitySize: accessibilitySize, compactWidth: compactWidth),
+            stacksWeather: stacksWeather(accessibilitySize: accessibilitySize, availableWidth: availableWidth),
             salutationIsLarge: !greeting.showsNameLine,
             nameLineLimit: nameLineLimit,
             nameMinimumScaleFactor: nameMinimumScaleFactor

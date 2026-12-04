@@ -115,11 +115,41 @@ final class HomeGreetingTests: XCTestCase {
     func testNameMetricsMatchWhatTheHeaderUses() {
         XCTAssertEqual(HomeGreetingLayout.nameLineLimit, 1)
         XCTAssertEqual(HomeGreetingLayout.nameMinimumScaleFactor, 0.7)
+        XCTAssertEqual(HomeGreetingLayout.narrowWidthThreshold, 320)
         XCTAssertFalse(HomeGreetingLayout.stacksWeather(accessibilitySize: false))
         XCTAssertTrue(HomeGreetingLayout.stacksWeather(accessibilitySize: true))
-        XCTAssertTrue(HomeGreetingLayout.stacksWeather(accessibilitySize: false, compactWidth: true),
-                      "A narrow Split View / compact width should stack weather so 'Good morning' is not truncated")
-        XCTAssertTrue(HomeGreetingLayout.stacksWeather(accessibilitySize: true, compactWidth: true))
+    }
+
+    /// Side-by-side on regular iPhone widths at standard type sizes;
+    /// stacked only at 320pt (narrow split) or accessibility type.
+    func testStacksWeatherAtStandardAndAccessibilityWidths() {
+        let iphoneWidths: [Double] = [375, 393, 430]
+        for width in iphoneWidths {
+            XCTAssertFalse(
+                HomeGreetingLayout.stacksWeather(accessibilitySize: false, availableWidth: width),
+                "Standard type at \(Int(width))pt should keep weather beside the greeting"
+            )
+            XCTAssertTrue(
+                HomeGreetingLayout.stacksWeather(accessibilitySize: true, availableWidth: width),
+                "Accessibility type at \(Int(width))pt should still stack"
+            )
+        }
+
+        XCTAssertTrue(
+            HomeGreetingLayout.stacksWeather(accessibilitySize: false, availableWidth: 320),
+            "A 320pt Split View column should stack so the salutation is not cut off"
+        )
+        XCTAssertTrue(
+            HomeGreetingLayout.stacksWeather(accessibilitySize: false, availableWidth: 280)
+        )
+        XCTAssertFalse(
+            HomeGreetingLayout.stacksWeather(accessibilitySize: false, availableWidth: 321),
+            "Just over the narrow threshold stays side-by-side"
+        )
+        // Compact size class is every iPhone — that alone must not stack.
+        XCTAssertFalse(
+            HomeGreetingLayout.stacksWeather(accessibilitySize: false, availableWidth: 393)
+        )
     }
 
     // MARK: - Helpers
