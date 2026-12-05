@@ -344,15 +344,54 @@ extension View {
 
 /// One tinted quick-log tile — "Feed" / "Diaper" / "Sleep" on Kids, and
 /// anywhere else a tappable icon+title+subtitle tile fits the Sage grid.
+/// How a `SageTile` draws. `.tile` is the tinted rounded tile (Kids tab);
+/// `.stat` is a borderless typographic column — small label with a quiet
+/// "log" mark, then the value — for a card that already provides the
+/// surface (Home's baby card, Dec 5 refinement: no boxes inside cards).
+enum SageTileStyle {
+    case tile
+    case stat
+}
+
 struct SageTile<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
     var systemImage: String
     var title: String
     var tint: Color
+    var style: SageTileStyle = .tile
     var action: () -> Void
     @ViewBuilder var detail: () -> Content
 
     var body: some View {
+        switch style {
+        case .tile: tileBody
+        case .stat: statBody
+        }
+    }
+
+    private var statBody: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(title)
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(HubColor.textSecondary)
+                    Spacer(minLength: 4)
+                    Image(systemName: "plus.circle")
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(HubColor.sage.readableOnLight(scheme: colorScheme))
+                        .accessibilityHidden(true)
+                }
+                detail()
+                    .foregroundStyle(HubColor.ink)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var tileBody: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 8) {
                 Image(systemName: systemImage)
@@ -581,6 +620,7 @@ struct SageUndoToast: View {
 struct SageDiaperTile: View {
     var subtitle: String
     var detail: String?
+    var style: SageTileStyle = .tile
     @Binding var showingChoice: Bool
     var onChoose: (JackDiaperKind) -> Void
     var onLongPress: () -> Void
@@ -589,9 +629,16 @@ struct SageDiaperTile: View {
     var onLongPressKind: (JackDiaperKind) -> Void
 
     var body: some View {
-        SageTile(systemImage: "drop.fill", title: "Diaper", tint: HubColor.plum, action: {
+        SageTile(systemImage: "drop.fill", title: "Diaper", tint: HubColor.plum, style: style, action: {
             showingChoice = true
         }) {
+            if style == .stat {
+                Text(subtitle)
+                    .font(.title3.weight(.semibold))
+                    .fontDesign(.serif)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
             // `lineLimit(2)`, not 1 — a long "Last: 19 hr 37 min ago"
             // subtitle still showed up truncated ("Last: 8 hr a…") on
             // iPhone SE even after `minimumScaleFactor` bottomed out
@@ -610,6 +657,7 @@ struct SageDiaperTile: View {
                     .foregroundStyle(HubColor.muted)
                     .lineLimit(2)
                     .minimumScaleFactor(0.75)
+            }
             }
         }
         .simultaneousGesture(

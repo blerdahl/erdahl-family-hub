@@ -117,6 +117,13 @@ enum HearthPalette {
     /// `stitch` dashed border or no border at all, unchanged. `ink` at ~45%
     /// alpha over `card` measures ~3.35:1, clearing the 3:1 bar for a
     /// decorative border; the Increase Contrast step goes to ~60% (~4.7:1).
+    /// Light-mode 0.5pt card edge (warm ink at low alpha); clear in dark
+    /// mode, where `cardStroke` draws the edge instead.
+    static let cardHairline = UIColor { trait in
+        trait.userInterfaceStyle == .dark ? .clear : rgb(0x5A4636, alpha: 0.12)
+    }
+    /// Warm brown used for light-mode card shadows instead of pure black.
+    static let cardShadow = UIColor(red: 0x4A / 255, green: 0x32 / 255, blue: 0x1E / 255, alpha: 1)
     static let cardStroke = UIColor { trait in
         guard trait.userInterfaceStyle == .dark else { return .clear }
         let alpha: CGFloat = trait.accessibilityContrast == .high ? 0.6 : 0.45
@@ -155,6 +162,8 @@ enum HubColor {
     static let muted = Color(uiColor: HearthPalette.muted)
     static let stitch = Color(uiColor: HearthPalette.stitch)
     static let cardStroke = Color(uiColor: HearthPalette.cardStroke)
+    static let cardHairline = Color(uiColor: HearthPalette.cardHairline)
+    static let cardShadow = Color(uiColor: HearthPalette.cardShadow)
     static let textSecondary = Color(uiColor: HearthPalette.textSecondary)
     static let textTertiary = Color(uiColor: HearthPalette.textTertiary)
     static let ochre = Color(uiColor: HearthPalette.ochre)
@@ -285,9 +294,11 @@ struct HearthCardModifier: ViewModifier {
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 } else {
-                    RoundedRectangle(cornerRadius: max(cornerRadius - 5, 4), style: .continuous)
-                        .strokeBorder(HubColor.stitch, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                        .padding(5)
+                    // Dec 5 refinement: a solid 0.5pt warm hairline at the
+                    // edge instead of the dashed "stitch" inset — the dashed
+                    // outline read as generated UI.
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .strokeBorder(HubColor.cardHairline, lineWidth: 0.5)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
@@ -295,9 +306,10 @@ struct HearthCardModifier: ViewModifier {
             // A black drop shadow on an already-dark charcoal card reads as
             // mud, not depth — cards separate by the canvas/card tone step
             // alone at night (the "no heavy borders/shadows in dark mode"
-            // pass), so this drops to near-zero instead of the old 0.30
-            // (heavier than light mode's own 0.05).
-            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.03 : 0.05), radius: 8, y: 3)
+            // pass). Light mode: one tight contact shadow plus one soft,
+            // warm ambient shadow, so the card sits on the page.
+            .shadow(color: HubColor.cardShadow.opacity(colorScheme == .dark ? 0 : 0.06), radius: 1, y: 1)
+            .shadow(color: HubColor.cardShadow.opacity(colorScheme == .dark ? 0.03 : 0.07), radius: 14, y: 6)
     }
 }
 
@@ -936,16 +948,18 @@ struct HubSectionCard<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Image(systemName: icon)
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(tint)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                // Dec 5 refinement: no tinted SF Symbol before every card
+                // title — the title alone carries the section, the way
+                // Apple's own grouped cards do. `icon`/`tint` stay in the
+                // initializer so call sites don't change.
                 // Was serif — per the type rule, serif is reserved for
                 // the wordmark and each tab's one big title/greeting, and
                 // a card title like "Quick Add" or "This week" is neither.
                 Text(title)
-                    .font(.headline.weight(.bold))
-                    .foregroundStyle(.primary)
+                    .font(.headline)
+                    .foregroundStyle(HubColor.ink)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
                 if let trailing {
                     trailing()

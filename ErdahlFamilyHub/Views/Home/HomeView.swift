@@ -260,36 +260,33 @@ struct HomeView: View {
 
     // MARK: - Header
 
-    /// Greeting + weather readout. At standard iPhone widths the weather
-    /// and mic sit on the same row as the greeting (top-aligned); the
-    /// greeting column takes leftover width and the weather stays
-    /// `fixedSize` so it is never squashed mid-number ("5" / "0°"). They
-    /// drop under the greeting only at accessibility Dynamic Type sizes
-    /// or in a very narrow column (around 320pt), not on every compact
-    /// iPhone.
+    /// Greeting, then one quiet line with the date and the weather (with
+    /// the WeatherKit "Weather" attribution link), Dec 5 refinement. At
+    /// standard iPhone widths the mic sits on the name line, bottom-aligned
+    /// with it; at accessibility Dynamic Type sizes or in a very narrow
+    /// column (around 320pt) it drops under the date/weather line instead
+    /// (`HomeGreetingLayout.stacksWeather`). The date/weather line falls
+    /// back to two, then more, lines rather than truncating.
     private var header: some View {
         let stacks = HomeGreetingLayout.stacksWeather(
             accessibilitySize: dynamicTypeSize.isAccessibilitySize,
             availableWidth: Double(headerAvailableWidth)
         )
-        return Group {
-            if stacks {
-                VStack(alignment: .leading, spacing: 8) {
-                    greetingBlock
-                    HStack(alignment: .top, spacing: 12) {
-                        Spacer(minLength: 0)
-                        headerTrailing
-                    }
-                }
-            } else {
-                HStack(alignment: .top, spacing: 12) {
-                    greetingBlock
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .layoutPriority(1)
-                    headerTrailing
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .bottom, spacing: 12) {
+                greetingBlock
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .layoutPriority(1)
+                if !stacks {
+                    talkToAskButton
                 }
             }
+            headerSubline
+            if stacks {
+                talkToAskButton
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 4)
         .padding(.top, 4)
         .background {
@@ -300,67 +297,88 @@ struct HomeView: View {
         .onPreferenceChange(HomeHeaderWidthKey.self) { headerAvailableWidth = $0 }
     }
 
-    @ViewBuilder
-    private var headerTrailing: some View {
-        if let snapshot = weather.snapshot {
-            weatherSummary(snapshot)
+    /// Time of day in the period's accent (serif, title2, medium) and the
+    /// first name in large serif ink beneath it — two sizes of one serif,
+    /// no extra symbol (the wordmark already carries the sunrise). With no
+    /// name, the salutation itself is large and keeps the accent. The name
+    /// shrinks to 70% before truncating at the tail.
+    private var greetingBlock: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let name = greeting.firstName {
+                Text(greeting.salutation)
+                    .font(.title2.weight(.medium))
+                    .fontDesign(.serif)
+                    .foregroundStyle(greetingAccent)
+                    // At accessibility Dynamic Type sizes "Good morning" is
+                    // wider than the screen: wrap there instead of "Good mor…".
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
+                    .minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(name)
+                    .font(.largeTitle.weight(.semibold))
+                    .fontDesign(.serif)
+                    .foregroundStyle(HubColor.ink)
+                    .lineLimit(HomeGreetingLayout.nameLineLimit)
+                    .minimumScaleFactor(CGFloat(HomeGreetingLayout.nameMinimumScaleFactor))
+                    .truncationMode(.tail)
+            } else {
+                Text(greeting.salutation)
+                    .font(.largeTitle.weight(.semibold))
+                    .fontDesign(.serif)
+                    .foregroundStyle(greetingAccent)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
-        talkToAskButton
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(greeting.spoken)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("home-greeting")
     }
 
-    /// Time of day on its own line (serif, semibold title, a HubTheme
-    /// accent and a small sunrise/sun/moon mark) and the first name in
-    /// large serif ink beneath it. With no name, the salutation itself
-    /// stays large and keeps the accent. The name shrinks to 70% before
-    /// truncating at the tail. The date is a quiet subline.
-    private var greetingBlock: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            VStack(alignment: .leading, spacing: 2) {
-                if let name = greeting.firstName {
-                    salutationRow(large: false)
-                    Text(name)
-                        .font(.largeTitle.weight(.bold))
-                        .fontDesign(.serif)
-                        .foregroundStyle(HubColor.ink)
-                        .lineLimit(HomeGreetingLayout.nameLineLimit)
-                        .minimumScaleFactor(CGFloat(HomeGreetingLayout.nameMinimumScaleFactor))
-                        .truncationMode(.tail)
-                } else {
-                    salutationRow(large: true)
+    /// "Thursday, December 3 · ☀︎ 68° H:74° L:55° Weather" on one line when
+    /// it fits; otherwise date over weather; otherwise each weather piece on
+    /// its own line. Never truncates.
+    private var headerSubline: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) {
+                headerDate
+                if let snapshot = weather.snapshot {
+                    Text(verbatim: "·")
+                        .foregroundStyle(HubColor.textTertiary)
+                        .accessibilityHidden(true)
+                    weatherInline(snapshot)
                 }
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(greeting.spoken)
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityIdentifier("home-greeting")
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
 
-            Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
-                .font(.subheadline)
-                .foregroundStyle(HubColor.textTertiary)
+            VStack(alignment: .leading, spacing: 4) {
+                headerDate
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                if let snapshot = weather.snapshot {
+                    weatherInline(snapshot)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                headerDate
+                if let snapshot = weather.snapshot {
+                    weatherStacked(snapshot)
+                }
+            }
         }
+        .font(.subheadline)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// Salutation plus a small time-of-day symbol, in the period's accent
-    /// (darkened or lightened just enough to read on the canvas).
-    private func salutationRow(large: Bool) -> some View {
-        let font: Font = large ? .largeTitle.weight(.bold) : .title.weight(.semibold)
-        return HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: greeting.period.symbolName)
-                .font(large ? .title.weight(.semibold) : .title2.weight(.semibold))
-                .foregroundStyle(greetingAccent)
-                .symbolRenderingMode(.hierarchical)
-                .accessibilityHidden(true)
-            Text(greeting.salutation)
-                .font(font)
-                .fontDesign(.serif)
-                .foregroundStyle(greetingAccent)
-                // At accessibility Dynamic Type sizes "Good morning" is wider
-                // than the screen and used to be cut to "Good mor…": let it
-                // wrap onto a second line there instead.
-                .lineLimit(large || dynamicTypeSize.isAccessibilitySize ? 2 : 1)
-                .minimumScaleFactor(0.8)
-                .fixedSize(horizontal: false, vertical: true)
-        }
+    private var headerDate: some View {
+        Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
+            .foregroundStyle(HubColor.textSecondary)
     }
 
     /// Ochre in the morning, sage in the afternoon, plum in the evening —
@@ -384,10 +402,10 @@ struct HomeView: View {
             navigation.requestAskListening = true
         } label: {
             Image(systemName: "mic.fill")
-                .font(.headline.weight(.bold))
+                .font(.body.weight(.semibold))
                 .foregroundStyle(HubColor.sage.readableOnLight(scheme: colorScheme))
                 .frame(width: 44, height: 44)
-                .background(HubColor.sage.opacity(colorScheme == .dark ? 0.28 : 0.18), in: Circle())
+                .background(HubColor.sage.opacity(colorScheme == .dark ? 0.24 : 0.14), in: Circle())
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -437,47 +455,62 @@ struct HomeView: View {
 
     // MARK: - Weather
 
-    /// Compact temp/high-low readout shown next to the greeting once a
-    /// snapshot has loaded, with the Apple Weather attribution WeatherKit's
-    /// terms require. Every line is pinned to one line and `fixedSize` to
-    /// its own ideal width — sharing the header `HStack` with the greeting
-    /// used to let the greeting's `Spacer` squeeze this column below its
-    /// content width, wrapping "50°" into "5" / "0°" and overlapping the
-    /// H/L line. `minimumScaleFactor` is the fallback for a narrow phone at
-    /// a large Dynamic Type size instead of ever wrapping again.
-    private func weatherSummary(_ snapshot: WeatherStore.Snapshot) -> some View {
-        VStack(alignment: .trailing, spacing: 1) {
-            HStack(spacing: 4) {
-                // Multicolor keeps the sun/cloud colors; the explicit ink
-                // style fills the symbol's non-colored layers (moon, stars,
-                // cloud outlines) so they stay visible on the dark canvas
-                // instead of defaulting to a dim inherited tint.
-                Image(systemName: snapshot.symbolName)
-                    .font(.body)
-                    .symbolRenderingMode(.multicolor)
-                    .foregroundStyle(HubColor.ink)
-                Text(snapshot.temperature)
-                    .font(.body.weight(.bold))
-                    .foregroundStyle(HubColor.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            }
-            HStack(spacing: 4) {
-                Text("H:\(snapshot.high)")
-                Text("L:\(snapshot.low)")
-            }
-            .font(.caption2.weight(.semibold))
-            .foregroundStyle(HubColor.muted)
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
-            // Visible "Weather" link is the attribution WeatherKit's terms
-            // require; kept compact so it doesn't add a tall trailing column.
-            Link("Weather", destination: weatherAttributionURL)
-                .font(.caption2)
-                .foregroundStyle(HubColor.muted)
-                .lineLimit(1)
+    /// Weather for the header's date line: symbol, temperature, high/low,
+    /// then the visible "Weather" link WeatherKit's attribution terms require.
+    private func weatherInline(_ snapshot: WeatherStore.Snapshot) -> some View {
+        HStack(spacing: 4) {
+            weatherReading(snapshot)
+            weatherAttributionLink
+                .padding(.leading, 4)
         }
-        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    /// Accessibility-size fallback: each piece on its own line.
+    private func weatherStacked(_ snapshot: WeatherStore.Snapshot) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 4) {
+                weatherSymbol(snapshot)
+                Text(snapshot.temperature)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(HubColor.ink)
+            }
+            Text("H:\(snapshot.high) L:\(snapshot.low)")
+                .foregroundStyle(HubColor.textSecondary)
+            weatherAttributionLink
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func weatherReading(_ snapshot: WeatherStore.Snapshot) -> some View {
+        HStack(spacing: 4) {
+            weatherSymbol(snapshot)
+            Text(snapshot.temperature)
+                .fontWeight(.semibold)
+                .foregroundStyle(HubColor.ink)
+                .monospacedDigit()
+            Text("H:\(snapshot.high) L:\(snapshot.low)")
+                .foregroundStyle(HubColor.textSecondary)
+                .monospacedDigit()
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    // Multicolor keeps the sun/cloud colors; the explicit ink style fills
+    // the symbol's non-colored layers (moon, stars, cloud outlines) so they
+    // stay visible on the dark canvas.
+    private func weatherSymbol(_ snapshot: WeatherStore.Snapshot) -> some View {
+        Image(systemName: snapshot.symbolName)
+            .symbolRenderingMode(.multicolor)
+            .foregroundStyle(HubColor.ink)
+            .accessibilityHidden(true)
+    }
+
+    /// Visible "Weather" link — the attribution WeatherKit's terms require.
+    private var weatherAttributionLink: some View {
+        Link("Weather", destination: weatherAttributionURL)
+            .font(.footnote)
+            .foregroundStyle(HubColor.textSecondary)
+            .underline()
     }
 
     /// Compact Hearth-styled status card, shown above `HearthNowCard` only
@@ -769,15 +802,38 @@ struct HomeView: View {
         openTodos.filter(isDueToday).count
     }
 
+    /// One surface: three typographic counts separated by hairlines (no
+    /// boxed tiles inside the card), then the grocery preview line. At
+    /// accessibility sizes the counts stack as rows (Dec 5 refinement).
     private var statRow: some View {
         HubSectionCard(icon: "chart.bar.fill", title: "At a Glance", tint: HubColor.sectionFamily) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .top, spacing: 12) {
-                    ForEach(statTiles) { tile in
-                        StatTileView(tile: tile) { tab in
-                            navigation.tab = tab
+            VStack(alignment: .leading, spacing: 12) {
+                let tiles = statTiles
+                if dynamicTypeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(Array(tiles.enumerated()), id: \.element.id) { index, tile in
+                            if index > 0 { Divider() }
+                            StatTileView(tile: tile, isRow: true) { tab in
+                                navigation.tab = tab
+                            }
                         }
                     }
+                } else {
+                    HStack(alignment: .top, spacing: 0) {
+                        ForEach(Array(tiles.enumerated()), id: \.element.id) { index, tile in
+                            if index > 0 {
+                                Divider()
+                                    .padding(.horizontal, 12)
+                            }
+                            StatTileView(tile: tile, isRow: false) { tab in
+                                navigation.tab = tab
+                            }
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                if grocerySummary != nil {
+                    Divider()
                 }
                 groceryPreviewLine
             }
@@ -795,12 +851,19 @@ struct HomeView: View {
             Button {
                 navigation.tab = .groceries
             } label: {
-                Text(text)
-                    .font(.caption)
-                    .foregroundStyle(HubColor.textSecondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(text)
+                        .font(.footnote)
+                        .foregroundStyle(HubColor.textSecondary)
+                        .lineLimit(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(HubColor.textTertiary)
+                        .accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(text)
@@ -808,52 +871,68 @@ struct HomeView: View {
         }
     }
 
+    /// One count: a serif numeral over a small sans label (or, in a row at
+    /// accessibility sizes, numeral then label). No icon chip, no inner
+    /// card. Overdue is the only tinted number, and only when it's nonzero.
     private struct StatTileView: View {
+        @Environment(\.colorScheme) private var colorScheme
         var tile: StatTileModel
+        var isRow: Bool
         var onSelect: (HubTab) -> Void
 
         var body: some View {
             Button {
                 onSelect(tile.destinationTab)
             } label: {
-                VStack(alignment: .leading, spacing: 10) {
-                    Image(systemName: tile.systemImage)
-                        .font(.title3.weight(.semibold))
-                        .symbolRenderingMode(.hierarchical)
-                        .foregroundStyle(tile.tint)
-                    Text(tile.value)
-                        .font(.title2.weight(.bold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .monospacedDigit()
-                        .hubNumericText()
-                        .hubAnimation(Motion.standard, value: tile.value)
-                        .redacted(reason: tile.isPlaceholder ? .placeholder : [])
-                    Text(tile.label)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                Group {
+                    if isRow {
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            valueText
+                            labelText
+                            Spacer(minLength: 0)
+                        }
+                    } else {
+                        VStack(alignment: .leading, spacing: 2) {
+                            valueText
+                            labelText
+                        }
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                    }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                .padding(14)
-                .hearthCard()
-                .overlay {
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [tile.tint.opacity(0.14), .clear],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                }
+                .contentShape(Rectangle())
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(tile.accessibilityLabel ?? "\(tile.value) \(tile.label)")
                 .accessibilityHint(tile.destinationTab == .groceries ? "Opens Groceries" : "Opens To-dos")
             }
             .buttonStyle(HomePressableStyle())
+        }
+
+        private var valueText: some View {
+            Text(tile.value)
+                .font(.largeTitle.weight(.semibold))
+                .fontDesign(.serif)
+                .foregroundStyle(valueColor)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .monospacedDigit()
+                .hubNumericText()
+                .hubAnimation(Motion.standard, value: tile.value)
+                .redacted(reason: tile.isPlaceholder ? .placeholder : [])
+        }
+
+        // Wraps to a second line instead of truncating ("Groceries & Ho…").
+        private var labelText: some View {
+            Text(tile.label)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(HubColor.textSecondary)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+
+        private var valueColor: Color {
+            if tile.value == "0" { return HubColor.textTertiary }
+            if tile.id == "overdue" { return HubColor.amber.readableOnLight(scheme: colorScheme) }
+            return HubColor.ink
         }
     }
 
