@@ -169,14 +169,14 @@ struct HomeView: View {
             // stacking on top of it.
             .sageTabBarClearance()
             .background {
-                // Overscroll above the hero shows the sky's top color, the
-                // rest is the page canvas.
-                VStack(spacing: 0) {
-                    HomeSky.palette(greeting.period, dark: colorScheme == .dark).top
-                        .frame(height: 420)
-                    HomeCanvas.color(colorScheme)
-                }
-                .ignoresSafeArea()
+                // The sky scrolls with the hero (and extends up behind the
+                // toolbar); everything else sits on the page canvas.
+                HomeCanvas.color(colorScheme)
+                    .ignoresSafeArea()
+            }
+            .onPreferenceChange(HomeHeroBottomKey.self) { maxY in
+                let under = maxY > 140
+                if under != heroUnderToolbar { heroUnderToolbar = under }
             }
             .sageBrandToolbar(title: "Home")
             // Light toolbar content while it sits over the sky.
@@ -331,8 +331,8 @@ struct HomeView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, HubSpace.pageMargin)
-        .padding(.bottom, HubSpace.xl + HubSpace.m)
-        .frame(minHeight: max(viewportHeight * 0.44, 300), alignment: .bottom)
+        .padding(.bottom, HubSpace.xl + HubSpace.l)
+        .frame(minHeight: max(viewportHeight * 0.46, 320), alignment: .bottom)
         .hubReadableWidth()
         .frame(maxWidth: .infinity)
         // Text over the sky is always light, in light and dark mode.
@@ -345,15 +345,12 @@ struct HomeView: View {
         }
         .onPreferenceChange(HomeHeaderWidthKey.self) { headerAvailableWidth = $0 }
         .background(alignment: .bottom) {
-            HomeSky(period: greeting.period)
+            HomeSky(period: greeting.period, extendsUp: 420)
                 .padding(.top, -420)
         }
         .background {
             GeometryReader { geo in
-                let maxY = geo.frame(in: .named("homeScroll")).maxY
-                Color.clear
-                    .onAppear { heroUnderToolbar = maxY > 140 }
-                    .onChange(of: maxY > 140) { _, under in heroUnderToolbar = under }
+                Color.clear.preference(key: HomeHeroBottomKey.self, value: geo.frame(in: .named("homeScroll")).maxY)
             }
         }
     }
@@ -1517,6 +1514,15 @@ struct HomeAtmosphere: View {
 
 /// Reports the width offered to the Home header, so stacking can use a
 /// point threshold instead of the compact size class (which is every iPhone).
+/// The hero's bottom edge in the scroll view's space — while it's still
+/// below the toolbar, the toolbar draws light content over the sky.
+private struct HomeHeroBottomKey: PreferenceKey {
+    static var defaultValue: CGFloat = .infinity
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = min(value, nextValue())
+    }
+}
+
 private struct HomeHeaderWidthKey: PreferenceKey {
     static var defaultValue: CGFloat = .infinity
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
@@ -1553,6 +1559,8 @@ struct HomeSky: View {
     @Environment(\.colorScheme) var colorScheme
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     var period: HomeGreetingPeriod
+    /// How far the view extends above the hero (behind the toolbar).
+    var extendsUp: CGFloat = 420
 
     @State var drift = false
 
@@ -1561,13 +1569,16 @@ struct HomeSky: View {
         let canvas = HomeCanvas.color(colorScheme)
         GeometryReader { geo in
             let size = geo.size
+            let total = max(size.height, 1)
+            let visible = max(total - extendsUp, 1)
+            let at: (CGFloat) -> CGFloat = { fraction in min(max((extendsUp + visible * fraction) / total, 0), 1) }
             ZStack {
                 LinearGradient(
                     stops: [
                         .init(color: palette.top, location: 0),
-                        .init(color: palette.top, location: 0.30),
-                        .init(color: palette.middle, location: 0.62),
-                        .init(color: palette.horizon, location: 0.86),
+                        .init(color: palette.top, location: at(0.05)),
+                        .init(color: palette.middle, location: at(0.55)),
+                        .init(color: palette.horizon, location: at(0.86)),
                         .init(color: canvas, location: 1)
                     ],
                     startPoint: .top,
@@ -1576,7 +1587,7 @@ struct HomeSky: View {
                 // Sun / moon glow, drifting very slowly.
                 RadialGradient(
                     colors: [palette.glow.opacity(colorScheme == .dark ? 0.55 : 0.75), palette.glow.opacity(0)],
-                    center: UnitPoint(x: drift ? 0.80 : 0.86, y: drift ? 0.50 : 0.47),
+                    center: UnitPoint(x: drift ? 0.80 : 0.86, y: at(drift ? 0.22 : 0.18)),
                     startRadius: 0,
                     endRadius: max(size.width, 1) * 0.75
                 )
@@ -1584,7 +1595,7 @@ struct HomeSky: View {
                 // A second, cooler haze low on the left for depth.
                 RadialGradient(
                     colors: [Color.white.opacity(colorScheme == .dark ? 0.05 : 0.10), Color.white.opacity(0)],
-                    center: UnitPoint(x: drift ? 0.12 : 0.06, y: 0.78),
+                    center: UnitPoint(x: drift ? 0.12 : 0.06, y: at(0.75)),
                     startRadius: 0,
                     endRadius: max(size.width, 1) * 0.9
                 )
@@ -1594,13 +1605,13 @@ struct HomeSky: View {
                     startPoint: .top,
                     endPoint: .bottom
                 )
-                .frame(height: size.height * 0.18)
-                .offset(y: size.height * 0.30)
+                .frame(height: visible * 0.3)
+                .position(x: size.width / 2, y: extendsUp + visible * 0.78)
                 // Keep the very bottom exactly the canvas color.
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
                     LinearGradient(colors: [canvas.opacity(0), canvas], startPoint: .top, endPoint: .bottom)
-                        .frame(height: min(size.height * 0.14, 120))
+                        .frame(height: min(visible * 0.12, 64))
                 }
             }
         }
@@ -1624,16 +1635,16 @@ struct HomeSky: View {
         switch period {
         case .morning:
             return dark
-                ? Palette(top: hex(0x111830), middle: hex(0x3A2A44), horizon: hex(0x7E4B36), glow: hex(0xC98A55))
-                : Palette(top: hex(0x2B3C6B), middle: hex(0x93678C), horizon: hex(0xEDA56C), glow: hex(0xFFD39A))
+                ? Palette(top: hex(0x0E1428), middle: hex(0x2C2238), horizon: hex(0x4A3030), glow: hex(0xB07A4C))
+                : Palette(top: hex(0x2B3C6B), middle: hex(0x8A5F84), horizon: hex(0xD98F5A), glow: hex(0xFFD39A))
         case .afternoon:
             return dark
-                ? Palette(top: hex(0x0A1B20), middle: hex(0x1C3834), horizon: hex(0x56482C), glow: hex(0xA88A55))
-                : Palette(top: hex(0x18424F), middle: hex(0x467A72), horizon: hex(0xD6B27A), glow: hex(0xFFE3A8))
+                ? Palette(top: hex(0x08161C), middle: hex(0x14302F), horizon: hex(0x2A3A33), glow: hex(0x9A7444))
+                : Palette(top: hex(0x173F4C), middle: hex(0x3F7069), horizon: hex(0xBE8E56), glow: hex(0xFFD99A))
         case .evening:
             return dark
-                ? Palette(top: hex(0x0A0916), middle: hex(0x291932), horizon: hex(0x6A3232), glow: hex(0xB5603F))
-                : Palette(top: hex(0x1A1736), middle: hex(0x572E54), horizon: hex(0xD5715A), glow: hex(0xFFAE78))
+                ? Palette(top: hex(0x0A0916), middle: hex(0x241630), horizon: hex(0x3E2230), glow: hex(0xA8583C))
+                : Palette(top: hex(0x1A1736), middle: hex(0x572E54), horizon: hex(0xB9604E), glow: hex(0xFFAE78))
         }
     }
 
