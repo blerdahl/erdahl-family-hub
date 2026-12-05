@@ -323,6 +323,19 @@ final class IPhoneQAScreenshotTests: XCTestCase {
         }
     }
 
+    /// In-app alerts (e.g. the simulator's unsigned-build push
+    /// registration error) cover Home and block scrolling; tap them away.
+    private func dismissAppAlerts(_ app: XCUIApplication, wait: TimeInterval) {
+        for _ in 0..<3 {
+            let alert = app.alerts.firstMatch
+            let present = wait > 0 ? alert.waitForExistence(timeout: wait) : alert.exists
+            guard present else { return }
+            let ok = alert.buttons["OK"]
+            if ok.exists { ok.tap() } else if alert.buttons.firstMatch.exists { alert.buttons.firstMatch.tap() } else { return }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        }
+    }
+
     /// Home before/after captures for design reviews: the top of Home and
     /// one swipe down, at the default text size and at XXXL (largest
     /// non-accessibility size), plus the top at Accessibility XL.
@@ -335,7 +348,9 @@ final class IPhoneQAScreenshotTests: XCTestCase {
             let app = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", "light"] + extra)
             RunLoop.current.run(until: Date().addingTimeInterval(1.5))
             dismissSystemAlerts(wait: 3)
+            dismissAppAlerts(app, wait: 3)
             RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+            dismissAppAlerts(app, wait: 0)
             attach(app, "iphone-home-review-\(label)-top")
             let scroll = app.scrollViews.firstMatch
             if scroll.exists {
