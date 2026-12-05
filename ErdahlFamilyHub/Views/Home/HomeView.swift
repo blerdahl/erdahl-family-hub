@@ -264,7 +264,7 @@ struct HomeView: View {
     /// the WeatherKit "Weather" attribution link), Dec 5 refinement. At
     /// standard iPhone widths the mic sits on the name line, bottom-aligned
     /// with it; at accessibility Dynamic Type sizes or in a very narrow
-    /// column (around 320pt) it drops under the date/weather line instead
+    /// column (around 320pt) it moves beside the date/weather lines instead
     /// (`HomeGreetingLayout.stacksWeather`). The date/weather line falls
     /// back to two, then more, lines rather than truncating.
     private var header: some View {
@@ -281,9 +281,15 @@ struct HomeView: View {
                     talkToAskButton
                 }
             }
-            headerSubline
             if stacks {
-                talkToAskButton
+                // Mic beside the stacked date/weather lines rather than on
+                // a row of its own.
+                HStack(alignment: .top, spacing: 12) {
+                    headerSubline
+                    talkToAskButton
+                }
+            } else {
+                headerSubline
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

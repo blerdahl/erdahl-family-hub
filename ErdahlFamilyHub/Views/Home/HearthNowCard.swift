@@ -28,7 +28,9 @@ struct HearthNowCard: View {
 
     private func card(for kid: FamilyKidProfile) -> some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
-            HubSectionCard(icon: "heart.fill", title: "\(displayName(kid))", tint: HubColor.sage) {
+            // With more than one kid the switcher chips already name them,
+            // so the title says "Kids" rather than repeating the selected name.
+            HubSectionCard(icon: "heart.fill", title: eligibleKids.count > 1 ? "Kids" : displayName(kid), tint: HubColor.sage) {
                 kidDetailButton(kid, now: context.date)
             } content: {
                 VStack(alignment: .leading, spacing: 12) {
