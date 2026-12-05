@@ -635,7 +635,6 @@ struct SageDiaperTile: View {
             if style == .stat {
                 Text(subtitle)
                     .font(.title3.weight(.semibold))
-                    .fontDesign(.serif)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
             } else {

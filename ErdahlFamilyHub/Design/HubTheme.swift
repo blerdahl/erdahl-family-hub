@@ -124,7 +124,7 @@ enum HearthPalette {
     }
     /// The editorial Home's one accent: a deep, readable gold (greeting,
     /// overdue count, "up next" kicker, the now marker).
-    static let homeAccent = dynamic(light: 0x9C7024, dark: 0xD9B56E)
+    static let homeAccent = dynamic(light: 0xB07A22, dark: 0xD9B56E)
     /// Warm brown used for light-mode card shadows instead of pure black.
     static let cardShadow = UIColor(red: 0x4A / 255, green: 0x32 / 255, blue: 0x1E / 255, alpha: 1)
     static let cardStroke = UIColor { trait in
@@ -1000,11 +1000,11 @@ struct HubSectionCard<Content: View>: View {
 
     private var editorialBody: some View {
         VStack(alignment: .leading, spacing: HubSpace.m) {
-            HubHairline()
+            // Round 5: no rule, no container — a crisp sans heading and
+            // generous space carry the section (Robinhood / Airbnb).
             HStack(alignment: .firstTextBaseline, spacing: HubSpace.s) {
                 Text(title)
-                    .font(.title2.weight(.medium))
-                    .fontDesign(.serif)
+                    .font(.title3.weight(.semibold))
                     .foregroundStyle(HubColor.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
@@ -1013,11 +1013,10 @@ struct HubSectionCard<Content: View>: View {
                     trailing()
                 }
             }
-            .padding(.top, HubSpace.s)
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, HubSpace.l)
+        .padding(.top, HubSpace.m)
     }
 
     private var cardBody: some View {

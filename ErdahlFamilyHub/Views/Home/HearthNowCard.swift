@@ -19,6 +19,17 @@ struct HearthNowCard: View {
     @State private var showingSleepSheet = false
     @State private var showingDiaperChoice = false
     @State private var pendingUndo: QuickLogUndo?
+    @ScaledMetric(relativeTo: .title) private var feedRingSize: CGFloat = 136
+
+    /// Next feed / nap estimates for the first kid (only passed when
+    /// predictions are unlocked); drawn beside the feed ring.
+    private let firstKidNextFeed: JackNextFeedEstimate?
+    private let firstKidNextNap: JackNextNapEstimate?
+
+    init(firstKidNextFeed: JackNextFeedEstimate? = nil, firstKidNextNap: JackNextNapEstimate? = nil) {
+        self.firstKidNextFeed = firstKidNextFeed
+        self.firstKidNextNap = firstKidNextNap
+    }
 
     var body: some View {
         if let kid = displayedKid {
@@ -33,10 +44,11 @@ struct HearthNowCard: View {
             HubSectionCard(icon: "heart.fill", title: eligibleKids.count > 1 ? "Kids" : displayName(kid), tint: HubColor.sage) {
                 kidDetailButton(kid, now: context.date)
             } content: {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: HubSpace.l) {
                     if eligibleKids.count > 1 {
                         childPicker
                     }
+                    feedClock(kid, now: context.date)
                     actionRow(kid, now: context.date)
                     if nursingTimer.session != nil {
                         NursingProgressChip { showingFeedAmountSheet = true }
@@ -145,6 +157,75 @@ struct HearthNowCard: View {
         date.formatted(date: .omitted, time: .shortened)
     }
 
+    // MARK: - Feed clock (round 5)
+
+    /// Oura-style ring: time since the last feed filling toward the next
+    /// feed estimate, with the estimates (or the last feed time) beside it.
+    /// Tapping opens the kid's detail.
+    @ViewBuilder
+    private func feedClock(_ kid: FamilyKidProfile, now: Date) -> some View {
+        let last = feedEvents(for: kid).max(by: { $0.start < $1.start })?.start
+        let isFirst = familyProfile.isFirstKid(kid.id)
+        let nextFeed = isFirst ? firstKidNextFeed : nil
+        let nextNap = isFirst ? firstKidNextNap : nil
+        Button {
+            openKidDetail(kid)
+        } label: {
+            Group {
+                if dynamicTypeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: HubSpace.l) {
+                        HomeFeedRing(lastFeed: last, nextFeed: nextFeed?.time, now: now, diameter: min(feedRingSize, 200))
+                        clockFacts(last: last, nextFeed: nextFeed, nextNap: nextNap)
+                    }
+                } else {
+                    HStack(alignment: .center, spacing: HubSpace.l) {
+                        HomeFeedRing(lastFeed: last, nextFeed: nextFeed?.time, now: now, diameter: min(feedRingSize, 172))
+                        clockFacts(last: last, nextFeed: nextFeed, nextNap: nextNap)
+                        Spacer(minLength: 0)
+                    }
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private func clockFacts(last: Date?, nextFeed: JackNextFeedEstimate?, nextNap: JackNextNapEstimate?) -> some View {
+        VStack(alignment: .leading, spacing: HubSpace.m) {
+            if let nextFeed {
+                clockFact(label: "Next feed", value: "~\(nextFeed.timeText)", detail: nextFeed.countdownText)
+            } else if let last {
+                clockFact(label: "Last feed", value: timeLabel(last), detail: nil)
+            }
+            if let nextNap {
+                clockFact(label: "Next nap", value: nextNap.rangeText, detail: nil)
+            }
+        }
+    }
+
+    private func clockFact(label: String, value: String, detail: String?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label)
+                .font(.caption.weight(.semibold))
+                .textCase(.uppercase)
+                .tracking(1)
+                .foregroundStyle(HubColor.textSecondary)
+            Text(value)
+                .font(.title3.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(HubColor.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            if let detail {
+                Text(detail)
+                    .font(.subheadline)
+                    .foregroundStyle(HubColor.homeAccent)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
     // MARK: - Child picker
 
     private var childPicker: some View {
@@ -200,7 +281,6 @@ struct HearthNowCard: View {
             if let last = feedEvents(for: kid).max(by: { $0.start < $1.start }) {
                 Text(JackSummary.shortTimeSince(from: last.start, to: now))
                     .font(.title3.weight(.semibold))
-                    .fontDesign(.serif)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
@@ -231,7 +311,6 @@ struct HearthNowCard: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(isAsleep ? "Asleep" : "Awake")
                     .font(.title3.weight(.semibold))
-                    .fontDesign(.serif)
                 if let since = sleepSinceText(kid) {
                     Text(since)
                         .font(.footnote)
