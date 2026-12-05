@@ -95,11 +95,10 @@ struct HomeView: View {
                         }
                     }
 
-                    // Most urgent/actionable item, then the full day.
-                    upNextCard
-
-                    if showsTodayTimeline {
-                        todayTimelineSection
+                    // Round 6: the day as a ribbon, the next thing large, and
+                    // to-dos as a segmented bar with at most two rows.
+                    if showsTodayTimeline || upNextItem != nil {
+                        todaySection
                     }
 
                     if reminders.access == .granted && reminders.hasLoaded {
@@ -179,8 +178,8 @@ struct HomeView: View {
                 if under != heroUnderToolbar { heroUnderToolbar = under }
             }
             .sageBrandToolbar(title: "Home")
-            // Light toolbar content while it sits over the sky.
-            .toolbarColorScheme(heroUnderToolbar ? .dark : nil, for: .navigationBar)
+            // White wordmark while the sky sits behind the toolbar.
+            .environment(\.sageBrandMarkOnSky, heroUnderToolbar)
             .toolbar {
                 // Overflow only here. The Settings gear comes from
                 // `.hubSettings(isPresented:)` below so it is the
@@ -437,6 +436,7 @@ struct HomeView: View {
                 weatherStacked(snapshot)
             }
             .font(.headline.weight(.regular))
+            .shadow(color: Color.black.opacity(0.25), radius: 4, x: 0, y: 1)
             .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             Color.clear.frame(height: 1)
@@ -575,10 +575,13 @@ struct HomeView: View {
 
     /// Visible "Weather" link — the attribution WeatherKit's terms require.
     private var weatherAttributionLink: some View {
+        // Round 6: near-white with a soft shadow so the attribution stays
+        // legible over the bright sand horizon (WeatherKit requires it).
         Link("Weather", destination: weatherAttributionURL)
-            .font(.footnote)
-            .foregroundStyle(HubColor.textSecondary)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Color.white.opacity(0.95))
             .underline()
+            .shadow(color: Color.black.opacity(0.45), radius: 3, x: 0, y: 1)
             .frame(minHeight: 28)
     }
 
@@ -916,30 +919,50 @@ struct HomeView: View {
     /// it off the card's right edge).
     @ViewBuilder
     private var groceryPreviewLine: some View {
-        if let grocerySummary {
-            let text = grocerySummary.previewText ?? "All stocked up"
+        if grocerySummary != nil {
+            let names = openGroceries.prefix(2).map(\.displayTitle)
+            let more = max(openGroceries.count - names.count, 0)
             Button {
                 navigation.tab = .groceries
             } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(text)
-                        .font(.footnote)
-                        .foregroundStyle(HubColor.textSecondary)
-                        .lineLimit(3)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(alignment: .center, spacing: HubSpace.s + 2) {
+                    Image(systemName: "cart")
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(HubColor.homeAccent)
+                        .accessibilityHidden(true)
+                    if names.isEmpty {
+                        Text("All stocked up")
+                            .font(.subheadline)
+                            .foregroundStyle(HubColor.textSecondary)
+                    } else {
+                        Text(names.joined(separator: "  ·  "))
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(HubColor.ink)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if more > 0 {
+                            Text("+\(more)")
+                                .font(.subheadline.weight(.semibold))
+                                .monospacedDigit()
+                                .foregroundStyle(HubColor.textSecondary)
+                        }
+                    }
+                    Spacer(minLength: 0)
                     Image(systemName: "chevron.right")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(HubColor.textTertiary)
                         .accessibilityHidden(true)
                 }
+                .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(text)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(names.isEmpty ? "Groceries: all stocked up" : "Groceries: \(names.joined(separator: ", "))\(more > 0 ? " and \(more) more" : "")")
             .accessibilityHint("Opens Groceries")
         }
     }
+
 
     /// One count as a ring with the numeral inside, caption and detail
     /// below (or beside, at accessibility sizes). No icon chip, no card.
@@ -1108,6 +1131,123 @@ struct HomeView: View {
         items += tasksDueToday.map { .task($0) }
         items += completedToday(reminders.todos).map { .task($0) }
         return items
+    }
+
+    private var ribbonItems: [HomeScheduleRibbon.Item] {
+        let events = todayEvents.filter { !$0.isAllDay }.map {
+            HomeScheduleRibbon.Item(id: "event-\($0.id)", span: HomeTimeSpan(start: $0.start, end: max($0.end, $0.start)), isTask: false)
+        }
+        let calendar = Calendar.current
+        let tasks = tasksDueToday.compactMap { item -> HomeScheduleRibbon.Item? in
+            guard item.dueHasTime, let due = item.dueDate, calendar.isDateInToday(due) else { return nil }
+            return HomeScheduleRibbon.Item(id: "task-\(item.id)", span: HomeTimeSpan(start: due, end: due), isTask: true)
+        }
+        return events + tasks
+    }
+
+    private var nextTasks: [ReminderItem] {
+        Array(
+            tasksDueToday
+                .sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
+                .prefix(2)
+        )
+    }
+
+    /// Today (round 6): the schedule ribbon, the next thing in large type,
+    /// then to-dos as big numerals over a segmented bar with at most two
+    /// tappable rows.
+    private var todaySection: some View {
+        HubSectionCard(icon: "sun.max", title: "Today", tint: HubColor.sectionHome) {
+            VStack(alignment: .leading, spacing: HubSpace.l) {
+                let items = ribbonItems
+                if !items.isEmpty {
+                    Button {
+                        navigation.tab = .schedule
+                    } label: {
+                        TimelineView(.periodic(from: .now, by: 60)) { context in
+                            HomeScheduleRibbon(items: items, now: context.date)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Opens Schedule")
+                }
+                upNextCard
+                if reminders.access == .granted, reminders.hasLoaded {
+                    todoProgress
+                }
+            }
+        }
+    }
+
+    private var todoProgress: some View {
+        let done = completedToday(reminders.todos).count
+        let total = done + tasksDueToday.count
+        return VStack(alignment: .leading, spacing: HubSpace.m) {
+            Button {
+                navigation.tab = .todos
+            } label: {
+                VStack(alignment: .leading, spacing: HubSpace.s) {
+                    HStack(alignment: .firstTextBaseline, spacing: HubSpace.s) {
+                        Image(systemName: "checklist")
+                            .font(.body.weight(.medium))
+                            .foregroundStyle(HubColor.homeAccent)
+                            .accessibilityHidden(true)
+                        Text("\(done)")
+                            .font(.system(size: 34, weight: .light))
+                            .monospacedDigit()
+                            .foregroundStyle(HubColor.ink)
+                        + Text(" / \(total)")
+                            .font(.title3.weight(.light))
+                            .foregroundStyle(HubColor.textTertiary)
+                        Text("to-dos done")
+                            .font(.footnote)
+                            .foregroundStyle(HubColor.textSecondary)
+                        Spacer(minLength: 0)
+                    }
+                    if total > 0 {
+                        HomeSegmentBar(filled: done, total: total)
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(done) of \(total) to-dos done today")
+            .accessibilityHint("Opens To-dos")
+            ForEach(nextTasks) { item in
+                todoRow(item)
+            }
+        }
+    }
+
+    private func todoRow(_ item: ReminderItem) -> some View {
+        HStack(alignment: .center, spacing: HubSpace.m) {
+            Button {
+                toggleTask(item)
+            } label: {
+                Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(item.isOverdue ? HubColor.homeAccent : HubColor.textTertiary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Complete \(item.displayTitle)")
+            Text(item.displayTitle)
+                .font(.body)
+                .foregroundStyle(HubColor.ink)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if item.dueHasTime, let due = item.dueDate {
+                Text(due, format: .dateTime.hour().minute())
+                    .font(.footnote)
+                    .monospacedDigit()
+                    .foregroundStyle(item.isOverdue ? HubColor.homeAccent : HubColor.textSecondary)
+            }
+        }
+        .padding(.leading, -10)
     }
 
     private var todayTimelineSection: some View {
@@ -1636,11 +1776,11 @@ struct HomeSky: View {
         case .morning:
             return dark
                 ? Palette(top: hex(0x0E1428), middle: hex(0x2C2238), horizon: hex(0x4A3030), glow: hex(0xB07A4C))
-                : Palette(top: hex(0x2B3C6B), middle: hex(0x8A5F84), horizon: hex(0xD98F5A), glow: hex(0xFFD39A))
+                : Palette(top: hex(0x2B3C6B), middle: hex(0x865C80), horizon: hex(0xB9744A), glow: hex(0xFFD39A))
         case .afternoon:
             return dark
                 ? Palette(top: hex(0x08161C), middle: hex(0x14302F), horizon: hex(0x2A3A33), glow: hex(0x9A7444))
-                : Palette(top: hex(0x173F4C), middle: hex(0x3F7069), horizon: hex(0xBE8E56), glow: hex(0xFFD99A))
+                : Palette(top: hex(0x173F4C), middle: hex(0x3C6B64), horizon: hex(0xA87A4A), glow: hex(0xFFD99A))
         case .evening:
             return dark
                 ? Palette(top: hex(0x0A0916), middle: hex(0x241630), horizon: hex(0x3E2230), glow: hex(0xA8583C))
@@ -1773,5 +1913,265 @@ struct HomeFeedRing: View {
         let rest = minutes % 60
         if hours >= 24 { return "\(hours / 24)d" }
         return rest == 0 ? "\(hours)h" : "\(hours)h \(rest)m"
+    }
+}
+
+// MARK: - Round 6 visuals
+
+/// Horizontal ribbon of today's schedule (Robinhood-style chart line):
+/// timed events as capsules placed by time (stacked when they overlap),
+/// timed to-dos as dots on the baseline, hour marks beneath, and a gold
+/// "now" marker. Past items fade; the next item is gold.
+struct HomeScheduleRibbon: View {
+    struct Item: Identifiable {
+        var id: String
+        var span: HomeTimeSpan
+        var isTask: Bool
+    }
+
+    @Environment(\.colorScheme) var colorScheme
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
+    var items: [Item]
+    var now: Date
+    var calendar: Calendar = .current
+
+    private let laneHeight: CGFloat = 10
+    private let laneGap: CGFloat = 5
+
+    var body: some View {
+        let events = items.filter { !$0.isTask }
+        let tasks = items.filter { $0.isTask }
+        let window = HomeDayScale.ribbonWindow(spans: items.map(\.span), now: now, calendar: calendar)
+        let lanes = HomeDayScale.lanes(for: events.map(\.span))
+        let laneCount = CGFloat(max((lanes.max() ?? 0) + 1, 1))
+        let barsHeight = laneCount * laneHeight + (laneCount - 1) * laneGap
+        let baselineY = barsHeight + 12
+        let chartHeight = baselineY + 8
+        let nextID = events.first(where: { $0.span.start > now })?.id
+        let marks = HomeDayScale.hourMarks(in: window, every: dynamicTypeSize.isAccessibilitySize ? 6 : 3, calendar: calendar)
+        VStack(alignment: .leading, spacing: 6) {
+            GeometryReader { geo in
+                let width = geo.size.width
+                ZStack(alignment: .topLeading) {
+                    Rectangle()
+                        .fill(track)
+                        .frame(width: width, height: 1)
+                        .offset(y: baselineY)
+                    ForEach(marks, id: \.self) { mark in
+                        Rectangle()
+                            .fill(track)
+                            .frame(width: 1, height: 5)
+                            .offset(x: px(mark, window, width), y: baselineY - 2)
+                    }
+                    ForEach(Array(events.enumerated()), id: \.element.id) { index, item in
+                        let x0 = px(item.span.start, window, width)
+                        let x1 = px(item.span.end, window, width)
+                        Capsule()
+                            .fill(color(for: item, nextID: nextID))
+                            .frame(width: max(x1 - x0, laneHeight), height: laneHeight)
+                            .offset(x: min(x0, width - laneHeight), y: CGFloat(lanes[index]) * (laneHeight + laneGap))
+                    }
+                    ForEach(tasks) { item in
+                        Circle()
+                            .fill(item.span.start < now ? HubColor.textTertiary : HubColor.ink)
+                            .frame(width: 7, height: 7)
+                            .offset(x: px(item.span.start, window, width) - 3.5, y: baselineY - 3.5)
+                    }
+                    let nowX = px(now, window, width)
+                    Rectangle()
+                        .fill(HubColor.homeAccent)
+                        .frame(width: 2, height: chartHeight + 4)
+                        .offset(x: nowX - 1, y: -4)
+                    Circle()
+                        .fill(HubColor.homeAccent)
+                        .frame(width: 9, height: 9)
+                        .offset(x: nowX - 4.5, y: baselineY - 4.5)
+                }
+            }
+            .frame(height: chartHeight)
+            GeometryReader { geo in
+                let width = geo.size.width
+                ZStack(alignment: .topLeading) {
+                    ForEach(marks, id: \.self) { mark in
+                        Text(mark, format: .dateTime.hour())
+                            .font(.caption2)
+                            .monospacedDigit()
+                            .foregroundStyle(HubColor.textTertiary)
+                            .fixedSize()
+                            .position(x: min(max(px(mark, window, width), 18), width - 18), y: 9)
+                    }
+                }
+            }
+            .frame(height: dynamicTypeSize.isAccessibilitySize ? 34 : 18)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilitySummary(events: events, tasks: tasks))
+    }
+
+    private func px(_ date: Date, _ window: HomeTimeSpan, _ width: CGFloat) -> CGFloat {
+        width * CGFloat(HomeDayScale.fraction(of: date, in: window))
+    }
+
+    private var track: Color {
+        HubColor.ink.opacity(colorScheme == .dark ? 0.18 : 0.12)
+    }
+
+    private func color(for item: Item, nextID: String?) -> Color {
+        if item.span.end <= now { return HubColor.ink.opacity(colorScheme == .dark ? 0.22 : 0.16) }
+        if item.id == nextID || (item.span.start <= now && item.span.end > now) { return HubColor.homeAccent }
+        return HubColor.ink.opacity(colorScheme == .dark ? 0.55 : 0.45)
+    }
+
+    private func accessibilitySummary(events: [Item], tasks: [Item]) -> String {
+        let remaining = events.filter { $0.span.end > now }.count
+        var parts = ["Today's schedule: \(events.count) event\(events.count == 1 ? "" : "s"), \(remaining) still to come"]
+        if !tasks.isEmpty {
+            parts.append("\(tasks.count) timed to-do\(tasks.count == 1 ? "" : "s")")
+        }
+        return parts.joined(separator: ", ")
+    }
+}
+
+/// Oura-style strip of the selected kid's day, midnight to midnight:
+/// sleep as soft bands, feeds as gold ticks, diapers as dots, the rest of
+/// the day after "now" left empty. Big numerals for the counts above it.
+struct HomeBabyDayStrip: View {
+    @Environment(\.colorScheme) var colorScheme
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
+    @ScaledMetric(relativeTo: .title) var numeralSize: CGFloat = 28
+    var feeds: [Date]
+    var diapers: [Date]
+    var sleeps: [HomeTimeSpan]
+    var now: Date
+    var calendar: Calendar = .current
+
+    var body: some View {
+        let dayStart = calendar.startOfDay(for: now)
+        let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart) ?? dayStart.addingTimeInterval(86_400)
+        let window = HomeTimeSpan(start: dayStart, end: dayEnd)
+        let todayFeeds = feeds.filter { $0 >= dayStart && $0 <= now }
+        let todayDiapers = diapers.filter { $0 >= dayStart && $0 <= now }
+        let sleepSoFar = HomeDayScale.coveredSeconds(sleeps, in: HomeTimeSpan(start: dayStart, end: now))
+        VStack(alignment: .leading, spacing: HubSpace.m) {
+            counts(feeds: todayFeeds.count, diapers: todayDiapers.count, sleep: sleepSoFar)
+            VStack(alignment: .leading, spacing: 4) {
+                GeometryReader { geo in
+                    let width = geo.size.width
+                    let nowX = px(now, window, width)
+                    ZStack(alignment: .topLeading) {
+                        // The rest of today, still ahead.
+                        RoundedRectangle(cornerRadius: 3)
+                            .fill(HubColor.ink.opacity(colorScheme == .dark ? 0.06 : 0.04))
+                            .frame(width: max(width - nowX, 0), height: 44)
+                            .offset(x: nowX)
+                        ForEach(Array(sleeps.enumerated()), id: \.offset) { _, span in
+                            let x0 = px(max(span.start, dayStart), window, width)
+                            let x1 = px(min(span.end, now), window, width)
+                            if x1 > x0 {
+                                Capsule()
+                                    .fill(HubColor.ink.opacity(colorScheme == .dark ? 0.28 : 0.18))
+                                    .frame(width: max(x1 - x0, 4), height: 10)
+                                    .offset(x: x0, y: 2)
+                            }
+                        }
+                        ForEach(Array(todayFeeds.enumerated()), id: \.offset) { _, feed in
+                            Capsule()
+                                .fill(HubColor.homeAccent)
+                                .frame(width: 4, height: 18)
+                                .offset(x: px(feed, window, width) - 2, y: 16)
+                        }
+                        ForEach(Array(todayDiapers.enumerated()), id: \.offset) { _, diaper in
+                            Circle()
+                                .fill(HubColor.ink.opacity(0.55))
+                                .frame(width: 6, height: 6)
+                                .offset(x: px(diaper, window, width) - 3, y: 38)
+                        }
+                        Rectangle()
+                            .fill(HubColor.homeAccent)
+                            .frame(width: 1.5, height: 48)
+                            .offset(x: nowX - 0.75, y: -2)
+                    }
+                }
+                .frame(height: 46)
+                GeometryReader { geo in
+                    let width = geo.size.width
+                    ZStack(alignment: .topLeading) {
+                        ForEach(HomeDayScale.hourMarks(in: window, every: 6, calendar: calendar), id: \.self) { mark in
+                            if mark < dayEnd {
+                                Text(mark, format: .dateTime.hour())
+                                    .font(.caption2)
+                                    .monospacedDigit()
+                                    .foregroundStyle(HubColor.textTertiary)
+                                    .fixedSize()
+                                    .position(x: min(max(px(mark, window, width), 18), width - 18), y: 9)
+                            }
+                        }
+                    }
+                }
+                .frame(height: dynamicTypeSize.isAccessibilitySize ? 34 : 18)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Today so far: \(todayFeeds.count) feed\(todayFeeds.count == 1 ? "" : "s"), \(todayDiapers.count) diaper\(todayDiapers.count == 1 ? "" : "s"), \(HomeDayScale.durationText(sleepSoFar)) of sleep")
+        }
+    }
+
+    private func px(_ date: Date, _ window: HomeTimeSpan, _ width: CGFloat) -> CGFloat {
+        width * CGFloat(HomeDayScale.fraction(of: date, in: window))
+    }
+
+    @ViewBuilder
+    private func counts(feeds: Int, diapers: Int, sleep: TimeInterval) -> some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: HubSpace.s))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: HubSpace.l))
+        layout {
+            count("\(feeds)", label: feeds == 1 ? "feed" : "feeds") {
+                Capsule().fill(HubColor.homeAccent).frame(width: 4, height: 12)
+            }
+            count("\(diapers)", label: diapers == 1 ? "diaper" : "diapers") {
+                Circle().fill(HubColor.ink.opacity(0.55)).frame(width: 6, height: 6)
+            }
+            count(HomeDayScale.durationText(sleep), label: "sleep") {
+                Capsule().fill(HubColor.ink.opacity(colorScheme == .dark ? 0.28 : 0.18)).frame(width: 14, height: 6)
+            }
+        }
+    }
+
+    private func count<Key: View>(_ value: String, label: String, @ViewBuilder key: () -> Key) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value)
+                .font(.system(size: numeralSize, weight: .light))
+                .monospacedDigit()
+                .foregroundStyle(HubColor.ink)
+            HStack(spacing: 6) {
+                key()
+                Text(label)
+                    .font(.footnote)
+                    .foregroundStyle(HubColor.textSecondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A segmented progress bar: `filled` gold segments out of `total`
+/// (capped at 12 segments, scaled when there are more).
+struct HomeSegmentBar: View {
+    @Environment(\.colorScheme) var colorScheme
+    var filled: Int
+    var total: Int
+
+    var body: some View {
+        let segments = max(min(total, 12), 1)
+        let lit = total > 12 ? Int((Double(filled) / Double(max(total, 1)) * 12).rounded()) : filled
+        HStack(spacing: 3) {
+            ForEach(0..<segments, id: \.self) { index in
+                Capsule()
+                    .fill(index < lit ? HubColor.homeAccent : HubColor.ink.opacity(colorScheme == .dark ? 0.16 : 0.10))
+                    .frame(height: 6)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(filled) of \(total) done")
     }
 }

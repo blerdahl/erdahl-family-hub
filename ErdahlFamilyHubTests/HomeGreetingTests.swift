@@ -154,6 +154,60 @@ final class HomeGreetingTests: XCTestCase {
 
     // MARK: - Helpers
 
+    // MARK: - Day ribbons (round 6)
+
+    func testRibbonWindowDefaultsToSevenToNine() {
+        let window = HomeDayScale.ribbonWindow(spans: [], now: date(hour: 14), calendar: calendar)
+        XCTAssertEqual(window.start, date(hour: 7))
+        XCTAssertEqual(window.end, date(hour: 21))
+    }
+
+    func testRibbonWindowWidensToWholeHoursForEarlyAndLateItems() {
+        let spans = [
+            HomeTimeSpan(start: date(hour: 6, minute: 30), end: date(hour: 7, minute: 15)),
+            HomeTimeSpan(start: date(hour: 21, minute: 0), end: date(hour: 22, minute: 10))
+        ]
+        let window = HomeDayScale.ribbonWindow(spans: spans, now: date(hour: 14), calendar: calendar)
+        XCTAssertEqual(window.start, date(hour: 6))
+        XCTAssertEqual(window.end, date(hour: 23))
+    }
+
+    func testRibbonWindowIncludesNow() {
+        let window = HomeDayScale.ribbonWindow(spans: [], now: date(hour: 5, minute: 40), calendar: calendar)
+        XCTAssertEqual(window.start, date(hour: 5))
+    }
+
+    func testFractionIsClamped() {
+        let window = HomeTimeSpan(start: date(hour: 8), end: date(hour: 20))
+        XCTAssertEqual(HomeDayScale.fraction(of: date(hour: 14), in: window), 0.5, accuracy: 0.0001)
+        XCTAssertEqual(HomeDayScale.fraction(of: date(hour: 6), in: window), 0)
+        XCTAssertEqual(HomeDayScale.fraction(of: date(hour: 23), in: window), 1)
+    }
+
+    func testLanesStackOverlapsAndReuseFreeLanes() {
+        let spans = [
+            HomeTimeSpan(start: date(hour: 9), end: date(hour: 11)),
+            HomeTimeSpan(start: date(hour: 10), end: date(hour: 12)),
+            HomeTimeSpan(start: date(hour: 11), end: date(hour: 13)),
+            HomeTimeSpan(start: date(hour: 10, minute: 30), end: date(hour: 10, minute: 45)),
+            HomeTimeSpan(start: date(hour: 10, minute: 40), end: date(hour: 10, minute: 50))
+        ]
+        XCTAssertEqual(HomeDayScale.lanes(for: spans, maxLanes: 3), [0, 1, 0, 2, 2])
+    }
+
+    func testHourMarksAndCoverage() {
+        let window = HomeTimeSpan(start: date(hour: 7), end: date(hour: 21))
+        let marks = HomeDayScale.hourMarks(in: window, every: 3, calendar: calendar)
+        XCTAssertEqual(marks, [date(hour: 9), date(hour: 12), date(hour: 15), date(hour: 18), date(hour: 21)])
+        let covered = HomeDayScale.coveredSeconds(
+            [HomeTimeSpan(start: date(hour: 6), end: date(hour: 8)), HomeTimeSpan(start: date(hour: 13), end: date(hour: 14, minute: 20))],
+            in: window
+        )
+        XCTAssertEqual(covered, 3600 + 80 * 60, accuracy: 0.5)
+        XCTAssertEqual(HomeDayScale.durationText(covered), "2h 20m")
+        XCTAssertEqual(HomeDayScale.durationText(45 * 60), "45m")
+    }
+
     private func date(hour: Int, minute: Int = 0) -> Date {
         var components = DateComponents()
         components.year = 2026

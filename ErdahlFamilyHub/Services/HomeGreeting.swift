@@ -137,3 +137,104 @@ struct HomeGreetingLayout: Equatable, Sendable {
         )
     }
 }
+
+// MARK: - Visual day scales (round 6)
+
+/// A start/end pair placed on one of Home's horizontal day ribbons.
+struct HomeTimeSpan: Equatable {
+    var start: Date
+    var end: Date
+}
+
+/// Pure layout math for Home's horizontal day ribbons — the schedule
+/// ribbon and the baby's feeds/diapers/sleep strip. Kept free of SwiftUI
+/// so it's covered by `HomeGreetingTests`.
+enum HomeDayScale {
+    /// The schedule ribbon's window: at least 7 AM–9 PM, widened to whole
+    /// hours so every timed item and "now" fit.
+    static func ribbonWindow(spans: [HomeTimeSpan], now: Date, calendar: Calendar) -> HomeTimeSpan {
+        let day = calendar.startOfDay(for: now)
+        let defaultStart = calendar.date(byAdding: .hour, value: 7, to: day) ?? day
+        let defaultEnd = calendar.date(byAdding: .hour, value: 21, to: day) ?? day
+        let dayEnd = calendar.date(byAdding: .day, value: 1, to: day) ?? defaultEnd
+        var start = min(defaultStart, now)
+        var end = max(defaultEnd, now)
+        for span in spans {
+            start = min(start, max(span.start, day))
+            end = max(end, min(span.end, dayEnd))
+        }
+        start = floorHour(start, calendar: calendar)
+        let flooredEnd = floorHour(end, calendar: calendar)
+        end = flooredEnd < end ? (calendar.date(byAdding: .hour, value: 1, to: flooredEnd) ?? end) : flooredEnd
+        end = min(end, dayEnd)
+        return HomeTimeSpan(start: start, end: max(end, start.addingTimeInterval(3600)))
+    }
+
+    /// Where `date` falls across `window`, clamped to 0...1.
+    static func fraction(of date: Date, in window: HomeTimeSpan) -> Double {
+        let length = window.end.timeIntervalSince(window.start)
+        guard length > 0 else { return 0 }
+        return min(max(date.timeIntervalSince(window.start) / length, 0), 1)
+    }
+
+    /// Greedy lanes so overlapping spans stack instead of drawing on top
+    /// of each other; anything past `maxLanes` shares the last lane.
+    /// Returned in the same order as `spans`.
+    static func lanes(for spans: [HomeTimeSpan], maxLanes: Int = 3) -> [Int] {
+        let order = spans.indices.sorted { spans[$0].start < spans[$1].start }
+        var laneEnds: [Date] = []
+        var result = Array(repeating: 0, count: spans.count)
+        for index in order {
+            let span = spans[index]
+            if let free = laneEnds.firstIndex(where: { $0 <= span.start }) {
+                laneEnds[free] = span.end
+                result[index] = free
+            } else if laneEnds.count < max(maxLanes, 1) {
+                laneEnds.append(span.end)
+                result[index] = laneEnds.count - 1
+            } else {
+                let last = laneEnds.count - 1
+                laneEnds[last] = max(laneEnds[last], span.end)
+                result[index] = last
+            }
+        }
+        return result
+    }
+
+    /// Whole-hour tick marks every `every` hours inside `window`.
+    static func hourMarks(in window: HomeTimeSpan, every: Int, calendar: Calendar) -> [Date] {
+        guard every > 0 else { return [] }
+        var marks: [Date] = []
+        var cursor = floorHour(window.start, calendar: calendar)
+        if cursor < window.start { cursor = calendar.date(byAdding: .hour, value: 1, to: cursor) ?? window.end }
+        while cursor <= window.end {
+            if calendar.component(.hour, from: cursor) % every == 0 { marks.append(cursor) }
+            guard let next = calendar.date(byAdding: .hour, value: 1, to: cursor), next > cursor else { break }
+            cursor = next
+        }
+        return marks
+    }
+
+    /// Total time the spans cover inside `window` (spans clipped to it).
+    static func coveredSeconds(_ spans: [HomeTimeSpan], in window: HomeTimeSpan) -> TimeInterval {
+        spans.reduce(0) { total, span in
+            let start = max(span.start, window.start)
+            let end = min(span.end, window.end)
+            return total + max(0, end.timeIntervalSince(start))
+        }
+    }
+
+    /// "3h 20m" / "45m" for a duration.
+    static func durationText(_ seconds: TimeInterval) -> String {
+        let minutes = max(0, Int(seconds / 60))
+        if minutes < 60 { return "\(minutes)m" }
+        let hours = minutes / 60
+        let rest = minutes % 60
+        return rest == 0 ? "\(hours)h" : "\(hours)h \(rest)m"
+    }
+
+    private static func floorHour(_ date: Date, calendar: Calendar) -> Date {
+        let parts = calendar.dateComponents([.year, .month, .day, .hour], from: date)
+        return calendar.date(from: parts) ?? date
+    }
+}

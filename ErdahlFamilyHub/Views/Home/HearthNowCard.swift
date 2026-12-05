@@ -49,6 +49,13 @@ struct HearthNowCard: View {
                         childPicker
                     }
                     feedClock(kid, now: context.date)
+                    HomeBabyDayStrip(
+                        feeds: feedEvents(for: kid).map(\.start),
+                        diapers: diaperEvents(for: kid).map(\.start),
+                        sleeps: daySleeps(kid, now: context.date),
+                        now: context.date,
+                        calendar: jack.calendar
+                    )
                     actionRow(kid, now: context.date)
                     if nursingTimer.session != nil {
                         NursingProgressChip { showingFeedAmountSheet = true }
@@ -155,6 +162,15 @@ struct HearthNowCard: View {
 
     private func timeLabel(_ date: Date) -> String {
         date.formatted(date: .omitted, time: .shortened)
+    }
+
+    /// Logged sleeps plus the one in progress (running to now).
+    private func daySleeps(_ kid: FamilyKidProfile, now: Date) -> [HomeTimeSpan] {
+        var spans = sleepEvents(for: kid).map { HomeTimeSpan(start: $0.start, end: $0.end) }
+        if let active = nativeLog.activeSleep(forKidID: kid.id) {
+            spans.append(HomeTimeSpan(start: active.start, end: now))
+        }
+        return spans
     }
 
     // MARK: - Feed clock (round 5)

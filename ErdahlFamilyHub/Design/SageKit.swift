@@ -119,7 +119,18 @@ private struct SageTabBarHeightEnvironmentKey: EnvironmentKey {
     static let defaultValue: CGFloat = SageMetrics.tabBarClearance
 }
 
+private struct SageBrandMarkOnSkyKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
+    /// True while a screen's full-bleed sky (Home) is behind the toolbar,
+    /// so the brand wordmark draws in white.
+    var sageBrandMarkOnSky: Bool {
+        get { self[SageBrandMarkOnSkyKey.self] }
+        set { self[SageBrandMarkOnSkyKey.self] = newValue }
+    }
+
     var sageTabBarHeight: CGFloat {
         get { self[SageTabBarHeightEnvironmentKey.self] }
         set { self[SageTabBarHeightEnvironmentKey.self] = newValue }
@@ -132,6 +143,8 @@ extension EnvironmentValues {
 /// its in-content header (`SageScreenHeader`/the Kids hero). See
 /// `sageBrandToolbar(title:)`.
 struct SageBrandMark: View {
+    @Environment(\.sageBrandMarkOnSky) private var onSky
+
     var body: some View {
         HStack(spacing: 8) {
             // Circular crop (matches the app icon's own circular sun/hills
@@ -146,7 +159,8 @@ struct SageBrandMark: View {
             Text("BrightDoor")
                 .font(.title3.weight(.semibold))
                 .fontDesign(.serif)
-                .foregroundStyle(HubColor.ink)
+                // White while Home's sky sits behind the toolbar.
+                .foregroundStyle(onSky ? Color.white : HubColor.ink)
                 .lineLimit(1)
                 // A last-resort shrink for xxxLarge Dynamic Type, so the
                 // wordmark never truncates/clips — see `sageBrandToolbar`.
@@ -371,11 +385,13 @@ struct SageTile<Content: View>: View {
 
     private var statBody: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(title)
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(HubColor.textSecondary)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .center, spacing: 4) {
+                    Image(systemName: systemImage)
+                        .font(.title3)
+                        .symbolRenderingMode(.hierarchical)
+                        .foregroundStyle(HubColor.homeAccent)
+                        .accessibilityHidden(true)
                     Spacer(minLength: 4)
                     Image(systemName: "plus")
                         .font(.caption.weight(.semibold))
@@ -384,12 +400,16 @@ struct SageTile<Content: View>: View {
                 }
                 detail()
                     .foregroundStyle(HubColor.ink)
+                Text(title)
+                    .font(.footnote)
+                    .foregroundStyle(HubColor.textSecondary)
             }
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
+
 
     private var tileBody: some View {
         Button(action: action) {
