@@ -136,6 +136,7 @@ enum HomeConceptFonts {
     ]
 
     private static var registered = false
+    private static var graphicsFonts: [String: CGFont] = [:]
 
     static func registerIfNeeded() {
         guard !registered else { return }
@@ -144,12 +145,43 @@ enum HomeConceptFonts {
             guard let asset = NSDataAsset(name: "Font-\(name)"),
                   let provider = CGDataProvider(data: asset.data as CFData),
                   let font = CGFont(provider) else { continue }
+            graphicsFonts[name] = font
             CTFontManagerRegisterGraphicsFont(font, nil)
         }
     }
 
+    /// Builds the face straight from the bundled font data (no name lookup,
+    /// so the app-wide rounded design can't swap it for system type), sized
+    /// for the current Dynamic Type setting.
     static func font(_ name: String, _ size: CGFloat, relativeTo style: Font.TextStyle = .body) -> Font {
-        Font.custom(name, size: size, relativeTo: style)
+        registerIfNeeded()
+        let raw = UIFontMetrics(forTextStyle: uiStyle(style)).scaledValue(for: size)
+        // Display type is already huge; let it grow only a little so it
+        // still fits at accessibility sizes (body copy scales fully).
+        let scaled = size >= 40 ? min(raw, size * 1.2) : raw
+        if let cg = graphicsFonts[name] {
+            return Font(CTFontCreateWithGraphicsFont(cg, scaled, nil, nil))
+        }
+        if let ui = UIFont(name: name, size: scaled) {
+            return Font(ui as CTFont)
+        }
+        return Font.custom(name, size: size, relativeTo: style)
+    }
+
+    private static func uiStyle(_ style: Font.TextStyle) -> UIFont.TextStyle {
+        switch style {
+        case .largeTitle: return .largeTitle
+        case .title: return .title1
+        case .title2: return .title2
+        case .title3: return .title3
+        case .headline: return .headline
+        case .subheadline: return .subheadline
+        case .callout: return .callout
+        case .footnote: return .footnote
+        case .caption: return .caption1
+        case .caption2: return .caption2
+        default: return .body
+        }
     }
 }
 
@@ -164,11 +196,28 @@ struct HomeConceptView: View {
         self.data = data
     }
 
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
+        Group {
+            switch concept {
+            case .editorial: EditorialHome(data: data)
+            case .door: DoorHome(data: data)
+            case .blocks: BlocksHome(data: data)
+            }
+        }
+        .fontDesign(nil)
+        // A solid status-bar band so content never scrolls under the clock.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            Color.clear.frame(height: 0).background(statusBand)
+        }
+    }
+
+    private var statusBand: Color {
         switch concept {
-        case .editorial: EditorialHome(data: data)
-        case .door: DoorHome(data: data)
-        case .blocks: BlocksHome(data: data)
+        case .editorial: return EditorialPalette.make(colorScheme).paper
+        case .door: return DoorPalette.make(data.period, dark: colorScheme == .dark).skyTop
+        case .blocks: return .black
         }
     }
 }
@@ -636,7 +685,9 @@ private struct DoorHome: View {
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("home-greeting")
                 weatherStrip
-                VStack(spacing: 14) {
+                // A dollhouse cutaway: rooms stacked floor on floor inside
+                // the house walls, split by wooden floor slabs.
+                VStack(spacing: 0) {
                     if data.tracksBaby {
                         room(number: 1, name: "Nursery", field: colorScheme == .dark ? hex(0x2F2742) : hex(0xE8DDF6), accent: hex(0x7A5BC7), tab: .kids) { nursery }
                     }
@@ -644,8 +695,9 @@ private struct DoorHome: View {
                     room(number: 3, name: "Study", field: colorScheme == .dark ? hex(0x1D3A31) : hex(0xD3EBDD), accent: hex(0x2F7A5F), tab: .todos) { study }
                     room(number: 4, name: "Kitchen", field: colorScheme == .dark ? hex(0x40261F) : hex(0xFAD9CB), accent: hex(0xC2513A), tab: .groceries) { kitchen }
                 }
-                .padding(.horizontal, 14)
-                .padding(.top, 16)
+                .padding(.horizontal, 12)
+                .background(p.wall)
+                .overlay(alignment: .bottom) { foundation }
                 .padding(.bottom, 40)
             }
             .foregroundStyle(p.ink)
@@ -653,6 +705,20 @@ private struct DoorHome: View {
         .sageTabBarClearance()
         .background(p.page.ignoresSafeArea())
         .ignoresSafeArea(edges: .top)
+    }
+
+    private var floorSlab: some View {
+        VStack(spacing: 0) {
+            Rectangle().fill(hex(0x8A5A3B))
+            Rectangle().fill(hex(0x5E3B25)).frame(height: 3)
+        }
+        .frame(height: 12)
+        .padding(.horizontal, -12)
+        .accessibilityHidden(true)
+    }
+
+    private var foundation: some View {
+        Rectangle().fill(hex(0x6B6259)).frame(height: 14).accessibilityHidden(true)
     }
 
     private var sceneLabel: String {
@@ -709,14 +775,19 @@ private struct DoorHome: View {
                 content()
             }
             .padding(18)
+            .padding(.bottom, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                UnevenRoundedRectangle(topLeadingRadius: 40, bottomLeadingRadius: 14, bottomTrailingRadius: 14, topTrailingRadius: 40, style: .continuous)
-                    .fill(field)
-            )
+            .background(alignment: .bottom) {
+                // Wallpaper field with a skirting board along the floor.
+                VStack(spacing: 0) {
+                    field
+                    Rectangle().fill(accent.opacity(0.55)).frame(height: 6)
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .overlay(alignment: .top) { floorSlab }
     }
 
     // Nursery: a wall clock whose amber arc runs from the last feed to now.
@@ -1324,7 +1395,7 @@ private struct BlocksDayBar: View {
                     let x0 = x(event.start)
                     let x1 = max(x(event.end), x0 + 8)
                     Rectangle()
-                        .fill(Color.white.opacity(event.end <= now ? 0.45 : 1))
+                        .fill(event.end <= now ? hex(0xFFB199) : Color.white)
                         .frame(width: x1 - x0, height: 14)
                         .offset(x: x0, y: 10)
                 }
