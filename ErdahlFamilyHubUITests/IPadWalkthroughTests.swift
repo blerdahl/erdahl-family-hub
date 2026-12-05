@@ -362,6 +362,35 @@ final class IPhoneQAScreenshotTests: XCTestCase {
         }
     }
 
+    /// CP-26 round 8: the three Home concepts (`-homeConcept A|B|C`) —
+    /// top, two scroll pages and dark, plus the top at Accessibility XL.
+    func testHomeConceptCaptures() {
+        for concept in ["A", "B", "C"] {
+            for (appearance, extra, suffix) in [
+                ("light", [String](), ""),
+                ("dark", [String](), "-dark"),
+                ("light", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"], "-axxl")
+            ] {
+                let app = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", appearance, "-homeConcept", concept] + extra)
+                RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+                dismissSystemAlerts(wait: 3)
+                dismissAppAlerts(app, wait: 3)
+                RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+                dismissAppAlerts(app, wait: 0)
+                attach(app, "iphone-home-concept-\(concept)\(suffix)-top")
+                let scroll = app.scrollViews.firstMatch
+                if scroll.exists {
+                    for page in 1...(suffix.isEmpty ? 3 : 1) {
+                        scroll.swipeUp(velocity: .slow)
+                        RunLoop.current.run(until: Date().addingTimeInterval(1.2))
+                        attach(app, "iphone-home-concept-\(concept)\(suffix)-scrolled\(page == 1 ? "" : "-\(page)")")
+                    }
+                }
+                app.terminate()
+            }
+        }
+    }
+
     func testSettingsFeedbackRow() {
         let app = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", "light"])
         ScenarioUI.openSettings(app)

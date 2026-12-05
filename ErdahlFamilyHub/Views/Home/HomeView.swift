@@ -38,6 +38,71 @@ struct HomeView: View {
     @State private var showDeferredSections = false
 
     var body: some View {
+        #if DEBUG
+        if let concept = UITestHooks.homeConcept {
+            conceptBody(concept)
+        } else {
+            standardBody
+        }
+        #else
+        standardBody
+        #endif
+    }
+
+    #if DEBUG
+    /// CP-26 round 8: one of three Home concepts (`-homeConcept A|B|C`),
+    /// fed the same data the standard Home shows.
+    private func conceptBody(_ concept: HomeConcept) -> some View {
+        NavigationStack {
+            TimelineView(.periodic(from: .now, by: 60)) { context in
+                HomeConceptView(concept: concept, data: conceptData(now: context.date))
+            }
+            .toolbar(.hidden, for: .navigationBar)
+            .refreshable {
+                await reminders.refresh()
+                schedule.reloadAnchor()
+                weather.start()
+            }
+        }
+        .task {
+            async let remindersPrep: Void = reminders.prepare()
+            async let schedulePrep: Void = schedule.prepare()
+            weather.start()
+            _ = await (remindersPrep, schedulePrep)
+        }
+    }
+
+    private func conceptData(now: Date) -> HomeConceptData {
+        let tracksBaby = showsFirstKidNextFeed && (jack.summary != nil || !jack.feedEvents.isEmpty)
+        return HomeConceptData(
+            now: now,
+            period: greeting.period,
+            salutation: greeting.salutation,
+            firstName: greeting.firstName,
+            spokenGreeting: greeting.spoken,
+            weather: weather.snapshot,
+            weatherAttributionURL: weatherAttributionURL,
+            events: todayEvents.map {
+                HomeConceptData.Event(id: $0.id, title: $0.displayTitle, start: $0.start, end: $0.end, isAllDay: $0.isAllDay)
+            },
+            dueTasks: tasksDueToday.sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) },
+            doneToday: completedToday(reminders.todos).count,
+            overdue: reminders.hasLoaded ? reminders.overdueCount : 0,
+            groceries: openGroceries,
+            groceriesChecked: completedToday(reminders.groceryItems).count,
+            tracksBaby: tracksBaby,
+            feeds: jack.feedEvents.map(\.start),
+            diapers: jack.diaperEvents.map(\.start),
+            sleeps: jack.sleepEvents.map { HomeConceptData.Span(start: $0.start, end: $0.end) },
+            asleepSince: jack.activeSleepStartProvider?(),
+            nextFeed: entitlements.isUnlocked(.predictions) ? jack.summary?.nextFeed : nil,
+            stacks: HomeGreetingLayout.stacksWeather(accessibilitySize: dynamicTypeSize.isAccessibilitySize),
+            open: { tab in navigation.tab = tab }
+        )
+    }
+    #endif
+
+    private var standardBody: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {

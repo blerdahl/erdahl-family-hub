@@ -155,6 +155,13 @@ enum UITestHooks {
 
     static var slashKidName: Bool { contains("-SeedSlashKidName") }
 
+    /// CP-26 round 8: `-homeConcept A|B|C` swaps Home for one of three
+    /// design concepts (`HomeConcept`). Debug builds only.
+    static var homeConcept: HomeConcept? {
+        guard let index = arguments.firstIndex(of: "-homeConcept"), index + 1 < arguments.count else { return nil }
+        return HomeConcept(rawValue: arguments[index + 1].uppercased())
+    }
+
     /// Overrides the Home greeting's display name. A missing value, an
     /// empty string, or `__EMPTY__` means no name (salutation alone).
     static var greetingNameOverride: String? {
