@@ -19,7 +19,47 @@ struct SageKidSwitcher: View {
     /// grow enough to blow out the Home card.
     private var chipHeight: CGFloat { dynamicTypeSize.isAccessibilitySize ? 44 : 36 }
 
+    @Environment(\.hubSectionStyle) private var sectionStyle
+
     var body: some View {
+        switch sectionStyle {
+        case .card: chipBody
+        case .editorial: textTabBody
+        }
+    }
+
+    /// Editorial Home (round 4): names as text tabs — the selected one in
+    /// ink with a short accent underline — instead of filled capsules.
+    private var textTabBody: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: HubSpace.l) {
+                ForEach(kids) { kid in
+                    let isSelected = kid.id == selection
+                    Button {
+                        selection = kid.id
+                    } label: {
+                        VStack(alignment: .leading, spacing: HubSpace.xs) {
+                            Text(displayName(kid))
+                                .font(.subheadline.weight(isSelected ? .semibold : .regular))
+                                .foregroundStyle(isSelected ? HubColor.ink : HubColor.textSecondary)
+                                .lineLimit(1)
+                            Rectangle()
+                                .fill(isSelected ? HubColor.homeAccent : Color.clear)
+                                .frame(height: 1.5)
+                        }
+                        .fixedSize()
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                }
+            }
+        }
+        .accessibilityIdentifier("kid-switcher")
+    }
+
+    private var chipBody: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(kids) { kid in

@@ -47,7 +47,7 @@ struct HearthNowCard: View {
                 }
             }
         }
-        .sheet(isPresented: $showingFeedSheet) { FeedLogEditorSheet() }
+        .sheet(isPresented: $showingFeedSheet) { FeedLogEditorSheet().environment(\.hubSectionStyle, .card) }
         .sheet(isPresented: $showingFeedAmountSheet) {
             QuickFeedAmountSheet(
                 kid: kid,
@@ -56,6 +56,7 @@ struct HearthNowCard: View {
             ) { kidID, startedAt, fields in
                 quickLogFeedAmount(kidID: kidID, startedAt: startedAt, fields: fields)
             }
+            .environment(\.hubSectionStyle, .card)
         }
         .sheet(item: $diaperEditorLaunch) { launch in
             DiaperLogEditorSheet(
@@ -63,8 +64,9 @@ struct HearthNowCard: View {
                 initialKind: launch.initialKind,
                 startDetailsExpanded: launch.startDetailsExpanded
             )
+            .environment(\.hubSectionStyle, .card)
         }
-        .sheet(isPresented: $showingSleepSheet) { SleepLogEditorSheet() }
+        .sheet(isPresented: $showingSleepSheet) { SleepLogEditorSheet().environment(\.hubSectionStyle, .card) }
         .hubAnimation(Motion.standard, value: pendingUndo != nil, fadeWhenReduced: true)
     }
 

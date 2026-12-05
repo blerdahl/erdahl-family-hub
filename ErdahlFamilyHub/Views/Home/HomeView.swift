@@ -16,6 +16,9 @@ struct HomeView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// The greeting name's size: editorial-large at default text size,
+    /// scaling with Dynamic Type like `.largeTitle`.
+    @ScaledMetric(relativeTo: .largeTitle) private var greetingNameSize: CGFloat = 48
     /// Width offered to the header, so we only stack weather in a very
     /// narrow column (around 320pt) rather than on every compact iPhone.
     @State private var headerAvailableWidth: CGFloat = .infinity
@@ -40,9 +43,9 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: HubSpace.s) {
                     // Greeting + weather: one glanceable unit at the top.
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: HubSpace.m) {
                         header
                         weatherStatusCard
                     }
@@ -130,7 +133,12 @@ struct HomeView: View {
                         identityCard
                     }
                 }
-                .padding(16)
+                // Round 4 (editorial): sections draw no container — a
+                // hairline, a serif heading and content on the page itself.
+                .environment(\.hubSectionStyle, .editorial)
+                .padding(.horizontal, HubSpace.pageMargin)
+                .padding(.top, HubSpace.s)
+                .padding(.bottom, HubSpace.xl)
                 .hubReadableWidth()
             }
             // The floating `SageTabBar`'s own `safeAreaInset` (applied in
@@ -145,7 +153,7 @@ struct HomeView: View {
             // helped once you'd scrolled all the way down) rather than
             // stacking on top of it.
             .sageTabBarClearance()
-            .background(HubBackground())
+            .background(HomeAtmosphere(period: greeting.period))
             .sageBrandToolbar(title: "Home")
             .toolbar {
                 // Overflow only here. The Settings gear comes from
@@ -293,8 +301,8 @@ struct HomeView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 4)
-        .padding(.top, 4)
+        .padding(.top, HubSpace.l)
+        .padding(.bottom, HubSpace.s)
         .background {
             GeometryReader { geo in
                 Color.clear.preference(key: HomeHeaderWidthKey.self, value: geo.size.width)
@@ -309,10 +317,10 @@ struct HomeView: View {
     /// name, the salutation itself is large and keeps the accent. The name
     /// shrinks to 70% before truncating at the tail.
     private var greetingBlock: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: HubSpace.xs) {
             if let name = greeting.firstName {
                 Text(greeting.salutation)
-                    .font(.title2.weight(.medium))
+                    .font(.title2)
                     .fontDesign(.serif)
                     .foregroundStyle(greetingAccent)
                     // At accessibility Dynamic Type sizes "Good morning" is
@@ -321,16 +329,14 @@ struct HomeView: View {
                     .minimumScaleFactor(0.8)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(name)
-                    .font(.largeTitle.weight(.semibold))
-                    .fontDesign(.serif)
+                    .font(.system(size: greetingNameSize, weight: .regular, design: .serif))
                     .foregroundStyle(HubColor.ink)
                     .lineLimit(HomeGreetingLayout.nameLineLimit)
                     .minimumScaleFactor(CGFloat(HomeGreetingLayout.nameMinimumScaleFactor))
                     .truncationMode(.tail)
             } else {
                 Text(greeting.salutation)
-                    .font(.largeTitle.weight(.semibold))
-                    .fontDesign(.serif)
+                    .font(.system(size: greetingNameSize, weight: .regular, design: .serif))
                     .foregroundStyle(greetingAccent)
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
@@ -393,7 +399,7 @@ struct HomeView: View {
     private var greetingAccent: Color {
         let base: Color
         switch greeting.period.accentName {
-        case "ochre": base = HubColor.ochre
+        case "ochre": return HubColor.homeAccent
         case "plum": base = HubColor.plum
         default: base = HubColor.sage
         }
@@ -407,11 +413,13 @@ struct HomeView: View {
             Haptics.start()
             navigation.requestAskListening = true
         } label: {
-            Image(systemName: "mic.fill")
-                .font(.body.weight(.semibold))
-                .foregroundStyle(HubColor.sage.readableOnLight(scheme: colorScheme))
+            Image(systemName: "mic")
+                .font(.title3)
+                .foregroundStyle(HubColor.ink)
                 .frame(width: 44, height: 44)
-                .background(HubColor.sage.opacity(colorScheme == .dark ? 0.24 : 0.14), in: Circle())
+                .overlay {
+                    Circle().strokeBorder(HubColor.ink.opacity(0.18), lineWidth: 0.5)
+                }
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -882,6 +890,7 @@ struct HomeView: View {
     /// card. Overdue is the only tinted number, and only when it's nonzero.
     private struct StatTileView: View {
         @Environment(\.colorScheme) private var colorScheme
+        @ScaledMetric(relativeTo: .largeTitle) private var valueSize: CGFloat = 44
         var tile: StatTileModel
         var isRow: Bool
         var onSelect: (HubTab) -> Void
@@ -915,8 +924,7 @@ struct HomeView: View {
 
         private var valueText: some View {
             Text(tile.value)
-                .font(.largeTitle.weight(.semibold))
-                .fontDesign(.serif)
+                .font(.system(size: valueSize, weight: .regular, design: .serif))
                 .foregroundStyle(valueColor)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
@@ -929,7 +937,7 @@ struct HomeView: View {
         // Wraps to a second line instead of truncating ("Groceries & Ho…").
         private var labelText: some View {
             Text(tile.label)
-                .font(.footnote.weight(.medium))
+                .font(.footnote)
                 .foregroundStyle(HubColor.textSecondary)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -937,91 +945,52 @@ struct HomeView: View {
 
         private var valueColor: Color {
             if tile.value == "0" { return HubColor.textTertiary }
-            if tile.id == "overdue" { return HubColor.amber.readableOnLight(scheme: colorScheme) }
+            if tile.id == "overdue" { return HubColor.homeAccent }
             return HubColor.ink
         }
     }
 
+    /// Next feed / next nap estimate as one quiet line under the kid's
+    /// columns (round 4: no card, and no second heading repeating the
+    /// kid's name). Taps through to Kids; the locked variants open the
+    /// paywall.
+    private func predictionRow(text: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(alignment: .firstTextBaseline, spacing: HubSpace.s) {
+                Text(text)
+                    .font(.subheadline)
+                    .foregroundStyle(HubColor.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: systemImage)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(HubColor.textTertiary)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: 32)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
     private func nextFeedCard(text: String) -> some View {
-        Button {
-            navigation.tab = .kids
-        } label: {
-            HubSectionCard(icon: "fork.knife", title: familyProfile.kidName, tint: HubColor.jordyn) {
-                HStack(spacing: 12) {
-                    Text(text)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(HubColor.textTertiary)
-                }
-            }
-        }
-        .buttonStyle(.plain)
+        predictionRow(text: text, systemImage: "chevron.right") { navigation.tab = .kids }
     }
 
-    /// Compact, one-line locked teaser shown in place of `nextFeedCard` when
-    /// `.predictions` isn't unlocked — same `HubSectionCard` shell as the
-    /// unlocked version, just with a lock instead of the estimate.
     private var nextFeedLockedCard: some View {
-        Button {
+        predictionRow(text: "Next feed prediction — BrightDoor Premium", systemImage: "lock.fill") {
             showPredictionsPaywall = true
-        } label: {
-            HubSectionCard(icon: "fork.knife", title: familyProfile.kidName, tint: HubColor.jordyn) {
-                HStack(spacing: 12) {
-                    Text("Next feed prediction — BrightDoor Premium")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
-                    Spacer()
-                    Image(systemName: "lock.fill")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(HubColor.textTertiary)
-                }
-            }
         }
-        .buttonStyle(.plain)
     }
 
-    /// `nextFeedCard`'s sibling for the predicted next nap window — same
-    /// shell, a moon icon instead of a fork, and taps through to Kids too.
     private func nextNapCard(text: String) -> some View {
-        Button {
-            navigation.tab = .kids
-        } label: {
-            HubSectionCard(icon: "moon.zzz.fill", title: familyProfile.kidName, tint: HubColor.jordyn) {
-                HStack(spacing: 12) {
-                    Text(text)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(HubColor.textTertiary)
-                }
-            }
-        }
-        .buttonStyle(.plain)
+        predictionRow(text: text, systemImage: "chevron.right") { navigation.tab = .kids }
     }
 
-    /// `nextFeedLockedCard`'s sibling for the nap prediction.
     private var nextNapLockedCard: some View {
-        Button {
+        predictionRow(text: "Next nap prediction — BrightDoor Premium", systemImage: "lock.fill") {
             showPredictionsPaywall = true
-        } label: {
-            HubSectionCard(icon: "moon.zzz.fill", title: familyProfile.kidName, tint: HubColor.jordyn) {
-                HStack(spacing: 12) {
-                    Text("Next nap prediction — BrightDoor Premium")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
-                    Spacer()
-                    Image(systemName: "lock.fill")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(HubColor.textTertiary)
-                }
-            }
         }
-        .buttonStyle(.plain)
     }
 
     // MARK: - Today timeline
@@ -1333,42 +1302,36 @@ private struct UpNextHeroCard: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 8) {
-                    Image(systemName: systemImage)
-                        .font(.subheadline.weight(.bold))
-                        .symbolRenderingMode(.hierarchical)
+            VStack(alignment: .leading, spacing: HubSpace.s) {
+                HubHairline()
+                    .padding(.bottom, HubSpace.s)
+                HStack(alignment: .firstTextBaseline, spacing: HubSpace.s) {
                     Text(kicker)
-                        .font(.caption.weight(.bold))
+                        .font(.footnote.weight(.semibold))
                         .textCase(.uppercase)
+                        .tracking(1.2)
+                        .foregroundStyle(HubColor.homeAccent)
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.semibold))
-                        .opacity(0.7)
+                        .foregroundStyle(HubColor.textTertiary)
+                        .accessibilityHidden(true)
                 }
-                .foregroundStyle(kickerColor)
-                // Sans-serif: this is the event/task's own title, not the
-                // wordmark, a greeting, or a kid's name — the only things
-                // the type rule allows serif for.
+                // Round 4: the one "hero" is typographic — a large serif
+                // title on the page, no sage gradient panel.
                 Text(title)
-                    .font(.title2.weight(.bold))
-                    .lineLimit(2)
+                    .font(.title)
+                    .fontDesign(.serif)
+                    .foregroundStyle(HubColor.ink)
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(subtitle)
-                    .font(.subheadline.weight(.semibold))
-                    .opacity(0.9)
+                    .font(.subheadline)
+                    .foregroundStyle(HubColor.textSecondary)
             }
-            .foregroundStyle(.white)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(20)
-            .background(
-                LinearGradient(
-                    colors: [HubColor.sageHeroStart, HubColor.sageHeroEnd],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ),
-                in: RoundedRectangle(cornerRadius: 28, style: .continuous)
-            )
-            .shadow(color: HubColor.sage.opacity(colorScheme == .dark ? 0.5 : 0.3), radius: 16, y: 8)
+            .padding(.top, HubSpace.l)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -1416,6 +1379,72 @@ private struct HomePressableStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .opacity(configuration.isPressed ? 0.6 : 1)
+    }
+}
+
+/// Home's full-bleed backdrop (round 4): the page canvas with a soft
+/// time-of-day sky washing down from the top edge (behind the status bar
+/// and toolbar) and a low sun glow — warm peach in the morning, sage mist
+/// in the afternoon, dusky plum in the evening; deeper versions at night.
+/// It stays put while content scrolls over it, like Apple Weather's sky.
+struct HomeAtmosphere: View {
+    @Environment(\.colorScheme) private var colorScheme
+    var period: HomeGreetingPeriod
+
+    var body: some View {
+        GeometryReader { geo in
+            let skyHeight = min(max(geo.size.height * 0.55, 380), 560)
+            ZStack(alignment: .top) {
+                HubColor.canvas
+                LinearGradient(
+                    stops: [
+                        .init(color: palette.top, location: 0),
+                        .init(color: palette.middle, location: 0.45),
+                        .init(color: HubColor.canvas, location: 1)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: skyHeight)
+                RadialGradient(
+                    colors: [palette.glow.opacity(colorScheme == .dark ? 0.35 : 0.7), palette.glow.opacity(0)],
+                    center: UnitPoint(x: 0.88, y: 0.18),
+                    startRadius: 0,
+                    endRadius: skyHeight * 0.75
+                )
+                .frame(height: skyHeight)
+            }
+        }
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+    }
+
+    private struct Palette {
+        var top: Color
+        var middle: Color
+        var glow: Color
+    }
+
+    private var palette: Palette {
+        let dark = colorScheme == .dark
+        switch period {
+        case .morning:
+            return dark
+                ? Palette(top: Self.hex(0x47332A), middle: Self.hex(0x2C2622), glow: Self.hex(0x8C5E3C))
+                : Palette(top: Self.hex(0xF0C39C), middle: Self.hex(0xF6DFC6), glow: Self.hex(0xFFE3AE))
+        case .afternoon:
+            return dark
+                ? Palette(top: Self.hex(0x2F3D33), middle: Self.hex(0x242A25), glow: Self.hex(0x5E7A5F))
+                : Palette(top: Self.hex(0xCFDDCB), middle: Self.hex(0xEAE7D9), glow: Self.hex(0xFFF2D2))
+        case .evening:
+            return dark
+                ? Palette(top: Self.hex(0x372A3D), middle: Self.hex(0x26222A), glow: Self.hex(0x6A4560))
+                : Palette(top: Self.hex(0xCDB3C2), middle: Self.hex(0xECDDD6), glow: Self.hex(0xF6CBA8))
+        }
+    }
+
+    private static func hex(_ value: UInt32) -> Color {
+        Color(uiColor: HearthPalette.rgb(value))
     }
 }
 

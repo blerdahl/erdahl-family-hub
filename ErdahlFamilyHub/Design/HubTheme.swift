@@ -122,6 +122,9 @@ enum HearthPalette {
     static let cardHairline = UIColor { trait in
         trait.userInterfaceStyle == .dark ? .clear : rgb(0x5A4636, alpha: 0.12)
     }
+    /// The editorial Home's one accent: a deep, readable gold (greeting,
+    /// overdue count, "up next" kicker, the now marker).
+    static let homeAccent = dynamic(light: 0x9C7024, dark: 0xD9B56E)
     /// Warm brown used for light-mode card shadows instead of pure black.
     static let cardShadow = UIColor(red: 0x4A / 255, green: 0x32 / 255, blue: 0x1E / 255, alpha: 1)
     static let cardStroke = UIColor { trait in
@@ -164,6 +167,7 @@ enum HubColor {
     static let cardStroke = Color(uiColor: HearthPalette.cardStroke)
     static let cardHairline = Color(uiColor: HearthPalette.cardHairline)
     static let cardShadow = Color(uiColor: HearthPalette.cardShadow)
+    static let homeAccent = Color(uiColor: HearthPalette.homeAccent)
     static let textSecondary = Color(uiColor: HearthPalette.textSecondary)
     static let textTertiary = Color(uiColor: HearthPalette.textTertiary)
     static let ochre = Color(uiColor: HearthPalette.ochre)
@@ -915,8 +919,49 @@ extension View {
     }
 }
 
+/// How `HubSectionCard` draws. `.card` is the paper card used across the
+/// app; `.editorial` (Home, Dec 5 round 4) drops the container entirely —
+/// a hairline, a serif section heading, then the content straight on the
+/// page, so Home reads as one composed page rather than a stack of boxes.
+enum HubSectionStyle {
+    case card
+    case editorial
+}
+
+private struct HubSectionStyleKey: EnvironmentKey {
+    static let defaultValue: HubSectionStyle = .card
+}
+
+extension EnvironmentValues {
+    var hubSectionStyle: HubSectionStyle {
+        get { self[HubSectionStyleKey.self] }
+        set { self[HubSectionStyleKey.self] = newValue }
+    }
+}
+
+/// Spacing scale for the editorial Home page (4pt base).
+enum HubSpace {
+    static let xs: CGFloat = 4
+    static let s: CGFloat = 8
+    static let m: CGFloat = 16
+    static let l: CGFloat = 24
+    static let xl: CGFloat = 32
+    static let pageMargin: CGFloat = 24
+}
+
+/// Hairline rule for editorial sections and rows.
+struct HubHairline: View {
+    var body: some View {
+        Rectangle()
+            .fill(HubColor.ink.opacity(0.12))
+            .frame(height: 0.5)
+            .accessibilityHidden(true)
+    }
+}
+
 struct HubSectionCard<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.hubSectionStyle) private var sectionStyle
 
     var icon: String
     var title: String
@@ -947,6 +992,35 @@ struct HubSectionCard<Content: View>: View {
     }
 
     var body: some View {
+        switch sectionStyle {
+        case .card: cardBody
+        case .editorial: editorialBody
+        }
+    }
+
+    private var editorialBody: some View {
+        VStack(alignment: .leading, spacing: HubSpace.m) {
+            HubHairline()
+            HStack(alignment: .firstTextBaseline, spacing: HubSpace.s) {
+                Text(title)
+                    .font(.title2)
+                    .fontDesign(.serif)
+                    .foregroundStyle(HubColor.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: HubSpace.s)
+                if let trailing {
+                    trailing()
+                }
+            }
+            .padding(.top, HubSpace.s)
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, HubSpace.l)
+    }
+
+    private var cardBody: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 // Dec 5 refinement: no tinted SF Symbol before every card

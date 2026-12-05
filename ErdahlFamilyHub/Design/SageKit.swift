@@ -377,9 +377,9 @@ struct SageTile<Content: View>: View {
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(HubColor.textSecondary)
                     Spacer(minLength: 4)
-                    Image(systemName: "plus.circle")
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(HubColor.sage.readableOnLight(scheme: colorScheme))
+                    Image(systemName: "plus")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(HubColor.textTertiary)
                         .accessibilityHidden(true)
                 }
                 detail()

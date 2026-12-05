@@ -42,6 +42,7 @@ struct TonightPlanCard: View {
             }
             .sheet(isPresented: $showPaywall) {
                 PaywallView()
+                    .environment(\.hubSectionStyle, .card)
             }
         }
     }

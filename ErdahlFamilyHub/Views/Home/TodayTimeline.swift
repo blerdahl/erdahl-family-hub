@@ -108,7 +108,7 @@ struct TodayTimelineSection: View {
         let earlierItems = earlierItems
         let upcomingItems = upcomingItems
         HubSectionCard(icon: "list.bullet.clipboard.fill", title: "Today", tint: HubColor.sectionHome) {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 14) {
                 if !earlierItems.isEmpty {
                     DisclosureGroup("Earlier today (\(earlierItems.count))") {
                         VStack(alignment: .leading, spacing: 10) {
@@ -139,14 +139,14 @@ struct TodayTimelineSection: View {
     private var nowMarker: some View {
         HStack(spacing: 8) {
             Circle()
-                .fill(Color.accentColor)
+                .fill(HubColor.homeAccent)
                 .frame(width: 6, height: 6)
             Text("Now")
                 .font(.caption.weight(.bold))
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(HubColor.homeAccent)
             Rectangle()
-                .fill(Color.accentColor.opacity(0.25))
-                .frame(height: 1)
+                .fill(HubColor.homeAccent.opacity(0.35))
+                .frame(height: 0.5)
         }
     }
 
@@ -157,8 +157,8 @@ struct TodayTimelineSection: View {
             HStack(spacing: 10) {
                 timeText(item.timeLabel)
                 Text(entry.title)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
+                    .font(.body)
+                    .lineLimit(2)
                 Spacer(minLength: 0)
                 Image(systemName: entry.symbolName)
                     .font(.caption)
@@ -170,8 +170,8 @@ struct TodayTimelineSection: View {
             HStack(spacing: 10) {
                 timeText(item.timeLabel)
                 Text(event.displayTitle)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
+                    .font(.body)
+                    .lineLimit(2)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
                     .font(.caption2.weight(.semibold))
@@ -189,8 +189,8 @@ struct TodayTimelineSection: View {
             HStack(spacing: 10) {
                 timeText(timeLabel)
                 Text(item.displayTitle)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
+                    .font(.body)
+                    .lineLimit(2)
                     .strikethrough(item.isCompleted)
                     .foregroundStyle(item.isCompleted ? HubColor.textSecondary : .primary)
                 Spacer(minLength: 8)

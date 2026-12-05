@@ -39,6 +39,7 @@ struct MentalLoadBalanceCard: View {
                 NavigationStack {
                     MentalLoadBalanceView()
                 }
+                .environment(\.hubSectionStyle, .card)
             }
         }
     }
