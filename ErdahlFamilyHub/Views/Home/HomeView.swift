@@ -156,7 +156,11 @@ struct HomeView: View {
                 // restore the real one (`hubSheetReset`).
                 .environment(\.colorScheme, .dark)
                 .environment(\.hubOuterColorScheme, colorScheme)
+                // Buttons/pickers in the modules take the warm gold, not
+                // the system blue.
+                .tint(HomeHue.solid(HomeHue.gold))
             }
+            .homeSoftTopEdge()
             .coordinateSpace(name: "homeScroll")
             .background {
                 GeometryReader { geo in
@@ -2035,10 +2039,11 @@ struct HomeScheduleRibbon: View {
         HubColor.ink.opacity(colorScheme == .dark ? 0.18 : 0.12)
     }
 
+    /// Events are teal (the next or current one amber); past ones fade.
     private func color(for item: Item, nextID: String?) -> Color {
-        let base = item.color ?? HomeHue.solid(HomeHue.teal)
-        if item.span.end <= now { return base.opacity(0.35) }
-        return base
+        if item.span.end <= now { return HomeHue.solid(HomeHue.teal).opacity(0.5) }
+        if item.id == nextID || item.span.start <= now { return HomeHue.solid(HomeHue.amber) }
+        return HomeHue.solid(HomeHue.teal)
     }
 
     private func accessibilitySummary(events: [Item], tasks: [Item]) -> String {
@@ -2205,5 +2210,21 @@ struct HomeSegmentBar: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(filled) of \(total) done")
+    }
+}
+
+extension View {
+    /// iOS 26: a soft scroll-edge under the toolbar so the sky shows
+    /// through instead of a dark band; earlier systems just hide the bar
+    /// background.
+    @ViewBuilder
+    func homeSoftTopEdge() -> some View {
+        if #available(iOS 26, *) {
+            self
+                .scrollEdgeEffectStyle(.soft, for: .top)
+                .toolbarBackground(.hidden, for: .navigationBar)
+        } else {
+            self.toolbarBackground(.hidden, for: .navigationBar)
+        }
     }
 }
