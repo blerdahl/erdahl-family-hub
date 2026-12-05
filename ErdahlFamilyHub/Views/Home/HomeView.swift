@@ -320,7 +320,7 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: HubSpace.xs) {
             if let name = greeting.firstName {
                 Text(greeting.salutation)
-                    .font(.title2)
+                    .font(.title2.weight(.medium))
                     .fontDesign(.serif)
                     .foregroundStyle(greetingAccent)
                     // At accessibility Dynamic Type sizes "Good morning" is
@@ -329,14 +329,14 @@ struct HomeView: View {
                     .minimumScaleFactor(0.8)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(name)
-                    .font(.system(size: greetingNameSize, weight: .regular, design: .serif))
+                    .font(.system(size: greetingNameSize, weight: .medium, design: .serif))
                     .foregroundStyle(HubColor.ink)
                     .lineLimit(HomeGreetingLayout.nameLineLimit)
                     .minimumScaleFactor(CGFloat(HomeGreetingLayout.nameMinimumScaleFactor))
                     .truncationMode(.tail)
             } else {
                 Text(greeting.salutation)
-                    .font(.system(size: greetingNameSize, weight: .regular, design: .serif))
+                    .font(.system(size: greetingNameSize, weight: .medium, design: .serif))
                     .foregroundStyle(greetingAccent)
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
@@ -924,7 +924,7 @@ struct HomeView: View {
 
         private var valueText: some View {
             Text(tile.value)
-                .font(.system(size: valueSize, weight: .regular, design: .serif))
+                .font(.system(size: valueSize, weight: .medium, design: .serif))
                 .foregroundStyle(valueColor)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
@@ -1320,7 +1320,7 @@ private struct UpNextHeroCard: View {
                 // Round 4: the one "hero" is typographic — a large serif
                 // title on the page, no sage gradient panel.
                 Text(title)
-                    .font(.title)
+                    .font(.title.weight(.medium))
                     .fontDesign(.serif)
                     .foregroundStyle(HubColor.ink)
                     .lineLimit(3)
@@ -1407,7 +1407,7 @@ struct HomeAtmosphere: View {
                 )
                 .frame(height: skyHeight)
                 RadialGradient(
-                    colors: [palette.glow.opacity(colorScheme == .dark ? 0.35 : 0.7), palette.glow.opacity(0)],
+                    colors: [palette.glow.opacity(colorScheme == .dark ? 0.35 : 0.85), palette.glow.opacity(0)],
                     center: UnitPoint(x: 0.88, y: 0.18),
                     startRadius: 0,
                     endRadius: skyHeight * 0.75
@@ -1435,7 +1435,7 @@ struct HomeAtmosphere: View {
         case .afternoon:
             return dark
                 ? Palette(top: Self.hex(0x2F3D33), middle: Self.hex(0x242A25), glow: Self.hex(0x5E7A5F))
-                : Palette(top: Self.hex(0xCFDDCB), middle: Self.hex(0xEAE7D9), glow: Self.hex(0xFFF2D2))
+                : Palette(top: Self.hex(0xC2D5BD), middle: Self.hex(0xEAE7D9), glow: Self.hex(0xFFE9B8))
         case .evening:
             return dark
                 ? Palette(top: Self.hex(0x372A3D), middle: Self.hex(0x26222A), glow: Self.hex(0x6A4560))

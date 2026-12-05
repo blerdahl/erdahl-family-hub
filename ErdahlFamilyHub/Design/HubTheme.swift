@@ -1003,7 +1003,7 @@ struct HubSectionCard<Content: View>: View {
             HubHairline()
             HStack(alignment: .firstTextBaseline, spacing: HubSpace.s) {
                 Text(title)
-                    .font(.title2)
+                    .font(.title2.weight(.medium))
                     .fontDesign(.serif)
                     .foregroundStyle(HubColor.ink)
                     .fixedSize(horizontal: false, vertical: true)
