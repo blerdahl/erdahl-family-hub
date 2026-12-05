@@ -1002,6 +1002,12 @@ struct HomeView: View {
 
         private func ring(diameter: CGFloat) -> some View {
             HomeRing(progress: tile.isPlaceholder ? 0 : tile.progress, diameter: diameter, lineWidth: max(6, diameter * 0.075)) {
+                if tile.id == "overdue", tile.value == "0", !tile.isPlaceholder {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: diameter * 0.26, weight: .light))
+                        .foregroundStyle(HubColor.homeAccent)
+                        .accessibilityHidden(true)
+                } else {
                 Text(tile.value)
                     .font(.system(size: diameter * 0.36, weight: .light))
                     .foregroundStyle(tile.value == "0" ? HubColor.textTertiary : HubColor.ink)
@@ -1012,6 +1018,7 @@ struct HomeView: View {
                     .hubAnimation(Motion.standard, value: tile.value)
                     .redacted(reason: tile.isPlaceholder ? .placeholder : [])
                     .padding(.horizontal, diameter * 0.14)
+                }
             }
         }
 
@@ -2058,12 +2065,25 @@ struct HomeBabyDayStrip: View {
                 GeometryReader { geo in
                     let width = geo.size.width
                     let nowX = px(now, window, width)
+                    let track = HubColor.ink.opacity(colorScheme == .dark ? 0.18 : 0.12)
                     ZStack(alignment: .topLeading) {
-                        // The rest of today, still ahead.
-                        RoundedRectangle(cornerRadius: 3)
-                            .fill(HubColor.ink.opacity(colorScheme == .dark ? 0.06 : 0.04))
-                            .frame(width: max(width - nowX, 0), height: 44)
-                            .offset(x: nowX)
+                        // Faint six-hour gridlines.
+                        ForEach(HomeDayScale.hourMarks(in: window, every: 6, calendar: calendar), id: \.self) { mark in
+                            Rectangle()
+                                .fill(HubColor.ink.opacity(colorScheme == .dark ? 0.08 : 0.05))
+                                .frame(width: 1, height: 46)
+                                .offset(x: px(mark, window, width))
+                        }
+                        // Baseline: solid up to now, dotted for the rest of today.
+                        Rectangle()
+                            .fill(track)
+                            .frame(width: nowX, height: 1)
+                            .offset(y: 45)
+                        Path { path in
+                            path.move(to: CGPoint(x: nowX, y: 45.5))
+                            path.addLine(to: CGPoint(x: width, y: 45.5))
+                        }
+                        .stroke(track, style: StrokeStyle(lineWidth: 1, dash: [2, 4]))
                         ForEach(Array(sleeps.enumerated()), id: \.offset) { _, span in
                             let x0 = px(max(span.start, dayStart), window, width)
                             let x1 = px(min(span.end, now), window, width)
@@ -2077,8 +2097,8 @@ struct HomeBabyDayStrip: View {
                         ForEach(Array(todayFeeds.enumerated()), id: \.offset) { _, feed in
                             Capsule()
                                 .fill(HubColor.homeAccent)
-                                .frame(width: 4, height: 18)
-                                .offset(x: px(feed, window, width) - 2, y: 16)
+                                .frame(width: 4, height: 20)
+                                .offset(x: px(feed, window, width) - 2, y: 15)
                         }
                         ForEach(Array(todayDiapers.enumerated()), id: \.offset) { _, diaper in
                             Circle()

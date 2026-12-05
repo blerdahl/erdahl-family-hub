@@ -340,12 +340,13 @@ final class IPhoneQAScreenshotTests: XCTestCase {
     /// one swipe down, at the default text size and at XXXL (largest
     /// non-accessibility size), plus the top at Accessibility XL.
     func testHomeDesignReviewCaptures() {
-        for (extra, label) in [
-            ([String](), "default"),
-            (["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"], "xxxl"),
-            (["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"], "ax-xl")
+        for (extra, label, appearance) in [
+            ([String](), "default", "light"),
+            ([String](), "dark", "dark"),
+            (["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"], "xxxl", "light"),
+            (["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"], "ax-xl", "light")
         ] {
-            let app = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", "light"] + extra)
+            let app = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", appearance] + extra)
             RunLoop.current.run(until: Date().addingTimeInterval(1.5))
             dismissSystemAlerts(wait: 3)
             dismissAppAlerts(app, wait: 3)
@@ -357,6 +358,13 @@ final class IPhoneQAScreenshotTests: XCTestCase {
                 scroll.swipeUp(velocity: .slow)
                 RunLoop.current.run(until: Date().addingTimeInterval(1.2))
                 attach(app, "iphone-home-review-\(label)-scrolled")
+                // Round 6: two more pages so the Today ribbon and the
+                // sections below it are reviewed too.
+                for page in 2...3 {
+                    scroll.swipeUp(velocity: .slow)
+                    RunLoop.current.run(until: Date().addingTimeInterval(1.2))
+                    attach(app, "iphone-home-review-\(label)-scrolled-\(page)")
+                }
             }
             app.terminate()
         }
