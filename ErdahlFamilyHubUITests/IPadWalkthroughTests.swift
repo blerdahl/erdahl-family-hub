@@ -323,6 +323,30 @@ final class IPhoneQAScreenshotTests: XCTestCase {
         }
     }
 
+    /// Home before/after captures for design reviews: the top of Home and
+    /// one swipe down, at the default text size and at XXXL (largest
+    /// non-accessibility size), plus the top at Accessibility XL.
+    func testHomeDesignReviewCaptures() {
+        for (extra, label) in [
+            ([String](), "default"),
+            (["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"], "xxxl"),
+            (["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"], "ax-xl")
+        ] {
+            let app = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", "light"] + extra)
+            RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+            dismissSystemAlerts(wait: 3)
+            RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+            attach(app, "iphone-home-review-\(label)-top")
+            let scroll = app.scrollViews.firstMatch
+            if scroll.exists {
+                scroll.swipeUp(velocity: .slow)
+                RunLoop.current.run(until: Date().addingTimeInterval(1.2))
+                attach(app, "iphone-home-review-\(label)-scrolled")
+            }
+            app.terminate()
+        }
+    }
+
     func testSettingsFeedbackRow() {
         let app = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", "light"])
         ScenarioUI.openSettings(app)
