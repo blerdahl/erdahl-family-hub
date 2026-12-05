@@ -926,6 +926,42 @@ extension View {
 enum HubSectionStyle {
     case card
     case editorial
+    /// Round 7 (Home): a frosted-glass module over the sky, Apple Weather
+    /// style — small uppercase icon + label header, a hairline, content.
+    case glass
+}
+
+private struct HubOuterColorSchemeKey: EnvironmentKey {
+    static let defaultValue: ColorScheme? = nil
+}
+
+extension EnvironmentValues {
+    /// The app's real color scheme where a screen (Home) forces dark
+    /// content over its sky, so sheets presented from inside can restore it.
+    var hubOuterColorScheme: ColorScheme? {
+        get { self[HubOuterColorSchemeKey.self] }
+        set { self[HubOuterColorSchemeKey.self] = newValue }
+    }
+}
+
+private struct HubSheetResetModifier: ViewModifier {
+    @Environment(\.hubOuterColorScheme) private var outer
+    @Environment(\.colorScheme) private var current
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.hubSectionStyle, .card)
+            .environment(\.colorScheme, outer ?? current)
+            .environment(\.hubOuterColorScheme, nil)
+    }
+}
+
+extension View {
+    /// For sheets presented from Home's modules: back to the regular card
+    /// style and the app's real light/dark appearance.
+    func hubSheetReset() -> some View {
+        modifier(HubSheetResetModifier())
+    }
 }
 
 private struct HubSectionStyleKey: EnvironmentKey {
@@ -995,6 +1031,47 @@ struct HubSectionCard<Content: View>: View {
         switch sectionStyle {
         case .card: cardBody
         case .editorial: editorialBody
+        case .glass: glassBody
+        }
+    }
+
+    private var glassBody: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 6) {
+                Image(systemName: icon)
+                    .font(.caption.weight(.semibold))
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(.caption.weight(.semibold))
+                    .textCase(.uppercase)
+                    .tracking(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 8)
+                if let trailing {
+                    trailing()
+                }
+            }
+            .foregroundStyle(Color.white.opacity(0.62))
+            Rectangle()
+                .fill(Color.white.opacity(0.16))
+                .frame(height: 0.5)
+                .accessibilityHidden(true)
+            content()
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .fill(Color.white.opacity(0.05))
+                }
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.5)
         }
     }
 

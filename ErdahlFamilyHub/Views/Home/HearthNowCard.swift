@@ -66,7 +66,7 @@ struct HearthNowCard: View {
                 }
             }
         }
-        .sheet(isPresented: $showingFeedSheet) { FeedLogEditorSheet().environment(\.hubSectionStyle, .card) }
+        .sheet(isPresented: $showingFeedSheet) { FeedLogEditorSheet().hubSheetReset() }
         .sheet(isPresented: $showingFeedAmountSheet) {
             QuickFeedAmountSheet(
                 kid: kid,
@@ -75,7 +75,7 @@ struct HearthNowCard: View {
             ) { kidID, startedAt, fields in
                 quickLogFeedAmount(kidID: kidID, startedAt: startedAt, fields: fields)
             }
-            .environment(\.hubSectionStyle, .card)
+            .hubSheetReset()
         }
         .sheet(item: $diaperEditorLaunch) { launch in
             DiaperLogEditorSheet(
@@ -83,9 +83,9 @@ struct HearthNowCard: View {
                 initialKind: launch.initialKind,
                 startDetailsExpanded: launch.startDetailsExpanded
             )
-            .environment(\.hubSectionStyle, .card)
+            .hubSheetReset()
         }
-        .sheet(isPresented: $showingSleepSheet) { SleepLogEditorSheet().environment(\.hubSectionStyle, .card) }
+        .sheet(isPresented: $showingSleepSheet) { SleepLogEditorSheet().hubSheetReset() }
         .hubAnimation(Motion.standard, value: pendingUndo != nil, fadeWhenReduced: true)
     }
 
@@ -235,7 +235,7 @@ struct HearthNowCard: View {
             if let detail {
                 Text(detail)
                     .font(.subheadline)
-                    .foregroundStyle(HubColor.homeAccent)
+                    .foregroundStyle(HomeHue.solid(HomeHue.amber))
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -291,7 +291,7 @@ struct HearthNowCard: View {
     }
 
     private func feedTile(_ kid: FamilyKidProfile, now: Date) -> some View {
-        SageTile(systemImage: "fork.knife", title: "Feed", tint: HubColor.amber, style: .stat, action: {
+        SageTile(systemImage: "fork.knife", title: "Feed", tint: HomeHue.solid(HomeHue.amber), style: .stat, action: {
             showingFeedAmountSheet = true
         }) {
             if let last = feedEvents(for: kid).max(by: { $0.start < $1.start }) {
@@ -320,7 +320,7 @@ struct HearthNowCard: View {
         return SageTile(
             systemImage: isAsleep ? "moon.zzz.fill" : "sun.max.fill",
             title: "Sleep",
-            tint: HubColor.sage,
+            tint: HomeHue.solid(HomeHue.indigo),
             style: .stat,
             action: { toggleSleep(kid) }
         ) {

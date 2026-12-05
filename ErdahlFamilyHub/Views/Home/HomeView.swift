@@ -50,12 +50,16 @@ struct HomeView: View {
                 // Round 5 (immersive): a full-bleed time-of-day sky with one
                 // large focal number, then a calm canvas below.
                 hero
-                VStack(alignment: .leading, spacing: HubSpace.l) {
+                // Round 7: every section is its own frosted module over the
+                // sky, with even 12pt gutters (Apple Weather).
+                VStack(alignment: .leading, spacing: 12) {
                     weatherStatusCard
                         .coachAnchor("home.weather")
 
                     if !statTiles.isEmpty {
-                        todayRings
+                        HubSectionCard(icon: "circle.circle", title: "At a glance", tint: HubColor.sectionHome) {
+                            todayRings
+                        }
                     }
 
                     // Baby status: HearthNowCard's own last-fed/diaper/sleep
@@ -101,6 +105,10 @@ struct HomeView: View {
                         todaySection
                     }
 
+                    if reminders.access == .granted, reminders.hasLoaded {
+                        listsSection
+                    }
+
                     if reminders.access == .granted && reminders.hasLoaded {
                         quickAddCard
                     }
@@ -137,15 +145,17 @@ struct HomeView: View {
                         identityCard
                     }
                 }
-                // Sections draw no container — a heading and content on the
-                // page itself.
-                .environment(\.hubSectionStyle, .editorial)
-                .padding(.horizontal, HubSpace.pageMargin)
-                .padding(.top, HubSpace.l)
+                .environment(\.hubSectionStyle, .glass)
+                .padding(.horizontal, HubSpace.m)
+                .padding(.top, HubSpace.s)
                 .padding(.bottom, HubSpace.xl)
                 .hubReadableWidth()
                 }
                 .fontDesign(.default)
+                // Content over the sky is light in both appearances; sheets
+                // restore the real one (`hubSheetReset`).
+                .environment(\.colorScheme, .dark)
+                .environment(\.hubOuterColorScheme, colorScheme)
             }
             .coordinateSpace(name: "homeScroll")
             .background {
@@ -168,18 +178,14 @@ struct HomeView: View {
             // stacking on top of it.
             .sageTabBarClearance()
             .background {
-                // The sky scrolls with the hero (and extends up behind the
-                // toolbar); everything else sits on the page canvas.
-                HomeCanvas.color(colorScheme)
+                // Round 7: the sky stays put behind the whole page and
+                // deepens toward the bottom, like Apple Weather.
+                HomeSky(period: greeting.period)
                     .ignoresSafeArea()
             }
-            .onPreferenceChange(HomeHeroBottomKey.self) { maxY in
-                let under = maxY > 140
-                if under != heroUnderToolbar { heroUnderToolbar = under }
-            }
             .sageBrandToolbar(title: "Home")
-            // White wordmark while the sky sits behind the toolbar.
-            .environment(\.sageBrandMarkOnSky, heroUnderToolbar)
+            // White wordmark: the sky is always behind the toolbar now.
+            .environment(\.sageBrandMarkOnSky, true)
             .toolbar {
                 // Overflow only here. The Settings gear comes from
                 // `.hubSettings(isPresented:)` below so it is the
@@ -330,8 +336,8 @@ struct HomeView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, HubSpace.pageMargin)
-        .padding(.bottom, HubSpace.xl + HubSpace.l)
-        .frame(minHeight: max(viewportHeight * 0.46, 320), alignment: .bottom)
+        .padding(.bottom, HubSpace.xl)
+        .frame(minHeight: max(viewportHeight * 0.42, 300), alignment: .bottom)
         .hubReadableWidth()
         .frame(maxWidth: .infinity)
         // Text over the sky is always light, in light and dark mode.
@@ -343,15 +349,7 @@ struct HomeView: View {
             }
         }
         .onPreferenceChange(HomeHeaderWidthKey.self) { headerAvailableWidth = $0 }
-        .background(alignment: .bottom) {
-            HomeSky(period: greeting.period, extendsUp: 420)
-                .padding(.top, -420)
-        }
-        .background {
-            GeometryReader { geo in
-                Color.clear.preference(key: HomeHeroBottomKey.self, value: geo.frame(in: .named("homeScroll")).maxY)
-            }
-        }
+
     }
 
     /// The one big statement: "68°" in thin type, or today's count.
@@ -806,6 +804,8 @@ struct HomeView: View {
         var progress: Double = 0
         /// Small line under the caption, e.g. "1 done".
         var detail: String? = nil
+        /// Ring gradient (round 7).
+        var hue: [Color] = HomeHue.gold
     }
 
     private var statTiles: [StatTileModel] {
@@ -833,7 +833,8 @@ struct HomeView: View {
                 label: "Overdue",
                 isPlaceholder: isPlaceholder,
                 progress: overdue > 0 ? 1 : 0,
-                detail: overdue > 0 ? "Needs a look" : "All caught up"
+                detail: overdue > 0 ? "Needs a look" : "All caught up",
+                hue: HomeHue.coral
             )
         )
         tiles.append(
@@ -845,7 +846,8 @@ struct HomeView: View {
                 label: "Due today",
                 isPlaceholder: isPlaceholder,
                 progress: (doneToday + dueToday) > 0 ? Double(doneToday) / Double(doneToday + dueToday) : 0,
-                detail: "\(doneToday) done"
+                detail: "\(doneToday) done",
+                hue: HomeHue.gold
             )
         )
         tiles.append(
@@ -859,7 +861,8 @@ struct HomeView: View {
                 destinationTab: .groceries,
                 isPlaceholder: isPlaceholder,
                 progress: (boughtToday + groceries) > 0 ? Double(boughtToday) / Double(boughtToday + groceries) : 0,
-                detail: "\(boughtToday) checked off"
+                detail: "\(boughtToday) checked off",
+                hue: HomeHue.teal
             )
         )
         // No "last fed" tile here — `HearthNowCard` already shows that
@@ -909,7 +912,6 @@ struct HomeView: View {
                     }
                 }
             }
-            groceryPreviewLine
         }
     }
 
@@ -1001,11 +1003,11 @@ struct HomeView: View {
         }
 
         private func ring(diameter: CGFloat) -> some View {
-            HomeRing(progress: tile.isPlaceholder ? 0 : tile.progress, diameter: diameter, lineWidth: max(6, diameter * 0.075)) {
+            HomeRing(progress: tile.isPlaceholder ? 0 : tile.progress, diameter: diameter, lineWidth: max(6, diameter * 0.075), hue: tile.hue) {
                 if tile.id == "overdue", tile.value == "0", !tile.isPlaceholder {
                     Image(systemName: "checkmark")
                         .font(.system(size: diameter * 0.26, weight: .light))
-                        .foregroundStyle(HubColor.homeAccent)
+                        .foregroundStyle(HomeHue.solid(HomeHue.green))
                         .accessibilityHidden(true)
                 } else {
                 Text(tile.value)
@@ -1142,7 +1144,7 @@ struct HomeView: View {
 
     private var ribbonItems: [HomeScheduleRibbon.Item] {
         let events = todayEvents.filter { !$0.isAllDay }.map {
-            HomeScheduleRibbon.Item(id: "event-\($0.id)", span: HomeTimeSpan(start: $0.start, end: max($0.end, $0.start)), isTask: false)
+            HomeScheduleRibbon.Item(id: "event-\($0.id)", span: HomeTimeSpan(start: $0.start, end: max($0.end, $0.start)), isTask: false, color: $0.tint)
         }
         let calendar = Calendar.current
         let tasks = tasksDueToday.compactMap { item -> HomeScheduleRibbon.Item? in
@@ -1164,7 +1166,7 @@ struct HomeView: View {
     /// then to-dos as big numerals over a segmented bar with at most two
     /// tappable rows.
     private var todaySection: some View {
-        HubSectionCard(icon: "sun.max", title: "Today", tint: HubColor.sectionHome) {
+        HubSectionCard(icon: "calendar", title: "Today", tint: HubColor.sectionHome) {
             VStack(alignment: .leading, spacing: HubSpace.l) {
                 let items = ribbonItems
                 if !items.isEmpty {
@@ -1180,9 +1182,21 @@ struct HomeView: View {
                     .accessibilityHint("Opens Schedule")
                 }
                 upNextCard
-                if reminders.access == .granted, reminders.hasLoaded {
-                    todoProgress
-                }
+            }
+        }
+    }
+
+    /// To-dos and groceries in one module: numerals over a segmented bar,
+    /// at most two to-do rows, then the grocery preview.
+    private var listsSection: some View {
+        HubSectionCard(icon: "checklist", title: "To-dos & groceries", tint: HubColor.sectionTodos) {
+            VStack(alignment: .leading, spacing: HubSpace.m) {
+                todoProgress
+                Rectangle()
+                    .fill(Color.white.opacity(0.12))
+                    .frame(height: 0.5)
+                    .accessibilityHidden(true)
+                groceryPreviewLine
             }
         }
     }
@@ -1706,60 +1720,42 @@ struct HomeSky: View {
     @Environment(\.colorScheme) var colorScheme
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     var period: HomeGreetingPeriod
-    /// How far the view extends above the hero (behind the toolbar).
-    var extendsUp: CGFloat = 420
 
     @State var drift = false
 
     var body: some View {
         let palette = Self.palette(period, dark: colorScheme == .dark)
-        let canvas = HomeCanvas.color(colorScheme)
         GeometryReader { geo in
             let size = geo.size
-            let total = max(size.height, 1)
-            let visible = max(total - extendsUp, 1)
-            let at: (CGFloat) -> CGFloat = { fraction in min(max((extendsUp + visible * fraction) / total, 0), 1) }
             ZStack {
+                // Deep sky at the top, a warm band low behind the hero,
+                // then deepening again toward the bottom of the page.
                 LinearGradient(
                     stops: [
                         .init(color: palette.top, location: 0),
-                        .init(color: palette.top, location: at(0.05)),
-                        .init(color: palette.middle, location: at(0.55)),
-                        .init(color: palette.horizon, location: at(0.86)),
-                        .init(color: canvas, location: 1)
+                        .init(color: palette.middle, location: 0.26),
+                        .init(color: palette.horizon, location: 0.44),
+                        .init(color: palette.middle, location: 0.66),
+                        .init(color: palette.deep, location: 1)
                     ],
                     startPoint: .top,
                     endPoint: .bottom
                 )
                 // Sun / moon glow, drifting very slowly.
                 RadialGradient(
-                    colors: [palette.glow.opacity(colorScheme == .dark ? 0.55 : 0.75), palette.glow.opacity(0)],
-                    center: UnitPoint(x: drift ? 0.80 : 0.86, y: at(drift ? 0.22 : 0.18)),
+                    colors: [palette.glow.opacity(colorScheme == .dark ? 0.45 : 0.6), palette.glow.opacity(0)],
+                    center: UnitPoint(x: drift ? 0.80 : 0.86, y: drift ? 0.14 : 0.11),
                     startRadius: 0,
-                    endRadius: max(size.width, 1) * 0.75
+                    endRadius: max(size.width, 1) * 0.8
                 )
                 .blendMode(.screen)
-                // A second, cooler haze low on the left for depth.
+                // A soft haze low on the left for depth.
                 RadialGradient(
-                    colors: [Color.white.opacity(colorScheme == .dark ? 0.05 : 0.10), Color.white.opacity(0)],
-                    center: UnitPoint(x: drift ? 0.12 : 0.06, y: at(0.75)),
+                    colors: [palette.horizon.opacity(0.35), palette.horizon.opacity(0)],
+                    center: UnitPoint(x: drift ? 0.12 : 0.05, y: 0.72),
                     startRadius: 0,
                     endRadius: max(size.width, 1) * 0.9
                 )
-                // Soft horizon band.
-                LinearGradient(
-                    colors: [palette.horizon.opacity(0), palette.glow.opacity(0.22), palette.horizon.opacity(0)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .frame(height: visible * 0.3)
-                .position(x: size.width / 2, y: extendsUp + visible * 0.78)
-                // Keep the very bottom exactly the canvas color.
-                VStack(spacing: 0) {
-                    Spacer(minLength: 0)
-                    LinearGradient(colors: [canvas.opacity(0), canvas], startPoint: .top, endPoint: .bottom)
-                        .frame(height: min(visible * 0.12, 64))
-                }
             }
         }
         .accessibilityHidden(true)
@@ -1775,6 +1771,7 @@ struct HomeSky: View {
         var top: Color
         var middle: Color
         var horizon: Color
+        var deep: Color
         var glow: Color
     }
 
@@ -1782,22 +1779,34 @@ struct HomeSky: View {
         switch period {
         case .morning:
             return dark
-                ? Palette(top: hex(0x0E1428), middle: hex(0x2C2238), horizon: hex(0x4A3030), glow: hex(0xB07A4C))
-                : Palette(top: hex(0x2B3C6B), middle: hex(0x865C80), horizon: hex(0xB9744A), glow: hex(0xFFD39A))
+                ? Palette(top: hex(0x0E1530), middle: hex(0x2A2446), horizon: hex(0x5A3A3E), deep: hex(0x0A0C1C), glow: hex(0xC98A55))
+                : Palette(top: hex(0x2E4A86), middle: hex(0x6A5E95), horizon: hex(0xC4836A), deep: hex(0x283466), glow: hex(0xFFD39A))
         case .afternoon:
             return dark
-                ? Palette(top: hex(0x08161C), middle: hex(0x14302F), horizon: hex(0x2A3A33), glow: hex(0x9A7444))
-                : Palette(top: hex(0x173F4C), middle: hex(0x3C6B64), horizon: hex(0xA87A4A), glow: hex(0xFFD99A))
+                ? Palette(top: hex(0x0A1E2A), middle: hex(0x143A40), horizon: hex(0x3C4A3A), deep: hex(0x06121A), glow: hex(0xA88A55))
+                : Palette(top: hex(0x1F5A7A), middle: hex(0x2F7A84), horizon: hex(0xA98C5E), deep: hex(0x1B4560), glow: hex(0xFFE0A0))
         case .evening:
             return dark
-                ? Palette(top: hex(0x0A0916), middle: hex(0x241630), horizon: hex(0x3E2230), glow: hex(0xA8583C))
-                : Palette(top: hex(0x1A1736), middle: hex(0x572E54), horizon: hex(0xB9604E), glow: hex(0xFFAE78))
+                ? Palette(top: hex(0x0B0A1C), middle: hex(0x261A3C), horizon: hex(0x4A2638), deep: hex(0x07060F), glow: hex(0xA8583C))
+                : Palette(top: hex(0x22204A), middle: hex(0x4C3270), horizon: hex(0xA45A62), deep: hex(0x1E1A44), glow: hex(0xFFAE78))
         }
     }
 
     static func hex(_ value: UInt32) -> Color {
         Color(uiColor: HearthPalette.rgb(value))
     }
+}
+
+/// Round 7 per-metric gradients (rings, strips, ribbon): vivid but warm.
+enum HomeHue {
+    static let gold = [HomeSky.hex(0xF8DC8A), HomeSky.hex(0xE9A23B)]
+    static let amber = [HomeSky.hex(0xFFC77A), HomeSky.hex(0xF27B2E)]
+    static let teal = [HomeSky.hex(0x8BEADB), HomeSky.hex(0x22A99C)]
+    static let indigo = [HomeSky.hex(0xB3BEFF), HomeSky.hex(0x6371E0)]
+    static let coral = [HomeSky.hex(0xFFB09A), HomeSky.hex(0xEE5D52)]
+    static let green = [HomeSky.hex(0xC0F08E), HomeSky.hex(0x46B87C)]
+
+    static func solid(_ hue: [Color]) -> Color { hue.last ?? .white }
 }
 
 /// A plain-words condition for the hero, from the WeatherKit SF Symbol the
@@ -1829,7 +1838,7 @@ struct HomeRing<Center: View>: View {
     var progress: Double
     var diameter: CGFloat
     var lineWidth: CGFloat
-    var tint: Color = HomeTint.accent
+    var hue: [Color] = HomeHue.gold
     var showsHead: Bool = false
     @ViewBuilder var center: () -> Center
 
@@ -1843,7 +1852,7 @@ struct HomeRing<Center: View>: View {
                     .trim(from: 0, to: p)
                     .stroke(
                         AngularGradient(
-                            gradient: Gradient(colors: [tint.opacity(0.45), tint]),
+                            gradient: Gradient(colors: hue),
                             center: .center,
                             startAngle: .degrees(0),
                             endAngle: .degrees(360 * p)
@@ -1853,10 +1862,10 @@ struct HomeRing<Center: View>: View {
                     .rotationEffect(.degrees(-90))
                 if showsHead {
                     Circle()
-                        .fill(tint)
+                        .fill(HomeHue.solid(hue))
                         .frame(width: lineWidth * 1.9, height: lineWidth * 1.9)
                         .overlay {
-                            Circle().stroke(HomeCanvas.color(colorScheme), lineWidth: 2)
+                            Circle().stroke(Color.white.opacity(0.9), lineWidth: 1.5)
                         }
                         .offset(y: -diameter / 2)
                         .rotationEffect(.degrees(360 * p))
@@ -1880,7 +1889,7 @@ struct HomeFeedRing: View {
     var diameter: CGFloat
 
     var body: some View {
-        HomeRing(progress: progress, diameter: diameter, lineWidth: max(8, diameter * 0.07), showsHead: lastFeed != nil) {
+        HomeRing(progress: progress, diameter: diameter, lineWidth: max(8, diameter * 0.07), hue: HomeHue.amber, showsHead: lastFeed != nil) {
             VStack(spacing: 2) {
                 Text(elapsedText)
                     .font(.system(size: diameter * 0.2, weight: .light))
@@ -1934,6 +1943,8 @@ struct HomeScheduleRibbon: View {
         var id: String
         var span: HomeTimeSpan
         var isTask: Bool
+        /// Event color by type (its calendar's color); nil uses the default.
+        var color: Color? = nil
     }
 
     @Environment(\.colorScheme) var colorScheme
@@ -1980,17 +1991,18 @@ struct HomeScheduleRibbon: View {
                     }
                     ForEach(tasks) { item in
                         Circle()
-                            .fill(item.span.start < now ? HubColor.textTertiary : HubColor.ink)
+                            .fill(HomeHue.solid(HomeHue.gold).opacity(item.span.start < now ? 0.4 : 1))
                             .frame(width: 7, height: 7)
                             .offset(x: px(item.span.start, window, width) - 3.5, y: baselineY - 3.5)
                     }
                     let nowX = px(now, window, width)
                     Rectangle()
-                        .fill(HubColor.homeAccent)
+                        .fill(Color.white)
                         .frame(width: 2, height: chartHeight + 4)
                         .offset(x: nowX - 1, y: -4)
+                        .shadow(color: Color.white.opacity(0.6), radius: 3)
                     Circle()
-                        .fill(HubColor.homeAccent)
+                        .fill(Color.white)
                         .frame(width: 9, height: 9)
                         .offset(x: nowX - 4.5, y: baselineY - 4.5)
                 }
@@ -2024,9 +2036,9 @@ struct HomeScheduleRibbon: View {
     }
 
     private func color(for item: Item, nextID: String?) -> Color {
-        if item.span.end <= now { return HubColor.ink.opacity(colorScheme == .dark ? 0.22 : 0.16) }
-        if item.id == nextID || (item.span.start <= now && item.span.end > now) { return HubColor.homeAccent }
-        return HubColor.ink.opacity(colorScheme == .dark ? 0.55 : 0.45)
+        let base = item.color ?? HomeHue.solid(HomeHue.teal)
+        if item.span.end <= now { return base.opacity(0.35) }
+        return base
     }
 
     private func accessibilitySummary(events: [Item], tasks: [Item]) -> String {
@@ -2089,25 +2101,25 @@ struct HomeBabyDayStrip: View {
                             let x1 = px(min(span.end, now), window, width)
                             if x1 > x0 {
                                 Capsule()
-                                    .fill(HubColor.ink.opacity(colorScheme == .dark ? 0.28 : 0.18))
+                                    .fill(LinearGradient(colors: HomeHue.indigo, startPoint: .leading, endPoint: .trailing))
                                     .frame(width: max(x1 - x0, 4), height: 10)
                                     .offset(x: x0, y: 2)
                             }
                         }
                         ForEach(Array(todayFeeds.enumerated()), id: \.offset) { _, feed in
                             Capsule()
-                                .fill(HubColor.homeAccent)
+                                .fill(LinearGradient(colors: HomeHue.amber, startPoint: .top, endPoint: .bottom))
                                 .frame(width: 4, height: 20)
                                 .offset(x: px(feed, window, width) - 2, y: 15)
                         }
                         ForEach(Array(todayDiapers.enumerated()), id: \.offset) { _, diaper in
                             Circle()
-                                .fill(HubColor.ink.opacity(0.55))
+                                .fill(HomeHue.solid(HomeHue.teal))
                                 .frame(width: 6, height: 6)
                                 .offset(x: px(diaper, window, width) - 3, y: 38)
                         }
                         Rectangle()
-                            .fill(HubColor.homeAccent)
+                            .fill(Color.white)
                             .frame(width: 1.5, height: 48)
                             .offset(x: nowX - 0.75, y: -2)
                     }
@@ -2146,13 +2158,13 @@ struct HomeBabyDayStrip: View {
             : AnyLayout(HStackLayout(alignment: .top, spacing: HubSpace.l))
         layout {
             count("\(feeds)", label: feeds == 1 ? "feed" : "feeds") {
-                Capsule().fill(HubColor.homeAccent).frame(width: 4, height: 12)
+                Capsule().fill(HomeHue.solid(HomeHue.amber)).frame(width: 4, height: 12)
             }
             count("\(diapers)", label: diapers == 1 ? "diaper" : "diapers") {
-                Circle().fill(HubColor.ink.opacity(0.55)).frame(width: 6, height: 6)
+                Circle().fill(HomeHue.solid(HomeHue.teal)).frame(width: 6, height: 6)
             }
             count(HomeDayScale.durationText(sleep), label: "sleep") {
-                Capsule().fill(HubColor.ink.opacity(colorScheme == .dark ? 0.28 : 0.18)).frame(width: 14, height: 6)
+                Capsule().fill(HomeHue.solid(HomeHue.indigo)).frame(width: 14, height: 6)
             }
         }
     }
@@ -2187,7 +2199,7 @@ struct HomeSegmentBar: View {
         HStack(spacing: 3) {
             ForEach(0..<segments, id: \.self) { index in
                 Capsule()
-                    .fill(index < lit ? HubColor.homeAccent : HubColor.ink.opacity(colorScheme == .dark ? 0.16 : 0.10))
+                    .fill(index < lit ? AnyShapeStyle(LinearGradient(colors: HomeHue.gold, startPoint: .leading, endPoint: .trailing)) : AnyShapeStyle(HubColor.ink.opacity(colorScheme == .dark ? 0.16 : 0.10)))
                     .frame(height: 6)
             }
         }

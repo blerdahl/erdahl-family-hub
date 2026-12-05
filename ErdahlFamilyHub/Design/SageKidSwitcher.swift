@@ -24,7 +24,7 @@ struct SageKidSwitcher: View {
     var body: some View {
         switch sectionStyle {
         case .card: chipBody
-        case .editorial: textTabBody
+        case .editorial, .glass: textTabBody
         }
     }
 

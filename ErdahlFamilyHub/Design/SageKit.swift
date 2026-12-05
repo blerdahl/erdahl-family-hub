@@ -390,7 +390,7 @@ struct SageTile<Content: View>: View {
                     Image(systemName: systemImage)
                         .font(.title3)
                         .symbolRenderingMode(.hierarchical)
-                        .foregroundStyle(HubColor.homeAccent)
+                        .foregroundStyle(tint)
                         .accessibilityHidden(true)
                     Spacer(minLength: 4)
                     Image(systemName: "plus")
@@ -649,7 +649,7 @@ struct SageDiaperTile: View {
     var onLongPressKind: (JackDiaperKind) -> Void
 
     var body: some View {
-        SageTile(systemImage: "drop.fill", title: "Diaper", tint: HubColor.plum, style: style, action: {
+        SageTile(systemImage: "drop.fill", title: "Diaper", tint: style == .stat ? HomeHue.solid(HomeHue.teal) : HubColor.plum, style: style, action: {
             showingChoice = true
         }) {
             if style == .stat {
