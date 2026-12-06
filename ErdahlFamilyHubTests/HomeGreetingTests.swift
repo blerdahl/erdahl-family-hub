@@ -163,4 +163,24 @@ final class HomeGreetingTests: XCTestCase {
         components.minute = minute
         return calendar.date(from: components)!
     }
+
+    // MARK: - CP-26 round 9 iconography
+
+    func testEventKindsFromTitleKeywords() {
+        XCTAssertEqual(HomeIconography.eventKind(for: "Family brunch"), .meal)
+        XCTAssertEqual(HomeIconography.eventKind(for: "Dinner prep"), .meal)
+        XCTAssertEqual(HomeIconography.eventKind(for: "Park playdate"), .kids)
+        XCTAssertEqual(HomeIconography.eventKind(for: "Farmers market"), .errand)
+        XCTAssertEqual(HomeIconography.eventKind(for: "Pediatrician checkup"), .appointment)
+        XCTAssertEqual(HomeIconography.eventKind(for: "Quarterly planning"), .other)
+        XCTAssertNil(HomeIconography.EventKind.other.symbol)
+    }
+
+    func testGrocerySymbolsFallBackToCart() {
+        XCTAssertEqual(HomeIconography.grocerySymbol(for: "Bananas"), "leaf")
+        XCTAssertEqual(HomeIconography.grocerySymbol(for: "Salmon fillets"), "fish")
+        XCTAssertEqual(HomeIconography.grocerySymbol(for: "Baby carrots"), "carrot")
+        XCTAssertEqual(HomeIconography.grocerySymbol(for: "Whole milk"), "waterbottle")
+        XCTAssertEqual(HomeIconography.grocerySymbol(for: "Batteries"), "cart")
+    }
 }

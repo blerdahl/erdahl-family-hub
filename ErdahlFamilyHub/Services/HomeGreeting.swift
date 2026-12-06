@@ -137,3 +137,67 @@ struct HomeGreetingLayout: Equatable, Sendable {
         )
     }
 }
+
+/// CP-26 round 9: quiet monochrome SF Symbols that let Home's icons do the
+/// work instead of words. Pure keyword matching on titles already shown.
+enum HomeIconography {
+    enum EventKind: String, Equatable {
+        case meal, kids, appointment, errand, other
+
+        var symbol: String? {
+            switch self {
+            case .meal: return "fork.knife"
+            case .kids: return "figure.and.child.holdinghands"
+            case .appointment: return "stethoscope"
+            case .errand: return "bag"
+            case .other: return nil // drawn as a small calendar dot
+            }
+        }
+
+        var spokenName: String {
+            switch self {
+            case .meal: return "Meal"
+            case .kids: return "Kids"
+            case .appointment: return "Appointment"
+            case .errand: return "Errand"
+            case .other: return "Event"
+            }
+        }
+    }
+
+    private static let appointmentWords = ["doctor", "dentist", "appt", "appointment", "checkup", "check-up", "pediatric", "vet", "haircut", "clinic", "therapy", "meeting", "call"]
+    private static let mealWords = ["breakfast", "brunch", "lunch", "dinner", "supper", "meal", "prep", "cook", "restaurant", "pizza", "coffee", "bbq"]
+    private static let kidsWords = ["playdate", "park", "school", "daycare", "swim", "practice", "class", "lesson", "soccer", "story", "library", "zoo", "nap", "kids", "baby"]
+    private static let errandWords = ["market", "store", "pickup", "pick up", "grocer", "shop", "errand", "return", "post office", "pharmacy", "target", "costco", "drop off", "drop-off"]
+
+    static func eventKind(for title: String) -> EventKind {
+        let t = title.lowercased()
+        func has(_ words: [String]) -> Bool { words.contains { t.contains($0) } }
+        if has(appointmentWords) { return .appointment }
+        if has(mealWords) { return .meal }
+        if has(kidsWords) { return .kids }
+        if has(errandWords) { return .errand }
+        return .other
+    }
+
+    private static let grocerySymbols: [(words: [String], symbol: String)] = [
+        (["carrot", "potato", "onion", "pepper", "broccoli", "veg", "tomato", "cucumber", "celery", "squash"], "carrot"),
+        (["fish", "salmon", "tuna", "shrimp", "cod"], "fish"),
+        (["spinach", "lettuce", "kale", "herb", "basil", "cilantro", "avocado", "apple", "banana", "berr", "fruit", "lemon", "lime", "orange", "grape", "salad"], "leaf"),
+        (["chicken", "beef", "pork", "turkey", "steak", "pasta", "rice", "cheese", "sauce"], "fork.knife"),
+        (["coffee", "tea"], "cup.and.saucer"),
+        (["milk", "juice", "water", "oat", "formula", "yogurt", "cream"], "waterbottle"),
+        (["egg", "bacon", "butter"], "frying.pan"),
+        (["bread", "bagel", "tortilla", "cake", "muffin", "flour", "cookie"], "birthday.cake"),
+        (["dog", "cat", "pet", "treat", "kibble"], "pawprint"),
+        (["soap", "detergent", "towel", "tissue", "wipes", "diaper", "sponge", "clean", "toilet"], "bubbles.and.sparkles")
+    ]
+
+    static func grocerySymbol(for title: String) -> String {
+        let t = title.lowercased()
+        for entry in grocerySymbols where entry.words.contains(where: { t.contains($0) }) {
+            return entry.symbol
+        }
+        return "cart"
+    }
+}

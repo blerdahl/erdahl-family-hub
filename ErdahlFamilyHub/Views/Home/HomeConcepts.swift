@@ -13,8 +13,9 @@ import UIKit
 // C — "Blocks": full-bleed saturated color bands, one per section, with
 //     Archivo Black numerals and Space Mono labels.
 //
-// Debug builds pick one with the `-homeConcept A|B|C` launch argument
-// (see `UITestHooks.homeConcept`); release builds never show them.
+// Round 9 made A ("calm" evolution: SF Pro, monochrome icons, cream
+// surfaces) the default Home. Debug builds can still pick B or C with
+// `-homeConcept A|B|C`, or the previous Home with `-homeStandard`.
 // All three read the same data Home already had — nothing new.
 
 enum HomeConcept: String, CaseIterable {
@@ -244,379 +245,445 @@ private func hex(_ value: UInt32) -> Color {
 
 private struct EditorialHome: View {
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .largeTitle) private var tempSize: CGFloat = 54
+    @ScaledMetric(relativeTo: .title) private var weatherGlyph: CGFloat = 40
+    @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 17
     var data: HomeConceptData
 
     private var p: EditorialPalette { .make(colorScheme) }
-    private func serif(_ size: CGFloat, _ style: Font.TextStyle) -> Font { HomeConceptFonts.font("DMSerifDisplay-Regular", size, relativeTo: style) }
-    private func italic(_ size: CGFloat, _ style: Font.TextStyle) -> Font { HomeConceptFonts.font("DMSerifDisplay-Italic", size, relativeTo: style) }
-    private func mono(_ size: CGFloat, _ style: Font.TextStyle) -> Font { HomeConceptFonts.font("IBMPlexMono-Medium", size, relativeTo: style) }
+    private var surface: Color { colorScheme == .dark ? hex(0x211B15) : hex(0xFBF7F0) }
+    private var hairline: Color { p.ink.opacity(colorScheme == .dark ? 0.14 : 0.09) }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                masthead
-                cover
-                    .padding(.top, 14)
-                rule(3).padding(.top, 22)
-                frontGrid
-                    .padding(.vertical, 18)
-                sectionHead("The Schedule", kicker: HomeConceptText.plural(data.events.count, "entry", "entries"))
-                schedule
+            VStack(alignment: .leading, spacing: 14) {
+                header
+                    .padding(.top, 12)
+                    .padding(.bottom, 4)
+                weatherPanel
+                glance
+                section(icon: "calendar", title: "Today", trailing: "\(data.events.count)", tab: .schedule, label: "Today, \(HomeConceptText.plural(data.events.count, "event", "events"))") { schedule }
                 if data.tracksBaby {
-                    sectionHead("The Nursery", kicker: "Feeds · Diapers · Sleep")
-                    nursery
+                    section(icon: "stroller", title: "Nursery", trailing: nil, tab: .kids, label: "Nursery") { nursery }
                 }
-                sectionHead("Errands", kicker: "To-dos & groceries")
-                errands
-                rule(3).padding(.top, 28)
-                Text(verbatim: "— 30 —")
-                    .font(mono(12, .caption))
-                    .foregroundStyle(p.muted)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 10)
-                    .accessibilityHidden(true)
+                section(icon: "checklist", title: "To-dos", trailing: "\(data.doneToday)/\(data.taskTotal)", tab: .todos, label: "To-dos, \(data.doneToday) of \(data.taskTotal) done") { todos }
+                section(icon: "cart", title: "Groceries", trailing: "\(data.groceries.count)", tab: .groceries, label: "Groceries, \(data.groceries.count) on the list") { groceries }
             }
-            .padding(.horizontal, 22)
-            .padding(.bottom, 40)
+            .padding(.horizontal, 18)
+            .padding(.bottom, 36)
             .foregroundStyle(p.ink)
         }
         .sageTabBarClearance()
         .background(p.paper.ignoresSafeArea())
+        .fontDesign(.default)
     }
 
-    private func rule(_ weight: CGFloat) -> some View {
-        Rectangle().fill(p.rule).frame(height: weight).accessibilityHidden(true)
+    // MARK: Pieces
+
+    private func icon(_ name: String) -> some View {
+        Image(systemName: name)
+            .font(.system(size: iconSize, weight: .light))
+            .symbolRenderingMode(.monochrome)
+            .foregroundStyle(p.accent)
+            .frame(width: iconSize + 9, height: iconSize + 9)
+            .accessibilityHidden(true)
     }
 
-    private var masthead: some View {
-        VStack(spacing: 6) {
-            rule(1)
-            ViewThatFits(in: .horizontal) {
-                HStack {
-                    Text("THE BRIGHTDOOR DAILY")
-                    Spacer(minLength: 8)
-                    Text(verbatim: "No. \(Calendar.current.ordinality(of: .day, in: .year, for: data.now) ?? 1)")
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("THE BRIGHTDOOR DAILY")
-                    Text(verbatim: "No. \(Calendar.current.ordinality(of: .day, in: .year, for: data.now) ?? 1)")
-                }
-            }
-            .font(mono(11, .caption))
-            .tracking(2)
-            rule(1)
-        }
-        .padding(.top, 8)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("BrightDoor Daily")
-    }
-
-    private var cover: some View {
+    private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(data.now, format: .dateTime.weekday(.wide))
-                .font(serif(86, .largeTitle))
-                .foregroundStyle(p.accent)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-            Text(data.now, format: .dateTime.month(.wide).day())
-                .font(italic(40, .title))
-                .padding(.top, -14)
-            Text(headline)
-                .font(serif(30, .title2))
+            Text(data.now, format: .dateTime.weekday(.wide).month(.abbreviated).day())
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(p.muted)
+            Text(greetingLine)
+                .font(HomeConceptFonts.font("DMSerifDisplay-Regular", 30, relativeTo: .title))
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 12)
+                .accessibilityLabel(data.spokenGreeting)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("home-greeting")
-            Text(deck)
-                .font(mono(12, .caption))
-                .tracking(1)
-                .foregroundStyle(p.muted)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 4)
         }
     }
 
-    private var headline: String {
-        if let name = data.firstName { return "\(data.salutation), \(name)." }
-        return "\(data.salutation)."
+    private var greetingLine: String {
+        if let name = data.firstName, !name.isEmpty { return "\(data.salutation), \(name)" }
+        return data.salutation
     }
 
-    private var deck: String {
-        var parts = [HomeConceptText.plural(data.dueTasks.count, "THING DUE", "THINGS DUE")]
-        parts.append("\(data.groceries.count) ON THE LIST")
-        if data.tracksBaby { parts.append(HomeConceptText.plural(data.feedsToday, "FEED", "FEEDS")) }
-        return parts.joined(separator: "  ·  ")
+    private func panel<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        content()
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(surface))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(hairline, lineWidth: 0.5))
     }
+
+    // Weather: one quiet glyph, a light temperature, high/low arrows.
+    private var weatherPanel: some View {
+        panel {
+            if let w = data.weather {
+                let layout = data.stacks
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                    : AnyLayout(HStackLayout(alignment: .center, spacing: 14))
+                layout {
+                    Image(systemName: w.symbolName.replacingOccurrences(of: ".fill", with: ""))
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(p.accent, p.muted.opacity(0.7))
+                        .font(.system(size: weatherGlyph, weight: .thin))
+                        .frame(minWidth: weatherGlyph + 8)
+                        .accessibilityHidden(true)
+                    Text(verbatim: w.temperature)
+                        .font(.system(size: min(tempSize, 80), weight: .light))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    if !data.stacks { Spacer(minLength: 0) }
+                    VStack(alignment: data.stacks ? .leading : .trailing, spacing: 6) {
+                        if let c = data.conditionText {
+                            Text(c).font(.subheadline.weight(.medium))
+                        }
+                        HStack(spacing: 10) {
+                            Label { Text(verbatim: w.high) } icon: { Image(systemName: "arrow.up").font(.caption.weight(.light)) }
+                                .accessibilityLabel("High \(w.high)")
+                            Label { Text(verbatim: w.low) } icon: { Image(systemName: "arrow.down").font(.caption.weight(.light)) }
+                                .accessibilityLabel("Low \(w.low)")
+                        }
+                        .labelStyle(TightLabel())
+                        .font(.subheadline)
+                        .foregroundStyle(p.muted)
+                        Link("Weather", destination: data.weatherAttributionURL)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(p.muted)
+                            .underline()
+                            .frame(minHeight: 28)
+                    }
+                }
+                .accessibilityElement(children: .contain)
+            } else {
+                HStack(spacing: 10) {
+                    icon("cloud.sun")
+                    Text("Weather").font(.subheadline).foregroundStyle(p.muted)
+                    Spacer()
+                    Link("Weather", destination: data.weatherAttributionURL).font(.caption).underline()
+                }
+            }
+        }
+    }
+
+    // Glance: icon + number, no sentence.
+    private var glance: some View {
+        var items: [GlanceItem] = [
+            GlanceItem(symbol: "checklist", value: "\(data.dueTasks.count)", spoken: "\(data.dueTasks.count) to-dos due", tab: .todos),
+            GlanceItem(symbol: "calendar", value: "\(data.events.count)", spoken: HomeConceptText.plural(data.events.count, "event", "events") + " today", tab: .schedule),
+            GlanceItem(symbol: "cart", value: "\(data.groceries.count)", spoken: "\(data.groceries.count) groceries", tab: .groceries)
+        ]
+        if data.tracksBaby {
+            items.append(GlanceItem(symbol: "waterbottle", value: "\(data.feedsToday)", spoken: HomeConceptText.plural(data.feedsToday, "feed", "feeds") + " today", tab: .kids))
+        }
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: data.stacks ? 2 : items.count)
+        return LazyVGrid(columns: columns, spacing: 10) {
+            ForEach(items) { item in
+                Button { data.open(item.tab) } label: {
+                    VStack(spacing: 6) {
+                        icon(item.symbol)
+                        Text(verbatim: item.value)
+                            .font(.title3.weight(.semibold))
+                            .monospacedDigit()
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(surface))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(hairline, lineWidth: 0.5))
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(item.spoken)
+                .accessibilityAddTraits(.isButton)
+            }
+        }
+    }
+
+    private func section<Content: View>(icon name: String, title: String, trailing: String?, tab: HubTab, label: String, @ViewBuilder content: () -> Content) -> some View {
+        panel {
+            VStack(alignment: .leading, spacing: 14) {
+                Button { data.open(tab) } label: {
+                    HStack(spacing: 8) {
+                        icon(name)
+                        Text(title).font(.headline)
+                        Spacer(minLength: 8)
+                        if let trailing {
+                            Text(verbatim: trailing)
+                                .font(.subheadline.weight(.medium))
+                                .monospacedDigit()
+                                .foregroundStyle(p.muted)
+                        }
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(p.muted.opacity(0.6))
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(label)
+                .accessibilityAddTraits([.isHeader, .isButton])
+                content()
+            }
+        }
+    }
+
+    // MARK: Today
 
     @ViewBuilder
-    private var frontGrid: some View {
-        let layout = data.stacks
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 18))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: 18))
-        layout {
-            weatherColumn
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if !data.stacks {
-                Rectangle().fill(p.rule).frame(width: 1).accessibilityHidden(true)
-            } else {
-                rule(1)
-            }
-            tallyColumn
-                .frame(maxWidth: data.stacks ? .infinity : 110, alignment: .leading)
-        }
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private var weatherColumn: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("WEATHER")
-                .font(mono(11, .caption))
-                .tracking(2)
-                .foregroundStyle(p.accent)
-            if let w = data.weather {
-                Text(w.temperature)
-                    .font(serif(104, .largeTitle))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .padding(.vertical, -10)
-                Text(data.conditionText ?? "")
-                    .font(italic(24, .title3))
-                Text(verbatim: "High \(w.high) · Low \(w.low)")
-                    .font(mono(12, .caption))
-                    .foregroundStyle(p.muted)
-                    .padding(.top, 2)
-            } else {
-                Text("Weather unavailable")
-                    .font(italic(22, .title3))
-            }
-            Link("Weather", destination: data.weatherAttributionURL)
-                .font(mono(12, .caption))
-                .underline()
-                .foregroundStyle(p.ink)
-                .frame(minHeight: 30, alignment: .leading)
-        }
-        .accessibilityElement(children: .contain)
-    }
-
-    private var tallyColumn: some View {
-        Button { data.open(.todos) } label: {
-            VStack(alignment: .leading, spacing: 10) {
-                tally(data.dueTasks.count, "Due")
-                tally(data.doneToday, "Done")
-                tally(data.overdue, "Overdue", accent: data.overdue > 0)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(data.dueTasks.count) due, \(data.doneToday) done, \(data.overdue) overdue")
-        .accessibilityHint("Opens To-dos")
-    }
-
-    private func tally(_ n: Int, _ label: String, accent: Bool = false) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text("\(n)")
-                .font(serif(44, .title))
-                .foregroundStyle(accent ? p.accent : p.ink)
-                .monospacedDigit()
-            Text(label.uppercased())
-                .font(mono(11, .caption))
-                .tracking(1.5)
-                .foregroundStyle(p.muted)
-        }
-    }
-
-    private func sectionHead(_ title: String, kicker: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            rule(3)
-            HStack(alignment: .firstTextBaseline) {
-                Text(title)
-                    .font(italic(34, .title))
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 8)
-                Text(kicker.uppercased())
-                    .font(mono(10, .caption2))
-                    .tracking(1.5)
-                    .foregroundStyle(p.muted)
-                    .multilineTextAlignment(.trailing)
-            }
-            rule(1)
-        }
-        .padding(.top, 26)
-        .padding(.bottom, 8)
-    }
-
     private var schedule: some View {
-        Button { data.open(.schedule) } label: {
+        let rows = Array(data.events.prefix(5))
+        if rows.isEmpty {
+            HStack(spacing: 8) {
+                icon("sun.horizon")
+                Text("Clear").font(.subheadline).foregroundStyle(p.muted)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Nothing scheduled")
+        } else {
             VStack(alignment: .leading, spacing: 0) {
-                let rows = Array(data.events.prefix(6))
-                if rows.isEmpty {
-                    Text("Nothing on the calendar today.")
-                        .font(italic(22, .title3))
-                        .foregroundStyle(p.muted)
-                        .padding(.vertical, 10)
-                }
                 let nowIndex = rows.firstIndex { !$0.isAllDay && $0.start > data.now } ?? rows.count
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, event in
-                    if index == nowIndex {
-                        nowRow
-                    }
-                    scheduleRow(event)
+                    if index == nowIndex { nowMarker }
+                    eventRow(event)
                 }
-                if nowIndex == rows.count, !rows.isEmpty {
-                    nowRow
-                }
+                if nowIndex == rows.count { nowMarker }
             }
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .accessibilityHint("Opens Schedule")
     }
 
-    private var nowRow: some View {
-        HStack(spacing: 8) {
-            Text("NOW \(HomeConceptText.time(data.now))")
-                .font(mono(11, .caption))
-                .tracking(1.5)
-                .foregroundStyle(p.accent)
-                .fixedSize()
-            Rectangle().fill(p.accent).frame(height: 2)
+    private var nowMarker: some View {
+        HStack(spacing: 6) {
+            Circle().fill(p.accent).frame(width: 6, height: 6)
+            Rectangle().fill(p.accent.opacity(0.7)).frame(height: 1)
         }
-        .padding(.vertical, 6)
-        .accessibilityLabel("Now, \(HomeConceptText.time(data.now))")
+        .padding(.leading, 10)
+        .padding(.vertical, 4)
+        .accessibilityHidden(true)
     }
 
-    private func scheduleRow(_ event: HomeConceptData.Event) -> some View {
+    private func eventRow(_ event: HomeConceptData.Event) -> some View {
+        let kind = HomeIconography.eventKind(for: event.title)
         let past = !event.isAllDay && event.end <= data.now
-        let layout = data.stacks
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 14))
-        return VStack(spacing: 0) {
-            layout {
-                Text(event.isAllDay ? "ALL DAY" : HomeConceptText.time(event.start))
-                    .font(mono(12, .caption))
-                    .monospacedDigit()
-                    .foregroundStyle(past ? p.muted : p.accent)
-                    .frame(minWidth: data.stacks ? nil : 74, alignment: .leading)
-                Text(event.title)
-                    .font(serif(22, .title3))
-                    .strikethrough(past, color: p.muted)
-                    .foregroundStyle(past ? p.muted : p.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(.vertical, 9)
-            Rectangle().fill(p.rule.opacity(0.25)).frame(height: 0.5)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private var nursery: some View {
-        Button { data.open(.kids) } label: {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(data.lastFeed.map { HomeConceptText.elapsed(data.now.timeIntervalSince($0)) } ?? "—")
-                        .font(serif(64, .largeTitle))
-                        .foregroundStyle(p.accent)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                    Text("since the\nlast feed")
-                        .font(italic(20, .title3))
-                        .fixedSize()
-                }
-                if let next = data.nextFeed {
-                    Text("NEXT FEED ~\(next.timeText)\(next.countdownText.map { " · \($0.uppercased())" } ?? "")")
-                        .font(mono(12, .caption))
-                        .tracking(1)
-                }
-                let layout = data.stacks
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                    : AnyLayout(HStackLayout(alignment: .top, spacing: 0))
-                layout {
-                    nurseryStat("\(data.feedsToday)", "Feeds")
-                    nurseryStat("\(data.diapersToday)", "Diapers")
-                    nurseryStat(HomeConceptText.elapsed(data.sleepToday), data.asleepSince == nil ? "Sleep · awake" : "Sleep · asleep")
+        return HStack(spacing: 12) {
+            Group {
+                if let symbol = kind.symbol {
+                    icon(symbol)
+                } else {
+                    Circle().fill(p.accent).frame(width: 6, height: 6)
+                        .frame(width: iconSize + 9, height: iconSize + 9)
+                        .accessibilityHidden(true)
                 }
             }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(nurseryLabel)
-        .accessibilityHint("Opens Kids")
-    }
-
-    private var nurseryLabel: String {
-        var s = data.lastFeed.map { "Last feed \(HomeConceptText.elapsed(data.now.timeIntervalSince($0))) ago. " } ?? "No feed logged. "
-        s += "\(data.feedsToday) feeds, \(data.diapersToday) diapers, \(HomeConceptText.elapsed(data.sleepToday)) of sleep today."
-        return s
-    }
-
-    private func nurseryStat(_ value: String, _ label: String) -> some View {
-        HStack(spacing: 0) {
-            Rectangle().fill(p.rule).frame(width: 2).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(value)
-                    .font(serif(30, .title2))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                Text(label.uppercased())
-                    .font(mono(10, .caption2))
-                    .tracking(1.2)
-                    .foregroundStyle(p.muted)
-            }
-            .padding(.leading, 8)
+            Text(event.isAllDay ? "All day" : HomeConceptText.time(event.start))
+                .font(.subheadline)
+                .monospacedDigit()
+                .foregroundStyle(p.muted)
+                .frame(minWidth: data.stacks ? nil : 68, alignment: .leading)
+            Text(event.title)
+                .font(.body)
+                .lineLimit(data.stacks ? nil : 1)
             Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity)
-        .fixedSize(horizontal: false, vertical: true)
+        .padding(.vertical, 7)
+        .opacity(past ? 0.42 : 1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(kind.spokenName): \(event.title), \(event.isAllDay ? "all day" : HomeConceptText.time(event.start))\(past ? ", earlier" : "")")
     }
 
-    @ViewBuilder
-    private var errands: some View {
-        let layout = data.stacks
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 18))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: 18))
-        layout {
-            errandColumn(title: "To-dos", big: "\(data.doneToday)/\(data.taskTotal)", caption: "done today", items: data.dueTasks.prefix(2).map(\.displayTitle), tab: .todos)
-            if !data.stacks { Rectangle().fill(p.rule).frame(width: 1).accessibilityHidden(true) }
-            errandColumn(title: "Groceries", big: "\(data.groceries.count)", caption: "on the list", items: data.groceries.prefix(2).map(\.displayTitle), tab: .groceries)
-        }
-        .fixedSize(horizontal: false, vertical: true)
-    }
+    // MARK: Nursery
 
-    private func errandColumn(title: String, big: String, caption: String, items: [String], tab: HubTab) -> some View {
-        Button { data.open(tab) } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(title.uppercased())
-                    .font(mono(11, .caption))
-                    .tracking(2)
-                    .foregroundStyle(p.accent)
-                Text(big)
-                    .font(serif(54, .largeTitle))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                Text(caption)
-                    .font(italic(18, .body))
-                    .foregroundStyle(p.muted)
-                ForEach(items, id: \.self) { item in
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(verbatim: "▢")
-                            .font(mono(12, .caption))
-                            .accessibilityHidden(true)
-                        Text(item)
-                            .font(serif(18, .body))
-                            .fixedSize(horizontal: false, vertical: true)
+    private var nursery: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            let trio: [GlanceItem] = [
+                GlanceItem(symbol: "waterbottle", value: "\(data.feedsToday)", spoken: HomeConceptText.plural(data.feedsToday, "feed", "feeds"), tab: .kids),
+                GlanceItem(symbol: "drop", value: "\(data.diapersToday)", spoken: HomeConceptText.plural(data.diapersToday, "diaper", "diapers"), tab: .kids),
+                GlanceItem(symbol: "moon.zzz", value: HomeConceptText.elapsed(data.sleepToday), spoken: "\(HomeConceptText.elapsed(data.sleepToday)) sleep", tab: .kids)
+            ]
+            let layout = data.stacks
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                : AnyLayout(HStackLayout(alignment: .center, spacing: 0))
+            layout {
+                ForEach(trio) { item in
+                    HStack(spacing: 8) {
+                        icon(item.symbol)
+                        Text(verbatim: item.value)
+                            .font(.title3.weight(.semibold))
+                            .monospacedDigit()
                     }
+                    .frame(maxWidth: data.stacks ? nil : .infinity, alignment: .leading)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(item.spoken + " today")
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
+            NurseryStrip(now: data.now, feeds: data.feeds, diapers: data.diapers, sleeps: data.sleeps, asleepSince: data.asleepSince, ink: p.ink, accent: p.accent, muted: p.muted)
+                .frame(height: 58)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Last 12 hours: \(HomeConceptText.plural(stripCount(data.feeds), "feed", "feeds")), \(HomeConceptText.plural(stripCount(data.diapers), "diaper", "diapers"))")
+            HStack(spacing: 18) {
+                if let last = data.lastFeed {
+                    HStack(spacing: 6) {
+                        icon("clock.arrow.circlepath")
+                        Text(verbatim: HomeConceptText.elapsed(data.now.timeIntervalSince(last)))
+                            .font(.subheadline.weight(.medium))
+                            .monospacedDigit()
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Last feed \(HomeConceptText.elapsed(data.now.timeIntervalSince(last))) ago")
+                }
+                if let next = data.nextFeed {
+                    HStack(spacing: 6) {
+                        icon("bell")
+                        Text(verbatim: next.timeText)
+                            .font(.subheadline.weight(.medium))
+                            .monospacedDigit()
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Next feed about \(next.timeText)")
+                }
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint(tab == .groceries ? "Opens Groceries" : "Opens To-dos")
+    }
+
+    private func stripCount(_ dates: [Date]) -> Int {
+        dates.filter { $0 > data.now.addingTimeInterval(-12 * 3600) && $0 <= data.now }.count
+    }
+
+    // MARK: To-dos
+
+    private var todos: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            let total = min(data.taskTotal, 10)
+            let done = min(data.doneToday, total)
+            HStack(spacing: 6) {
+                ForEach(0..<total, id: \.self) { i in
+                    Image(systemName: i < done ? "checkmark.square" : "square")
+                        .font(.system(size: iconSize + 2, weight: .light))
+                        .foregroundStyle(i < done ? p.accent : p.muted.opacity(0.6))
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(data.doneToday) of \(data.taskTotal) done today")
+            ForEach(data.dueTasks.prefix(2)) { task in
+                HStack(spacing: 10) {
+                    Image(systemName: "square")
+                        .font(.system(size: iconSize, weight: .light))
+                        .foregroundStyle(p.muted)
+                        .accessibilityHidden(true)
+                    Text(task.title)
+                        .font(.body)
+                        .lineLimit(data.stacks ? nil : 1)
+                }
+            }
+        }
+    }
+
+    // MARK: Groceries
+
+    private var groceries: some View {
+        let shown = Array(data.groceries.prefix(data.stacks ? 3 : 5))
+        let extra = data.groceries.count - shown.count
+        let columns = [GridItem(.adaptive(minimum: data.stacks ? 140 : 58), spacing: 8, alignment: .top)]
+        return LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
+            ForEach(shown) { item in
+                VStack(spacing: 6) {
+                    Image(systemName: HomeIconography.grocerySymbol(for: item.title))
+                        .font(.system(size: iconSize + 3, weight: .light))
+                        .foregroundStyle(p.accent)
+                        .frame(width: 46, height: 46)
+                        .background(Circle().fill(p.accent.opacity(colorScheme == .dark ? 0.14 : 0.08)))
+                        .accessibilityHidden(true)
+                    Text(item.title)
+                        .font(.caption)
+                        .foregroundStyle(p.muted)
+                        .lineLimit(data.stacks ? 2 : 1)
+                        .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .combine)
+            }
+            if extra > 0 {
+                Text(verbatim: "+\(extra)")
+                    .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(p.ink)
+                    .frame(width: 46, height: 46)
+                    .overlay(Circle().strokeBorder(hairline, lineWidth: 1))
+                    .frame(maxWidth: .infinity)
+                    .accessibilityLabel("and \(extra) more")
+            }
+        }
+    }
+}
+
+private struct GlanceItem: Identifiable {
+    var symbol: String
+    var value: String
+    var spoken: String
+    var tab: HubTab
+    var id: String { symbol }
+}
+
+private struct TightLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 2) { configuration.icon; configuration.title }
+    }
+}
+
+/// The last 12 hours as one hairline: feed and diaper marks at their
+/// times, sleep as a soft bar, hour ticks every 3 hours.
+private struct NurseryStrip: View {
+    var now: Date
+    var feeds: [Date]
+    var diapers: [Date]
+    var sleeps: [HomeConceptData.Span]
+    var asleepSince: Date?
+    var ink: Color
+    var accent: Color
+    var muted: Color
+
+    var body: some View {
+        GeometryReader { geo in
+            let start = now.addingTimeInterval(-12 * 3600)
+            let w = geo.size.width
+            let x: (Date) -> CGFloat = { d in
+                CGFloat(min(max(d.timeIntervalSince(start) / (12 * 3600), 0), 1)) * (w - 14) + 7
+            }
+            let spans = sleeps + (asleepSince.map { [HomeConceptData.Span(start: $0, end: now)] } ?? [])
+            ZStack(alignment: .topLeading) {
+                Rectangle().fill(ink.opacity(0.12)).frame(width: w, height: 1).offset(y: 24)
+                ForEach(0..<5, id: \.self) { i in
+                    let t = start.addingTimeInterval(Double(i) * 3 * 3600)
+                    Rectangle().fill(ink.opacity(0.18)).frame(width: 1, height: 6).offset(x: x(t), y: 21)
+                    Text(t, format: .dateTime.hour())
+                        .font(.caption2)
+                        .foregroundStyle(muted)
+                        .fixedSize()
+                        .offset(x: max(0, x(t) - 12), y: 38)
+                }
+                ForEach(Array(spans.enumerated()), id: \.offset) { _, span in
+                    if span.end > start {
+                        Capsule().fill(muted.opacity(0.28))
+                            .frame(width: max(4, x(span.end) - x(span.start)), height: 6)
+                            .offset(x: x(span.start), y: 21)
+                    }
+                }
+                ForEach(feeds.filter { $0 > start && $0 <= now }, id: \.self) { d in
+                    Image(systemName: "waterbottle")
+                        .font(.system(size: 11, weight: .light))
+                        .foregroundStyle(accent)
+                        .offset(x: x(d) - 5, y: 2)
+                }
+                ForEach(diapers.filter { $0 > start && $0 <= now }, id: \.self) { d in
+                    Image(systemName: "drop")
+                        .font(.system(size: 10, weight: .light))
+                        .foregroundStyle(muted)
+                        .offset(x: x(d) - 4, y: 27)
+                }
+            }
+        }
     }
 }
 

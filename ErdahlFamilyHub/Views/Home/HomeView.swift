@@ -39,19 +39,18 @@ struct HomeView: View {
 
     var body: some View {
         #if DEBUG
-        if let concept = UITestHooks.homeConcept {
-            conceptBody(concept)
-        } else {
+        if UITestHooks.contains("-homeStandard") {
             standardBody
+        } else {
+            conceptBody(UITestHooks.homeConcept ?? .editorial)
         }
         #else
-        standardBody
+        conceptBody(.editorial)
         #endif
     }
 
-    #if DEBUG
-    /// CP-26 round 8: one of three Home concepts (`-homeConcept A|B|C`),
-    /// fed the same data the standard Home shows.
+    /// CP-26: the concept Home (A by default; `-homeConcept A|B|C` in
+    /// debug builds), fed the same data the standard Home shows.
     private func conceptBody(_ concept: HomeConcept) -> some View {
         NavigationStack {
             TimelineView(.periodic(from: .now, by: 60)) { context in
@@ -100,7 +99,6 @@ struct HomeView: View {
             open: { tab in navigation.tab = tab }
         )
     }
-    #endif
 
     private var standardBody: some View {
         NavigationStack {

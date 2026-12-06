@@ -365,7 +365,7 @@ final class IPhoneQAScreenshotTests: XCTestCase {
     /// CP-26 round 8: the three Home concepts (`-homeConcept A|B|C`) —
     /// top, two scroll pages and dark, plus the top at Accessibility XL.
     func testHomeConceptCaptures() {
-        for concept in ["A", "B", "C"] {
+        for concept in ["A"] {
             for (appearance, extra, suffix) in [
                 ("light", [String](), ""),
                 ("dark", [String](), "-dark"),
