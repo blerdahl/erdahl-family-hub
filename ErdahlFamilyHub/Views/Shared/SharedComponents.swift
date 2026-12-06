@@ -52,7 +52,7 @@ struct SettingsSheetModifier: ViewModifier {
             Button {
                 showSettings.wrappedValue = true
             } label: {
-                SageToolbarIcon(systemName: "gearshape")
+                SageToolbarIcon(systemName: "gearshape", light: lightToolbar)
             }
             .accessibilityLabel("Settings")
             .accessibilityIdentifier("nav-settings")

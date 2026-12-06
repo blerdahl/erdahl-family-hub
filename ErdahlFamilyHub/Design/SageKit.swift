@@ -252,6 +252,9 @@ struct SageToolbarIcon: View {
     @Environment(\.hubLightToolbar) private var lightToolbar
     var systemName: String
     var size: CGFloat = 34
+    /// Set on Home's toolbar items so they stay chip-less even if the
+    /// environment does not reach the toolbar content.
+    var light: Bool = false
 
     var body: some View {
         Image(systemName: systemName)
@@ -263,7 +266,7 @@ struct SageToolbarIcon: View {
             // feedback: gear/"…" buttons "look dim" in dark mode). On Home
             // the chip and glass pill both come off so the sky shows through.
             .background(
-                lightToolbar ? Color.clear : HubColor.sage.opacity(colorScheme == .dark ? 0.26 : 0.16),
+                isLight ? Color.clear : HubColor.sage.opacity(colorScheme == .dark ? 0.26 : 0.16),
                 in: Circle()
             )
     }
@@ -274,8 +277,10 @@ struct SageToolbarIcon: View {
     // which is why gear/handoff/etc. toolbar icons read as faded out in
     // TestFlight dark-mode feedback. Plain `sage` (its dark variant is much
     // lighter) keeps the same hue while actually standing out.
+    private var isLight: Bool { light || lightToolbar }
+
     private var tint: Color {
-        if lightToolbar { return HubColor.ink }
+        if isLight { return HubColor.ink }
         return colorScheme == .dark ? HubColor.sage : HubColor.sageHeroStart
     }
 }

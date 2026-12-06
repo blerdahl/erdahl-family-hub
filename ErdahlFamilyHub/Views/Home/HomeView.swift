@@ -187,6 +187,7 @@ struct HomeView: View {
                 persistSnapshot()
             }
         }
+        .environment(\.hubLightToolbar, true)
         .task {
             cache = HomeSnapshotCache.load()
             // Each section loads independently and renders as soon as its
@@ -1238,7 +1239,7 @@ private struct HomeMoreMenu: ViewModifier {
                 Label("Hand off", systemImage: "arrow.left.arrow.right.circle")
             }
         } label: {
-            SageToolbarIcon(systemName: "ellipsis.circle")
+            SageToolbarIcon(systemName: "ellipsis.circle", light: true)
         }
         .accessibilityLabel("More")
     }
