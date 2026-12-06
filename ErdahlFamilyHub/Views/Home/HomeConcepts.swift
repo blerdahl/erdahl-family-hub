@@ -295,7 +295,7 @@ private struct EditorialHome: View {
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(p.muted)
             Text(greetingLine)
-                .font(HomeConceptFonts.font("DMSerifDisplay-Regular", 30, relativeTo: .title))
+                .font(.title.weight(.regular))
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityLabel(data.spokenGreeting)
                 .accessibilityAddTraits(.isHeader)
@@ -583,7 +583,7 @@ private struct EditorialHome: View {
     // MARK: Groceries
 
     private var groceries: some View {
-        let shown = Array(data.groceries.prefix(data.stacks ? 3 : 5))
+        let shown = Array(data.groceries.prefix(data.stacks ? 3 : 4))
         let extra = data.groceries.count - shown.count
         let columns = [GridItem(.adaptive(minimum: data.stacks ? 140 : 58), spacing: 8, alignment: .top)]
         return LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
@@ -598,7 +598,8 @@ private struct EditorialHome: View {
                     Text(item.title)
                         .font(.caption)
                         .foregroundStyle(p.muted)
-                        .lineLimit(data.stacks ? 2 : 1)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.85)
                         .multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity)

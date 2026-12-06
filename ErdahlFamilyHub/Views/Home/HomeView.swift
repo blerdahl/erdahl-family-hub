@@ -56,11 +56,50 @@ struct HomeView: View {
             TimelineView(.periodic(from: .now, by: 60)) { context in
                 HomeConceptView(concept: concept, data: conceptData(now: context.date))
             }
-            .toolbar(.hidden, for: .navigationBar)
+            // Same chrome as the standard Home: wordmark, More menu,
+            // Settings gear, sheets and deep-link handling.
+            .sageBrandToolbar(title: "Home")
+            .toolbar {
+                ToolbarItem(id: "home.more", placement: .topBarTrailing) {
+                    Menu {
+                        Button {
+                            showingOnDutyShift = true
+                        } label: {
+                            Label("On-duty shift", systemImage: "moon.stars.fill")
+                        }
+                        Button {
+                            showingHandoff = true
+                        } label: {
+                            Label("Hand off", systemImage: "arrow.left.arrow.right.circle")
+                        }
+                    } label: {
+                        SageToolbarIcon(systemName: "ellipsis.circle")
+                    }
+                    .accessibilityLabel("More")
+                }
+            }
+            .sheet(isPresented: $showingHandoff) {
+                HandoffView()
+            }
+            .sheet(isPresented: $showingOnDutyShift) {
+                OnDutyShiftSheet()
+            }
+            .sheet(isPresented: $showPredictionsPaywall) {
+                PaywallView()
+            }
+            .hubSettings(isPresented: $showingSettings)
+            .onChange(of: navigation.pendingOpenScreen) { _, _ in
+                consumePendingOpenScreen()
+            }
+            .onAppear {
+                consumePendingOpenScreen()
+            }
             .refreshable {
-                await reminders.refresh()
+                async let remindersRefresh: Void = reminders.refresh()
+                async let jackRefresh: Void = jack.refreshIfSignedIn()
                 schedule.reloadAnchor()
                 weather.start()
+                _ = await (remindersRefresh, jackRefresh)
             }
         }
         .task {
