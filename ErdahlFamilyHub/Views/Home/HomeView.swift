@@ -298,7 +298,7 @@ struct HomeView: View {
             }
         }
         .onPreferenceChange(HomeHeaderWidthKey.self) { headerAvailableWidth = $0 }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 14)
         .padding(.vertical, 14)
         .background { headerWash }
     }
@@ -381,7 +381,7 @@ struct HomeView: View {
                 // than the screen and used to be cut to "Good mor…": let it
                 // wrap onto a second line there instead.
                 .lineLimit(large || dynamicTypeSize.isAccessibilitySize ? 2 : 1)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(0.65)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -476,11 +476,11 @@ struct HomeView: View {
                 // cloud outlines) so they stay visible on the dark canvas
                 // instead of defaulting to a dim inherited tint.
                 Image(systemName: snapshot.symbolName)
-                    .font(.title3)
+                    .font(.body)
                     .symbolRenderingMode(.multicolor)
                     .foregroundStyle(HubColor.ink)
                 Text(snapshot.temperature)
-                    .font(.title3.weight(.semibold))
+                    .font(.headline.weight(.bold))
                     .foregroundStyle(HubColor.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
