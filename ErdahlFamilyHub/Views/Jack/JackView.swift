@@ -50,6 +50,9 @@ struct JackView: View {
     @State private var showPredictionsPaywall = false
     @State private var showingOnDutyShift = false
     @State private var pushedSection: KidsPushedSection?
+    /// Bumped once a minute so the nap-window section appears/disappears as
+    /// the estimate does, without a data change.
+    @State private var napWindowClock = Date()
 
     var body: some View {
         NavigationStack {
@@ -92,10 +95,16 @@ struct JackView: View {
             onDutySection
             heroSection
             rightNowSection
-            formulaSupplySection
-            diaperSupplySection
-            napWindowSection
             todaySection
+            if KidsSectionVisibility.showsFormulaSupply(hasSelectedKid: familyProfile.selectedKid != nil) {
+                formulaSupplySection
+            }
+            if KidsSectionVisibility.showsDiaperSupply(nudgesEnabled: settings.supplyNudgesEnabled, hasSelectedKid: familyProfile.selectedKid != nil) {
+                diaperSupplySection
+            }
+            if KidsSectionVisibility.showsNapWindow(estimatedWindowStart: napWindowStart) {
+                napWindowSection
+            }
             handoffSection
             growthHealthSection
             memoriesSection
@@ -118,6 +127,19 @@ struct JackView: View {
         // Setting it directly on the `List` guarantees the clearance
         // regardless of whether that ancestor inset propagates.
         .contentMargins(.top, 12, for: .scrollContent)
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60))
+                napWindowClock = Date()
+            }
+        }
+        // The nap card cancels its own reminder when its estimate goes away,
+        // but it is no longer in the list then; do it here.
+        .task(id: napWindowStart) {
+            if napWindowStart == nil, let kidID = familyProfile.selectedKid?.id {
+                NapWindowNotifier.cancel(kidID: kidID)
+            }
+        }
         .sageTabBarClearance()
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let pendingUndo {
@@ -679,6 +701,7 @@ struct JackView: View {
 
     private var rightNowSection: some View {
         Section {
+            kidsSectionTitle("Latest")
             TimelineView(.periodic(from: .now, by: 30)) { context in
                 HStack(spacing: 10) {
                     feedCard(now: context.date)
@@ -696,9 +719,19 @@ struct JackView: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             }
-        } header: {
-            SageSectionHeader("Latest")
         }
+    }
+
+    /// A scrolling title row instead of a pinned `Section` header: in this
+    /// full-bleed plain list a pinned header is transparent, so the tiles
+    /// slid up underneath it and looked clipped.
+    private func kidsSectionTitle(_ title: String) -> some View {
+        SageSectionHeader(title)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
+            .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 0, trailing: 16))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
     }
 
     private var formulaSupplySection: some View {
@@ -717,6 +750,13 @@ struct JackView: View {
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
         }
+    }
+
+    /// The nap-window estimate, so its section is only in the list while the
+    /// card has something to show.
+    private var napWindowStart: Date? {
+        guard let kidID = familyProfile.selectedKid?.id else { return nil }
+        return NapWindowCard.estimatedWindowStart(kidID: kidID, now: max(napWindowClock, Date()), settings: settings, nativeLog: nativeLog, jack: jack, familyProfile: familyProfile)
     }
 
     private var napWindowSection: some View {
@@ -1053,6 +1093,7 @@ struct JackView: View {
         // different `Date()` calls.
         let rows = todayRows(now: Date())
         return Section {
+            kidsSectionTitle("Today so far")
             // Wrapped so the elapsed active-sleep total and the midnight
             // "today" boundary both stay current without a log/data change
             // — plain computed properties here only re-evaluated when some
@@ -1077,8 +1118,6 @@ struct JackView: View {
                 // 8001: "list switches to a plain black background").
                 .listRowBackground(Color.clear)
             }
-        } header: {
-            SageSectionHeader("Today so far")
         }
     }
 

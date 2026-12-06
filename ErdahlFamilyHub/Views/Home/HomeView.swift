@@ -290,14 +290,37 @@ struct HomeView: View {
                 }
             }
         }
-        .padding(.horizontal, 4)
-        .padding(.top, 4)
+        // Measured before the wash's padding is added, so the stacking
+        // rule above sees the width the greeting and weather really get.
         .background {
             GeometryReader { geo in
                 Color.clear.preference(key: HomeHeaderWidthKey.self, value: geo.size.width)
             }
         }
         .onPreferenceChange(HomeHeaderWidthKey.self) { headerAvailableWidth = $0 }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+        .background { headerWash }
+    }
+
+    /// A soft time-of-day wash behind the greeting and weather: the
+    /// period's accent (ochre morning, sage afternoon, plum evening) fading
+    /// toward the canvas, with a hairline edge.
+    private var headerWash: some View {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        return shape
+            .fill(
+                LinearGradient(
+                    colors: [
+                        greetingAccent.opacity(colorScheme == .dark ? 0.26 : 0.18),
+                        greetingAccent.opacity(colorScheme == .dark ? 0.08 : 0.04)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            )
+            .overlay(shape.strokeBorder(greetingAccent.opacity(colorScheme == .dark ? 0.30 : 0.22), lineWidth: 0.5))
+            .accessibilityHidden(true)
     }
 
     @ViewBuilder
@@ -453,11 +476,11 @@ struct HomeView: View {
                 // cloud outlines) so they stay visible on the dark canvas
                 // instead of defaulting to a dim inherited tint.
                 Image(systemName: snapshot.symbolName)
-                    .font(.body)
+                    .font(.title3)
                     .symbolRenderingMode(.multicolor)
                     .foregroundStyle(HubColor.ink)
                 Text(snapshot.temperature)
-                    .font(.body.weight(.bold))
+                    .font(.title3.weight(.semibold))
                     .foregroundStyle(HubColor.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -466,15 +489,17 @@ struct HomeView: View {
                 Text("H:\(snapshot.high)")
                 Text("L:\(snapshot.low)")
             }
-            .font(.caption2.weight(.semibold))
-            .foregroundStyle(HubColor.muted)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(HubColor.textSecondary)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
             // Visible "Weather" link is the attribution WeatherKit's terms
-            // require; kept compact so it doesn't add a tall trailing column.
+            // require; kept compact so it doesn't add a tall trailing column,
+            // and underlined at caption size so it stays legible on the wash.
             Link("Weather", destination: weatherAttributionURL)
-                .font(.caption2)
-                .foregroundStyle(HubColor.muted)
+                .font(.caption)
+                .underline()
+                .foregroundStyle(HubColor.textSecondary)
                 .lineLimit(1)
         }
         .fixedSize(horizontal: true, vertical: false)

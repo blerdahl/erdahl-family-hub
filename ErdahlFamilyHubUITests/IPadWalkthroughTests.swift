@@ -362,6 +362,46 @@ final class IPhoneQAScreenshotTests: XCTestCase {
         }
     }
 
+    /// CP-26 round 11: Home in dark mode, and the Kids tab (light and dark,
+    /// top plus two swipes) to check the order (Latest, Today so far, then
+    /// the supply cards) and that no blank gap sits between the cards.
+    func testKidsTabAndDarkHomeCaptures() {
+        let dark = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", "dark"])
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        dismissSystemAlerts(wait: 3)
+        dismissAppAlerts(dark, wait: 3)
+        RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+        attach(dark, "iphone-home-review-dark-top")
+        dark.terminate()
+
+        for appearance in ["light", "dark"] {
+            let app = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", appearance])
+            RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+            dismissSystemAlerts(wait: 3)
+            dismissAppAlerts(app, wait: 3)
+            let tab = ScenarioUI.element(app, "tab-kids")
+            XCTAssertTrue(tab.waitForExistence(timeout: 10), "tab-kids missing")
+            tab.tap()
+            RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+            dismissAppAlerts(app, wait: 0)
+            attach(app, "iphone-kids-\(appearance)-top")
+            let today = app.staticTexts["Today so far"]
+            let formula = app.staticTexts["Formula supply"]
+            if today.exists, formula.exists {
+                XCTAssertLessThan(today.frame.minY, formula.frame.minY, "Today so far should sit above the supply cards")
+            }
+            let scroll = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch
+            if scroll.exists {
+                for page in 1...2 {
+                    scroll.swipeUp(velocity: .slow)
+                    RunLoop.current.run(until: Date().addingTimeInterval(1.2))
+                    attach(app, "iphone-kids-\(appearance)-scrolled-\(page)")
+                }
+            }
+            app.terminate()
+        }
+    }
+
     func testSettingsFeedbackRow() {
         let app = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", "light"])
         ScenarioUI.openSettings(app)
