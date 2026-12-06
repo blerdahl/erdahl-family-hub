@@ -262,8 +262,9 @@ enum HubAppearance {
     }
 }
 
-/// Hearth card surface: paper card, 20pt continuous corners, and a dashed
-/// "stitched" border inset just inside the edge.
+/// Hearth card surface: paper card, 20pt continuous corners, a solid
+/// hairline and a soft shadow so each section is clearly defined against
+/// the page (the old light-mode dashed stitch is gone).
 struct HearthCardModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
     var cornerRadius: CGFloat = 20
@@ -273,31 +274,16 @@ struct HearthCardModifier: ViewModifier {
         content
             .background(fill, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .overlay {
-                if colorScheme == .dark {
-                    // A crisp solid hairline right at the card's own edge,
-                    // not the light-mode dashed stitch inset by 5pt — Nov 15
-                    // feedback wanted dark cards to visibly separate from the
-                    // page, and the dashed stitch is intentionally
-                    // near-invisible at night (see `HubColor.stitch`'s own
-                    // doc comment). Light mode keeps its exact look below.
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .strokeBorder(HubColor.cardStroke, lineWidth: 1)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                } else {
-                    RoundedRectangle(cornerRadius: max(cornerRadius - 5, 4), style: .continuous)
-                        .strokeBorder(HubColor.stitch, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                        .padding(5)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(edge, lineWidth: 1)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
-            // A black drop shadow on an already-dark charcoal card reads as
-            // mud, not depth — cards separate by the canvas/card tone step
-            // alone at night (the "no heavy borders/shadows in dark mode"
-            // pass), so this drops to near-zero instead of the old 0.30
-            // (heavier than light mode's own 0.05).
-            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.03 : 0.05), radius: 8, y: 3)
+            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.28 : 0.10), radius: colorScheme == .dark ? 10 : 12, y: 4)
+    }
+
+    private var edge: Color {
+        colorScheme == .dark ? HubColor.cardStroke : HubColor.ink.opacity(0.10)
     }
 }
 
@@ -935,19 +921,19 @@ struct HubSectionCard<Content: View>: View {
     }
 
     private var headerAccent: Color {
-        HubColor.sage.readableOnLight(scheme: colorScheme)
+        tint.readableOnLight(scheme: colorScheme)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
-                // One accent for every section header (the caller's `tint`
-                // still colors the content), as a thin glyph on a soft tile.
+                // Thin glyph on a soft tile in the section's own tint, with
+                // a matching left-edge accent on the card (see overlay).
                 Image(systemName: icon)
                     .font(.subheadline.weight(.regular))
                     .foregroundStyle(headerAccent)
                     .frame(width: 28, height: 28)
-                    .background(headerAccent.opacity(colorScheme == .dark ? 0.20 : 0.13), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .background(headerAccent.opacity(colorScheme == .dark ? 0.22 : 0.14), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .accessibilityHidden(true)
                 // Was serif — per the type rule, serif is reserved for
                 // the wordmark and each tab's one big title/greeting, and
@@ -968,6 +954,19 @@ struct HubSectionCard<Content: View>: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .leading) {
+            UnevenRoundedRectangle(
+                topLeadingRadius: 20,
+                bottomLeadingRadius: 20,
+                bottomTrailingRadius: 0,
+                topTrailingRadius: 0,
+                style: .continuous
+            )
+            .fill(headerAccent)
+            .frame(width: 4)
+            .padding(.vertical, 12)
+            .accessibilityHidden(true)
+        }
         .hearthCard()
     }
 }

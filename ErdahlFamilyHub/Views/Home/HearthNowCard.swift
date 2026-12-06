@@ -11,6 +11,7 @@ struct HearthNowCard: View {
     @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(HubNavigation.self) private var navigation
     @Environment(NursingTimerStore.self) private var nursingTimer
+    @Environment(EntitlementStore.self) private var entitlements
 
     @State private var showingFeedSheet = false
     @State private var showingFeedAmountSheet = false
@@ -166,7 +167,7 @@ struct HearthNowCard: View {
     private func actionRow(_ kid: FamilyKidProfile, now: Date) -> some View {
         HStack(spacing: 10) {
             feedTile(kid, now: now)
-            sleepTile(kid)
+            sleepTile(kid, now: now)
             diaperTile(kid, now: now)
         }
     }
@@ -175,7 +176,8 @@ struct HearthNowCard: View {
         SageTile(systemImage: "fork.knife", title: "Feed", tint: HubColor.amber, action: {
             showingFeedAmountSheet = true
         }) {
-            if let last = feedEvents(for: kid).max(by: { $0.start < $1.start }) {
+            let last = feedEvents(for: kid).max(by: { $0.start < $1.start })
+            if let last {
                 // `lineLimit(2)`, not 1 — "Last: 8 hr 37 min ago" still
                 // truncated to "Last: 8 hr a…" on iPhone SE even after
                 // `minimumScaleFactor` bottomed out (TestFlight screenshot
@@ -190,6 +192,11 @@ struct HearthNowCard: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(HubColor.muted)
             }
+            Text(feedDetailLine(kid, last: last))
+                .font(.caption)
+                .foregroundStyle(HubColor.muted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
         .simultaneousGesture(
             LongPressGesture(minimumDuration: 0.5).onEnded { _ in
@@ -203,7 +210,7 @@ struct HearthNowCard: View {
         .accessibilityIdentifier("home-log-feed")
     }
 
-    private func sleepTile(_ kid: FamilyKidProfile) -> some View {
+    private func sleepTile(_ kid: FamilyKidProfile, now: Date) -> some View {
         let isAsleep = nativeLog.activeSleep(forKidID: kid.id) != nil
         return SageTile(
             systemImage: isAsleep ? "moon.zzz.fill" : "sun.max.fill",
@@ -211,8 +218,12 @@ struct HearthNowCard: View {
             tint: HubColor.sage,
             action: { toggleSleep(kid) }
         ) {
-            Text(isAsleep ? "Asleep" : "Awake")
+            Text(isAsleep ? "Asleep" : (sleepEvents(for: kid).isEmpty && nativeLog.activeSleep(forKidID: kid.id) == nil ? "No sleep yet" : "Awake"))
                 .font(.subheadline.weight(.semibold))
+                .foregroundStyle((!isAsleep && sleepEvents(for: kid).isEmpty) ? HubColor.muted : HubColor.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            sleepDetail(kid, now: now)
         }
         .simultaneousGesture(
             LongPressGesture(minimumDuration: 0.5).onEnded { _ in
@@ -226,8 +237,8 @@ struct HearthNowCard: View {
 
     private func diaperTile(_ kid: FamilyKidProfile, now: Date) -> some View {
         SageDiaperTile(
-            subtitle: diaperSubtitle(kid, now: now),
-            detail: nil,
+            subtitle: diaperSubtitle(kid),
+            detail: diaperDetail(kid, now: now),
             showingChoice: $showingDiaperChoice,
             onChoose: { kind in quickLogDiaper(kid, kind: kind) },
             onLongPress: {
@@ -242,11 +253,66 @@ struct HearthNowCard: View {
         .accessibilityIdentifier("home-log-diaper")
     }
 
-    private func diaperSubtitle(_ kid: FamilyKidProfile, now: Date) -> String {
+    private func diaperSubtitle(_ kid: FamilyKidProfile) -> String {
         guard let last = diaperEvents(for: kid).max(by: { $0.start < $1.start }) else {
             return "No diaper yet"
         }
+        switch last.kind {
+        case .pee: return "Wet"
+        case .poo: return "Dirty"
+        case .both: return "Wet & dirty"
+        case .dry: return "Dry"
+        }
+    }
+
+    private func diaperDetail(_ kid: FamilyKidProfile, now: Date) -> String {
+        guard let last = diaperEvents(for: kid).max(by: { $0.start < $1.start }) else { return " " }
         return JackSummary.shortTimeSince(from: last.start, to: now)
+    }
+
+    private func feedAmountText(_ feed: JackFeedEvent) -> String? {
+        switch feed.kind {
+        case .bottle:
+            guard let amount = feed.bottleAmount, amount > 0, let unit = feed.bottleUnit else { return nil }
+            return "\(WeeklyTrendSummary.decimalFormat(amount)) \(unit.label)"
+        case .breast:
+            let seconds = max(feed.leftSeconds ?? 0, feed.rightSeconds ?? 0)
+            guard seconds > 0 else { return nil }
+            return "\(Int((seconds / 60).rounded())) min"
+        case .solids:
+            return "Solids"
+        }
+    }
+
+    private func feedDetailLine(_ kid: FamilyKidProfile, last: JackFeedEvent?) -> String {
+        guard let last else { return " " }
+        var parts: [String] = []
+        if let detail = feedAmountText(last) { parts.append(detail) }
+        if usesFirstKidData(for: kid), entitlements.isUnlocked(.predictions), let next = jack.summary?.nextFeed {
+            parts.append("Next ~\(next.timeText)")
+        }
+        return parts.isEmpty ? " " : parts.joined(separator: " · ")
+    }
+
+    @ViewBuilder
+    private func sleepDetail(_ kid: FamilyKidProfile, now: Date) -> some View {
+        if let active = nativeLog.activeSleep(forKidID: kid.id) {
+            Text(active.start, style: .timer)
+                .font(.caption.weight(.bold))
+                .monospacedDigit()
+                .foregroundStyle(HubColor.sage)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        } else if let lastEnd = sleepEvents(for: kid).max(by: { $0.end < $1.end })?.end {
+            Text("Woke \(JackSummary.timeSince(from: lastEnd, to: now).lowercased())")
+                .font(.caption)
+                .foregroundStyle(HubColor.muted)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+        } else {
+            Text(" ")
+                .font(.caption)
+        }
     }
 
     private func quickLogFeedAmount(kidID: String, startedAt: Date, fields: NativeFeedFields) {
