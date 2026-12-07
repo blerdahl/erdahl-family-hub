@@ -1,0 +1,62 @@
+# Read-only TestFlight crash and screenshot feedback from App Store Connect.
+#
+# Start it by hand:
+#   gh workflow run crash-report.yml --ref cursor/cp24-crash-report
+# There is no push, pull_request, or schedule trigger, and never
+# pull_request_target, so a fork can't run this job or read the secrets.
+# GitHub also withholds repository secrets from fork pull requests.
+#
+# Only GET requests (scripts/asc_api.py report-crashes). It does not upload,
+# sign, or change anything in App Store Connect. The .p8 is written to a
+# private directory and deleted at the end. The log does not print the key.
+#
+# Runs on ubuntu-latest: this is an API read, not a build.
+
+name: Crash Report
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  crash-report:
+    name: Read TestFlight crash and screenshot feedback
+    if: github.repository == 'blerdahl/erdahl-family-hub'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_TEAM_ID: ${{ secrets.ASC_TEAM_ID }}
+      ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Prepare a private directory for the API key
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/asc-private"
+          mkdir -p "$dir"
+          chmod 700 "$dir"
+          echo "ASC_KEY_DIR=$dir" >> "$GITHUB_ENV"
+
+      - name: Write the API key
+        run: |
+          set -euo pipefail
+          python3 scripts/asc_api.py write-key >> "$GITHUB_ENV"
+
+      - name: Read TestFlight crash and screenshot feedback
+        run: python3 scripts/asc_api.py report-crashes
+
+      - name: Remove the API key
+        if: always()
+        run: |
+          set -euo pipefail
+          rm -rf "${ASC_KEY_DIR:-/nonexistent}"
+          rm -rf "$HOME/.appstoreconnect/private_keys"
