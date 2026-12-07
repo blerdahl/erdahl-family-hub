@@ -277,8 +277,8 @@ struct HomeView: View {
             }
         }
         .onPreferenceChange(HomeHeaderWidthKey.self) { headerAvailableWidth = $0 }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 14)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 16)
         .background { headerWash }
     }
 
@@ -338,17 +338,20 @@ struct HomeView: View {
 
             Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
                 .font(.subheadline)
-                .foregroundStyle(HubColor.textTertiary)
+                .foregroundStyle(HubColor.textSecondary)
+                .padding(.top, 2)
         }
     }
 
     /// Salutation plus a small time-of-day symbol, in the period's accent
     /// (darkened or lightened just enough to read on the canvas).
     private func salutationRow(large: Bool) -> some View {
-        let font: Font = large ? .largeTitle.weight(.bold) : .title.weight(.semibold)
-        return HStack(alignment: .firstTextBaseline, spacing: 8) {
+        // With a name below it, the salutation is a small secondary line;
+        // with no name it stays the big hero line.
+        let font: Font = large ? .largeTitle.weight(.bold) : .subheadline.weight(.semibold)
+        return HStack(alignment: .firstTextBaseline, spacing: large ? 8 : 5) {
             Image(systemName: greeting.period.symbolName)
-                .font(large ? .title.weight(.semibold) : .title2.weight(.semibold))
+                .font(large ? .title.weight(.semibold) : .footnote.weight(.semibold))
                 .foregroundStyle(greetingAccent)
                 .symbolRenderingMode(.hierarchical)
                 .accessibilityHidden(true)

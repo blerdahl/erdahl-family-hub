@@ -402,6 +402,31 @@ final class IPhoneQAScreenshotTests: XCTestCase {
         }
     }
 
+    /// CP-26 round 14: the Kids tab in Ben's real state (`-SeedStaleKids`):
+    /// last feed ~19 days ago, no nap-window estimate, both supply cards
+    /// unset. Captures the top and two swipes so the spacing between the
+    /// supply cards, "Today so far" and Handoff can be checked.
+    func testKidsStaleStateCaptures() {
+        let app = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", "light", "-SeedStaleKids"])
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        dismissSystemAlerts(wait: 3)
+        dismissAppAlerts(app, wait: 3)
+        let tab = ScenarioUI.element(app, "tab-kids")
+        XCTAssertTrue(tab.waitForExistence(timeout: 10), "tab-kids missing")
+        tab.tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        dismissAppAlerts(app, wait: 0)
+        attach(app, "iphone-kids-stale-top")
+        let scroll = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch
+        if scroll.exists {
+            for page in 1...3 {
+                scroll.swipeUp(velocity: .slow)
+                RunLoop.current.run(until: Date().addingTimeInterval(1.2))
+                attach(app, "iphone-kids-stale-scrolled-\(page)")
+            }
+        }
+    }
+
     func testSettingsFeedbackRow() {
         let app = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", "light"])
         ScenarioUI.openSettings(app)
