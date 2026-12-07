@@ -146,34 +146,12 @@ struct HomeView: View {
             // stacking on top of it.
             .sageTabBarClearance()
             .background(HubBackground())
+            .environment(\.hubLightToolbar, true)
             .sageBrandToolbar(title: "Home")
-            .toolbar {
-                // Overflow only here. The Settings gear comes from
-                // `.hubSettings(isPresented:)` below so it is the
-                // rightmost item in its own glass group on every tab
-                // (TestFlight 27101). Keep this menu to one visible
-                // trailing control — a 3rd+ item still gets collapsed
-                // by the system into a plain "…" that renders blank
-                // for custom `SageToolbarIcon` labels (TestFlight 8301
-                // item 6).
-                ToolbarItem(id: "home.more", placement: .topBarTrailing) {
-                    Menu {
-                        Button {
-                            showingOnDutyShift = true
-                        } label: {
-                            Label("On-duty shift", systemImage: "moon.stars.fill")
-                        }
-                        Button {
-                            showingHandoff = true
-                        } label: {
-                            Label("Hand off", systemImage: "arrow.left.arrow.right.circle")
-                        }
-                    } label: {
-                        SageToolbarIcon(systemName: "ellipsis.circle")
-                    }
-                    .accessibilityLabel("More")
-                }
-            }
+            .modifier(HomeMoreMenu(
+                onDutyShift: { showingOnDutyShift = true },
+                handoff: { showingHandoff = true }
+            ))
             .sheet(isPresented: $showingHandoff) {
                 HandoffView()
             }
@@ -208,6 +186,7 @@ struct HomeView: View {
                 persistSnapshot()
             }
         }
+        .environment(\.hubLightToolbar, true)
         .task {
             cache = HomeSnapshotCache.load()
             // Each section loads independently and renders as soon as its
@@ -290,14 +269,37 @@ struct HomeView: View {
                 }
             }
         }
-        .padding(.horizontal, 4)
-        .padding(.top, 4)
+        // Measured before the wash's padding is added, so the stacking
+        // rule above sees the width the greeting and weather really get.
         .background {
             GeometryReader { geo in
                 Color.clear.preference(key: HomeHeaderWidthKey.self, value: geo.size.width)
             }
         }
         .onPreferenceChange(HomeHeaderWidthKey.self) { headerAvailableWidth = $0 }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 16)
+        .background { headerWash }
+    }
+
+    /// A soft time-of-day wash behind the greeting and weather: the
+    /// period's accent (ochre morning, sage afternoon, plum evening) fading
+    /// toward the canvas, with a hairline edge.
+    private var headerWash: some View {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        return shape
+            .fill(
+                LinearGradient(
+                    colors: [
+                        greetingAccent.opacity(colorScheme == .dark ? 0.26 : 0.18),
+                        greetingAccent.opacity(colorScheme == .dark ? 0.08 : 0.04)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            )
+            .overlay(shape.strokeBorder(greetingAccent.opacity(colorScheme == .dark ? 0.30 : 0.22), lineWidth: 0.5))
+            .accessibilityHidden(true)
     }
 
     @ViewBuilder
@@ -336,17 +338,20 @@ struct HomeView: View {
 
             Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
                 .font(.subheadline)
-                .foregroundStyle(HubColor.textTertiary)
+                .foregroundStyle(HubColor.textSecondary)
+                .padding(.top, 2)
         }
     }
 
     /// Salutation plus a small time-of-day symbol, in the period's accent
     /// (darkened or lightened just enough to read on the canvas).
     private func salutationRow(large: Bool) -> some View {
-        let font: Font = large ? .largeTitle.weight(.bold) : .title.weight(.semibold)
-        return HStack(alignment: .firstTextBaseline, spacing: 8) {
+        // With a name below it, the salutation is a small secondary line;
+        // with no name it stays the big hero line.
+        let font: Font = large ? .largeTitle.weight(.bold) : .subheadline.weight(.semibold)
+        return HStack(alignment: .firstTextBaseline, spacing: large ? 8 : 5) {
             Image(systemName: greeting.period.symbolName)
-                .font(large ? .title.weight(.semibold) : .title2.weight(.semibold))
+                .font(large ? .title.weight(.semibold) : .footnote.weight(.semibold))
                 .foregroundStyle(greetingAccent)
                 .symbolRenderingMode(.hierarchical)
                 .accessibilityHidden(true)
@@ -357,8 +362,10 @@ struct HomeView: View {
                 // At accessibility Dynamic Type sizes "Good morning" is wider
                 // than the screen and used to be cut to "Good mor…": let it
                 // wrap onto a second line there instead.
+                // Wrap only at accessibility sizes; at standard sizes shrink
+                // first so "Good afternoon" stays on one line like r11b.
                 .lineLimit(large || dynamicTypeSize.isAccessibilitySize ? 2 : 1)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(0.65)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -457,7 +464,7 @@ struct HomeView: View {
                     .symbolRenderingMode(.multicolor)
                     .foregroundStyle(HubColor.ink)
                 Text(snapshot.temperature)
-                    .font(.body.weight(.bold))
+                    .font(.headline.weight(.bold))
                     .foregroundStyle(HubColor.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -466,15 +473,17 @@ struct HomeView: View {
                 Text("H:\(snapshot.high)")
                 Text("L:\(snapshot.low)")
             }
-            .font(.caption2.weight(.semibold))
-            .foregroundStyle(HubColor.muted)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(HubColor.textSecondary)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
             // Visible "Weather" link is the attribution WeatherKit's terms
-            // require; kept compact so it doesn't add a tall trailing column.
+            // require; kept compact so it doesn't add a tall trailing column,
+            // and underlined at caption size so it stays legible on the wash.
             Link("Weather", destination: weatherAttributionURL)
-                .font(.caption2)
-                .foregroundStyle(HubColor.muted)
+                .font(.caption)
+                .underline()
+                .foregroundStyle(HubColor.textSecondary)
                 .lineLimit(1)
         }
         .fixedSize(horizontal: true, vertical: false)
@@ -833,8 +842,10 @@ struct HomeView: View {
                     Text(tile.label)
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .lineLimit(2)
                         .minimumScaleFactor(0.8)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .padding(14)
@@ -1180,6 +1191,38 @@ struct HomeView: View {
         // sheet (same issue as the tour / Kids paywall). Defer one turn.
         DispatchQueue.main.async {
             showingSettings = true
+        }
+    }
+}
+
+private struct HomeMoreMenu: ViewModifier {
+    var onDutyShift: () -> Void
+    var handoff: () -> Void
+
+    private var menu: some View {
+        Menu {
+            Button(action: onDutyShift) {
+                Label("On-duty shift", systemImage: "moon.stars.fill")
+            }
+            Button(action: handoff) {
+                Label("Hand off", systemImage: "arrow.left.arrow.right.circle")
+            }
+        } label: {
+            SageToolbarIcon(systemName: "ellipsis.circle", light: true)
+        }
+        .accessibilityLabel("More")
+    }
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.toolbar {
+                ToolbarItem(id: "home.more", placement: .topBarTrailing) { menu }
+                    .sharedBackgroundVisibility(.hidden)
+            }
+        } else {
+            content.toolbar {
+                ToolbarItem(id: "home.more", placement: .topBarTrailing) { menu }
+            }
         }
     }
 }

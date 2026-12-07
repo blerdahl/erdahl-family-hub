@@ -323,6 +323,110 @@ final class IPhoneQAScreenshotTests: XCTestCase {
         }
     }
 
+    /// In-app alerts (e.g. the simulator's unsigned-build push
+    /// registration error) cover Home and block scrolling; tap them away.
+    private func dismissAppAlerts(_ app: XCUIApplication, wait: TimeInterval) {
+        for _ in 0..<3 {
+            let alert = app.alerts.firstMatch
+            let present = wait > 0 ? alert.waitForExistence(timeout: wait) : alert.exists
+            guard present else { return }
+            let ok = alert.buttons["OK"]
+            if ok.exists { ok.tap() } else if alert.buttons.firstMatch.exists { alert.buttons.firstMatch.tap() } else { return }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        }
+    }
+
+    /// Home before/after captures for design reviews: the top of Home and
+    /// one swipe down, at the default text size and at XXXL (largest
+    /// non-accessibility size), plus the top at Accessibility XL.
+    func testHomeDesignReviewCaptures() {
+        for (extra, label) in [
+            ([String](), "default"),
+            (["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"], "xxxl"),
+            (["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"], "ax-xl")
+        ] {
+            let app = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", "light"] + extra)
+            RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+            dismissSystemAlerts(wait: 3)
+            dismissAppAlerts(app, wait: 3)
+            RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+            dismissAppAlerts(app, wait: 0)
+            attach(app, "iphone-home-review-\(label)-top")
+            let scroll = app.scrollViews.firstMatch
+            if scroll.exists {
+                scroll.swipeUp(velocity: .slow)
+                RunLoop.current.run(until: Date().addingTimeInterval(1.2))
+                attach(app, "iphone-home-review-\(label)-scrolled")
+            }
+            app.terminate()
+        }
+    }
+
+    /// CP-26 round 11: Home in dark mode, and the Kids tab (light and dark,
+    /// top plus two swipes) to check the order (Latest, Today so far, then
+    /// the supply cards) and that no blank gap sits between the cards.
+    func testKidsTabAndDarkHomeCaptures() {
+        let dark = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", "dark"])
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        dismissSystemAlerts(wait: 3)
+        dismissAppAlerts(dark, wait: 3)
+        RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+        attach(dark, "iphone-home-review-dark-top")
+        dark.terminate()
+
+        for appearance in ["light", "dark"] {
+            let app = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", appearance])
+            RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+            dismissSystemAlerts(wait: 3)
+            dismissAppAlerts(app, wait: 3)
+            let tab = ScenarioUI.element(app, "tab-kids")
+            XCTAssertTrue(tab.waitForExistence(timeout: 10), "tab-kids missing")
+            tab.tap()
+            RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+            dismissAppAlerts(app, wait: 0)
+            attach(app, "iphone-kids-\(appearance)-top")
+            let today = app.staticTexts["Today so far"]
+            let formula = app.staticTexts["Formula supply"]
+            if today.exists, formula.exists {
+                XCTAssertLessThan(today.frame.minY, formula.frame.minY, "Today so far should sit above the supply cards")
+            }
+            let scroll = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch
+            if scroll.exists {
+                for page in 1...2 {
+                    scroll.swipeUp(velocity: .slow)
+                    RunLoop.current.run(until: Date().addingTimeInterval(1.2))
+                    attach(app, "iphone-kids-\(appearance)-scrolled-\(page)")
+                }
+            }
+            app.terminate()
+        }
+    }
+
+    /// CP-26 round 14: the Kids tab in Ben's real state (`-SeedStaleKids`):
+    /// last feed ~19 days ago, no nap-window estimate, both supply cards
+    /// unset. Captures the top and two swipes so the spacing between the
+    /// supply cards, "Today so far" and Handoff can be checked.
+    func testKidsStaleStateCaptures() {
+        let app = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", "light", "-SeedStaleKids"])
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        dismissSystemAlerts(wait: 3)
+        dismissAppAlerts(app, wait: 3)
+        let tab = ScenarioUI.element(app, "tab-kids")
+        XCTAssertTrue(tab.waitForExistence(timeout: 10), "tab-kids missing")
+        tab.tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        dismissAppAlerts(app, wait: 0)
+        attach(app, "iphone-kids-stale-top")
+        let scroll = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch
+        if scroll.exists {
+            for page in 1...3 {
+                scroll.swipeUp(velocity: .slow)
+                RunLoop.current.run(until: Date().addingTimeInterval(1.2))
+                attach(app, "iphone-kids-stale-scrolled-\(page)")
+            }
+        }
+    }
+
     func testSettingsFeedbackRow() {
         let app = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", "light"])
         ScenarioUI.openSettings(app)

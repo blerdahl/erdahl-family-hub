@@ -262,8 +262,9 @@ enum HubAppearance {
     }
 }
 
-/// Hearth card surface: paper card, 20pt continuous corners, and a dashed
-/// "stitched" border inset just inside the edge.
+/// Hearth card surface: paper card, 20pt continuous corners, and a quiet
+/// solid hairline. The light-mode dashed stitch was a little busier than
+/// this edge; the shadow stays the original light r11b one.
 struct HearthCardModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
     var cornerRadius: CGFloat = 20
@@ -273,31 +274,16 @@ struct HearthCardModifier: ViewModifier {
         content
             .background(fill, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .overlay {
-                if colorScheme == .dark {
-                    // A crisp solid hairline right at the card's own edge,
-                    // not the light-mode dashed stitch inset by 5pt — Nov 15
-                    // feedback wanted dark cards to visibly separate from the
-                    // page, and the dashed stitch is intentionally
-                    // near-invisible at night (see `HubColor.stitch`'s own
-                    // doc comment). Light mode keeps its exact look below.
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .strokeBorder(HubColor.cardStroke, lineWidth: 1)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                } else {
-                    RoundedRectangle(cornerRadius: max(cornerRadius - 5, 4), style: .continuous)
-                        .strokeBorder(HubColor.stitch, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                        .padding(5)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(edge, lineWidth: 1)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
-            // A black drop shadow on an already-dark charcoal card reads as
-            // mud, not depth — cards separate by the canvas/card tone step
-            // alone at night (the "no heavy borders/shadows in dark mode"
-            // pass), so this drops to near-zero instead of the old 0.30
-            // (heavier than light mode's own 0.05).
             .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.03 : 0.05), radius: 8, y: 3)
+    }
+
+    private var edge: Color {
+        colorScheme == .dark ? HubColor.cardStroke : HubColor.ink.opacity(0.10)
     }
 }
 
@@ -934,23 +920,36 @@ struct HubSectionCard<Content: View>: View {
         self.content = content
     }
 
+    private var headerAccent: Color {
+        HubColor.sage.readableOnLight(scheme: colorScheme)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
+            HStack(spacing: 10) {
+                // One accent for every section header (the caller's `tint`
+                // still colors the content), as a thin glyph on a soft tile.
                 Image(systemName: icon)
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(tint)
+                    .font(.subheadline.weight(.regular))
+                    .foregroundStyle(headerAccent)
+                    .frame(width: 28, height: 28)
+                    .background(headerAccent.opacity(colorScheme == .dark ? 0.20 : 0.13), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .accessibilityHidden(true)
                 // Was serif — per the type rule, serif is reserved for
                 // the wordmark and each tab's one big title/greeting, and
                 // a card title like "Quick Add" or "This week" is neither.
                 Text(title)
-                    .font(.headline.weight(.bold))
+                    .font(.headline.weight(.semibold))
                     .foregroundStyle(.primary)
                 Spacer(minLength: 8)
                 if let trailing {
                     trailing()
                 }
             }
+            Rectangle()
+                .fill(headerAccent.opacity(0.22))
+                .frame(height: 0.5)
+                .accessibilityHidden(true)
             content()
         }
         .padding(16)

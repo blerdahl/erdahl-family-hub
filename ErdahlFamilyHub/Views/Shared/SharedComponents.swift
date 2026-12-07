@@ -12,6 +12,7 @@ import SwiftUI
 /// the spacer is omitted there. The item uses a stable `id` so the system
 /// does not reorder it against a tab's other trailing controls.
 struct SettingsSheetModifier: ViewModifier {
+    @Environment(\.hubLightToolbar) private var lightToolbar
     @State private var internalShowSettings = false
     var isPresented: Binding<Bool>? = nil
 
@@ -27,8 +28,13 @@ struct SettingsSheetModifier: ViewModifier {
         if #available(iOS 26, *) {
             content
                 .toolbar {
-                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                    settingsItem
+                    if lightToolbar {
+                        settingsItem
+                            .sharedBackgroundVisibility(.hidden)
+                    } else {
+                        ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                        settingsItem
+                    }
                 }
                 .hubSettingsSheet(isPresented: showSettings)
         } else {
@@ -46,7 +52,7 @@ struct SettingsSheetModifier: ViewModifier {
             Button {
                 showSettings.wrappedValue = true
             } label: {
-                SageToolbarIcon(systemName: "gearshape")
+                SageToolbarIcon(systemName: "gearshape", light: lightToolbar)
             }
             .accessibilityLabel("Settings")
             .accessibilityIdentifier("nav-settings")

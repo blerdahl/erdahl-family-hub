@@ -163,4 +163,16 @@ final class HomeGreetingTests: XCTestCase {
         components.minute = minute
         return calendar.date(from: components)!
     }
+
+    // MARK: - Kids tab: no empty list sections
+
+    func testKidsSectionsAreOmittedWhenTheirCardWouldBeEmpty() {
+        XCTAssertFalse(KidsSectionVisibility.showsNapWindow(estimatedWindowStart: nil))
+        XCTAssertTrue(KidsSectionVisibility.showsNapWindow(estimatedWindowStart: Date()))
+        XCTAssertFalse(KidsSectionVisibility.showsDiaperSupply(nudgesEnabled: false, hasSelectedKid: true))
+        XCTAssertFalse(KidsSectionVisibility.showsDiaperSupply(nudgesEnabled: true, hasSelectedKid: false))
+        XCTAssertTrue(KidsSectionVisibility.showsDiaperSupply(nudgesEnabled: true, hasSelectedKid: true))
+        XCTAssertFalse(KidsSectionVisibility.showsFormulaSupply(hasSelectedKid: false))
+        XCTAssertTrue(KidsSectionVisibility.showsFormulaSupply(hasSelectedKid: true))
+    }
 }

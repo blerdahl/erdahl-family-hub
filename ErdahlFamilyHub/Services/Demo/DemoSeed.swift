@@ -137,6 +137,25 @@ enum DemoSeed {
         graph.jackSolids.applyDemoFoods(seed.solidFoodEntries)
         graph.formulaSupply.applyDemoStates(seed.formulaSupplyStates)
         graph.diaperSupply.applyDemoStates(seed.diaperSupplyStates)
+        // `-SeedStaleKids`: Ben's real-state repro of the Kids tab gap —
+        // every baby-log entry moved 19 days back (last feed ~19d ago, no
+        // nap-window estimate, nothing logged today) and both supply cards
+        // unset, so they show their "Tap Edit…" prompt.
+        if arguments.contains("-SeedStaleKids") {
+            let shift: TimeInterval = -19 * 24 * 3600
+            let stale = seed.nativeLogEntries.map { entry -> NativeLogEntry in
+                var copy = entry
+                copy.start = entry.start.addingTimeInterval(shift)
+                if var sleep = copy.sleep {
+                    sleep.end = sleep.end?.addingTimeInterval(shift)
+                    copy.sleep = sleep
+                }
+                return copy
+            }
+            graph.jackNativeLog.applyDemoEntries(stale)
+            graph.formulaSupply.applyDemoStates([:])
+            graph.diaperSupply.applyDemoStates([:])
+        }
         graph.mealPlan.applyDemoWeeks(seed.mealPlanWeeks)
 
         if arguments.contains("-SeedEmptyLists") {

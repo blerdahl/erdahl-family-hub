@@ -137,3 +137,24 @@ struct HomeGreetingLayout: Equatable, Sendable {
         )
     }
 }
+
+/// Which optional cards on the Kids tab get a list section at all.
+///
+/// A `List` section whose only row renders nothing still takes a full row
+/// (minimum row height plus the row insets) and its own section spacing, so
+/// a hidden nap-window or supply card used to leave a ~100pt blank gap in
+/// the Kids tab. Sections for these cards are added only when the card has
+/// something to show.
+enum KidsSectionVisibility {
+    static func showsNapWindow(estimatedWindowStart: Date?) -> Bool {
+        estimatedWindowStart != nil
+    }
+
+    static func showsDiaperSupply(nudgesEnabled: Bool, hasSelectedKid: Bool) -> Bool {
+        nudgesEnabled && hasSelectedKid
+    }
+
+    static func showsFormulaSupply(hasSelectedKid: Bool) -> Bool {
+        hasSelectedKid
+    }
+}

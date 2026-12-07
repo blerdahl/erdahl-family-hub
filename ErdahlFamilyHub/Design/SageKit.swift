@@ -234,10 +234,27 @@ private struct SageHiddenPrincipalTitle: View {
 /// otherwise just inherits whatever the app-wide tint happens to be —
 /// keeps every toolbar control reading as a consistent "sage chip" per the
 /// mockups, regardless of tint.
+/// When true (Home's sky header), trailing toolbar icons drop their filled
+/// chip and the Liquid Glass capsule so they sit lightly on the wash.
+private struct HubLightToolbarKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var hubLightToolbar: Bool {
+        get { self[HubLightToolbarKey.self] }
+        set { self[HubLightToolbarKey.self] = newValue }
+    }
+}
+
 struct SageToolbarIcon: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.hubLightToolbar) private var lightToolbar
     var systemName: String
     var size: CGFloat = 34
+    /// Set on Home's toolbar items so they stay chip-less even if the
+    /// environment does not reach the toolbar content.
+    var light: Bool = false
 
     var body: some View {
         Image(systemName: systemName)
@@ -246,8 +263,12 @@ struct SageToolbarIcon: View {
             .frame(width: size, height: size)
             // Stronger chip at night so the button reads as a clear tap
             // target instead of a bare icon floating on the toolbar (Nov 15
-            // feedback: gear/"…" buttons "look dim" in dark mode).
-            .background(HubColor.sage.opacity(colorScheme == .dark ? 0.26 : 0.16), in: Circle())
+            // feedback: gear/"…" buttons "look dim" in dark mode). On Home
+            // the chip and glass pill both come off so the sky shows through.
+            .background(
+                isLight ? Color.clear : HubColor.sage.opacity(colorScheme == .dark ? 0.26 : 0.16),
+                in: Circle()
+            )
     }
 
     // `sageHeroStart` is a deep sage chosen for contrast against this
@@ -256,8 +277,11 @@ struct SageToolbarIcon: View {
     // which is why gear/handoff/etc. toolbar icons read as faded out in
     // TestFlight dark-mode feedback. Plain `sage` (its dark variant is much
     // lighter) keeps the same hue while actually standing out.
+    private var isLight: Bool { light || lightToolbar }
+
     private var tint: Color {
-        colorScheme == .dark ? HubColor.sage : HubColor.sageHeroStart
+        if isLight { return HubColor.ink }
+        return colorScheme == .dark ? HubColor.sage : HubColor.sageHeroStart
     }
 }
 

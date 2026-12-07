@@ -51,8 +51,14 @@ struct NapWindowCard: View {
     }
 
     private func estimatedWindowStart(kidID: String, now: Date) -> Date? {
+        Self.estimatedWindowStart(kidID: kidID, now: now, settings: settings, nativeLog: nativeLog, jack: jack, familyProfile: familyProfile)
+    }
+
+    /// Shared with the Kids tab, which only adds this card's list section
+    /// while there is an estimate to show (an empty section is a blank gap).
+    static func estimatedWindowStart(kidID: String, now: Date, settings: HubSettings, nativeLog: JackNativeLogStore, jack: JackStore, familyProfile: FamilyProfileStore) -> Date? {
         guard settings.napWindowNudgesEnabled, nativeLog.activeSleep(forKidID: kidID) == nil else { return nil }
-        let sleeps = usesFirstKidData(kidID) ? jack.sleepEvents : nativeLog.sleepEvents(forKidID: kidID)
+        let sleeps = familyProfile.isFirstKid(kidID) ? jack.sleepEvents : nativeLog.sleepEvents(forKidID: kidID)
         let windows = NapWindowEstimate.wakeWindowsMinutes(sleeps: sleeps, now: now, calendar: jack.calendar)
         let typical = NapWindowEstimate.median(windows)
         let lastWake = NapWindowEstimate.lastWake(sleeps: sleeps, now: now)
@@ -71,10 +77,6 @@ struct NapWindowCard: View {
 
     private func bodyText(_ windowStart: Date) -> String {
         "Nap window opens around \(JackSummary.timeLabel(windowStart, calendar: jack.calendar))"
-    }
-
-    private func usesFirstKidData(_ kidID: String) -> Bool {
-        familyProfile.isFirstKid(kidID)
     }
 }
 
