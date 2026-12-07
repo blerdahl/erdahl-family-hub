@@ -359,7 +359,9 @@ struct HomeView: View {
                 // At accessibility Dynamic Type sizes "Good morning" is wider
                 // than the screen and used to be cut to "Good mor…": let it
                 // wrap onto a second line there instead.
-                .lineLimit(2)
+                // Wrap only at accessibility sizes; at standard sizes shrink
+                // first so "Good afternoon" stays on one line like r11b.
+                .lineLimit(large || dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                 .minimumScaleFactor(0.65)
                 .fixedSize(horizontal: false, vertical: true)
         }
