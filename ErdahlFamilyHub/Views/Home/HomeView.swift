@@ -145,9 +145,8 @@ struct HomeView: View {
             // helped once you'd scrolled all the way down) rather than
             // stacking on top of it.
             .sageTabBarClearance()
-            .background { homeSky }
+            .background(HubBackground())
             .environment(\.hubLightToolbar, true)
-            .modifier(HomeSkyToolbarChrome())
             .sageBrandToolbar(title: "Home")
             .modifier(HomeMoreMenu(
                 onDutyShift: { showingOnDutyShift = true },
@@ -270,41 +269,37 @@ struct HomeView: View {
                 }
             }
         }
-        // Width is measured here, before padding, so the stacking rule
-        // above sees the width the greeting and weather really get.
+        // Measured before the wash's padding is added, so the stacking
+        // rule above sees the width the greeting and weather really get.
         .background {
             GeometryReader { geo in
                 Color.clear.preference(key: HomeHeaderWidthKey.self, value: geo.size.width)
             }
         }
         .onPreferenceChange(HomeHeaderWidthKey.self) { headerAvailableWidth = $0 }
-        .padding(.horizontal, 4)
-        .padding(.top, 8)
-        .padding(.bottom, 4)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 14)
+        .background { headerWash }
     }
 
-    /// Time-of-day sky behind the toolbar and greeting, fading into a
-    /// slightly deeper page so the solid cards sit clearly on top.
-    private var homeSky: some View {
-        let deep = colorScheme == .dark ? 0.50 : 0.38
-        return ZStack(alignment: .top) {
-            HubColor.canvas
-                .overlay(greetingAccent.opacity(colorScheme == .dark ? 0.10 : 0.07))
-            LinearGradient(
-                stops: [
-                    .init(color: greetingAccent.opacity(deep), location: 0),
-                    .init(color: greetingAccent.opacity(deep * 0.55), location: 0.22),
-                    .init(color: greetingAccent.opacity(0.10), location: 0.55),
-                    .init(color: .clear, location: 1)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
+    /// A soft time-of-day wash behind the greeting and weather: the
+    /// period's accent (ochre morning, sage afternoon, plum evening) fading
+    /// toward the canvas, with a hairline edge.
+    private var headerWash: some View {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        return shape
+            .fill(
+                LinearGradient(
+                    colors: [
+                        greetingAccent.opacity(colorScheme == .dark ? 0.26 : 0.18),
+                        greetingAccent.opacity(colorScheme == .dark ? 0.08 : 0.04)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
             )
-            .frame(height: 380)
-            .frame(maxWidth: .infinity)
-        }
-        .ignoresSafeArea(edges: .top)
-        .accessibilityHidden(true)
+            .overlay(shape.strokeBorder(greetingAccent.opacity(colorScheme == .dark ? 0.30 : 0.22), lineWidth: 0.5))
+            .accessibilityHidden(true)
     }
 
     @ViewBuilder
@@ -453,33 +448,37 @@ struct HomeView: View {
     /// H/L line. `minimumScaleFactor` is the fallback for a narrow phone at
     /// a large Dynamic Type size instead of ever wrapping again.
     private func weatherSummary(_ snapshot: WeatherStore.Snapshot) -> some View {
-        VStack(alignment: .trailing, spacing: 2) {
-            // Icon sits above the temperature so this column stays narrow
-            // enough that "Good afternoon" does not truncate.
-            Image(systemName: snapshot.symbolName)
-                .font(.system(size: 36, weight: .regular))
-                .symbolRenderingMode(.multicolor)
-                .foregroundStyle(HubColor.ink)
-                .accessibilityHidden(true)
-            Text(snapshot.temperature)
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(HubColor.ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+        VStack(alignment: .trailing, spacing: 1) {
+            HStack(spacing: 4) {
+                // Multicolor keeps the sun/cloud colors; the explicit ink
+                // style fills the symbol's non-colored layers (moon, stars,
+                // cloud outlines) so they stay visible on the dark canvas
+                // instead of defaulting to a dim inherited tint.
+                Image(systemName: snapshot.symbolName)
+                    .font(.body)
+                    .symbolRenderingMode(.multicolor)
+                    .foregroundStyle(HubColor.ink)
+                Text(snapshot.temperature)
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(HubColor.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
             HStack(spacing: 4) {
                 Text("H:\(snapshot.high)")
                 Text("L:\(snapshot.low)")
             }
             .font(.caption.weight(.semibold))
-            .foregroundStyle(HubColor.ink.opacity(0.72))
+            .foregroundStyle(HubColor.textSecondary)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
             // Visible "Weather" link is the attribution WeatherKit's terms
-            // require; underlined and ink-tinted so it stays legible on the sky.
+            // require; kept compact so it doesn't add a tall trailing column,
+            // and underlined at caption size so it stays legible on the wash.
             Link("Weather", destination: weatherAttributionURL)
-                .font(.caption.weight(.semibold))
+                .font(.caption)
                 .underline()
-                .foregroundStyle(HubColor.ink.opacity(0.8))
+                .foregroundStyle(HubColor.textSecondary)
                 .lineLimit(1)
         }
         .fixedSize(horizontal: true, vertical: false)
@@ -698,9 +697,6 @@ struct HomeView: View {
         var label: String
         var accessibilityLabel: String? = nil
         var destinationTab: HubTab = .todos
-        /// 0...1 completion or attention share, drawn as a thin ring on
-        /// the overdue and due-today tiles.
-        var fraction: Double? = nil
         /// True while this count still reflects the previous session's
         /// cached snapshot rather than a real load — `StatTileView` shows
         /// it redacted so a stale number never reads as the current one.
@@ -728,10 +724,6 @@ struct HomeView: View {
                 tint: overdue == 0 ? Color.secondary : HubColor.amber,
                 value: "\(overdue)",
                 label: "Overdue",
-                fraction: {
-                    let open = reminders.hasLoaded ? openTodos.count : max(overdue, 1)
-                    return open == 0 ? 0 : min(1, Double(overdue) / Double(open))
-                }(),
                 isPlaceholder: isPlaceholder
             )
         )
@@ -742,11 +734,6 @@ struct HomeView: View {
                 tint: HubColor.sectionTodos,
                 value: "\(dueToday)",
                 label: "Due today",
-                fraction: {
-                    let done = reminders.hasLoaded ? completedToday(reminders.todos).count : 0
-                    let total = done + dueToday
-                    return total == 0 ? 0 : Double(done) / Double(total)
-                }(),
                 isPlaceholder: isPlaceholder
             )
         )
@@ -833,23 +820,11 @@ struct HomeView: View {
             Button {
                 onSelect(tile.destinationTab)
             } label: {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Image(systemName: tile.systemImage)
-                            .font(.system(size: 16, weight: .regular))
-                            .symbolRenderingMode(.monochrome)
-                            .foregroundStyle(tile.tint)
-                            .frame(width: 30, height: 30)
-                            .background(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .fill(tile.tint.opacity(0.18))
-                            )
-                            .accessibilityHidden(true)
-                        Spacer(minLength: 0)
-                        if let fraction = tile.fraction {
-                            GlanceProgressRing(fraction: fraction, tint: tile.tint)
-                        }
-                    }
+                VStack(alignment: .leading, spacing: 10) {
+                    Image(systemName: tile.systemImage)
+                        .font(.title3.weight(.semibold))
+                        .symbolRenderingMode(.hierarchical)
+                        .foregroundStyle(tile.tint)
                     Text(tile.value)
                         .font(.title2.weight(.bold))
                         .foregroundStyle(.primary)
@@ -862,38 +837,29 @@ struct HomeView: View {
                     Text(tile.label)
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .lineLimit(2)
                         .minimumScaleFactor(0.8)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                .padding(12)
-                .background(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(tile.tint.opacity(0.12))
-                )
+                .padding(14)
+                .hearthCard()
+                .overlay {
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [tile.tint.opacity(0.14), .clear],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                }
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(tile.accessibilityLabel ?? "\(tile.value) \(tile.label)")
                 .accessibilityHint(tile.destinationTab == .groceries ? "Opens Groceries" : "Opens To-dos")
             }
             .buttonStyle(HomePressableStyle())
-        }
-    }
-
-    /// Thin completion / attention ring used by the At a Glance tiles.
-    fileprivate struct GlanceProgressRing: View {
-        var fraction: Double
-        var tint: Color
-
-        var body: some View {
-            ZStack {
-                Circle().stroke(tint.opacity(0.20), lineWidth: 3)
-                Circle()
-                    .trim(from: 0, to: max(0, min(1, fraction)))
-                    .stroke(tint, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-            }
-            .frame(width: 22, height: 22)
-            .accessibilityHidden(true)
         }
     }
 
@@ -1224,8 +1190,6 @@ struct HomeView: View {
     }
 }
 
-/// Hides the nav bar background so Home's time-of-day sky shows through
-/// the toolbar. Trailing icons drop their chip via `hubLightToolbar`.
 private struct HomeMoreMenu: ViewModifier {
     var onDutyShift: () -> Void
     var handoff: () -> Void
@@ -1254,19 +1218,6 @@ private struct HomeMoreMenu: ViewModifier {
             content.toolbar {
                 ToolbarItem(id: "home.more", placement: .topBarTrailing) { menu }
             }
-        }
-    }
-}
-
-private struct HomeSkyToolbarChrome: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(iOS 26, *) {
-            content
-                .toolbarBackground(.hidden, for: .navigationBar)
-                .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
-        } else {
-            content
-                .toolbarBackground(.hidden, for: .navigationBar)
         }
     }
 }
