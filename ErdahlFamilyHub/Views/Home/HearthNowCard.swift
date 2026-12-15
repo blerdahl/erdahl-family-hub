@@ -6,6 +6,7 @@ import SwiftUI
 /// the same native log `FeedLogSection`/`DiaperLogSection`/`SleepLogSection`
 /// write to. Hidden entirely when no kid qualifies.
 struct HearthNowCard: View {
+    @ScaledMetric(relativeTo: .largeTitle) private var feedHeroSize: CGFloat = 34
     @Environment(JackStore.self) private var jack
     @Environment(JackNativeLogStore.self) private var nativeLog
     @Environment(FamilyProfileStore.self) private var familyProfile
@@ -77,16 +78,16 @@ struct HearthNowCard: View {
     // MARK: - Status summary
 
     private func statusSummary(_ kid: FamilyKidProfile, now: Date) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             if let birthday = kid.birthday, let age = HearthAgeStamp.text(birthday: birthday, now: now, calendar: jack.calendar) {
                 Text(age)
-                    .font(.caption.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
                     // `HubColor.textSecondary`, not plain `.secondary` —
                     // Nov 15 feedback flagged this exact caption as dim in dark
                     // mode; same light-mode look, brighter dark value.
                     .foregroundStyle(HubColor.textSecondary)
             }
-            statusLine(systemImage: "fork.knife", tint: HubColor.amber, text: feedStatusText(kid, now: now))
+            feedHero(kid, now: now)
             statusLine(systemImage: "drop.fill", tint: HubColor.plum, text: diaperStatusText(kid, now: now))
             statusLine(systemImage: sleepSystemImage(kid), tint: HubColor.sage, text: sleepStatusText(kid))
         }
@@ -97,14 +98,44 @@ struct HearthNowCard: View {
     /// Icon tint matches the Feed/Sleep/Diaper tile directly below it
     /// (amber/sage/mauve) — was a single reddish (`sectionKids`) tint for
     /// all three lines.
+    /// "Fed" as a small label with the time since the last feed as a big
+    /// rounded figure — the child card's hero number.
+    private func feedHero(_ kid: FamilyKidProfile, now: Date) -> some View {
+        let last = feedEvents(for: kid).max(by: { $0.start < $1.start })
+        return HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: "fork.knife")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(HubColor.amber)
+                .frame(width: 22)
+            if let last {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Fed")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HubColor.textSecondary)
+                    Text(JackSummary.timeSince(from: last.start, to: now))
+                        .font(.system(size: feedHeroSize, weight: .bold, design: .rounded))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
+            } else {
+                Text("No feed logged yet")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(.primary)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(feedStatusText(kid, now: now))
+    }
+
     private func statusLine(systemImage: String, tint: Color, text: String) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 10) {
             Image(systemName: systemImage)
-                .font(.subheadline.weight(.semibold))
+                .font(.body.weight(.semibold))
                 .foregroundStyle(tint)
-                .frame(width: 20)
+                .frame(width: 22)
             Text(text)
-                .font(.subheadline.weight(.semibold))
+                .font(.body.weight(.semibold))
                 .foregroundStyle(.primary)
         }
     }
@@ -184,16 +215,16 @@ struct HearthNowCard: View {
                 // run 6af66827bcee0892d66ca335). `SageMetrics.tileHeight`
                 // already has room for exactly one wrapped extra line.
                 Text(JackSummary.shortTimeSince(from: last.start, to: now))
-                    .font(.subheadline.weight(.semibold))
+                    .font(.body.weight(.semibold))
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
             } else {
                 Text("No feed yet")
-                    .font(.subheadline.weight(.semibold))
+                    .font(.body.weight(.semibold))
                     .foregroundStyle(HubColor.muted)
             }
             Text(feedDetailLine(kid, last: last))
-                .font(.caption)
+                .font(.subheadline)
                 .foregroundStyle(HubColor.muted)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -219,7 +250,7 @@ struct HearthNowCard: View {
             action: { toggleSleep(kid) }
         ) {
             Text(isAsleep ? "Asleep" : (sleepEvents(for: kid).isEmpty && nativeLog.activeSleep(forKidID: kid.id) == nil ? "No sleep yet" : "Awake"))
-                .font(.subheadline.weight(.semibold))
+                .font(.body.weight(.semibold))
                 .foregroundStyle((!isAsleep && sleepEvents(for: kid).isEmpty) ? HubColor.muted : HubColor.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -298,20 +329,20 @@ struct HearthNowCard: View {
     private func sleepDetail(_ kid: FamilyKidProfile, now: Date) -> some View {
         if let active = nativeLog.activeSleep(forKidID: kid.id) {
             Text(active.start, style: .timer)
-                .font(.caption.weight(.bold))
+                .font(.subheadline.weight(.bold))
                 .monospacedDigit()
                 .foregroundStyle(HubColor.sage)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         } else if let lastEnd = sleepEvents(for: kid).max(by: { $0.end < $1.end })?.end {
             Text("Woke \(JackSummary.timeSince(from: lastEnd, to: now).lowercased())")
-                .font(.caption)
+                .font(.subheadline)
                 .foregroundStyle(HubColor.muted)
                 .lineLimit(2)
                 .minimumScaleFactor(0.8)
         } else {
             Text(" ")
-                .font(.caption)
+                .font(.subheadline)
         }
     }
 

@@ -400,12 +400,13 @@ extension CalendarEventItem {
 }
 
 struct AssigneeChip: View {
+    @Environment(\.homeWowType) private var wow
     var person: HouseholdPerson
     var adults: [FamilyAdultProfile]
 
     var body: some View {
         Text(person.name(in: adults))
-            .font(.caption2.weight(.semibold))
+            .font(wow ? .subheadline.weight(.semibold) : .caption2.weight(.semibold))
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
             .background(person.color(in: adults).opacity(0.18), in: Capsule())
@@ -891,6 +892,7 @@ extension View {
 
 struct HubSectionCard<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.homeWowType) private var wow
 
     var icon: String
     var title: String
@@ -930,16 +932,16 @@ struct HubSectionCard<Content: View>: View {
                 // One accent for every section header (the caller's `tint`
                 // still colors the content), as a thin glyph on a soft tile.
                 Image(systemName: icon)
-                    .font(.subheadline.weight(.regular))
+                    .font(wow ? .body.weight(.regular) : .subheadline.weight(.regular))
                     .foregroundStyle(headerAccent)
-                    .frame(width: 28, height: 28)
+                    .frame(width: wow ? 32 : 28, height: wow ? 32 : 28)
                     .background(headerAccent.opacity(colorScheme == .dark ? 0.20 : 0.13), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .accessibilityHidden(true)
                 // Was serif — per the type rule, serif is reserved for
                 // the wordmark and each tab's one big title/greeting, and
                 // a card title like "Quick Add" or "This week" is neither.
                 Text(title)
-                    .font(.headline.weight(.semibold))
+                    .font(wow ? .title3.weight(.semibold) : .headline.weight(.semibold))
                     .foregroundStyle(.primary)
                 Spacer(minLength: 8)
                 if let trailing {
@@ -1242,5 +1244,21 @@ private struct HubPreviewModifier: ViewModifier {
 extension View {
     func hubPreview() -> some View {
         modifier(HubPreviewModifier())
+    }
+}
+
+// MARK: - Home "wow" type scale (CP-26 round 15)
+//
+// Home turns this on for its own content so shared components (section
+// cards, quick-log tiles) draw larger type there without changing the
+// other tabs that use them.
+private struct HomeWowTypeKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var homeWowType: Bool {
+        get { self[HomeWowTypeKey.self] }
+        set { self[HomeWowTypeKey.self] = newValue }
     }
 }

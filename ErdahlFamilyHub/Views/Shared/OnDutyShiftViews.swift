@@ -6,6 +6,7 @@ import SwiftUI
 /// often to re-check, so this stays usable in both a `ScrollView` (Home)
 /// and a `List` (Kids) without either one risking a stray empty row.
 struct OnDutyShiftBanner: View {
+    @Environment(\.homeWowType) private var wow
     @Environment(FamilyProfileStore.self) private var familyProfile
 
     var shift: OnDutyShift
@@ -18,7 +19,7 @@ struct OnDutyShiftBanner: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(HubColor.plum)
                 Text("\(onDutyName) is on duty until \(shift.end.formatted(date: .omitted, time: .shortened))")
-                    .font(.footnote.weight(.semibold))
+                    .font(wow ? .body.weight(.semibold) : .footnote.weight(.semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)

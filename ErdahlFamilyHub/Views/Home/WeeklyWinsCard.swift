@@ -37,7 +37,7 @@ struct WeeklyWinsCard: View {
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(winLines(stats), id: \.self) { line in
                             Text(line)
-                                .font(.subheadline.weight(.semibold))
+                                .font(.body.weight(.semibold))
                                 .foregroundStyle(.primary)
                         }
                     }

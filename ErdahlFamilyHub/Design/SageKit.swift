@@ -321,6 +321,7 @@ struct SageSectionHeader: View {
 /// nesting a `Button` inside a `Button` would break hit-testing).
 struct SageTileBackgroundModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.homeWowType) private var wow
     var tint: Color
 
     func body(content: Content) -> some View {
@@ -328,7 +329,8 @@ struct SageTileBackgroundModifier: ViewModifier {
             .padding(14)
             // `maxHeight` pins this to the same outer height as every other
             // `SageTile` regardless of content — see `SageMetrics.tileHeight`.
-            .frame(maxWidth: .infinity, minHeight: SageMetrics.tileHeight, maxHeight: SageMetrics.tileHeight, alignment: .topLeading)
+            // On Home (larger type) the tiles may grow past the fixed height.
+            .frame(maxWidth: .infinity, minHeight: SageMetrics.tileHeight, maxHeight: wow ? nil : SageMetrics.tileHeight, alignment: .topLeading)
             .background(fill, in: RoundedRectangle(cornerRadius: SageMetrics.tileRadius, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: SageMetrics.tileRadius, style: .continuous)
@@ -370,6 +372,7 @@ extension View {
 /// anywhere else a tappable icon+title+subtitle tile fits the Sage grid.
 struct SageTile<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.homeWowType) private var wow
     var systemImage: String
     var title: String
     var tint: Color
@@ -390,7 +393,7 @@ struct SageTile<Content: View>: View {
                     // smudge rather than a visible chip (Nov 15 feedback).
                     .background(tint.opacity(colorScheme == .dark ? 0.22 : 0.18), in: Circle())
                 Text(title)
-                    .font(.caption.weight(.bold))
+                    .font(wow ? .subheadline.weight(.semibold) : .caption.weight(.bold))
                     .foregroundStyle(HubColor.muted)
                 // Explicit ink so the tile's detail line never inherits a
                 // dimmed/tinted style on the dark canvas.
@@ -510,6 +513,7 @@ struct SageClearFilterChip: View {
 /// filter, a plain tinted-text capsule otherwise.
 struct SageSummaryChip: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.homeWowType) private var wow
     var systemImage: String? = nil
     var value: String? = nil
     var label: String
@@ -542,7 +546,7 @@ struct SageSummaryChip: View {
                     .font(.subheadline.weight(.bold))
             }
             Text(label)
-                .font(.caption.weight(.semibold))
+                .font(wow ? .subheadline.weight(.semibold) : .caption.weight(.semibold))
                 .lineLimit(1)
         }
         .foregroundStyle(isSelected ? .white : tint.readableOnLight(scheme: colorScheme))
@@ -603,6 +607,7 @@ struct SageUndoToast: View {
 /// the choice is readable in both appearances no matter what the ambient
 /// tint is.
 struct SageDiaperTile: View {
+    @Environment(\.homeWowType) private var wow
     var subtitle: String
     var detail: String?
     @Binding var showingChoice: Bool
@@ -625,12 +630,12 @@ struct SageDiaperTile: View {
             // letting the text actually use that room instead of forcing
             // one line keeps the meaning visible instead of clipping it.
             Text(subtitle)
-                .font(.subheadline.weight(.semibold))
+                .font(wow ? .body.weight(.semibold) : .subheadline.weight(.semibold))
                 .lineLimit(2)
                 .minimumScaleFactor(0.75)
             if let detail {
                 Text(detail)
-                    .font(.caption)
+                    .font(wow ? .subheadline : .caption)
                     .foregroundStyle(HubColor.muted)
                     .lineLimit(2)
                     .minimumScaleFactor(0.75)
