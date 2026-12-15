@@ -882,7 +882,7 @@ struct HomeView: View {
         Button {
             navigation.tab = .kids
         } label: {
-            HubSectionCard(icon: "fork.knife", title: familyProfile.kidName, tint: HubColor.jordyn) {
+            HubSectionCard(icon: "fork.knife", title: familyProfile.kidName, tint: HubColor.jordyn, titleOutside: true) {
                 HStack(alignment: .center, spacing: 12) {
                     if let time {
                         // Big time figure with a short "Next feed" label
@@ -927,7 +927,7 @@ struct HomeView: View {
         Button {
             showPredictionsPaywall = true
         } label: {
-            HubSectionCard(icon: "fork.knife", title: familyProfile.kidName, tint: HubColor.jordyn) {
+            HubSectionCard(icon: "fork.knife", title: familyProfile.kidName, tint: HubColor.jordyn, titleOutside: true) {
                 HStack(spacing: 12) {
                     Text("Next feed prediction — BrightDoor Premium")
                         .font(.body.weight(.semibold))
@@ -948,7 +948,7 @@ struct HomeView: View {
         Button {
             navigation.tab = .kids
         } label: {
-            HubSectionCard(icon: "moon.zzz.fill", title: familyProfile.kidName, tint: HubColor.jordyn) {
+            HubSectionCard(icon: "moon.zzz.fill", title: familyProfile.kidName, tint: HubColor.jordyn, titleOutside: true) {
                 HStack(spacing: 12) {
                     if let range {
                         VStack(alignment: .leading, spacing: 0) {
@@ -981,7 +981,7 @@ struct HomeView: View {
         Button {
             showPredictionsPaywall = true
         } label: {
-            HubSectionCard(icon: "moon.zzz.fill", title: familyProfile.kidName, tint: HubColor.jordyn) {
+            HubSectionCard(icon: "moon.zzz.fill", title: familyProfile.kidName, tint: HubColor.jordyn, titleOutside: true) {
                 HStack(spacing: 12) {
                     Text("Next nap prediction — BrightDoor Premium")
                         .font(.body.weight(.semibold))

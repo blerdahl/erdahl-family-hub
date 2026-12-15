@@ -9,6 +9,7 @@ import SwiftUI
 /// label shrinks with `minimumScaleFactor` before it would overflow the
 /// chip itself.
 struct SageKidSwitcher: View {
+    @Environment(\.homeWowType) private var wow
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     var kids: [FamilyKidProfile]
@@ -44,7 +45,7 @@ struct SageKidSwitcher: View {
             selection = kid.id
         } label: {
             Text(displayName(kid))
-                .font(.subheadline.weight(.semibold))
+                .font(wow ? .body.weight(.semibold) : .subheadline.weight(.semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
                 .padding(.horizontal, 14)
