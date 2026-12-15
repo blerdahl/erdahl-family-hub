@@ -132,25 +132,47 @@ extension HomeView {
 /// Frosted hourly forecast strip (real WeatherKit hourly data).
 struct SkyHourlyStrip: View {
     var items: [WeatherStore.HourlyItem]
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private func column(index: Int, item: WeatherStore.HourlyItem) -> some View {
+        VStack(spacing: 6) {
+            Text(index == 0 ? "Now" : item.date.formatted(.dateTime.hour()))
+                .font(.footnote.weight(.semibold))
+                .opacity(0.85)
+                .fixedSize()
+            Image(systemName: item.symbolName)
+                .font(.title3)
+                .symbolRenderingMode(.monochrome)
+                .frame(height: 26)
+            Text(item.temperature)
+                .font(.body.weight(.semibold))
+                .fixedSize()
+        }
+        .foregroundStyle(.white)
+        .lineLimit(1)
+        .accessibilityElement(children: .combine)
+    }
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(Array(items.prefix(6).enumerated()), id: \.element.id) { index, item in
-                VStack(spacing: 6) {
-                    Text(index == 0 ? "Now" : item.date.formatted(.dateTime.hour()))
-                        .font(.footnote.weight(.semibold))
-                        .opacity(0.85)
-                    Image(systemName: item.symbolName)
-                        .font(.title3)
-                        .symbolRenderingMode(.monochrome)
-                        .frame(height: 26)
-                    Text(item.temperature)
-                        .font(.body.weight(.semibold))
+        Group {
+            if typeSize.isAccessibilitySize {
+                // Large text: scroll sideways instead of truncating hours.
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 26) {
+                        ForEach(Array(items.prefix(6).enumerated()), id: \.element.id) { index, item in
+                            column(index: index, item: item)
+                        }
+                    }
+                    .padding(.horizontal, 16)
                 }
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .frame(maxWidth: .infinity)
+            } else {
+                HStack(spacing: 0) {
+                    ForEach(Array(items.prefix(6).enumerated()), id: \.element.id) { index, item in
+                        column(index: index, item: item)
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+                .padding(.horizontal, 6)
             }
         }
         .padding(.vertical, 12)
@@ -174,10 +196,6 @@ extension HomeView {
 
     var skyContent: some View {
         VStack(alignment: .leading, spacing: 0) {
-            GeometryReader { geo in
-                Color.clear.preference(key: SkyScrollOffsetKey.self, value: -geo.frame(in: .named("homeScroll")).minY)
-            }
-            .frame(height: 0)
             skyHero
             VStack(alignment: .leading, spacing: 22) {
                 weatherStatusCard
@@ -629,11 +647,33 @@ struct SkyWeekDay: View {
     }
 }
 
-/// Light status bar and toolbar over the dark top of the sky.
+/// Light status bar and toolbar over the dark top of the sky; once the
+/// hero has scrolled away, a cream/charcoal bar keeps the wordmark legible.
 struct SkyToolbarScheme: ViewModifier {
     var active: Bool
+    var scrolled: Bool = false
     func body(content: Content) -> some View {
         content
             .toolbarColorScheme(active ? .dark : nil, for: .navigationBar)
+            .toolbarBackground(scrolled ? .visible : .automatic, for: .navigationBar)
+            .toolbarBackground(HubColor.canvas, for: .navigationBar)
+    }
+}
+
+/// Tracks how far the Sky Home has scrolled (iOS 18+). On iOS 17 the
+/// toolbar keeps the automatic background, so the wordmark stays legible.
+struct SkyScrollTracker: ViewModifier {
+    @Binding var scrolled: Bool
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.onScrollGeometryChange(for: CGFloat.self) { geo in
+                geo.contentOffset.y + geo.contentInsets.top
+            } action: { _, offset in
+                let s = offset > 140
+                if s != scrolled { scrolled = s }
+            }
+        } else {
+            content
+        }
     }
 }

@@ -169,14 +169,10 @@ struct HomeView: View {
             // stacking on top of it.
             .sageTabBarClearance()
             .background(skyEnabled ? AnyView(HubBackground()) : AnyView(HomeVariantBackground(variant: HomeVariant.current)))
-            .coordinateSpace(name: "homeScroll")
-            .onPreferenceChange(SkyScrollOffsetKey.self) { offset in
-                let scrolled = offset > 120
-                if scrolled != skyScrolled { skyScrolled = scrolled }
-            }
+            .modifier(SkyScrollTracker(scrolled: $skyScrolled))
             .environment(\.hubLightToolbar, true)
             .environment(\.skyToolbarLight, skyEnabled && !skyScrolled)
-            .modifier(SkyToolbarScheme(active: skyEnabled && !skyScrolled))
+            .modifier(SkyToolbarScheme(active: skyEnabled && !skyScrolled, scrolled: skyEnabled && skyScrolled))
             .sageBrandToolbar(title: "Home")
             .modifier(HomeMoreMenu(
                 onDutyShift: { showingOnDutyShift = true },
