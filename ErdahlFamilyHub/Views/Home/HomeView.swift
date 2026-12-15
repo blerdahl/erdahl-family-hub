@@ -437,7 +437,7 @@ struct HomeView: View {
     }
 
     private var identityCard: some View {
-        HubSectionCard(icon: "person.fill.questionmark", title: "Welcome", tint: .accentColor) {
+        HubSectionCard(icon: "person.fill.questionmark", title: "Welcome", tint: .accentColor, titleOutside: true) {
             HouseholdIdentityPrompt(adults: familyProfile.profile?.adults ?? [], message: "Who uses this phone?") { person in
                 Task {
                     await notifications.choosePerson(person, settings: settings, reminders: reminders)
@@ -499,7 +499,7 @@ struct HomeView: View {
     @ViewBuilder
     private var weatherStatusCard: some View {
         if weather.snapshot == nil {
-            HubSectionCard(icon: "cloud.sun.fill", title: "Weather", tint: HubColor.dustyBlue) {
+            HubSectionCard(icon: "cloud.sun.fill", title: "Weather", tint: HubColor.dustyBlue, titleOutside: true) {
                 weatherStatusContent
             }
         }
@@ -550,7 +550,7 @@ struct HomeView: View {
     }
 
     private var quickAddCard: some View {
-        HubSectionCard(icon: "plus.circle.fill", title: "Quick Add", tint: HubColor.sectionHome) {
+        HubSectionCard(icon: "plus.circle.fill", title: "Quick Add", tint: HubColor.sectionHome, titleOutside: true) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Picker("Add to", selection: $quickAddKind) {
@@ -783,16 +783,29 @@ struct HomeView: View {
     }
 
     private var statRow: some View {
-        HubSectionCard(icon: "chart.bar.fill", title: "At a Glance", tint: HubColor.sectionFamily) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .top, spacing: 12) {
-                    ForEach(statTiles) { tile in
+        HubSectionCard(icon: "chart.bar.fill", title: "At a Glance", tint: HubColor.sectionFamily, titleOutside: true) {
+            VStack(alignment: .leading, spacing: 12) {
+                // One card, three columns split by hairlines — no
+                // cards-inside-a-card.
+                HStack(alignment: .top, spacing: 0) {
+                    ForEach(Array(statTiles.enumerated()), id: \.element.id) { index, tile in
+                        if index > 0 {
+                            Rectangle()
+                                .fill(HubColor.ink.opacity(0.10))
+                                .frame(width: 0.5)
+                                .padding(.vertical, 4)
+                                .accessibilityHidden(true)
+                        }
                         StatTileView(tile: tile) { tab in
                             navigation.tab = tab
                         }
                     }
                 }
-                groceryPreviewLine
+                .fixedSize(horizontal: false, vertical: true)
+                if grocerySummary != nil {
+                    Divider()
+                    groceryPreviewLine
+                }
             }
         }
     }
@@ -854,19 +867,9 @@ struct HomeView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                .padding(14)
+                .padding(.horizontal, 12)
                 .padding(.vertical, 2)
-                .hearthCard()
-                .overlay {
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [tile.tint.opacity(0.14), .clear],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                }
+                .contentShape(Rectangle())
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(tile.accessibilityLabel ?? "\(tile.value) \(tile.label)")
                 .accessibilityHint(tile.destinationTab == .groceries ? "Opens Groceries" : "Opens To-dos")
@@ -1129,7 +1132,7 @@ struct HomeView: View {
     }
 
     private var weekOutlookCard: some View {
-        HubSectionCard(icon: "calendar.badge.clock", title: "This week", tint: HubColor.sectionSchedule) {
+        HubSectionCard(icon: "calendar.badge.clock", title: "This week", tint: HubColor.sectionSchedule, titleOutside: true) {
             Button {
                 navigation.tab = .schedule
             } label: {
@@ -1208,7 +1211,7 @@ struct HomeView: View {
         Button {
             navigation.showWeeklyReview = true
         } label: {
-            HubSectionCard(icon: "sparkles.rectangle.stack.fill", title: "Sunday digest", tint: HubColor.sectionFamily) {
+            HubSectionCard(icon: "sparkles.rectangle.stack.fill", title: "Sunday digest", tint: HubColor.sectionFamily, titleOutside: true) {
                 HStack(spacing: 12) {
                     Text(isSunday ? "This week, wrapped — ready to read" : "See last week's recap and what's next")
                         .font(.body.weight(.semibold))

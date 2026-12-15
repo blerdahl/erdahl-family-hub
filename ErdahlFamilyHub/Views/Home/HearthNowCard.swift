@@ -29,7 +29,7 @@ struct HearthNowCard: View {
 
     private func card(for kid: FamilyKidProfile) -> some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
-            HubSectionCard(icon: "heart.fill", title: "\(displayName(kid))", tint: HubColor.sage) {
+            HubSectionCard(icon: "heart.fill", title: "\(displayName(kid))", tint: HubColor.sage, titleOutside: true) {
                 VStack(alignment: .leading, spacing: 12) {
                     if eligibleKids.count > 1 {
                         childPicker

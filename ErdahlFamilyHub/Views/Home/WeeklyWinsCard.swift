@@ -29,7 +29,7 @@ struct WeeklyWinsCard: View {
     @ViewBuilder
     private func content(_ stats: EngagementStreaksData) -> some View {
         if stats.hasAnyWins {
-            HubSectionCard(icon: "sparkles", title: "Weekly wins", tint: HubColor.sage) {
+            HubSectionCard(icon: "sparkles", title: "Weekly wins", tint: HubColor.sage, titleOutside: true) {
                 VStack(alignment: .leading, spacing: 10) {
                     if let streakChipText = stats.streakChipText {
                         SageSummaryChip(systemImage: "flame.fill", label: streakChipText, tint: HubColor.sage)

@@ -25,7 +25,7 @@ struct TonightPlanCard: View {
 
     var body: some View {
         if !candidatePlan.isEmpty {
-            HubSectionCard(icon: "moon.stars.fill", title: "Tonight", tint: HubColor.sectionTodos) {
+            HubSectionCard(icon: "moon.stars.fill", title: "Tonight", tint: HubColor.sectionTodos, titleOutside: true) {
                 VStack(alignment: .leading, spacing: 12) {
                     if let plan {
                         planList(plan)

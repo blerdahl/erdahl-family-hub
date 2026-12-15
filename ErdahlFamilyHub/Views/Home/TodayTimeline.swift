@@ -107,7 +107,7 @@ struct TodayTimelineSection: View {
     var body: some View {
         let earlierItems = earlierItems
         let upcomingItems = upcomingItems
-        HubSectionCard(icon: "list.bullet.clipboard.fill", title: "Today", tint: HubColor.sectionHome) {
+        HubSectionCard(icon: "list.bullet.clipboard.fill", title: "Today", tint: HubColor.sectionHome, titleOutside: true) {
             VStack(alignment: .leading, spacing: 10) {
                 if !earlierItems.isEmpty {
                     DisclosureGroup("Earlier today (\(earlierItems.count))") {

@@ -893,6 +893,9 @@ extension View {
 struct HubSectionCard<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.homeWowType) private var wow
+    /// When set, on Home only (see `homeWowType`), the card title sits
+    /// *above* the card on the canvas instead of inside it under an icon tile.
+    var titleOutside: Bool = false
 
     var icon: String
     var title: String
@@ -900,10 +903,11 @@ struct HubSectionCard<Content: View>: View {
     var trailing: (() -> AnyView)?
     @ViewBuilder var content: () -> Content
 
-    init(icon: String, title: String, tint: Color, @ViewBuilder content: @escaping () -> Content) {
+    init(icon: String, title: String, tint: Color, titleOutside: Bool = false, @ViewBuilder content: @escaping () -> Content) {
         self.icon = icon
         self.title = title
         self.tint = tint
+        self.titleOutside = titleOutside
         self.trailing = nil
         self.content = content
     }
@@ -912,12 +916,14 @@ struct HubSectionCard<Content: View>: View {
         icon: String,
         title: String,
         tint: Color,
+        titleOutside: Bool = false,
         @ViewBuilder trailing: @escaping () -> Trailing,
         @ViewBuilder content: @escaping () -> Content
     ) {
         self.icon = icon
         self.title = title
         self.tint = tint
+        self.titleOutside = titleOutside
         self.trailing = { AnyView(trailing()) }
         self.content = content
     }
@@ -927,6 +933,42 @@ struct HubSectionCard<Content: View>: View {
     }
 
     var body: some View {
+        Group {
+            if titleOutside && wow {
+                outsideBody
+            } else {
+                insideBody
+            }
+        }
+    }
+
+    private var outsideHeader: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title)
+                .font(.title2.weight(.bold))
+                .foregroundStyle(.primary)
+            Spacer(minLength: 8)
+            if let trailing {
+                trailing()
+            }
+        }
+        .padding(.horizontal, 4)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private var outsideBody: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            outsideHeader
+            VStack(alignment: .leading, spacing: 12) {
+                content()
+            }
+            .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .hearthCard(cornerRadius: 24)
+        }
+    }
+
+    private var insideBody: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 // One accent for every section header (the caller's `tint`
