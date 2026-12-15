@@ -6,20 +6,20 @@ struct HomeView: View {
     @ScaledMetric(relativeTo: .largeTitle) private var temperatureSize: CGFloat = 50
     @ScaledMetric(relativeTo: .largeTitle) private var glanceNumberSize: CGFloat = 38
     @ScaledMetric(relativeTo: .title) private var nextFeedSize: CGFloat = 36
-    @Environment(ReminderStore.self) private var reminders
+    @Environment(ReminderStore.self) var reminders
     @Environment(CalendarStore.self) private var schedule
-    @Environment(JackStore.self) private var jack
-    @Environment(HubSettings.self) private var settings
-    @Environment(HubNavigation.self) private var navigation
+    @Environment(JackStore.self) var jack
+    @Environment(HubSettings.self) var settings
+    @Environment(HubNavigation.self) var navigation
     @Environment(TaskNotificationScheduler.self) private var notifications
-    @Environment(WeatherStore.self) private var weather
-    @Environment(FamilyProfileStore.self) private var familyProfile
-    @Environment(EntitlementStore.self) private var entitlements
+    @Environment(WeatherStore.self) var weather
+    @Environment(FamilyProfileStore.self) var familyProfile
+    @Environment(EntitlementStore.self) var entitlements
     @Environment(OnDutyShiftStore.self) private var onDutyShift
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
     /// Width offered to the header, so we only stack weather in a very
     /// narrow column (around 320pt) rather than on every compact iPhone.
     @State private var headerAvailableWidth: CGFloat = .infinity
@@ -32,14 +32,14 @@ struct HomeView: View {
     @State private var showingHandoff = false
     @State private var showingOnDutyShift = false
     @State private var showingSettings = false
-    @State private var showPredictionsPaywall = false
+    @State var showPredictionsPaywall = false
     /// Last-known Home snapshot, loaded instantly on open so the glanceable
     /// cards don't sit empty while Reminders/Calendar/Kids tracking reload.
     /// Cleared field by field as each live store finishes loading.
-    @State private var cache: HomeSnapshot?
+    @State var cache: HomeSnapshot?
     /// Mental load and the week outlook aren't needed for first paint, so
     /// they're held back briefly to keep the initial render fast.
-    @State private var showDeferredSections = false
+    @State var showDeferredSections = false
     /// True once the Sky hero has scrolled away from behind the nav bar.
     @State private var skyScrolled = false
 
@@ -449,7 +449,7 @@ struct HomeView: View {
         .accessibilityIdentifier("home-mic")
     }
 
-    private var greeting: HomeGreeting {
+    var greeting: HomeGreeting {
         HomeGreeting.make(displayName: greetingDisplayName)
     }
 
@@ -469,7 +469,7 @@ struct HomeView: View {
     /// so this view takes up zero space — no reserved gap before
     /// `HearthNowCard` — while there's no active shift to show.
     @ViewBuilder
-    private var onDutyBanner: some View {
+    var onDutyBanner: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             if let shift = onDutyShift.activeShift(at: context.date) {
                 OnDutyShiftBanner(shift: shift) { showingOnDutyShift = true }
@@ -478,7 +478,7 @@ struct HomeView: View {
         }
     }
 
-    private var identityCard: some View {
+    var identityCard: some View {
         HubSectionCard(icon: "person.fill.questionmark", title: "Welcome", tint: .accentColor, titleOutside: true) {
             HouseholdIdentityPrompt(adults: familyProfile.profile?.adults ?? [], message: "Who uses this phone?") { person in
                 Task {
@@ -539,7 +539,7 @@ struct HomeView: View {
     /// while weather is loading or has no usable snapshot, so the Home
     /// screen never just silently drops the weather feature.
     @ViewBuilder
-    private var weatherStatusCard: some View {
+    var weatherStatusCard: some View {
         if weather.snapshot == nil {
             HubSectionCard(icon: "cloud.sun.fill", title: "Weather", tint: HubColor.dustyBlue, titleOutside: true) {
                 weatherStatusContent
@@ -591,7 +591,7 @@ struct HomeView: View {
         case todo
     }
 
-    private var quickAddCard: some View {
+    var quickAddCard: some View {
         HubSectionCard(icon: "plus.circle.fill", title: "Quick Add", tint: HubColor.sectionHome, titleOutside: true) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
@@ -1064,7 +1064,7 @@ struct HomeView: View {
     /// so `jack.summary`'s next-feed estimate and recent timeline only apply
     /// while that kid is the one selected on the Kids tab — otherwise
     /// they'd show the first kid's prediction under a different kid's name.
-    private var showsFirstKidNextFeed: Bool {
+    var showsFirstKidNextFeed: Bool {
         familyProfile.isFirstKid(familyProfile.selectedKidID)
     }
 
@@ -1076,7 +1076,7 @@ struct HomeView: View {
         items.filter { $0.isCompleted && $0.completionDate.map(Calendar.current.isDateInToday) == true }
     }
 
-    private var showsTodayTimeline: Bool {
+    var showsTodayTimeline: Bool {
         (reminders.access == .granted && reminders.hasLoaded)
             || (schedule.access == .granted && schedule.hasLoaded)
             || !babyTodayEntries.isEmpty
@@ -1091,7 +1091,7 @@ struct HomeView: View {
         return items
     }
 
-    private var todayTimelineSection: some View {
+    var todayTimelineSection: some View {
         TodayTimelineSection(
             items: todayTimelineItems,
             now: Date(),
@@ -1110,7 +1110,7 @@ struct HomeView: View {
     // MARK: - This week outlook
 
     /// Events through the next six days. `CalendarStore` already loads this horizon.
-    private var weekEvents: [CalendarEventItem] {
+    var weekEvents: [CalendarEventItem] {
         guard schedule.access == .granted, schedule.hasLoaded else { return [] }
         return schedule.comingUp
     }
@@ -1120,7 +1120,7 @@ struct HomeView: View {
         return Calendar.current.date(byAdding: .day, value: 7, to: today) ?? today
     }
 
-    private var weekTasksDue: [ReminderItem] {
+    var weekTasksDue: [ReminderItem] {
         guard reminders.access == .granted, reminders.hasLoaded else { return [] }
         let today = Calendar.current.startOfDay(for: Date())
         let end = weekEnd
@@ -1167,7 +1167,7 @@ struct HomeView: View {
         }
     }
 
-    private var weekOutlookCard: some View {
+    var weekOutlookCard: some View {
       if skyEnabled {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
@@ -1280,7 +1280,7 @@ struct HomeView: View {
     /// Sunday itself (when the notification also fires) so it's easy to
     /// find right when it's most relevant, without taking over Home the
     /// rest of the week.
-    private var sundayDigestCard: some View {
+    var sundayDigestCard: some View {
         Button {
             navigation.showWeeklyReview = true
         } label: {
