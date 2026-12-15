@@ -322,6 +322,7 @@ struct SageSectionHeader: View {
 struct SageTileBackgroundModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.homeWowType) private var wow
+    @Environment(\.homeVariant) private var variant
     var tint: Color
 
     func body(content: Content) -> some View {
@@ -331,10 +332,10 @@ struct SageTileBackgroundModifier: ViewModifier {
             // `SageTile` regardless of content — see `SageMetrics.tileHeight`.
             // On Home (larger type) the tiles may grow past the fixed height.
             .frame(maxWidth: .infinity, minHeight: SageMetrics.tileHeight, maxHeight: wow ? nil : SageMetrics.tileHeight, alignment: .topLeading)
-            .background(fill, in: RoundedRectangle(cornerRadius: SageMetrics.tileRadius, style: .continuous))
+            .background(variantFill, in: RoundedRectangle(cornerRadius: variant.isAlternative ? 12 : SageMetrics.tileRadius, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: SageMetrics.tileRadius, style: .continuous)
-                    .strokeBorder(strokeColor, lineWidth: 1)
+                RoundedRectangle(cornerRadius: variant.isAlternative ? 12 : SageMetrics.tileRadius, style: .continuous)
+                    .strokeBorder(variantStroke, lineWidth: variant == .a ? 0.5 : 1)
             }
     }
 
@@ -348,6 +349,22 @@ struct SageTileBackgroundModifier: ViewModifier {
     // wash from the original Nordic Sage mockups.
     private var fill: Color {
         colorScheme == .dark ? HubColor.card : tint.opacity(fillOpacity)
+    }
+    private var variantFill: Color {
+        switch variant {
+        case .a: return .clear
+        case .b: return Color.white.opacity(0.07)
+        case .c: return HVColor.cCanvas
+        case .classic: return fill
+        }
+    }
+    private var variantStroke: Color {
+        switch variant {
+        case .a: return HVColor.hairline
+        case .b: return Color.white.opacity(0.12)
+        case .c: return .clear
+        case .classic: return strokeColor
+        }
     }
     private var fillOpacity: Double { 0.12 }
     // Was a flat zero in dark mode — on the neutral `HubColor.card` fill
@@ -373,6 +390,15 @@ extension View {
 struct SageTile<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.homeWowType) private var wow
+    @Environment(\.homeVariant) private var variant
+
+    private var variantIconColor: Color {
+        switch variant {
+        case .b: return HVColor.bInk
+        case .a, .c: return HVColor.ink
+        case .classic: return tint
+        }
+    }
     var systemImage: String
     var title: String
     var tint: Color
@@ -383,15 +409,16 @@ struct SageTile<Content: View>: View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 8) {
                 Image(systemName: systemImage)
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(tint)
+                    .font(.system(size: variant.isAlternative ? 20 : 18, weight: variant.isAlternative ? .regular : .semibold))
+                    .symbolRenderingMode(variant.isAlternative ? .monochrome : .hierarchical)
+                    .foregroundStyle(variantIconColor)
                     .frame(width: 34, height: 34)
                     // Icon keeps its tint even at night (item 6 — color
                     // meaning can stay, just muted). Bumped from 0.14 — that
                     // wash barely separated from the neutral card behind it
                     // (`SageTileBackgroundModifier`), reading as a "muddy"
                     // smudge rather than a visible chip (Nov 15 feedback).
-                    .background(tint.opacity(colorScheme == .dark ? 0.22 : 0.18), in: Circle())
+                    .background(variant.isAlternative ? Color.clear : tint.opacity(colorScheme == .dark ? 0.22 : 0.18), in: Circle())
                 Text(title)
                     .font(wow ? .subheadline.weight(.semibold) : .caption.weight(.bold))
                     .foregroundStyle(HubColor.muted)

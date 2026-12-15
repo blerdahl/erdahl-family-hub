@@ -367,6 +367,30 @@ final class IPhoneQAScreenshotTests: XCTestCase {
         }
     }
 
+    /// CP-26 round 16: the three alternative Home layouts (`-HomeVariant
+    /// A|B|C`), each at the top, after one reliable drag-scroll, and in dark.
+    func testHomeVariantCaptures() {
+        for variant in ["A", "B", "C"] {
+            for appearance in ["light", "dark"] {
+                let app = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", appearance, "-HomeVariant", variant])
+                RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+                dismissSystemAlerts(wait: 3)
+                dismissAppAlerts(app, wait: 3)
+                RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+                dismissAppAlerts(app, wait: 0)
+                attach(app, "iphone-home-variant-\(variant)-\(appearance)-top")
+                if appearance == "light" {
+                    let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
+                    let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.22))
+                    start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+                    RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+                    attach(app, "iphone-home-variant-\(variant)-light-scrolled")
+                }
+                app.terminate()
+            }
+        }
+    }
+
     /// CP-26 round 11: Home in dark mode, and the Kids tab (light and dark,
     /// top plus two swipes) to check the order (Latest, Today so far, then
     /// the supply cards) and that no blank gap sits between the cards.

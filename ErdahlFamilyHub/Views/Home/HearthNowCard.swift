@@ -6,6 +6,11 @@ import SwiftUI
 /// the same native log `FeedLogSection`/`DiaperLogSection`/`SleepLogSection`
 /// write to. Hidden entirely when no kid qualifies.
 struct HearthNowCard: View {
+    @Environment(\.homeVariant) private var variant
+    private var variantIcon: Color { variant == .b ? HVColor.bSecondary : (variant.isAlternative ? HVColor.secondary : HubColor.amber) }
+    private func variantIconColor(_ classic: Color) -> Color {
+        variant == .b ? HVColor.bSecondary : (variant.isAlternative ? HVColor.secondary : classic)
+    }
     @ScaledMetric(relativeTo: .largeTitle) private var feedHeroSize: CGFloat = 34
     @Environment(JackStore.self) private var jack
     @Environment(JackNativeLogStore.self) private var nativeLog
@@ -104,8 +109,8 @@ struct HearthNowCard: View {
         let last = feedEvents(for: kid).max(by: { $0.start < $1.start })
         return HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: "fork.knife")
-                .font(.body.weight(.semibold))
-                .foregroundStyle(HubColor.amber)
+                .font(.body.weight(variant.isAlternative ? .regular : .semibold))
+                .foregroundStyle(variantIcon)
                 .frame(width: 22)
             if let last {
                 VStack(alignment: .leading, spacing: 0) {
@@ -113,8 +118,9 @@ struct HearthNowCard: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(HubColor.textSecondary)
                     Text(JackSummary.timeSince(from: last.start, to: now))
-                        .font(.system(size: feedHeroSize, weight: .bold, design: .rounded))
-                        .foregroundStyle(.primary)
+                        .font(.system(size: variant == .b ? feedHeroSize + 6 : feedHeroSize, weight: variant == .b ? .light : (variant.isAlternative ? .semibold : .bold), design: .default))
+                        .tracking(variant.isAlternative ? -0.8 : 0)
+                        .foregroundStyle(variant == .b ? HVColor.bInk : .primary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                 }
@@ -131,8 +137,8 @@ struct HearthNowCard: View {
     private func statusLine(systemImage: String, tint: Color, text: String) -> some View {
         HStack(spacing: 10) {
             Image(systemName: systemImage)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(tint)
+                .font(.body.weight(variant.isAlternative ? .regular : .semibold))
+                .foregroundStyle(variantIconColor(tint))
                 .frame(width: 22)
             Text(text)
                 .font(.body.weight(.semibold))

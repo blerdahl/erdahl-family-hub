@@ -44,6 +44,15 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
+            if HomeVariant.current.isAlternative {
+                variantContent
+                    .padding(.horizontal, 20)
+                    .padding(.top, 8)
+                    .padding(.bottom, 24)
+                    .hubReadableWidth()
+                    .environment(\.homeWowType, true)
+                    .environment(\.homeVariant, HomeVariant.current)
+              } else {
                 VStack(alignment: .leading, spacing: 20) {
                     // Greeting + weather: one glanceable unit at the top.
                     VStack(alignment: .leading, spacing: 12) {
@@ -137,6 +146,7 @@ struct HomeView: View {
                 .padding(16)
                 .hubReadableWidth()
                 .environment(\.homeWowType, true)
+              }
             }
             // The floating `SageTabBar`'s own `safeAreaInset` (applied in
             // `RootTabView`'s `SageTabBarInset`, outside this view's own
@@ -150,7 +160,7 @@ struct HomeView: View {
             // helped once you'd scrolled all the way down) rather than
             // stacking on top of it.
             .sageTabBarClearance()
-            .background(HubBackground())
+            .background(HomeVariantBackground(variant: HomeVariant.current))
             .environment(\.hubLightToolbar, true)
             .sageBrandToolbar(title: "Home")
             .modifier(HomeMoreMenu(
@@ -192,6 +202,7 @@ struct HomeView: View {
             }
         }
         .environment(\.hubLightToolbar, true)
+        .environment(\.colorScheme, HomeVariant.current == .b ? .dark : colorScheme)
         .task {
             cache = HomeSnapshotCache.load()
             // Each section loads independently and renders as soon as its
@@ -1446,5 +1457,604 @@ private struct HomeHeaderWidthKey: PreferenceKey {
     static var defaultValue: CGFloat = .infinity
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
         value = nextValue()
+    }
+}
+
+// MARK: - Round 16 alternative layouts (A / B / C)
+
+extension HomeView {
+    private var variant: HomeVariant { HomeVariant.current }
+    private var vInk: Color { variant == .b ? HVColor.bInk : HVColor.ink }
+    private var vSecondary: Color { variant == .b ? HVColor.bSecondary : HVColor.secondary }
+    private var vAccent: Color { variant == .b ? HVColor.bAccent : HVColor.accent }
+
+    @ViewBuilder
+    var variantContent: some View {
+        switch variant {
+        case .c:
+            variantCContent
+        default:
+            variantListContent
+        }
+    }
+
+    /// Sections below the hero, in the classic order, shared by A and B.
+    @ViewBuilder
+    private var variantSections: some View {
+        if !statTiles.isEmpty {
+            variantGlance
+        }
+        VStack(alignment: .leading, spacing: 0) {
+            onDutyBanner
+            VStack(alignment: .leading, spacing: 22) {
+                HearthNowCard()
+                variantPredictions
+            }
+        }
+        variantUpNext
+        if showsTodayTimeline {
+            todayTimelineSection
+        }
+        if reminders.access == .granted && reminders.hasLoaded {
+            quickAddCard
+        }
+        TonightPlanCard()
+        if showDeferredSections, !weekEvents.isEmpty || !weekTasksDue.isEmpty {
+            weekOutlookCard
+        }
+        sundayDigestCard
+        if settings.sundayResetEnabled,
+           SundayReset.shouldOfferOnHome(now: Date(), lastCompleted: settings.sundayResetLastCompleted, calendar: .current) {
+            Button {
+                navigation.showSundayReset = true
+            } label: {
+                Label("Start Sunday reset", systemImage: "arrow.triangle.2.circlepath")
+            }
+            .buttonStyle(.sageSecondary)
+        }
+        if showDeferredSections {
+            MentalLoadBalanceCard()
+            WeeklyWinsCard()
+        }
+        if settings.householdPerson == nil, !(familyProfile.profile?.adults ?? []).isEmpty {
+            identityCard
+        }
+    }
+
+    private var variantListContent: some View {
+        VStack(alignment: .leading, spacing: variant == .b ? 16 : 26) {
+            variantHero
+            weatherStatusCard
+            variantSections
+        }
+    }
+
+    // MARK: Hero
+
+    private var variantHero: some View {
+        let stacks = dynamicTypeSize.isAccessibilitySize
+        return VStack(alignment: .leading, spacing: variant == .b ? 18 : 14) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(vSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer(minLength: 8)
+                talkToAskButton
+            }
+            let layout = stacks
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+            layout {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(greeting.salutation + (greeting.firstName == nil ? "" : ","))
+                        .font(.title3.weight(.medium))
+                        .foregroundStyle(vSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let name = greeting.firstName {
+                        Text(name)
+                            .font(.system(size: variant == .b ? 46 : 44, weight: variant == .b ? .light : .semibold))
+                            .tracking(-1)
+                            .foregroundStyle(vInk)
+                            .lineLimit(HomeGreetingLayout.nameLineLimit)
+                            .minimumScaleFactor(CGFloat(HomeGreetingLayout.nameMinimumScaleFactor))
+                    }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(greeting.spoken)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("home-greeting")
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let snapshot = weather.snapshot {
+                    variantWeather(snapshot, alignment: stacks ? .leading : .trailing)
+                }
+            }
+            variantStateLine
+        }
+        .padding(.top, 4)
+        .padding(.bottom, variant == .a ? 4 : 8)
+    }
+
+    private func variantWeather(_ snapshot: WeatherStore.Snapshot, alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: 2) {
+            HStack(alignment: .center, spacing: 8) {
+                Image(systemName: snapshot.symbolName)
+                    .font(.title2.weight(.regular))
+                    .symbolRenderingMode(.monochrome)
+                    .foregroundStyle(vInk)
+                Text(snapshot.temperature)
+                    .font(.system(size: variant == .b ? 60 : 54, weight: variant == .b ? .thin : .regular))
+                    .tracking(-1.5)
+                    .foregroundStyle(vInk)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+            Text("H \(snapshot.high)   L \(snapshot.low)")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(vSecondary)
+                .lineLimit(1)
+            Link("Weather", destination: weatherAttributionURL)
+                .font(.footnote)
+                .underline()
+                .foregroundStyle(vSecondary)
+        }
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    /// One line that sums up the day: counts and the next feed.
+    private var variantStateParts: [String] {
+        var parts: [String] = []
+        if reminders.access == .granted {
+            let overdue = reminders.hasLoaded ? reminders.overdueCount : (cache?.overdueCount ?? 0)
+            let due = reminders.hasLoaded ? dueTodayCount : (cache?.dueTodayCount ?? 0)
+            if overdue > 0 { parts.append("\(overdue) overdue") }
+            parts.append("\(due) due today")
+        }
+        if showsFirstKidNextFeed, entitlements.isUnlocked(.predictions) {
+            if let next = jack.summary?.nextFeed {
+                parts.append("next feed \(next.timeText)")
+            }
+        }
+        if let item = upNextItem {
+            switch item {
+            case .event(let title, let subtitle): parts.append("\(title) \(subtitle.lowercased() == "all day" ? "" : subtitle)".trimmingCharacters(in: .whitespaces))
+            case .task: break
+            }
+        }
+        return parts
+    }
+
+    @ViewBuilder
+    private var variantStateLine: some View {
+        let parts = variantStateParts
+        if !parts.isEmpty {
+            Text(parts.joined(separator: "  ·  "))
+                .font(.system(.title3, weight: .medium))
+                .foregroundStyle(vInk)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 4)
+        }
+    }
+
+    // MARK: At a glance
+
+    private var variantGlance: some View {
+        HomeVariantSection(title: "At a Glance") {
+            VStack(alignment: .leading, spacing: 14) {
+                if dynamicTypeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 14) {
+                        ForEach(statTiles) { tile in
+                            variantGlanceCell(tile, horizontal: true)
+                        }
+                    }
+                } else {
+                    HStack(alignment: .top, spacing: 0) {
+                        ForEach(Array(statTiles.enumerated()), id: \.element.id) { index, tile in
+                            if index > 0 && variant != .c {
+                                Rectangle().fill(HVColor.hairline).frame(width: 0.5).padding(.vertical, 6)
+                            }
+                            variantGlanceCell(tile, horizontal: false)
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                if let grocerySummary {
+                    let text = grocerySummary.previewText ?? "All stocked up"
+                    Button {
+                        navigation.tab = .groceries
+                    } label: {
+                        Text(text)
+                            .font(.subheadline)
+                            .foregroundStyle(vSecondary)
+                            .lineLimit(2)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private func variantGlanceCell(_ tile: StatTileModel, horizontal: Bool) -> some View {
+        Button {
+            navigation.tab = tile.destinationTab
+        } label: {
+            let layout = horizontal
+                ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 14))
+                : AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            layout {
+                Text(tile.value)
+                    .font(.system(size: variant == .b ? 46 : 40, weight: variant == .b ? .thin : (variant == .c ? .semibold : .regular)))
+                    .monospacedDigit()
+                    .tracking(-1)
+                    .foregroundStyle(vInk)
+                    .redacted(reason: tile.isPlaceholder ? .placeholder : [])
+                Text(tile.label)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(vSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, horizontal ? 0 : 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(tile.accessibilityLabel ?? "\(tile.value) \(tile.label)")
+    }
+
+    // MARK: Predictions
+
+    @ViewBuilder
+    private var variantPredictions: some View {
+        if showsFirstKidNextFeed {
+            if entitlements.isUnlocked(.predictions) {
+                if let nextFeed = jack.summary?.nextFeed {
+                    variantPrediction(title: "Next feed", figure: "~\(nextFeed.timeText)", detail: nextFeed.countdownText, fallback: nextFeed.displayText, locked: false)
+                } else if jack.summary == nil, let text = cache?.babyNextFeedText {
+                    variantPrediction(title: "Next feed", figure: nil, detail: nil, fallback: text, locked: false)
+                }
+                if let nextNap = jack.summary?.nextNap {
+                    variantPrediction(title: "Next nap", figure: "~\(nextNap.rangeText)", detail: nil, fallback: nextNap.displayText, locked: false)
+                } else if jack.summary == nil, let text = cache?.babyNextNapText {
+                    variantPrediction(title: "Next nap", figure: nil, detail: nil, fallback: text, locked: false)
+                }
+            } else {
+                if jack.summary?.nextFeed != nil {
+                    variantPrediction(title: "Next feed", figure: nil, detail: nil, fallback: "BrightDoor Premium", locked: true)
+                }
+                if jack.summary?.nextNap != nil {
+                    variantPrediction(title: "Next nap", figure: nil, detail: nil, fallback: "BrightDoor Premium", locked: true)
+                }
+            }
+        }
+    }
+
+    private func variantPrediction(title: String, figure: String?, detail: String?, fallback: String, locked: Bool) -> some View {
+        Button {
+            if locked { showPredictionsPaywall = true } else { navigation.tab = .kids }
+        } label: {
+            HomeVariantSection(title: title) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    if let figure {
+                        Text(figure)
+                            .font(.system(size: 36, weight: variant == .b ? .light : .semibold))
+                            .tracking(-0.8)
+                            .foregroundStyle(vInk)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                        if let detail {
+                            Text(detail)
+                                .font(.body.weight(.medium))
+                                .foregroundStyle(vAccent)
+                                .lineLimit(1)
+                        }
+                    } else {
+                        if locked {
+                            Image(systemName: "lock")
+                                .font(.body)
+                                .foregroundStyle(vSecondary)
+                        }
+                        Text(fallback)
+                            .font(.title3.weight(.medium))
+                            .foregroundStyle(vInk)
+                    }
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(vSecondary)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(locked ? "\(title) prediction, BrightDoor Premium" : fallback)
+    }
+
+    // MARK: Up next
+
+    @ViewBuilder
+    private var variantUpNext: some View {
+        if let item = upNextItem {
+            let (title, subtitle, kicker): (String, String, String) = {
+                switch item {
+                case .event(let t, let s): return (t, s, "Up next")
+                case .task(let t, let s, let overdue): return (t, s, overdue ? "Overdue" : "Due soon")
+                }
+            }()
+            Button {
+                switch item {
+                case .event: navigation.tab = .schedule
+                case .task: navigation.tab = .todos
+                }
+            } label: {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text(kicker)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(variant == .b ? HVColor.bAccent : HVColor.accent)
+                        Spacer()
+                        Image(systemName: "arrow.right")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(vSecondary)
+                    }
+                    Text(title)
+                        .font(.system(.title, weight: .semibold))
+                        .tracking(-0.5)
+                        .foregroundStyle(vInk)
+                        .lineLimit(3)
+                        .multilineTextAlignment(.leading)
+                    Text(subtitle)
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(vSecondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(variant == .a ? 0 : 18)
+                .padding(.top, variant == .a ? 6 : 0)
+                .background {
+                    if variant == .a {
+                        VStack { Rectangle().fill(HVColor.hairline).frame(height: 0.5); Spacer() }
+                    } else if variant == .b {
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(Color.white.opacity(0.07))
+                            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 0.75))
+                    } else {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous).fill(HVColor.cTile)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    // MARK: C — tiles grid
+
+    private var variantCContent: some View {
+        let ax = dynamicTypeSize.isAccessibilitySize
+        let columns = ax ? [GridItem(.flexible())] : [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
+        return VStack(alignment: .leading, spacing: 10) {
+            variantCHeader
+            weatherStatusCard
+            onDutyBanner
+            variantUpNext
+            LazyVGrid(columns: columns, spacing: 10) {
+                if !statTiles.isEmpty {
+                    ForEach(statTiles.prefix(2)) { tile in
+                        variantCCountTile(tile)
+                    }
+                }
+                if reminders.access == .granted, let grocerySummary {
+                    variantCGroceriesTile(grocerySummary)
+                }
+                variantCWeatherTile
+                variantCPredictionTiles
+            }
+            HearthNowCard()
+            if showsTodayTimeline {
+                todayTimelineSection
+            }
+            if reminders.access == .granted && reminders.hasLoaded {
+                quickAddCard
+            }
+            TonightPlanCard()
+            if showDeferredSections, !weekEvents.isEmpty || !weekTasksDue.isEmpty {
+                weekOutlookCard
+            }
+            sundayDigestCard
+            if settings.sundayResetEnabled,
+               SundayReset.shouldOfferOnHome(now: Date(), lastCompleted: settings.sundayResetLastCompleted, calendar: .current) {
+                Button {
+                    navigation.showSundayReset = true
+                } label: {
+                    Label("Start Sunday reset", systemImage: "arrow.triangle.2.circlepath")
+                }
+                .buttonStyle(.sageSecondary)
+            }
+            if showDeferredSections {
+                MentalLoadBalanceCard()
+                WeeklyWinsCard()
+            }
+            if settings.householdPerson == nil, !(familyProfile.profile?.adults ?? []).isEmpty {
+                identityCard
+            }
+        }
+    }
+
+    private var variantCHeader: some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(greeting.salutation + (greeting.firstName == nil ? "" : ","))
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(HVColor.secondary)
+                if let name = greeting.firstName {
+                    Text(name)
+                        .font(.system(size: 36, weight: .bold))
+                        .tracking(-0.8)
+                        .foregroundStyle(HVColor.ink)
+                        .lineLimit(HomeGreetingLayout.nameLineLimit)
+                        .minimumScaleFactor(CGFloat(HomeGreetingLayout.nameMinimumScaleFactor))
+                }
+                Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(HVColor.secondary)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(greeting.spoken)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("home-greeting")
+            Spacer(minLength: 8)
+            talkToAskButton
+        }
+        .padding(.horizontal, 4)
+        .padding(.bottom, 6)
+    }
+
+    private func variantCTile<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        content()
+            .padding(14)
+            .frame(maxWidth: .infinity, minHeight: 124, maxHeight: .infinity, alignment: .topLeading)
+            .background(HVColor.cTile, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private func variantCCountTile(_ tile: StatTileModel) -> some View {
+        Button {
+            navigation.tab = tile.destinationTab
+        } label: {
+            variantCTile {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(tile.label)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HVColor.secondary)
+                        .lineLimit(2)
+                    Spacer(minLength: 8)
+                    Text(tile.value)
+                        .font(.system(size: 44, weight: .semibold))
+                        .monospacedDigit()
+                        .tracking(-1)
+                        .foregroundStyle(HVColor.ink)
+                        .redacted(reason: tile.isPlaceholder ? .placeholder : [])
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(tile.accessibilityLabel ?? "\(tile.value) \(tile.label)")
+    }
+
+    private func variantCGroceriesTile(_ summary: HomeGrocerySummary.Content) -> some View {
+        Button {
+            navigation.tab = .groceries
+        } label: {
+            variantCTile {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Groceries & Home")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HVColor.secondary)
+                        .lineLimit(2)
+                    Spacer(minLength: 8)
+                    Text("\(summary.neededCount)")
+                        .font(.system(size: 44, weight: .semibold))
+                        .monospacedDigit()
+                        .tracking(-1)
+                        .foregroundStyle(HVColor.ink)
+                    if let preview = summary.previewText {
+                        Text(preview)
+                            .font(.subheadline)
+                            .foregroundStyle(HVColor.secondary)
+                            .lineLimit(2)
+                    }
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var variantCWeatherTile: some View {
+        variantCTile {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Weather")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(HVColor.secondary)
+                Spacer(minLength: 8)
+                if let snapshot = weather.snapshot {
+                    HStack(alignment: .center, spacing: 6) {
+                        Image(systemName: snapshot.symbolName)
+                            .font(.title3)
+                            .symbolRenderingMode(.monochrome)
+                            .foregroundStyle(HVColor.ink)
+                        Text(snapshot.temperature)
+                            .font(.system(size: 44, weight: .semibold))
+                            .tracking(-1)
+                            .foregroundStyle(HVColor.ink)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                    }
+                    Text("H \(snapshot.high)   L \(snapshot.low)")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(HVColor.secondary)
+                    Link("Weather", destination: weatherAttributionURL)
+                        .font(.footnote)
+                        .underline()
+                        .foregroundStyle(HVColor.secondary)
+                } else {
+                    Text("—")
+                        .font(.system(size: 44, weight: .semibold))
+                        .foregroundStyle(HVColor.secondary)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var variantCPredictionTiles: some View {
+        if showsFirstKidNextFeed {
+            if entitlements.isUnlocked(.predictions) {
+                if let nextFeed = jack.summary?.nextFeed {
+                    variantCPredictionTile(title: "Next feed", figure: nextFeed.timeText, detail: nextFeed.countdownText, locked: false)
+                } else if jack.summary == nil, let text = cache?.babyNextFeedText {
+                    variantCPredictionTile(title: "Next feed", figure: nil, detail: text, locked: false)
+                }
+                if let nextNap = jack.summary?.nextNap {
+                    variantCPredictionTile(title: "Next nap", figure: nextNap.rangeText, detail: nil, locked: false)
+                } else if jack.summary == nil, let text = cache?.babyNextNapText {
+                    variantCPredictionTile(title: "Next nap", figure: nil, detail: text, locked: false)
+                }
+            } else {
+                if jack.summary?.nextFeed != nil {
+                    variantCPredictionTile(title: "Next feed", figure: nil, detail: "BrightDoor Premium", locked: true)
+                }
+                if jack.summary?.nextNap != nil {
+                    variantCPredictionTile(title: "Next nap", figure: nil, detail: "BrightDoor Premium", locked: true)
+                }
+            }
+        }
+    }
+
+    private func variantCPredictionTile(title: String, figure: String?, detail: String?, locked: Bool) -> some View {
+        Button {
+            if locked { showPredictionsPaywall = true } else { navigation.tab = .kids }
+        } label: {
+            variantCTile {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HVColor.secondary)
+                    Spacer(minLength: 8)
+                    if let figure {
+                        Text(figure)
+                            .font(.system(size: 28, weight: .semibold))
+                            .tracking(-0.6)
+                            .foregroundStyle(HVColor.ink)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                    }
+                    if let detail {
+                        Text(detail)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(locked ? HVColor.secondary : HVColor.accent)
+                            .lineLimit(2)
+                    }
+                }
+            }
+        }
+        .buttonStyle(.plain)
     }
 }

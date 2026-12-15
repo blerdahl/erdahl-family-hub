@@ -893,6 +893,7 @@ extension View {
 struct HubSectionCard<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.homeWowType) private var wow
+    @Environment(\.homeVariant) private var variant
     /// When set, on Home only (see `homeWowType`), the card title sits
     /// *above* the card on the canvas instead of inside it under an icon tile.
     var titleOutside: Bool = false
@@ -934,7 +935,11 @@ struct HubSectionCard<Content: View>: View {
 
     var body: some View {
         Group {
-            if titleOutside && wow {
+            if variant.isAlternative {
+                HomeVariantSection(title: title, trailing: { if let trailing { trailing() } }) {
+                    content()
+                }
+            } else if titleOutside && wow {
                 outsideBody
             } else {
                 insideBody

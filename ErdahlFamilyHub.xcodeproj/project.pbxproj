@@ -303,6 +303,7 @@
 		EFES00000000000000000002 /* WeeklyWinsCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFES00000000000000000001 /* WeeklyWinsCard.swift */; };
 		EFK1000000000000000000008 /* MentalLoadBalanceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFK1000000000000000000007 /* MentalLoadBalanceView.swift */; };
 		EFL1000000000000000000006 /* HearthNowCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFL1000000000000000000005 /* HearthNowCard.swift */; };
+		EFHV16000000000000000002 /* HomeVariants.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFHV16000000000000000001 /* HomeVariants.swift */; };
 		EF290544CD5493FA48DF8A52 /* BrightDoorWidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF4481EBB9CDB790A8316B5A /* BrightDoorWidgetShared.swift */; };
 		EE799D10381453C52298C532 /* BrightDoorTodaySummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE942D81F5442C76936F7B7B /* BrightDoorTodaySummary.swift */; };
 		EF265A5C86805A3118DAA9D5 /* LiveActivityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE7E728484C6646AD0B6700 /* LiveActivityManager.swift */; };
@@ -661,6 +662,7 @@
 		EFK1000000000000000000005 /* MentalLoadBalanceCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MentalLoadBalanceCard.swift; sourceTree = "<group>"; };
 		EFES00000000000000000001 /* WeeklyWinsCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyWinsCard.swift; sourceTree = "<group>"; };
 		EFL1000000000000000000005 /* HearthNowCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HearthNowCard.swift; sourceTree = "<group>"; };
+		EFHV16000000000000000001 /* HomeVariants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeVariants.swift; sourceTree = "<group>"; };
 		EFK1000000000000000000007 /* MentalLoadBalanceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MentalLoadBalanceView.swift; sourceTree = "<group>"; };
 		EF4481EBB9CDB790A8316B5A /* BrightDoorWidgetShared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorWidgetShared.swift; sourceTree = "<group>"; };
 		EE942D81F5442C76936F7B7B /* BrightDoorTodaySummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorTodaySummary.swift; sourceTree = "<group>"; };
@@ -1061,6 +1063,7 @@
 				EFJ1000000000000000000005 /* TonightPlanCard.swift */,
 				EFK1000000000000000000005 /* MentalLoadBalanceCard.swift */,
 				EFL1000000000000000000005 /* HearthNowCard.swift */,
+				EFHV16000000000000000001 /* HomeVariants.swift */,
 				EFES00000000000000000001 /* WeeklyWinsCard.swift */,
 			);
 			path = Home;
@@ -1755,6 +1758,7 @@
 				EFES00000000000000000002 /* WeeklyWinsCard.swift in Sources */,
 				EFK1000000000000000000008 /* MentalLoadBalanceView.swift in Sources */,
 				EFL1000000000000000000006 /* HearthNowCard.swift in Sources */,
+				EFHV16000000000000000002 /* HomeVariants.swift in Sources */,
 				EF290544CD5493FA48DF8A52 /* BrightDoorWidgetShared.swift in Sources */,
 				EE799D10381453C52298C532 /* BrightDoorTodaySummary.swift in Sources */,
 				EF265A5C86805A3118DAA9D5 /* LiveActivityManager.swift in Sources */,
