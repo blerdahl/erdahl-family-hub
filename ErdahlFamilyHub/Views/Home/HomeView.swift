@@ -1167,6 +1167,7 @@ struct HomeView: View {
         }
     }
 
+    @ViewBuilder
     var weekOutlookCard: some View {
       if skyEnabled {
         VStack(alignment: .leading, spacing: 12) {
