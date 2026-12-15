@@ -132,6 +132,7 @@ extension EnvironmentValues {
 /// its in-content header (`SageScreenHeader`/the Kids hero). See
 /// `sageBrandToolbar(title:)`.
 struct SageBrandMark: View {
+    @Environment(\.skyToolbarLight) private var skyLight
     var body: some View {
         HStack(spacing: 8) {
             // Circular crop (matches the app icon's own circular sun/hills
@@ -146,7 +147,7 @@ struct SageBrandMark: View {
             Text("BrightDoor")
                 .font(.title3.weight(.semibold))
                 .fontDesign(.serif)
-                .foregroundStyle(HubColor.ink)
+                .foregroundStyle(skyLight ? Color.white : HubColor.ink)
                 .lineLimit(1)
                 // A last-resort shrink for xxxLarge Dynamic Type, so the
                 // wordmark never truncates/clips — see `sageBrandToolbar`.
@@ -250,6 +251,7 @@ extension EnvironmentValues {
 struct SageToolbarIcon: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.hubLightToolbar) private var lightToolbar
+    @Environment(\.skyToolbarLight) private var skyLight
     var systemName: String
     var size: CGFloat = 34
     /// Set on Home's toolbar items so they stay chip-less even if the
@@ -280,6 +282,7 @@ struct SageToolbarIcon: View {
     private var isLight: Bool { light || lightToolbar }
 
     private var tint: Color {
+        if skyLight { return .white }
         if isLight { return HubColor.ink }
         return colorScheme == .dark ? HubColor.sage : HubColor.sageHeroStart
     }

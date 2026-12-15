@@ -40,11 +40,19 @@ struct HomeView: View {
     /// Mental load and the week outlook aren't needed for first paint, so
     /// they're held back briefly to keep the initial render fast.
     @State private var showDeferredSections = false
+    /// True once the Sky hero has scrolled away from behind the nav bar.
+    @State private var skyScrolled = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
-            if HomeVariant.current.isAlternative {
+            if skyEnabled {
+                skyContent
+                    .padding(.bottom, 24)
+                    .hubReadableWidth()
+                    .environment(\.homeWowType, true)
+                    .environment(\.skyHome, true)
+            } else if HomeVariant.current.isAlternative {
                 variantContent
                     .padding(.horizontal, 20)
                     .padding(.top, 8)
@@ -160,8 +168,15 @@ struct HomeView: View {
             // helped once you'd scrolled all the way down) rather than
             // stacking on top of it.
             .sageTabBarClearance()
-            .background(HomeVariantBackground(variant: HomeVariant.current))
+            .background(skyEnabled ? AnyView(HubBackground()) : AnyView(HomeVariantBackground(variant: HomeVariant.current)))
+            .coordinateSpace(name: "homeScroll")
+            .onPreferenceChange(SkyScrollOffsetKey.self) { offset in
+                let scrolled = offset > 120
+                if scrolled != skyScrolled { skyScrolled = scrolled }
+            }
             .environment(\.hubLightToolbar, true)
+            .environment(\.skyToolbarLight, skyEnabled && !skyScrolled)
+            .modifier(SkyToolbarScheme(active: skyEnabled && !skyScrolled))
             .sageBrandToolbar(title: "Home")
             .modifier(HomeMoreMenu(
                 onDutyShift: { showingOnDutyShift = true },
@@ -565,7 +580,7 @@ struct HomeView: View {
         UIApplication.shared.open(url)
     }
 
-    private var weatherAttributionURL: URL {
+    var weatherAttributionURL: URL {
         URL(string: "https://weatherkit.apple.com/legal-attribution.html")!
     }
 
@@ -677,12 +692,12 @@ struct HomeView: View {
     /// Display-ready rather than the raw `CalendarEventItem`/`ReminderItem`,
     /// so a cached snapshot from before those stores finished loading can
     /// stand in using the exact same card.
-    fileprivate enum UpNextItem {
+    enum UpNextItem {
         case event(title: String, subtitle: String)
         case task(title: String, subtitle: String, isOverdue: Bool)
     }
 
-    private var upNextItem: UpNextItem? {
+    var upNextItem: UpNextItem? {
         if let event = nextEvent {
             return .event(title: event.displayTitle, subtitle: event.isAllDay ? "All day" : shortTime(event))
         }
@@ -725,7 +740,7 @@ struct HomeView: View {
 
     // MARK: - Stat tiles
 
-    private struct StatTileModel: Identifiable {
+    struct StatTileModel: Identifiable {
         var id: String
         var systemImage: String
         var tint: Color
@@ -739,7 +754,7 @@ struct HomeView: View {
         var isPlaceholder: Bool = false
     }
 
-    private var statTiles: [StatTileModel] {
+    var statTiles: [StatTileModel] {
         guard reminders.access == .granted else { return [] }
         // Access itself is known synchronously (no network/EventKit fetch
         // involved), so while the real counts are still loading, the row
@@ -801,11 +816,11 @@ struct HomeView: View {
 
     /// `nil` until Reminders has loaded for real, so the preview row below
     /// `statRow` never shows stale/empty names during the placeholder pass.
-    private var grocerySummary: HomeGrocerySummary.Content? {
+    var grocerySummary: HomeGrocerySummary.Content? {
         reminders.hasLoaded ? HomeGrocerySummary.make(from: openGroceries) : nil
     }
 
-    private var dueTodayCount: Int {
+    var dueTodayCount: Int {
         openTodos.filter(isDueToday).count
     }
 
@@ -1087,7 +1102,7 @@ struct HomeView: View {
         )
     }
 
-    private func shortTime(_ event: CalendarEventItem) -> String {
+    func shortTime(_ event: CalendarEventItem) -> String {
         if event.isAllDay { return "All day" }
         return event.start.formatted(date: .omitted, time: .shortened)
     }
@@ -1127,13 +1142,13 @@ struct HomeView: View {
     }
 
     /// The 7 days shown in the strip, starting today.
-    private var weekDays: [Date] {
+    var weekDays: [Date] {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
         return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
     }
 
-    private func events(on day: Date) -> [CalendarEventItem] {
+    func events(on day: Date) -> [CalendarEventItem] {
         let calendar = Calendar.current
         return weekEvents
             .filter { $0.occurs(on: day, calendar: calendar) }
@@ -1144,7 +1159,7 @@ struct HomeView: View {
             }
     }
 
-    private func tasks(on day: Date) -> [ReminderItem] {
+    func tasks(on day: Date) -> [ReminderItem] {
         let calendar = Calendar.current
         return weekTasksDue.filter { item in
             guard let due = item.dueDate else { return false }
@@ -1153,6 +1168,42 @@ struct HomeView: View {
     }
 
     private var weekOutlookCard: some View {
+      if skyEnabled {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                SkySectionTitle("This week")
+                Spacer()
+                Button {
+                    navigation.tab = .schedule
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(HubColor.muted)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("See full schedule")
+            }
+            .padding(.horizontal, 4)
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 6) {
+                    ForEach(weekDays, id: \.self) { day in
+                        SkyWeekDay(
+                            day: day,
+                            isToday: Calendar.current.isDateInToday(day),
+                            isSelected: Calendar.current.isDate(day, inSameDayAs: selectedWeekDay),
+                            eventCount: events(on: day).count,
+                            taskCount: tasks(on: day).count
+                        ) {
+                            hubWithAnimation(Motion.snappy, reduceMotion: reduceMotion) { selectedWeekDay = day }
+                        }
+                    }
+                }
+                Divider()
+                selectedWeekDayDetail
+            }
+            .skyCard()
+        }
+      } else {
         HubSectionCard(icon: "calendar.badge.clock", title: "This week", tint: HubColor.sectionSchedule, titleOutside: true) {
             Button {
                 navigation.tab = .schedule
@@ -1182,6 +1233,7 @@ struct HomeView: View {
                 selectedWeekDayDetail
             }
         }
+      }
     }
 
     @ViewBuilder

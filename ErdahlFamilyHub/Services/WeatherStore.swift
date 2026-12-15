@@ -14,6 +14,17 @@ final class WeatherStore: NSObject {
         var temperature: String
         var high: String
         var low: String
+        /// WeatherKit's own condition text ("Mostly Clear"). Optional so
+        /// caches written before r18 still decode.
+        var conditionText: String? = nil
+    }
+
+    /// One upcoming hour for Home's frosted hourly strip (r18).
+    struct HourlyItem: Codable, Equatable, Identifiable {
+        var date: Date
+        var symbolName: String
+        var temperature: String
+        var id: Date { date }
     }
 
     enum Failure: Equatable {
@@ -23,6 +34,7 @@ final class WeatherStore: NSObject {
     }
 
     private(set) var snapshot: Snapshot?
+    private(set) var hourly: [HourlyItem] = []
     private(set) var isLoading = true
     private(set) var failure: Failure?
 
@@ -47,6 +59,7 @@ final class WeatherStore: NSObject {
     private struct CachedPayload: Codable {
         var snapshot: Snapshot
         var fetchedAt: Date
+        var hourly: [HourlyItem]? = nil
     }
     private static let cacheKey = "weatherCacheV1"
 
@@ -94,10 +107,11 @@ final class WeatherStore: NSObject {
         defer { isLoading = false }
         do {
             let location = try await currentLocation()
-            let (current, daily) = try await WeatherService.shared.weather(
+            let (current, daily, hourlyForecast) = try await WeatherService.shared.weather(
                 for: location,
                 including: .current,
-                .daily
+                .daily,
+                .hourly
             )
             guard let today = daily.forecast.first else {
                 if snapshot == nil { failure = .weatherService("No forecast available") }
@@ -112,8 +126,21 @@ final class WeatherStore: NSObject {
                 symbolName: current.symbolName,
                 temperature: current.temperature.formatted(temperatureFormat),
                 high: today.highTemperature.formatted(temperatureFormat),
-                low: today.lowTemperature.formatted(temperatureFormat)
+                low: today.lowTemperature.formatted(temperatureFormat),
+                conditionText: current.condition.description
             )
+            let hourStart = Date().addingTimeInterval(-30 * 60)
+            let freshHourly = hourlyForecast.forecast
+                .filter { $0.date >= hourStart }
+                .prefix(6)
+                .map {
+                    HourlyItem(
+                        date: $0.date,
+                        symbolName: $0.symbolName,
+                        temperature: $0.temperature.formatted(temperatureFormat)
+                    )
+                }
+            hourly = Array(freshHourly)
             snapshot = fresh
             failure = nil
             let fetchedAt = Date()
@@ -171,8 +198,9 @@ final class WeatherStore: NSObject {
     #if DEBUG
     /// Seeds a fixed forecast for App Store / UI-test screenshots so Home
     /// never shows a location prompt or "Weather unavailable" card.
-    func applyDemoSnapshot(_ snapshot: Snapshot) {
+    func applyDemoSnapshot(_ snapshot: Snapshot, hourly: [HourlyItem] = []) {
         self.snapshot = snapshot
+        self.hourly = hourly
         isLoading = false
         failure = nil
         isFetching = false
@@ -187,13 +215,14 @@ final class WeatherStore: NSObject {
         guard let data = defaults.data(forKey: Self.cacheKey) else { return }
         guard let cached = try? JSONDecoder().decode(CachedPayload.self, from: data) else { return }
         snapshot = cached.snapshot
+        hourly = cached.hourly ?? []
         lastFetchAt = cached.fetchedAt
         isLoading = false
     }
 
     private func saveCache(_ snapshot: Snapshot, fetchedAt: Date) {
         guard let defaults = UserDefaults(suiteName: BrightDoorWidgetStore.appGroupID) else { return }
-        guard let data = try? JSONEncoder().encode(CachedPayload(snapshot: snapshot, fetchedAt: fetchedAt)) else { return }
+        guard let data = try? JSONEncoder().encode(CachedPayload(snapshot: snapshot, fetchedAt: fetchedAt, hourly: hourly)) else { return }
         defaults.set(data, forKey: Self.cacheKey)
     }
 }

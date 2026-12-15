@@ -1,0 +1,639 @@
+import SwiftUI
+
+// MARK: - r18 V1 "Sky" Home
+
+extension HomeView {
+    var skyPhase: SkyPhase { SkyPhase.current() }
+
+    /// Full-bleed sky hero: greeting, name, big thin temperature,
+    /// condition + H/L, attribution, glassy status chips and the hourly strip.
+    var skyHero: some View {
+        let snapshot = weather.snapshot
+        let condition = SkyCondition.from(symbolName: snapshot?.symbolName ?? "sun.max.fill")
+        return VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(greeting.salutation + (greeting.firstName == nil ? "" : ","))
+                    .font(.title3.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .fixedSize(horizontal: false, vertical: true)
+                if let name = greeting.firstName {
+                    Text(name)
+                        .font(.system(size: 40, weight: .bold))
+                        .tracking(-1)
+                        .foregroundStyle(.white)
+                        .lineLimit(HomeGreetingLayout.nameLineLimit)
+                        .minimumScaleFactor(CGFloat(HomeGreetingLayout.nameMinimumScaleFactor))
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(greeting.spoken)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("home-greeting")
+            .padding(.top, 6)
+
+            if let snapshot {
+                skyTemperatureRow(snapshot)
+                    .padding(.top, 18)
+            }
+
+            skyChips
+                .padding(.top, 16)
+
+            if !weather.hourly.isEmpty {
+                SkyHourlyStrip(items: weather.hourly)
+                    .padding(.top, 14)
+            }
+        }
+        .padding(.horizontal, 22)
+        .padding(.bottom, 26)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(alignment: .top) {
+            SkyBackdrop(phase: skyPhase, condition: condition)
+                // Reach up behind the navigation bar and status bar.
+                .padding(.top, -160)
+        }
+    }
+
+    @ViewBuilder
+    private func skyTemperatureRow(_ snapshot: WeatherStore.Snapshot) -> some View {
+        let ax = dynamicTypeSize.isAccessibilitySize
+        let layout = ax
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(alignment: .bottom, spacing: 12))
+        layout {
+            Text(snapshot.temperature)
+                .font(.system(size: 92, weight: .thin))
+                .tracking(-4)
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            if !ax { Spacer(minLength: 8) }
+            VStack(alignment: ax ? .leading : .trailing, spacing: 2) {
+                Text(snapshot.conditionDisplay)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(.white)
+                Text("H:\(snapshot.high)   L:\(snapshot.low)")
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.88))
+                Link("Weather", destination: weatherAttributionURL)
+                    .font(.footnote)
+                    .underline()
+                    .foregroundStyle(.white.opacity(0.85))
+                    .padding(.top, 2)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var skyChipItems: [(String, String)] {
+        var items: [(String, String)] = []
+        if reminders.access == .granted {
+            let overdue = reminders.hasLoaded ? reminders.overdueCount : (cache?.overdueCount ?? 0)
+            let due = reminders.hasLoaded ? dueTodayCount : (cache?.dueTodayCount ?? 0)
+            if overdue > 0 { items.append(("exclamationmark.triangle", "\(overdue) overdue")) }
+            items.append(("checkmark.circle", "\(due) due today"))
+        }
+        if showsFirstKidNextFeed, entitlements.isUnlocked(.predictions), let next = jack.summary?.nextFeed {
+            items.append(("waterbottle", "Next feed \(next.timeText)"))
+        }
+        return items
+    }
+
+    @ViewBuilder
+    private var skyChips: some View {
+        let items = skyChipItems
+        if !items.isEmpty {
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
+            layout {
+                ForEach(items, id: \.1) { symbol, text in
+                    HStack(spacing: 6) {
+                        Image(systemName: symbol)
+                            .font(.subheadline.weight(.semibold))
+                        Text(text)
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(.white.opacity(0.14), in: Capsule())
+                    .overlay(Capsule().strokeBorder(.white.opacity(0.22), lineWidth: 0.75))
+                }
+            }
+        }
+    }
+}
+
+/// Frosted hourly forecast strip (real WeatherKit hourly data).
+struct SkyHourlyStrip: View {
+    var items: [WeatherStore.HourlyItem]
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(items.prefix(6).enumerated()), id: \.element.id) { index, item in
+                VStack(spacing: 6) {
+                    Text(index == 0 ? "Now" : item.date.formatted(.dateTime.hour()))
+                        .font(.footnote.weight(.semibold))
+                        .opacity(0.85)
+                    Image(systemName: item.symbolName)
+                        .font(.title3)
+                        .symbolRenderingMode(.monochrome)
+                        .frame(height: 26)
+                    Text(item.temperature)
+                        .font(.body.weight(.semibold))
+                }
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .padding(.vertical, 12)
+        .padding(.horizontal, 6)
+        .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(.white.opacity(0.2), lineWidth: 0.75))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension HomeView {
+    /// V1 Sky is the default Home. `-HomeVariant classic` shows the r15c
+    /// layout, and A/B/C still show the r16 explorations.
+    var skyEnabled: Bool {
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-HomeVariant"), i + 1 < args.count {
+            return args[i + 1].lowercased() == "sky"
+        }
+        return true
+    }
+
+    var skyContent: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            GeometryReader { geo in
+                Color.clear.preference(key: SkyScrollOffsetKey.self, value: -geo.frame(in: .named("homeScroll")).minY)
+            }
+            .frame(height: 0)
+            skyHero
+            VStack(alignment: .leading, spacing: 22) {
+                weatherStatusCard
+                if !statTiles.isEmpty {
+                    skyGlance
+                }
+                onDutyBanner
+                HearthNowCard()
+                    .coachAnchor("home.hero")
+                skyPredictions
+                skyUpNext
+                if showsTodayTimeline {
+                    todayTimelineSection
+                }
+                if reminders.access == .granted && reminders.hasLoaded {
+                    quickAddCard
+                }
+                TonightPlanCard()
+                if showDeferredSections, !weekEvents.isEmpty || !weekTasksDue.isEmpty {
+                    weekOutlookCard
+                }
+                sundayDigestCard
+                if settings.sundayResetEnabled,
+                   SundayReset.shouldOfferOnHome(now: Date(), lastCompleted: settings.sundayResetLastCompleted, calendar: .current) {
+                    Button {
+                        navigation.showSundayReset = true
+                    } label: {
+                        Label("Start Sunday reset", systemImage: "arrow.triangle.2.circlepath")
+                    }
+                    .buttonStyle(.sageSecondary)
+                }
+                if showDeferredSections {
+                    MentalLoadBalanceCard()
+                    WeeklyWinsCard()
+                }
+                if settings.householdPerson == nil, !(familyProfile.profile?.adults ?? []).isEmpty {
+                    identityCard
+                }
+            }
+            .padding(.horizontal, 16)
+        }
+    }
+}
+
+// MARK: Section chrome
+
+/// Mockup-style section title above content.
+struct SkySectionTitle<Trailing: View>: View {
+    var title: String
+    @ViewBuilder var trailing: () -> Trailing
+    var body: some View {
+        HStack(alignment: .center) {
+            Text(title)
+                .font(.title2.weight(.bold))
+                .tracking(-0.4)
+                .foregroundStyle(HubColor.ink)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
+            trailing()
+        }
+        .padding(.horizontal, 4)
+    }
+}
+
+extension SkySectionTitle where Trailing == EmptyView {
+    init(_ title: String) {
+        self.title = title
+        self.trailing = { EmptyView() }
+    }
+}
+
+/// Soft white/charcoal card used by the Sky sections.
+struct SkyCardModifier: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+    var padding: CGFloat = 18
+    func body(content: Content) -> some View {
+        content
+            .padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(HubColor.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .strokeBorder(colorScheme == .dark ? HubColor.cardStroke : HubColor.ink.opacity(0.05), lineWidth: 0.75)
+            )
+            .shadow(color: Color(hex: 0x1E140A).opacity(colorScheme == .dark ? 0.18 : 0.05), radius: 12, y: 6)
+    }
+}
+
+extension View {
+    func skyCard(padding: CGFloat = 18) -> some View { modifier(SkyCardModifier(padding: padding)) }
+}
+
+struct SkyIconWell: View {
+    var systemName: String
+    var tint: Color
+    var size: CGFloat = 40
+    var body: some View {
+        Image(systemName: systemName)
+            .font(.system(size: size * 0.5, weight: .medium))
+            .foregroundStyle(tint)
+            .frame(width: size, height: size)
+            .background(tint.opacity(0.16), in: Circle())
+            .accessibilityHidden(true)
+    }
+}
+
+/// Small glyph for a grocery chip, chosen by keyword with a generic fallback.
+enum GroceryGlyph {
+    static func symbol(for name: String) -> String {
+        let n = name.lowercased()
+        let table: [([String], String)] = [
+            (["milk", "yogurt", "cheese", "cream", "butter", "formula"], "waterbottle"),
+            (["banana", "apple", "orange", "berr", "grape", "avocado", "fruit", "lemon", "lime", "melon", "peach", "pear"], "carrot"),
+            (["chicken", "beef", "pork", "turkey", "meat", "fish", "salmon", "steak", "bacon", "sausage"], "fork.knife"),
+            (["bread", "bagel", "tortilla", "bun", "muffin"], "birthday.cake"),
+            (["egg"], "oval"),
+            (["coffee", "tea"], "cup.and.saucer"),
+            (["water", "juice", "soda", "drink", "beer", "wine"], "waterbottle"),
+            (["diaper", "wipe", "paper towel", "toilet"], "shippingbox"),
+            (["soap", "shampoo", "detergent", "cleaner", "trash bag"], "bubbles.and.sparkles"),
+            (["rice", "pasta", "cereal", "oat", "flour", "bean", "chip", "snack", "cracker"], "basket")
+        ]
+        for (keys, symbol) in table where keys.contains(where: { n.contains($0) }) {
+            return symbol
+        }
+        return "basket"
+    }
+}
+
+// MARK: At a Glance
+
+extension HomeView {
+    var skyGlance: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SkySectionTitle("At a Glance")
+            let ax = dynamicTypeSize.isAccessibilitySize
+            let layout = ax
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
+            layout {
+                ForEach(statTiles) { tile in
+                    SkyStatTile(tile: tile, horizontal: ax) { tab in navigation.tab = tab }
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            if let grocerySummary, !grocerySummary.previewNames.isEmpty {
+                skyGroceryChips(grocerySummary)
+            }
+        }
+    }
+
+    private func skyGroceryChips(_ summary: HomeGrocerySummary.Content) -> some View {
+        Button {
+            navigation.tab = .groceries
+        } label: {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("Groceries to get")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(HubColor.ink)
+                    Spacer()
+                    Text("\(summary.neededCount) items")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(HubColor.muted)
+                }
+                FlowChips {
+                    ForEach(summary.previewNames, id: \.self) { name in
+                        HStack(spacing: 6) {
+                            Image(systemName: GroceryGlyph.symbol(for: name))
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(HubColor.sageHeroStart)
+                            Text(name)
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(HubColor.ink)
+                                .lineLimit(1)
+                        }
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 7)
+                        .background(HubColor.sage.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(HubColor.sage.opacity(0.22), lineWidth: 0.75))
+                    }
+                    if summary.remainingCount > 0 {
+                        Text("+\(summary.remainingCount) more")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(HubColor.muted)
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 7)
+                            .background(HubColor.ink.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                }
+            }
+            .skyCard(padding: 16)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(summary.accessibilityLabel)
+    }
+}
+
+struct SkyStatTile: View {
+    var tile: HomeView.StatTileModel
+    var horizontal: Bool
+    var onSelect: (HubTab) -> Void
+
+    private var symbol: String {
+        switch tile.id {
+        case "overdue": return "exclamationmark.triangle"
+        case "dueToday": return "checkmark.circle"
+        default: return "basket"
+        }
+    }
+
+    private var tint: Color {
+        switch tile.id {
+        case "overdue": return HubColor.sageHeroStart
+        case "dueToday": return HubColor.ochre
+        default: return HubColor.dustyBlue
+        }
+    }
+
+    var body: some View {
+        Button {
+            onSelect(tile.destinationTab)
+        } label: {
+            let layout = horizontal
+                ? AnyLayout(HStackLayout(alignment: .center, spacing: 14))
+                : AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            layout {
+                SkyIconWell(systemName: symbol, tint: tint)
+                if !horizontal { Spacer().frame(height: 10) }
+                Text(tile.value)
+                    .font(.system(size: 38, weight: .semibold))
+                    .tracking(-1.2)
+                    .monospacedDigit()
+                    .foregroundStyle(HubColor.ink)
+                    .redacted(reason: tile.isPlaceholder ? .placeholder : [])
+                if horizontal { Spacer(minLength: 4) }
+                Text(tile.label)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(HubColor.muted)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, horizontal ? 0 : 4)
+                if horizontal { Spacer(minLength: 0) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .skyCard(padding: 14)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(tile.accessibilityLabel ?? "\(tile.value) \(tile.label)")
+    }
+}
+
+/// Simple wrapping layout for chips.
+struct FlowChips: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0
+        for sub in subviews {
+            let size = sub.sizeThatFits(.unspecified)
+            if x > 0 && x + size.width > width {
+                x = 0
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
+        }
+        return CGSize(width: width == .infinity ? x : width, height: y + rowHeight)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, rowHeight: CGFloat = 0
+        for sub in subviews {
+            let size = sub.sizeThatFits(.unspecified)
+            if x > bounds.minX && x + size.width > bounds.maxX {
+                x = bounds.minX
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            sub.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
+        }
+    }
+}
+
+// MARK: Predictions & Up Next
+
+extension HomeView {
+    @ViewBuilder
+    var skyPredictions: some View {
+        if showsFirstKidNextFeed {
+            if entitlements.isUnlocked(.predictions) {
+                if let nap = jack.summary?.nextNap {
+                    skyPredictionRow(symbol: "moon.zzz", title: "Next nap", value: "~\(nap.rangeText)", detail: nil, locked: false, label: nap.displayText)
+                } else if jack.summary == nil, let text = cache?.babyNextNapText {
+                    skyPredictionRow(symbol: "moon.zzz", title: "Next nap", value: text, detail: nil, locked: false, label: text)
+                }
+                // Next feed lives in the hero chips and the child card ring;
+                // keep the cached fallback visible when there's no summary.
+                if jack.summary == nil, let text = cache?.babyNextFeedText {
+                    skyPredictionRow(symbol: "waterbottle", title: "Next feed", value: text, detail: nil, locked: false, label: text)
+                }
+            } else {
+                if jack.summary?.nextFeed != nil {
+                    skyPredictionRow(symbol: "waterbottle", title: "Next feed", value: "BrightDoor Premium", detail: nil, locked: true, label: "Next feed prediction, BrightDoor Premium")
+                }
+                if jack.summary?.nextNap != nil {
+                    skyPredictionRow(symbol: "moon.zzz", title: "Next nap", value: "BrightDoor Premium", detail: nil, locked: true, label: "Next nap prediction, BrightDoor Premium")
+                }
+            }
+        }
+    }
+
+    private func skyPredictionRow(symbol: String, title: String, value: String, detail: String?, locked: Bool, label: String) -> some View {
+        Button {
+            if locked { showPredictionsPaywall = true } else { navigation.tab = .kids }
+        } label: {
+            HStack(spacing: 14) {
+                SkyIconWell(systemName: locked ? "lock" : symbol, tint: symbol == "moon.zzz" ? HubColor.accentSleep : HubColor.accentFeed, size: 44)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HubColor.muted)
+                    Text(value)
+                        .font(.title2.weight(.semibold))
+                        .tracking(-0.5)
+                        .foregroundStyle(HubColor.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(HubColor.textTertiary)
+            }
+            .skyCard(padding: 16)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    @ViewBuilder
+    var skyUpNext: some View {
+        if let item = upNextItem {
+            let (title, subtitle, kicker): (String, String, String) = {
+                switch item {
+                case .event(let t, let s): return (t, s, "Up next")
+                case .task(let t, let s, let overdue): return (t, s, overdue ? "Overdue" : "Due soon")
+                }
+            }()
+            Button {
+                switch item {
+                case .event: navigation.tab = .schedule
+                case .task: navigation.tab = .todos
+                }
+            } label: {
+                ZStack(alignment: .bottomTrailing) {
+                    LinearGradient(
+                        colors: [HubColor.skyDeepSage, HubColor.sageHeroStart, HubColor.sage],
+                        startPoint: .topLeading, endPoint: .bottomTrailing
+                    )
+                    Image(systemName: {
+                            switch item {
+                            case .event: return "fork.knife"
+                            case .task: return "checklist"
+                            }
+                        }())
+                        .font(.system(size: 120, weight: .ultraLight))
+                        .foregroundStyle(.white.opacity(0.16))
+                        .offset(x: 14, y: 22)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "clock")
+                                .font(.subheadline.weight(.semibold))
+                            Text(kicker.uppercased())
+                                .font(.subheadline.weight(.semibold))
+                                .tracking(0.6)
+                        }
+                        .opacity(0.88)
+                        Text(title)
+                            .font(.system(.title, weight: .bold))
+                            .tracking(-0.6)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.8)
+                        Text(subtitle)
+                            .font(.title3.weight(.medium))
+                            .opacity(0.92)
+                    }
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(20)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .shadow(color: HubColor.skyDeepSage.opacity(0.22), radius: 14, y: 8)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+}
+
+/// Sky week strip day: rounded square, brand sage when selected, event and
+/// task dots underneath.
+struct SkyWeekDay: View {
+    var day: Date
+    var isToday: Bool
+    var isSelected: Bool
+    var eventCount: Int
+    var taskCount: Int
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Text(day, format: .dateTime.weekday(.abbreviated))
+                    .font(.footnote.weight(.semibold))
+                    .textCase(.uppercase)
+                    .foregroundStyle(isSelected ? .white.opacity(0.9) : HubColor.muted)
+                Text(day, format: .dateTime.day())
+                    .font(.title3.weight(isSelected || isToday ? .bold : .semibold))
+                    .foregroundStyle(isSelected ? .white : HubColor.ink)
+                HStack(spacing: 3) {
+                    if eventCount > 0 {
+                        Circle()
+                            .fill(isSelected ? Color.white : HubColor.sageHeroStart)
+                            .frame(width: 5, height: 5)
+                    }
+                    if taskCount > 0 {
+                        Circle()
+                            .fill(isSelected ? Color.white.opacity(0.7) : HubColor.ochre)
+                            .frame(width: 5, height: 5)
+                    }
+                }
+                .frame(height: 6)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 66)
+            .background {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(isSelected ? HubColor.sageHeroStart : (isToday ? HubColor.sage.opacity(0.16) : HubColor.ink.opacity(0.035)))
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(day.formatted(.dateTime.weekday(.wide).month().day())), \(eventCount) events, \(taskCount) tasks")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// Light status bar and toolbar over the dark top of the sky.
+struct SkyToolbarScheme: ViewModifier {
+    var active: Bool
+    func body(content: Content) -> some View {
+        content
+            .toolbarColorScheme(active ? .dark : nil, for: .navigationBar)
+    }
+}

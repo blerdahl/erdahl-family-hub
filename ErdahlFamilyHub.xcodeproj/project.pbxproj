@@ -45,6 +45,7 @@
 		EFB000000000000000000004 /* ErdahlFamilyHubApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000003 /* ErdahlFamilyHubApp.swift */; };
 		EFB000000000000000000006 /* RootTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000005 /* RootTabView.swift */; };
 		EFB000000000000000000009 /* HubTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB000000000000000000008 /* HubTheme.swift */; };
+		EFSK18000000000000000002 /* HomeSkyTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSK18000000000000000001 /* HomeSkyTheme.swift */; };
 		EFBA00000000000000000091 /* SageKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFBA00000000000000000090 /* SageKit.swift */; };
 		EFKS00000000000000000002 /* SageKidSwitcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFKS00000000000000000001 /* SageKidSwitcher.swift */; };
 		EFB00000000000000000000C /* HubModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB00000000000000000000B /* HubModels.swift */; };
@@ -304,6 +305,8 @@
 		EFK1000000000000000000008 /* MentalLoadBalanceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFK1000000000000000000007 /* MentalLoadBalanceView.swift */; };
 		EFL1000000000000000000006 /* HearthNowCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFL1000000000000000000005 /* HearthNowCard.swift */; };
 		EFHV16000000000000000002 /* HomeVariants.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFHV16000000000000000001 /* HomeVariants.swift */; };
+		EFSK18000000000000000006 /* HomeSkyContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSK18000000000000000005 /* HomeSkyContent.swift */; };
+		EFSK18000000000000000004 /* HomeSkyHero.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSK18000000000000000003 /* HomeSkyHero.swift */; };
 		EF290544CD5493FA48DF8A52 /* BrightDoorWidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF4481EBB9CDB790A8316B5A /* BrightDoorWidgetShared.swift */; };
 		EE799D10381453C52298C532 /* BrightDoorTodaySummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE942D81F5442C76936F7B7B /* BrightDoorTodaySummary.swift */; };
 		EF265A5C86805A3118DAA9D5 /* LiveActivityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE7E728484C6646AD0B6700 /* LiveActivityManager.swift */; };
@@ -402,6 +405,7 @@
 		EFB000000000000000000003 /* ErdahlFamilyHubApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ErdahlFamilyHubApp.swift; sourceTree = "<group>"; };
 		EFB000000000000000000005 /* RootTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootTabView.swift; sourceTree = "<group>"; };
 		EFB000000000000000000008 /* HubTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HubTheme.swift; sourceTree = "<group>"; };
+		EFSK18000000000000000001 /* HomeSkyTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeSkyTheme.swift; sourceTree = "<group>"; };
 		EFBA00000000000000000090 /* SageKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SageKit.swift; sourceTree = "<group>"; };
 		EFKS00000000000000000001 /* SageKidSwitcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SageKidSwitcher.swift; sourceTree = "<group>"; };
 		EFB00000000000000000000B /* HubModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HubModels.swift; sourceTree = "<group>"; };
@@ -663,6 +667,8 @@
 		EFES00000000000000000001 /* WeeklyWinsCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyWinsCard.swift; sourceTree = "<group>"; };
 		EFL1000000000000000000005 /* HearthNowCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HearthNowCard.swift; sourceTree = "<group>"; };
 		EFHV16000000000000000001 /* HomeVariants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeVariants.swift; sourceTree = "<group>"; };
+		EFSK18000000000000000005 /* HomeSkyContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeSkyContent.swift; sourceTree = "<group>"; };
+		EFSK18000000000000000003 /* HomeSkyHero.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeSkyHero.swift; sourceTree = "<group>"; };
 		EFK1000000000000000000007 /* MentalLoadBalanceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MentalLoadBalanceView.swift; sourceTree = "<group>"; };
 		EF4481EBB9CDB790A8316B5A /* BrightDoorWidgetShared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorWidgetShared.swift; sourceTree = "<group>"; };
 		EE942D81F5442C76936F7B7B /* BrightDoorTodaySummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorTodaySummary.swift; sourceTree = "<group>"; };
@@ -821,6 +827,7 @@
 			isa = PBXGroup;
 			children = (
 				EFB000000000000000000008 /* HubTheme.swift */,
+				EFSK18000000000000000001 /* HomeSkyTheme.swift */,
 				EFBA00000000000000000090 /* SageKit.swift */,
 				EFKS00000000000000000001 /* SageKidSwitcher.swift */,
 			);
@@ -1064,6 +1071,8 @@
 				EFK1000000000000000000005 /* MentalLoadBalanceCard.swift */,
 				EFL1000000000000000000005 /* HearthNowCard.swift */,
 				EFHV16000000000000000001 /* HomeVariants.swift */,
+				EFSK18000000000000000005 /* HomeSkyContent.swift */,
+				EFSK18000000000000000003 /* HomeSkyHero.swift */,
 				EFES00000000000000000001 /* WeeklyWinsCard.swift */,
 			);
 			path = Home;
@@ -1550,6 +1559,7 @@
 				EFB000000000000000000004 /* ErdahlFamilyHubApp.swift in Sources */,
 				EFB000000000000000000006 /* RootTabView.swift in Sources */,
 				EFB000000000000000000009 /* HubTheme.swift in Sources */,
+				EFSK18000000000000000002 /* HomeSkyTheme.swift in Sources */,
 				EFBA00000000000000000091 /* SageKit.swift in Sources */,
 				EFKS00000000000000000002 /* SageKidSwitcher.swift in Sources */,
 				EFB00000000000000000000C /* HubModels.swift in Sources */,
@@ -1759,6 +1769,8 @@
 				EFK1000000000000000000008 /* MentalLoadBalanceView.swift in Sources */,
 				EFL1000000000000000000006 /* HearthNowCard.swift in Sources */,
 				EFHV16000000000000000002 /* HomeVariants.swift in Sources */,
+				EFSK18000000000000000006 /* HomeSkyContent.swift in Sources */,
+				EFSK18000000000000000004 /* HomeSkyHero.swift in Sources */,
 				EF290544CD5493FA48DF8A52 /* BrightDoorWidgetShared.swift in Sources */,
 				EE799D10381453C52298C532 /* BrightDoorTodaySummary.swift in Sources */,
 				EF265A5C86805A3118DAA9D5 /* LiveActivityManager.swift in Sources */,

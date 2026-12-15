@@ -98,10 +98,10 @@ private struct DiaperColorSwatchRow: View {
                     .fill(color.swatchColor)
                     .frame(width: 28, height: 28)
                     .overlay(Circle().strokeBorder(Color.secondary.opacity(0.3), lineWidth: 1))
-                    .overlay(Circle().strokeBorder(HubColor.plum, lineWidth: isSelected ? 3 : 0))
+                    .overlay(Circle().strokeBorder(HubColor.accentDiaper, lineWidth: isSelected ? 3 : 0))
                 Text(color.title)
                     .font(.caption2)
-                    .foregroundStyle(isSelected ? HubColor.plum : Color.secondary)
+                    .foregroundStyle(isSelected ? HubColor.accentDiaper : Color.secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }

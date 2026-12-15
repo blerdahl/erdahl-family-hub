@@ -13,6 +13,10 @@ enum HomeGrocerySummary {
         /// needed. `nil` when everything is stocked up.
         var previewText: String?
         var accessibilityLabel: String
+        /// The preview names on their own (r18 grocery chips) and how many
+        /// more unique names aren't shown.
+        var previewNames: [String] = []
+        var remainingCount: Int = 0
     }
 
     /// Matches a leading `4 (6 ounce)` style quantity — a number followed by
@@ -65,7 +69,9 @@ enum HomeGrocerySummary {
             neededCount: neededCount,
             countLabel: countLabel,
             previewText: previewText,
-            accessibilityLabel: accessibilityLabel
+            accessibilityLabel: accessibilityLabel,
+            previewNames: uniqueNames.isEmpty ? [] : Array(uniqueNames.prefix(max(0, previewLimit))),
+            remainingCount: max(0, uniqueNames.count - max(0, previewLimit))
         )
     }
 

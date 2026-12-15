@@ -196,7 +196,7 @@ private extension JackSectionKind {
     var tint: Color {
         switch self {
         case .growth: HubColor.sectionKids
-        case .sleep: HubColor.dustyBlue
+        case .sleep: HubColor.accentSleep
         case .solids: Color("HubHoney")
         case .vaccines: HubColor.jordyn
         case .medicine: HubColor.ben

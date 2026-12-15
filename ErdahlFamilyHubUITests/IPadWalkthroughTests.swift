@@ -391,6 +391,52 @@ final class IPhoneQAScreenshotTests: XCTestCase {
         }
     }
 
+    /// CP-26 round 18: the V1 Sky Home (default): top, two reliable
+    /// drag-scrolls, dark top, Accessibility XL top, and the top of each
+    /// other tab for the color-consistency check.
+    func testHomeSkyCaptures() {
+        func settle(_ app: XCUIApplication) {
+            RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+            dismissSystemAlerts(wait: 3)
+            dismissAppAlerts(app, wait: 3)
+            RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+            dismissAppAlerts(app, wait: 0)
+        }
+        func drag(_ app: XCUIApplication) {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.22))
+            start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+            RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        }
+        let light = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", "light"])
+        settle(light)
+        attach(light, "iphone-r18-home-top")
+        drag(light)
+        attach(light, "iphone-r18-home-scrolled")
+        drag(light)
+        attach(light, "iphone-r18-home-scrolled-2")
+        for id in ["tab-groceries", "tab-todos", "tab-schedule", "tab-kids"] {
+            let tab = ScenarioUI.element(light, id)
+            if tab.waitForExistence(timeout: 6) {
+                tab.tap()
+                RunLoop.current.run(until: Date().addingTimeInterval(1.8))
+                dismissAppAlerts(light, wait: 0)
+                attach(light, "iphone-r18-" + id.replacingOccurrences(of: "tab-", with: ""))
+            }
+        }
+        light.terminate()
+
+        let dark = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", "dark"])
+        settle(dark)
+        attach(dark, "iphone-r18-home-dark-top")
+        dark.terminate()
+
+        let ax = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", "light", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"])
+        settle(ax)
+        attach(ax, "iphone-r18-home-ax-top")
+        ax.terminate()
+    }
+
     /// CP-26 round 11: Home in dark mode, and the Kids tab (light and dark,
     /// top plus two swipes) to check the order (Latest, Today so far, then
     /// the supply cards) and that no blank gap sits between the cards.
