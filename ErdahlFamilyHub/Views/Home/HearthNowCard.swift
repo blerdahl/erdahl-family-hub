@@ -319,9 +319,8 @@ struct HearthNowCard: View {
         guard let last else { return " " }
         var parts: [String] = []
         if let detail = feedAmountText(last) { parts.append(detail) }
-        if usesFirstKidData(for: kid), entitlements.isUnlocked(.predictions), let next = jack.summary?.nextFeed {
-            parts.append("Next ~\(next.timeText)")
-        }
+        // The next-feed estimate has its own card right below, so the
+        // tile only shows the amount (and keeps it on one line).
         return parts.isEmpty ? " " : parts.joined(separator: " · ")
     }
 
@@ -335,7 +334,7 @@ struct HearthNowCard: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         } else if let lastEnd = sleepEvents(for: kid).max(by: { $0.end < $1.end })?.end {
-            Text("Woke \(JackSummary.timeSince(from: lastEnd, to: now).lowercased())")
+            Text("Woke \(JackSummary.shortTimeSince(from: lastEnd, to: now).lowercased())")
                 .font(.subheadline)
                 .foregroundStyle(HubColor.muted)
                 .lineLimit(2)

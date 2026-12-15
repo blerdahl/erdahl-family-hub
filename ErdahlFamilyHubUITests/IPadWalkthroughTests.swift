@@ -357,6 +357,11 @@ final class IPhoneQAScreenshotTests: XCTestCase {
                 scroll.swipeUp(velocity: .slow)
                 RunLoop.current.run(until: Date().addingTimeInterval(1.2))
                 attach(app, "iphone-home-review-\(label)-scrolled")
+                if label == "default" {
+                    scroll.swipeUp(velocity: .slow)
+                    RunLoop.current.run(until: Date().addingTimeInterval(1.2))
+                    attach(app, "iphone-home-review-default-scrolled-2")
+                }
             }
             app.terminate()
         }

@@ -256,7 +256,8 @@ struct HomeView: View {
             accessibilitySize: dynamicTypeSize.isAccessibilitySize,
             availableWidth: Double(headerAvailableWidth)
         )
-        return Group {
+        return VStack(alignment: .leading, spacing: 2) {
+        Group {
             if stacks {
                 VStack(alignment: .leading, spacing: 8) {
                     greetingBlock
@@ -273,6 +274,10 @@ struct HomeView: View {
                     headerTrailing
                 }
             }
+        }
+        if !dynamicTypeSize.isAccessibilitySize {
+            dateLine
+        }
         }
         // Measured before the wash's padding is added, so the stacking
         // rule above sees the width the greeting and weather really get.
@@ -340,11 +345,22 @@ struct HomeView: View {
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("home-greeting")
 
-            Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
-                .font(.body)
-                .foregroundStyle(HubColor.textSecondary)
-                .padding(.top, 2)
+            // At accessibility sizes the weather stacks below, so the
+            // date stays here; otherwise it spans the full header width
+            // under the row (see `header`) so it never wraps.
+            if dynamicTypeSize.isAccessibilitySize {
+                dateLine
+            }
         }
+    }
+
+    private var dateLine: some View {
+        Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
+            .font(.body)
+            .foregroundStyle(HubColor.textSecondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .padding(.top, 2)
     }
 
     /// Salutation plus a small time-of-day symbol, in the period's accent
@@ -882,15 +898,12 @@ struct HomeView: View {
         Button {
             navigation.tab = .kids
         } label: {
-            HubSectionCard(icon: "fork.knife", title: familyProfile.kidName, tint: HubColor.jordyn, titleOutside: true) {
+            HubSectionCard(icon: "fork.knife", title: "Next feed", tint: HubColor.jordyn, titleOutside: true) {
                 HStack(alignment: .center, spacing: 12) {
                     if let time {
                         // Big time figure with a short "Next feed" label
                         // and the countdown under it.
                         VStack(alignment: .leading, spacing: 0) {
-                            Text("Next feed")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(HubColor.textSecondary)
                             Text("~\(time)")
                                 .font(.system(size: nextFeedSize, weight: .semibold, design: .rounded))
                                 .foregroundStyle(.primary)
@@ -927,7 +940,7 @@ struct HomeView: View {
         Button {
             showPredictionsPaywall = true
         } label: {
-            HubSectionCard(icon: "fork.knife", title: familyProfile.kidName, tint: HubColor.jordyn, titleOutside: true) {
+            HubSectionCard(icon: "fork.knife", title: "Next feed", tint: HubColor.jordyn, titleOutside: true) {
                 HStack(spacing: 12) {
                     Text("Next feed prediction — BrightDoor Premium")
                         .font(.body.weight(.semibold))
@@ -948,13 +961,10 @@ struct HomeView: View {
         Button {
             navigation.tab = .kids
         } label: {
-            HubSectionCard(icon: "moon.zzz.fill", title: familyProfile.kidName, tint: HubColor.jordyn, titleOutside: true) {
+            HubSectionCard(icon: "moon.zzz.fill", title: "Next nap", tint: HubColor.jordyn, titleOutside: true) {
                 HStack(spacing: 12) {
                     if let range {
                         VStack(alignment: .leading, spacing: 0) {
-                            Text("Next nap")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(HubColor.textSecondary)
                             Text("~\(range)")
                                 .font(.system(size: nextFeedSize, weight: .semibold, design: .rounded))
                                 .foregroundStyle(.primary)
@@ -981,7 +991,7 @@ struct HomeView: View {
         Button {
             showPredictionsPaywall = true
         } label: {
-            HubSectionCard(icon: "moon.zzz.fill", title: familyProfile.kidName, tint: HubColor.jordyn, titleOutside: true) {
+            HubSectionCard(icon: "moon.zzz.fill", title: "Next nap", tint: HubColor.jordyn, titleOutside: true) {
                 HStack(spacing: 12) {
                     Text("Next nap prediction — BrightDoor Premium")
                         .font(.body.weight(.semibold))
