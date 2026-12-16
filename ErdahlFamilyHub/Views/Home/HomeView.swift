@@ -177,6 +177,7 @@ struct HomeView: View {
             .modifier(SkyHomeChrome(
                 sky: skyEnabled,
                 progress: skyHeaderProgress,
+                inkOverSky: skyUsesInk,
                 showingSettings: $showingSettings,
                 onDutyShift: { showingOnDutyShift = true },
                 handoff: { showingHandoff = true }
@@ -1327,6 +1328,7 @@ extension HomeView {
 private struct SkyHomeChrome: ViewModifier {
     var sky: Bool
     var progress: CGFloat
+    var inkOverSky: Bool = false
     @Binding var showingSettings: Bool
     var onDutyShift: () -> Void
     var handoff: () -> Void
@@ -1339,7 +1341,7 @@ private struct SkyHomeChrome: ViewModifier {
         guard colorScheme == .light, navigation.tab == .home else { return nil }
         // r23: on the pale morning/day sky the status bar is dark, like the
         // ink header; on evening/night skies it stays white until scrolled.
-        if skyUsesInk { return false }
+        if inkOverSky { return false }
         return progress < 0.5
     }
 
@@ -1349,10 +1351,10 @@ private struct SkyHomeChrome: ViewModifier {
                 .safeAreaInset(edge: .top, spacing: 0) {
                     SkyHomeHeader(
                         progress: progress,
-                        inkOverSky: skyUsesInk,
                         showingSettings: $showingSettings,
                         onDutyShift: onDutyShift,
-                        handoff: handoff
+                        handoff: handoff,
+                        inkOverSky: inkOverSky
                     )
                     // The header row keeps its size at accessibility text
                     // sizes so the logo, wordmark and buttons stay on one line.
