@@ -672,20 +672,140 @@ struct SkyToolbarScheme: ViewModifier {
     }
 }
 
-/// Tracks how far the Sky Home has scrolled (iOS 18+). On iOS 17 the
-/// toolbar keeps the automatic background, so the wordmark stays legible.
+/// Tracks how far the Sky Home has scrolled (iOS 18+). Keeps the r18
+/// `scrolled` flag and also reports the continuous offset so Home's own
+/// header can crossfade between its over-sky and scrolled looks.
 struct SkyScrollTracker: ViewModifier {
     @Binding var scrolled: Bool
+    @Binding var offset: CGFloat
     func body(content: Content) -> some View {
         if #available(iOS 18.0, *) {
             content.onScrollGeometryChange(for: CGFloat.self) { geo in
                 geo.contentOffset.y + geo.contentInsets.top
-            } action: { _, offset in
-                let s = offset > 140
+            } action: { _, value in
+                offset = value
+                let s = value > 140
                 if s != scrolled { scrolled = s }
             }
         } else {
             content
+        }
+    }
+}
+
+/// r20: Home's own pinned header (logo, "BrightDoor", gear, "…"), drawn in
+/// place of the system navigation bar items so its colors are ours.
+/// Over the sky it is transparent with white content; once the sky has
+/// scrolled away it becomes a solid cream (charcoal in dark mode) band with
+/// `HubColor.ink` content, crossfading with the scroll offset.
+struct SkyHomeHeader: View {
+    var progress: CGFloat
+    @Binding var showingSettings: Bool
+    var onDutyShift: () -> Void
+    var handoff: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var p: CGFloat { min(max(progress, 0), 1) }
+
+    var body: some View {
+        ZStack {
+            row(tint: .white)
+                .opacity(1 - p)
+                .accessibilityHidden(p >= 0.5)
+            row(tint: HubColor.ink)
+                .opacity(p)
+                .accessibilityHidden(p < 0.5)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 5)
+        .frame(maxWidth: .infinity)
+        .frame(minHeight: 44)
+        .background(alignment: .bottom) {
+            ZStack(alignment: .bottom) {
+                HubColor.canvas
+                Rectangle()
+                    .fill(HubColor.ink.opacity(colorScheme == .dark ? 0.14 : 0.08))
+                    .frame(height: 0.5)
+            }
+            .opacity(p)
+            .ignoresSafeArea(edges: .top)
+            .allowsHitTesting(false)
+        }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: p)
+    }
+
+    private func row(tint: Color) -> some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 8) {
+                Image("BrightDoorLogo")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 34, height: 34)
+                    .clipShape(Circle())
+                Text("BrightDoor")
+                    .font(.title3.weight(.semibold))
+                    .fontDesign(.serif)
+                    .foregroundStyle(tint)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("BrightDoor")
+            .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
+            Button {
+                showingSettings = true
+            } label: {
+                icon("gearshape", tint: tint)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Settings")
+            .accessibilityIdentifier("nav-settings")
+            Menu {
+                Button(action: onDutyShift) {
+                    Label("On-duty shift", systemImage: "moon.stars.fill")
+                }
+                Button(action: handoff) {
+                    Label("Hand off", systemImage: "arrow.left.arrow.right.circle")
+                }
+            } label: {
+                icon("ellipsis.circle", tint: tint)
+            }
+            .accessibilityLabel("More")
+        }
+    }
+
+    private func icon(_ name: String, tint: Color) -> some View {
+        Image(systemName: name)
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(tint)
+            .frame(width: 34, height: 34)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
+    }
+}
+
+/// Status bar text over Home: light (white) while the dark sky is behind
+/// it, following the app appearance once the header is solid.
+struct SkyStatusBarStyle: UIViewControllerRepresentable {
+    var light: Bool
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+    func updateUIViewController(_ vc: Controller, context: Context) {
+        vc.light = light
+        var top: UIViewController = vc
+        while let parent = top.parent { top = parent }
+        top.setNeedsStatusBarAppearanceUpdate()
+        vc.setNeedsStatusBarAppearanceUpdate()
+    }
+    final class Controller: UIViewController {
+        var light = true { didSet { setNeedsStatusBarAppearanceUpdate() } }
+        override var preferredStatusBarStyle: UIStatusBarStyle { light ? .lightContent : .default }
+        override func viewDidLoad() {
+            super.viewDidLoad()
+            view.backgroundColor = .clear
+            view.isUserInteractionEnabled = false
         }
     }
 }

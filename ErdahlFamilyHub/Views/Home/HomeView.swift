@@ -42,6 +42,8 @@ struct HomeView: View {
     @State var showDeferredSections = false
     /// True once the Sky hero has scrolled away from behind the nav bar.
     @State private var skyScrolled = false
+    /// Continuous Sky Home scroll offset (0 at rest) for the header crossfade.
+    @State private var skyOffset: CGFloat = 0
 
     var body: some View {
         NavigationStack {
@@ -169,13 +171,12 @@ struct HomeView: View {
             // stacking on top of it.
             .sageTabBarClearance()
             .background(skyEnabled ? AnyView(HubBackground()) : AnyView(HomeVariantBackground(variant: HomeVariant.current)))
-            .modifier(SkyScrollTracker(scrolled: $skyScrolled))
+            .modifier(SkyScrollTracker(scrolled: $skyScrolled, offset: $skyOffset))
             .environment(\.hubLightToolbar, true)
-            .environment(\.skyToolbarLight, skyEnabled && !skyScrolled)
-            .environment(\.skyToolbarScrolled, skyEnabled && skyScrolled)
-            .modifier(SkyToolbarScheme(active: skyEnabled && !skyScrolled, scrolled: skyEnabled && skyScrolled))
-            .sageBrandToolbar(title: "Home")
-            .modifier(HomeMoreMenu(
+            .modifier(SkyHomeChrome(
+                sky: skyEnabled,
+                progress: skyHeaderProgress,
+                showingSettings: $showingSettings,
                 onDutyShift: { showingOnDutyShift = true },
                 handoff: { showingHandoff = true }
             ))
@@ -188,7 +189,7 @@ struct HomeView: View {
             .sheet(isPresented: $showPredictionsPaywall) {
                 PaywallView()
             }
-            .hubSettings(isPresented: $showingSettings)
+            .modifier(HomeSettingsAttachment(sky: skyEnabled, showingSettings: $showingSettings))
             .onChange(of: navigation.pendingOpenScreen) { _, _ in
                 consumePendingOpenScreen()
             }
@@ -1307,6 +1308,63 @@ struct HomeView: View {
         // sheet (same issue as the tour / Kids paywall). Defer one turn.
         DispatchQueue.main.async {
             showingSettings = true
+        }
+    }
+}
+
+extension HomeView {
+    /// 0 while the sky is behind the header, 1 once it has scrolled away
+    /// (smooth ramp between 60pt and 140pt of scroll).
+    var skyHeaderProgress: CGFloat {
+        min(max((skyOffset - 60) / 80, 0), 1)
+    }
+}
+
+/// r20: on Sky Home the system navigation bar (and its toolbar items) is
+/// hidden and Home draws its own pinned `SkyHomeHeader` instead. The other
+/// Home variants keep the r18/r19 system toolbar unchanged.
+private struct SkyHomeChrome: ViewModifier {
+    var sky: Bool
+    var progress: CGFloat
+    @Binding var showingSettings: Bool
+    var onDutyShift: () -> Void
+    var handoff: () -> Void
+
+    func body(content: Content) -> some View {
+        if sky {
+            content
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    SkyHomeHeader(
+                        progress: progress,
+                        showingSettings: $showingSettings,
+                        onDutyShift: onDutyShift,
+                        handoff: handoff
+                    )
+                    // The header row keeps its size at accessibility text
+                    // sizes so the logo, wordmark and buttons stay on one line.
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                }
+                .toolbar(.hidden, for: .navigationBar)
+                .background(SkyStatusBarStyle(light: progress < 0.5).frame(width: 0, height: 0))
+        } else {
+            content
+                .environment(\.skyToolbarLight, false)
+                .sageBrandToolbar(title: "Home")
+                .modifier(HomeMoreMenu(onDutyShift: onDutyShift, handoff: handoff))
+        }
+    }
+}
+
+/// Sky Home draws its own gear, so it only attaches the Settings sheet;
+/// other variants keep the shared gear toolbar button.
+private struct HomeSettingsAttachment: ViewModifier {
+    var sky: Bool
+    @Binding var showingSettings: Bool
+    func body(content: Content) -> some View {
+        if sky {
+            content.hubSettingsSheet(isPresented: $showingSettings)
+        } else {
+            content.hubSettings(isPresented: $showingSettings)
         }
     }
 }

@@ -429,6 +429,8 @@ final class IPhoneQAScreenshotTests: XCTestCase {
         let dark = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", "dark"])
         settle(dark)
         attach(dark, "iphone-r18-home-dark-top")
+        drag(dark)
+        attach(dark, "iphone-r20-home-dark-scrolled")
         dark.terminate()
 
         let ax = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", "light", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"])
