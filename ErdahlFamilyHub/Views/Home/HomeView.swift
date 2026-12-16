@@ -18,7 +18,7 @@ struct HomeView: View {
     @Environment(OnDutyShiftStore.self) private var onDutyShift
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorScheme) var colorScheme
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
     /// Width offered to the header, so we only stack weather in a very
     /// narrow column (around 320pt) rather than on every compact iPhone.
