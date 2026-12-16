@@ -8,6 +8,9 @@ extension HomeView {
     /// Dark ink over the pale morning/day sky (light mode only).
     var skyUsesInk: Bool { colorScheme == .light && !skyPhase.isDarkSky }
 
+    /// r23b: evening/night in light mode use darker tinted glass for chips and strip.
+    var skyUsesDuskGlass: Bool { colorScheme == .light && skyPhase.isDarkSky }
+
     /// Full-bleed sky hero: greeting, name, big thin temperature,
     /// condition + H/L, attribution, glassy status chips and the hourly strip.
     var skyHero: some View {
@@ -128,7 +131,7 @@ extension HomeView {
                     .foregroundStyle(SkyInk.primary(skyUsesInk))
                     .padding(.horizontal, 12)
                     .padding(.vertical, 7)
-                    .background(SkyInk.fill(skyUsesInk), in: Capsule())
+                    .background(skyUsesDuskGlass ? SkyInk.duskGlass : SkyInk.fill(skyUsesInk), in: Capsule())
                     .overlay(Capsule().strokeBorder(SkyInk.stroke(skyUsesInk, whiteOpacity: 0.22), lineWidth: 0.75))
                 }
             }
@@ -161,6 +164,7 @@ struct SkyHourlyStrip: View {
     }
 
     @Environment(\.skyInkOnSky) private var inkOnSky
+    @Environment(\.skyDuskGlass) private var duskGlass
 
     var body: some View {
         Group {
@@ -186,7 +190,7 @@ struct SkyHourlyStrip: View {
         }
         .padding(.vertical, 12)
         .padding(.horizontal, 6)
-        .background(SkyInk.fill(inkOnSky), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(duskGlass ? SkyInk.duskGlass : SkyInk.fill(inkOnSky), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(SkyInk.stroke(inkOnSky, whiteOpacity: 0.2), lineWidth: 0.75))
         .accessibilityElement(children: .combine)
     }

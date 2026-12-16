@@ -51,6 +51,7 @@ struct HomeView: View {
             if skyEnabled {
                 skyContent
                     .environment(\.skyInkOnSky, skyUsesInk)
+                    .environment(\.skyDuskGlass, skyUsesDuskGlass)
                     .padding(.bottom, 24)
                     .hubReadableWidth()
                     .environment(\.homeWowType, true)

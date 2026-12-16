@@ -157,14 +157,6 @@ struct SkyBackdrop: View {
                     Rectangle().fill(Color.white.opacity(0.18)).blur(radius: 20)
                 }
                 // Fade into the page.
-                if holdsDarkTone && phase == .evening {
-                    // Warm clay/ochre sunset glow low on the right, under the
-                    // sun, fading out before the cream page.
-                    RadialGradient(
-                        colors: [HubColor.skyOchre.opacity(0.55), HubColor.skyClay.opacity(0.30), .clear],
-                        center: UnitPoint(x: 0.78, y: 0.62), startRadius: 10, endRadius: w * 0.7
-                    )
-                }
                 LinearGradient(
                     stops: fadeStops,
                     startPoint: .top, endPoint: .bottom
