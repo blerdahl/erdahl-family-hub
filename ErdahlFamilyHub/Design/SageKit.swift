@@ -133,6 +133,8 @@ extension EnvironmentValues {
 /// `sageBrandToolbar(title:)`.
 struct SageBrandMark: View {
     @Environment(\.skyToolbarLight) private var skyLight
+    @Environment(\.skyToolbarScrolled) private var skyScrolled
+    @Environment(\.colorScheme) private var colorScheme
     var body: some View {
         HStack(spacing: 8) {
             // Circular crop (matches the app icon's own circular sun/hills
@@ -147,7 +149,24 @@ struct SageBrandMark: View {
             Text("BrightDoor")
                 .font(.title3.weight(.semibold))
                 .fontDesign(.serif)
-                .foregroundStyle(skyLight ? AnyShapeStyle(Color.white) : AnyShapeStyle(HierarchicalShapeStyle.primary))
+                .foregroundStyle(skyLight ? Color.white : HubColor.ink)
+                // iOS 26 can keep the dark-toolbar (white) rendering of a
+                // toolbar item after the Sky hero scrolls away. When the bar
+                // is on the canvas in light mode, paint the ink wordmark
+                // over it so it never stays white on cream.
+                .overlay {
+                    if skyScrolled && colorScheme == .light {
+                        Text("BrightDoor")
+                            .font(.title3.weight(.semibold))
+                            .fontDesign(.serif)
+                            .foregroundStyle(HubColor.ink)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
                 .lineLimit(1)
                 // A last-resort shrink for xxxLarge Dynamic Type, so the
                 // wordmark never truncates/clips — see `sageBrandToolbar`.
@@ -252,6 +271,7 @@ struct SageToolbarIcon: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.hubLightToolbar) private var lightToolbar
     @Environment(\.skyToolbarLight) private var skyLight
+    @Environment(\.skyToolbarScrolled) private var skyScrolled
     var systemName: String
     var size: CGFloat = 34
     /// Set on Home's toolbar items so they stay chip-less even if the
@@ -283,6 +303,7 @@ struct SageToolbarIcon: View {
 
     private var tint: Color {
         if skyLight { return .white }
+        if skyScrolled { return HubColor.ink }
         if isLight { return Color.primary }
         return colorScheme == .dark ? HubColor.sage : HubColor.sageHeroStart
     }

@@ -661,6 +661,14 @@ struct SkyToolbarScheme: ViewModifier {
             .toolbarColorScheme(active ? .dark : (scrolled ? colorScheme : nil), for: .navigationBar)
             .toolbarBackground(scrolled ? .visible : .automatic, for: .navigationBar)
             .toolbarBackground(HubColor.canvas, for: .navigationBar)
+            .background(alignment: .top) {
+                if scrolled {
+                    HubColor.canvas
+                        .frame(height: 140)
+                        .ignoresSafeArea(edges: .top)
+                        .allowsHitTesting(false)
+                }
+            }
     }
 }
 
