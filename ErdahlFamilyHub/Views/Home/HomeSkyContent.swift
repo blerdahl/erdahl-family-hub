@@ -54,6 +54,9 @@ extension HomeView {
             SkyBackdrop(phase: skyPhase, condition: condition)
                 // Reach up behind the navigation bar and status bar.
                 .padding(.top, -160)
+                // r23b: and a little below the hero, so the evening/night fade
+                // to cream finishes under the hourly strip.
+                .padding(.bottom, -70)
         }
     }
 
