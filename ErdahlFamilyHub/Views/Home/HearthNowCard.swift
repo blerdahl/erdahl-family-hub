@@ -6,6 +6,13 @@ import SwiftUI
 /// the same native log `FeedLogSection`/`DiaperLogSection`/`SleepLogSection`
 /// write to. Hidden entirely when no kid qualifies.
 struct HearthNowCard: View {
+    @Environment(\.homeVariant) private var variant
+    @Environment(\.skyHome) private var skyHome
+    private var variantIcon: Color { variant == .b ? HVColor.bSecondary : (variant.isAlternative ? HVColor.secondary : HubColor.amber) }
+    private func variantIconColor(_ classic: Color) -> Color {
+        variant == .b ? HVColor.bSecondary : (variant.isAlternative ? HVColor.secondary : classic)
+    }
+    @ScaledMetric(relativeTo: .largeTitle) private var feedHeroSize: CGFloat = 34
     @Environment(JackStore.self) private var jack
     @Environment(JackNativeLogStore.self) private var nativeLog
     @Environment(FamilyProfileStore.self) private var familyProfile
@@ -28,7 +35,10 @@ struct HearthNowCard: View {
 
     private func card(for kid: FamilyKidProfile) -> some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
-            HubSectionCard(icon: "heart.fill", title: "\(displayName(kid))", tint: HubColor.sage) {
+          if skyHome {
+            skyCard(for: kid, now: context.date)
+          } else {
+            HubSectionCard(icon: "heart.fill", title: "\(displayName(kid))", tint: HubColor.sage, titleOutside: true) {
                 VStack(alignment: .leading, spacing: 12) {
                     if eligibleKids.count > 1 {
                         childPicker
@@ -48,6 +58,7 @@ struct HearthNowCard: View {
                     }
                 }
             }
+          }
         }
         .sheet(isPresented: $showingFeedSheet) { FeedLogEditorSheet() }
         .sheet(isPresented: $showingFeedAmountSheet) {
@@ -77,16 +88,16 @@ struct HearthNowCard: View {
     // MARK: - Status summary
 
     private func statusSummary(_ kid: FamilyKidProfile, now: Date) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             if let birthday = kid.birthday, let age = HearthAgeStamp.text(birthday: birthday, now: now, calendar: jack.calendar) {
                 Text(age)
-                    .font(.caption.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
                     // `HubColor.textSecondary`, not plain `.secondary` —
                     // Nov 15 feedback flagged this exact caption as dim in dark
                     // mode; same light-mode look, brighter dark value.
                     .foregroundStyle(HubColor.textSecondary)
             }
-            statusLine(systemImage: "fork.knife", tint: HubColor.amber, text: feedStatusText(kid, now: now))
+            feedHero(kid, now: now)
             statusLine(systemImage: "drop.fill", tint: HubColor.plum, text: diaperStatusText(kid, now: now))
             statusLine(systemImage: sleepSystemImage(kid), tint: HubColor.sage, text: sleepStatusText(kid))
         }
@@ -97,14 +108,45 @@ struct HearthNowCard: View {
     /// Icon tint matches the Feed/Sleep/Diaper tile directly below it
     /// (amber/sage/mauve) — was a single reddish (`sectionKids`) tint for
     /// all three lines.
+    /// "Fed" as a small label with the time since the last feed as a big
+    /// rounded figure — the child card's hero number.
+    private func feedHero(_ kid: FamilyKidProfile, now: Date) -> some View {
+        let last = feedEvents(for: kid).max(by: { $0.start < $1.start })
+        return HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: "fork.knife")
+                .font(.body.weight(variant.isAlternative ? .regular : .semibold))
+                .foregroundStyle(variantIcon)
+                .frame(width: 22)
+            if let last {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Fed")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HubColor.textSecondary)
+                    Text(JackSummary.timeSince(from: last.start, to: now))
+                        .font(.system(size: variant == .b ? feedHeroSize + 6 : feedHeroSize, weight: variant == .b ? .light : (variant.isAlternative ? .semibold : .bold), design: .default))
+                        .tracking(variant.isAlternative ? -0.8 : 0)
+                        .foregroundStyle(variant == .b ? HVColor.bInk : .primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
+            } else {
+                Text("No feed logged yet")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(.primary)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(feedStatusText(kid, now: now))
+    }
+
     private func statusLine(systemImage: String, tint: Color, text: String) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 10) {
             Image(systemName: systemImage)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(tint)
-                .frame(width: 20)
+                .font(.body.weight(variant.isAlternative ? .regular : .semibold))
+                .foregroundStyle(variantIconColor(tint))
+                .frame(width: 22)
             Text(text)
-                .font(.subheadline.weight(.semibold))
+                .font(.body.weight(.semibold))
                 .foregroundStyle(.primary)
         }
     }
@@ -165,7 +207,7 @@ struct HearthNowCard: View {
     /// `quickLogDiaper`, `toggleSleep`, and the three sheets below) is
     /// unchanged from before.
     private func actionRow(_ kid: FamilyKidProfile, now: Date) -> some View {
-        HStack(spacing: 10) {
+        HStack(alignment: skyHome ? .top : .center, spacing: 10) {
             feedTile(kid, now: now)
             sleepTile(kid, now: now)
             diaperTile(kid, now: now)
@@ -173,7 +215,7 @@ struct HearthNowCard: View {
     }
 
     private func feedTile(_ kid: FamilyKidProfile, now: Date) -> some View {
-        SageTile(systemImage: "fork.knife", title: "Feed", tint: HubColor.amber, action: {
+        SageTile(systemImage: "fork.knife", title: "Feed", tint: skyHome ? HubColor.accentFeed : HubColor.amber, action: {
             showingFeedAmountSheet = true
         }) {
             let last = feedEvents(for: kid).max(by: { $0.start < $1.start })
@@ -184,16 +226,16 @@ struct HearthNowCard: View {
                 // run 6af66827bcee0892d66ca335). `SageMetrics.tileHeight`
                 // already has room for exactly one wrapped extra line.
                 Text(JackSummary.shortTimeSince(from: last.start, to: now))
-                    .font(.subheadline.weight(.semibold))
+                    .font(.body.weight(.semibold))
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
             } else {
                 Text("No feed yet")
-                    .font(.subheadline.weight(.semibold))
+                    .font(.body.weight(.semibold))
                     .foregroundStyle(HubColor.muted)
             }
             Text(feedDetailLine(kid, last: last))
-                .font(.caption)
+                .font(.subheadline)
                 .foregroundStyle(HubColor.muted)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -215,11 +257,11 @@ struct HearthNowCard: View {
         return SageTile(
             systemImage: isAsleep ? "moon.zzz.fill" : "sun.max.fill",
             title: "Sleep",
-            tint: HubColor.sage,
+            tint: skyHome ? HubColor.accentSleep : HubColor.sage,
             action: { toggleSleep(kid) }
         ) {
             Text(isAsleep ? "Asleep" : (sleepEvents(for: kid).isEmpty && nativeLog.activeSleep(forKidID: kid.id) == nil ? "No sleep yet" : "Awake"))
-                .font(.subheadline.weight(.semibold))
+                .font(.body.weight(.semibold))
                 .foregroundStyle((!isAsleep && sleepEvents(for: kid).isEmpty) ? HubColor.muted : HubColor.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -288,9 +330,8 @@ struct HearthNowCard: View {
         guard let last else { return " " }
         var parts: [String] = []
         if let detail = feedAmountText(last) { parts.append(detail) }
-        if usesFirstKidData(for: kid), entitlements.isUnlocked(.predictions), let next = jack.summary?.nextFeed {
-            parts.append("Next ~\(next.timeText)")
-        }
+        // The next-feed estimate has its own card right below, so the
+        // tile only shows the amount (and keeps it on one line).
         return parts.isEmpty ? " " : parts.joined(separator: " · ")
     }
 
@@ -298,20 +339,20 @@ struct HearthNowCard: View {
     private func sleepDetail(_ kid: FamilyKidProfile, now: Date) -> some View {
         if let active = nativeLog.activeSleep(forKidID: kid.id) {
             Text(active.start, style: .timer)
-                .font(.caption.weight(.bold))
+                .font(.subheadline.weight(.bold))
                 .monospacedDigit()
                 .foregroundStyle(HubColor.sage)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         } else if let lastEnd = sleepEvents(for: kid).max(by: { $0.end < $1.end })?.end {
-            Text("Woke \(JackSummary.timeSince(from: lastEnd, to: now).lowercased())")
-                .font(.caption)
+            Text("Woke \(JackSummary.shortTimeSince(from: lastEnd, to: now).lowercased())")
+                .font(.subheadline)
                 .foregroundStyle(HubColor.muted)
                 .lineLimit(2)
                 .minimumScaleFactor(0.8)
         } else {
             Text(" ")
-                .font(.caption)
+                .font(.subheadline)
         }
     }
 
@@ -717,4 +758,269 @@ struct QuickFeedAmountSheet: View {
             .padding()
     }
     .hubPreview()
+}
+
+// MARK: - r18 Sky child card
+
+extension HearthNowCard {
+    func skyCard(for kid: FamilyKidProfile, now: Date) -> some View {
+        let name = displayName(kid)
+        return VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .center, spacing: 12) {
+                    Text(String(name.prefix(1)).uppercased())
+                        .font(.title3.weight(.bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 48, height: 48)
+                        .background(
+                            LinearGradient(colors: [HubColor.amber.opacity(0.75), HubColor.clay], startPoint: .topLeading, endPoint: .bottomTrailing),
+                            in: Circle()
+                        )
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(name)
+                            .font(.title3.weight(.bold))
+                            .foregroundStyle(HubColor.ink)
+                        if let birthday = kid.birthday, let age = HearthAgeStamp.text(birthday: birthday, now: now, calendar: jack.calendar) {
+                            Text(age)
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(HubColor.muted)
+                        }
+                    }
+                    Spacer(minLength: 8)
+                    if eligibleKids.count > 1 {
+                        childPicker
+                            .frame(maxWidth: 170)
+                    }
+                }
+
+                Button {
+                    openKidDetail(kid)
+                } label: {
+                    skyFedRow(kid, now: now)
+                }
+                .buttonStyle(.plain)
+
+                HStack(spacing: 8) {
+                    skyStat(symbol: "drop.fill", tint: HubColor.accentDiaper, value: skyDiaperValue(kid, now: now), label: "Diaper")
+                    skyStat(symbol: sleepSystemImage(kid), tint: HubColor.accentSleep, value: skySleepValue(kid), label: skySleepLabel(kid))
+                }
+
+                SkyDayStrip(
+                    sleeps: skySleepIntervals(kid, now: now),
+                    feeds: feedEvents(for: kid).map(\.start),
+                    diapers: diaperEvents(for: kid).map(\.start),
+                    now: now
+                )
+
+                actionRow(kid, now: now)
+                if nursingTimer.session != nil {
+                    NursingProgressChip { showingFeedAmountSheet = true }
+                }
+                if let pendingUndo {
+                    QuickLogUndoBar(undo: pendingUndo, onUndo: undo)
+                }
+            }
+            .skyCard()
+        }
+    }
+
+    private func skyFedRow(_ kid: FamilyKidProfile, now: Date) -> some View {
+        let last = feedEvents(for: kid).max(by: { $0.start < $1.start })
+        let next = usesFirstKidData(for: kid) && entitlements.isUnlocked(.predictions) ? jack.summary?.nextFeed : nil
+        return HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Image(systemName: "waterbottle")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(HubColor.accentFeed)
+                    Text("Last fed")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(HubColor.muted)
+                }
+                if let last {
+                    Text(JackSummary.timeSince(from: last.start, to: now))
+                        .font(.system(size: 34, weight: .semibold))
+                        .tracking(-1)
+                        .foregroundStyle(HubColor.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                } else {
+                    Text("No feed logged yet")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(HubColor.ink)
+                }
+            }
+            Spacer(minLength: 8)
+            if let next, let last {
+                let interval = next.time.timeIntervalSince(last.start)
+                let progress = interval > 0 ? min(1, max(0, now.timeIntervalSince(last.start) / interval)) : 1
+                VStack(spacing: 3) {
+                    ZStack {
+                        Circle().stroke(HubColor.amber.opacity(0.18), lineWidth: 6)
+                        Circle()
+                            .trim(from: 0, to: progress)
+                            .stroke(HubColor.accentFeed, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                        Image(systemName: "waterbottle")
+                            .font(.body.weight(.medium))
+                            .foregroundStyle(HubColor.accentFeed)
+                    }
+                    .frame(width: 66, height: 66)
+                    Text("Next \(next.timeText)")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(HubColor.muted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(feedStatusText(kid, now: now) + (next.map { ", next feed \($0.timeText)" } ?? ""))
+    }
+
+    private func skyStat(symbol: String, tint: Color, value: String, label: String) -> some View {
+        HStack(spacing: 8) {
+            SkyIconWell(systemName: symbol, tint: tint, size: 32)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(value)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(HubColor.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Text(label)
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(HubColor.muted)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 9)
+        .background(HubColor.ink.opacity(0.035), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private func skyDiaperValue(_ kid: FamilyKidProfile, now: Date) -> String {
+        guard let last = diaperEvents(for: kid).max(by: { $0.start < $1.start }) else { return "—" }
+        return JackSummary.shortTimeSince(from: last.start, to: now)
+    }
+
+    private func skySleepValue(_ kid: FamilyKidProfile) -> String {
+        if let active = nativeLog.activeSleep(forKidID: kid.id) { return timeLabel(active.start) }
+        if let lastEnd = sleepEvents(for: kid).max(by: { $0.end < $1.end })?.end { return timeLabel(lastEnd) }
+        return "—"
+    }
+
+    private func skySleepLabel(_ kid: FamilyKidProfile) -> String {
+        if nativeLog.activeSleep(forKidID: kid.id) != nil { return "Asleep since" }
+        if sleepEvents(for: kid).isEmpty { return "Sleep" }
+        return "Awake since"
+    }
+
+    private func skySleepIntervals(_ kid: FamilyKidProfile, now: Date) -> [ClosedRange<Date>] {
+        var out = sleepEvents(for: kid).filter { $0.end > $0.start }.map { $0.start...$0.end }
+        if let active = nativeLog.activeSleep(forKidID: kid.id) {
+            out.append(active.start...max(active.start, now))
+        }
+        return out
+    }
+}
+
+/// The last 24 hours of the child's day: sleep blocks, feed dots and
+/// diaper dots on three lanes, with a "now" marker.
+struct SkyDayStrip: View {
+    var sleeps: [ClosedRange<Date>]
+    var feeds: [Date]
+    var diapers: [Date]
+    var now: Date
+
+    var body: some View {
+        let start = now.addingTimeInterval(-24 * 3600)
+        VStack(alignment: .leading, spacing: 6) {
+            Canvas { ctx, size in
+                let w = size.width
+                func x(_ d: Date) -> CGFloat {
+                    CGFloat(min(max(d.timeIntervalSince(start) / (24 * 3600), 0), 1)) * w
+                }
+                let track = CGRect(x: 0, y: 4, width: w, height: 22)
+                ctx.fill(Path(roundedRect: track, cornerRadius: 7), with: .color(HubColor.ink.opacity(0.06)))
+                for s in sleeps where s.upperBound > start && s.lowerBound < now {
+                    let x1 = x(max(s.lowerBound, start))
+                    let x2 = x(min(s.upperBound, now))
+                    guard x2 - x1 > 1 else { continue }
+                    let r = CGRect(x: x1, y: 4, width: max(x2 - x1, 4), height: 22)
+                    ctx.fill(Path(roundedRect: r, cornerRadius: 6), with: .color(HubColor.accentSleep.opacity(0.85)))
+                }
+                for f in feeds where f >= start && f <= now {
+                    let cx = x(f)
+                    var p = Path()
+                    p.move(to: CGPoint(x: cx - 5, y: 33))
+                    p.addLine(to: CGPoint(x: cx + 5, y: 33))
+                    p.addLine(to: CGPoint(x: cx, y: 41))
+                    p.closeSubpath()
+                    ctx.fill(p, with: .color(HubColor.accentFeed))
+                }
+                for d in diapers where d >= start && d <= now {
+                    let cx = x(d)
+                    ctx.fill(Path(ellipseIn: CGRect(x: cx - 3.5, y: 46, width: 7, height: 7)), with: .color(HubColor.accentDiaper))
+                }
+                var nowLine = Path()
+                nowLine.move(to: CGPoint(x: w - 1, y: 0))
+                nowLine.addLine(to: CGPoint(x: w - 1, y: 56))
+                ctx.stroke(nowLine, with: .color(HubColor.ink.opacity(0.6)), style: StrokeStyle(lineWidth: 1.5, dash: [2, 3]))
+            }
+            .frame(height: 58)
+            // Each label is centered on its 6-hour tick (first/last hug the
+            // strip edges), matching the marks drawn above.
+            GeometryReader { geo in
+                let w = geo.size.width
+                ForEach(0..<5, id: \.self) { i in
+                    let d = start.addingTimeInterval(Double(i) * 6 * 3600)
+                    let label = Text(i == 4 ? "Now" : d.formatted(.dateTime.hour()))
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(HubColor.muted)
+                        .fixedSize()
+                    if i == 0 {
+                        label.frame(width: w, alignment: .leading)
+                    } else if i == 4 {
+                        label.frame(width: w, alignment: .trailing)
+                    } else {
+                        label.position(x: w * CGFloat(i) / 4, y: geo.size.height / 2)
+                    }
+                }
+            }
+            .frame(height: 20)
+            HStack(spacing: 14) {
+                legend(color: HubColor.accentSleep, text: "Sleep", triangle: false)
+                legend(color: HubColor.accentFeed, text: "Feed", triangle: true)
+                legend(color: HubColor.accentDiaper, text: "Diaper", triangle: false)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Last 24 hours: \(sleeps.count) sleeps, \(feeds.filter { $0 >= start }.count) feeds, \(diapers.filter { $0 >= start }.count) diapers")
+    }
+
+    private func legend(color: Color, text: String, triangle: Bool) -> some View {
+        HStack(spacing: 5) {
+            if triangle {
+                SkyTriangle().fill(color).frame(width: 10, height: 8)
+            } else {
+                Circle().fill(color).frame(width: 8, height: 8)
+            }
+            Text(text)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(HubColor.muted)
+        }
+    }
+}
+
+struct SkyTriangle: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX, y: r.minY))
+        p.addLine(to: CGPoint(x: r.maxX, y: r.minY))
+        p.addLine(to: CGPoint(x: r.midX, y: r.maxY))
+        p.closeSubpath()
+        return p
+    }
 }

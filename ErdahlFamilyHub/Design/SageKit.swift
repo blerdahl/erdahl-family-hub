@@ -132,6 +132,9 @@ extension EnvironmentValues {
 /// its in-content header (`SageScreenHeader`/the Kids hero). See
 /// `sageBrandToolbar(title:)`.
 struct SageBrandMark: View {
+    @Environment(\.skyToolbarLight) private var skyLight
+    @Environment(\.skyToolbarScrolled) private var skyScrolled
+    @Environment(\.colorScheme) private var colorScheme
     var body: some View {
         HStack(spacing: 8) {
             // Circular crop (matches the app icon's own circular sun/hills
@@ -146,7 +149,24 @@ struct SageBrandMark: View {
             Text("BrightDoor")
                 .font(.title3.weight(.semibold))
                 .fontDesign(.serif)
-                .foregroundStyle(HubColor.ink)
+                .foregroundStyle(skyLight ? Color.white : HubColor.ink)
+                // iOS 26 can keep the dark-toolbar (white) rendering of a
+                // toolbar item after the Sky hero scrolls away. When the bar
+                // is on the canvas in light mode, paint the ink wordmark
+                // over it so it never stays white on cream.
+                .overlay {
+                    if skyScrolled && colorScheme == .light {
+                        Text("BrightDoor")
+                            .font(.title3.weight(.semibold))
+                            .fontDesign(.serif)
+                            .foregroundStyle(HubColor.ink)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
                 .lineLimit(1)
                 // A last-resort shrink for xxxLarge Dynamic Type, so the
                 // wordmark never truncates/clips — see `sageBrandToolbar`.
@@ -250,6 +270,8 @@ extension EnvironmentValues {
 struct SageToolbarIcon: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.hubLightToolbar) private var lightToolbar
+    @Environment(\.skyToolbarLight) private var skyLight
+    @Environment(\.skyToolbarScrolled) private var skyScrolled
     var systemName: String
     var size: CGFloat = 34
     /// Set on Home's toolbar items so they stay chip-less even if the
@@ -280,7 +302,9 @@ struct SageToolbarIcon: View {
     private var isLight: Bool { light || lightToolbar }
 
     private var tint: Color {
-        if isLight { return HubColor.ink }
+        if skyLight { return .white }
+        if skyScrolled { return HubColor.ink }
+        if isLight { return Color.primary }
         return colorScheme == .dark ? HubColor.sage : HubColor.sageHeroStart
     }
 }
@@ -320,7 +344,10 @@ struct SageSectionHeader: View {
 /// can't be a plain `Button` (e.g. one with its own nested controls, where
 /// nesting a `Button` inside a `Button` would break hit-testing).
 struct SageTileBackgroundModifier: ViewModifier {
+    @Environment(\.skyHome) private var skyHome
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.homeWowType) private var wow
+    @Environment(\.homeVariant) private var variant
     var tint: Color
 
     func body(content: Content) -> some View {
@@ -328,11 +355,12 @@ struct SageTileBackgroundModifier: ViewModifier {
             .padding(14)
             // `maxHeight` pins this to the same outer height as every other
             // `SageTile` regardless of content — see `SageMetrics.tileHeight`.
-            .frame(maxWidth: .infinity, minHeight: SageMetrics.tileHeight, maxHeight: SageMetrics.tileHeight, alignment: .topLeading)
-            .background(fill, in: RoundedRectangle(cornerRadius: SageMetrics.tileRadius, style: .continuous))
+            // On Home (larger type) the tiles may grow past the fixed height.
+            .frame(maxWidth: .infinity, minHeight: SageMetrics.tileHeight, maxHeight: (wow && !skyHome) ? nil : (skyHome ? .infinity : SageMetrics.tileHeight), alignment: .topLeading)
+            .background(variantFill, in: RoundedRectangle(cornerRadius: variant.isAlternative ? 12 : SageMetrics.tileRadius, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: SageMetrics.tileRadius, style: .continuous)
-                    .strokeBorder(strokeColor, lineWidth: 1)
+                RoundedRectangle(cornerRadius: variant.isAlternative ? 12 : SageMetrics.tileRadius, style: .continuous)
+                    .strokeBorder(variantStroke, lineWidth: variant == .a ? 0.5 : 1)
             }
     }
 
@@ -346,6 +374,22 @@ struct SageTileBackgroundModifier: ViewModifier {
     // wash from the original Nordic Sage mockups.
     private var fill: Color {
         colorScheme == .dark ? HubColor.card : tint.opacity(fillOpacity)
+    }
+    private var variantFill: Color {
+        switch variant {
+        case .a: return .clear
+        case .b: return Color.white.opacity(0.07)
+        case .c: return HVColor.cCanvas
+        case .classic: return fill
+        }
+    }
+    private var variantStroke: Color {
+        switch variant {
+        case .a: return HVColor.hairline
+        case .b: return Color.white.opacity(0.12)
+        case .c: return .clear
+        case .classic: return strokeColor
+        }
     }
     private var fillOpacity: Double { 0.12 }
     // Was a flat zero in dark mode — on the neutral `HubColor.card` fill
@@ -370,6 +414,16 @@ extension View {
 /// anywhere else a tappable icon+title+subtitle tile fits the Sage grid.
 struct SageTile<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.homeWowType) private var wow
+    @Environment(\.homeVariant) private var variant
+
+    private var variantIconColor: Color {
+        switch variant {
+        case .b: return HVColor.bInk
+        case .a, .c: return HVColor.ink
+        case .classic: return tint
+        }
+    }
     var systemImage: String
     var title: String
     var tint: Color
@@ -380,17 +434,18 @@ struct SageTile<Content: View>: View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 8) {
                 Image(systemName: systemImage)
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(tint)
+                    .font(.system(size: variant.isAlternative ? 20 : 18, weight: variant.isAlternative ? .regular : .semibold))
+                    .symbolRenderingMode(variant.isAlternative ? .monochrome : .hierarchical)
+                    .foregroundStyle(variantIconColor)
                     .frame(width: 34, height: 34)
                     // Icon keeps its tint even at night (item 6 — color
                     // meaning can stay, just muted). Bumped from 0.14 — that
                     // wash barely separated from the neutral card behind it
                     // (`SageTileBackgroundModifier`), reading as a "muddy"
                     // smudge rather than a visible chip (Nov 15 feedback).
-                    .background(tint.opacity(colorScheme == .dark ? 0.22 : 0.18), in: Circle())
+                    .background(variant.isAlternative ? Color.clear : tint.opacity(colorScheme == .dark ? 0.22 : 0.18), in: Circle())
                 Text(title)
-                    .font(.caption.weight(.bold))
+                    .font(wow ? .subheadline.weight(.semibold) : .caption.weight(.bold))
                     .foregroundStyle(HubColor.muted)
                 // Explicit ink so the tile's detail line never inherits a
                 // dimmed/tinted style on the dark canvas.
@@ -510,6 +565,7 @@ struct SageClearFilterChip: View {
 /// filter, a plain tinted-text capsule otherwise.
 struct SageSummaryChip: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.homeWowType) private var wow
     var systemImage: String? = nil
     var value: String? = nil
     var label: String
@@ -542,7 +598,7 @@ struct SageSummaryChip: View {
                     .font(.subheadline.weight(.bold))
             }
             Text(label)
-                .font(.caption.weight(.semibold))
+                .font(wow ? .subheadline.weight(.semibold) : .caption.weight(.semibold))
                 .lineLimit(1)
         }
         .foregroundStyle(isSelected ? .white : tint.readableOnLight(scheme: colorScheme))
@@ -603,6 +659,7 @@ struct SageUndoToast: View {
 /// the choice is readable in both appearances no matter what the ambient
 /// tint is.
 struct SageDiaperTile: View {
+    @Environment(\.homeWowType) private var wow
     var subtitle: String
     var detail: String?
     @Binding var showingChoice: Bool
@@ -625,12 +682,12 @@ struct SageDiaperTile: View {
             // letting the text actually use that room instead of forcing
             // one line keeps the meaning visible instead of clipping it.
             Text(subtitle)
-                .font(.subheadline.weight(.semibold))
+                .font(wow ? .body.weight(.semibold) : .subheadline.weight(.semibold))
                 .lineLimit(2)
                 .minimumScaleFactor(0.75)
             if let detail {
                 Text(detail)
-                    .font(.caption)
+                    .font(wow ? .subheadline : .caption)
                     .foregroundStyle(HubColor.muted)
                     .lineLimit(2)
                     .minimumScaleFactor(0.75)

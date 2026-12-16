@@ -107,6 +107,7 @@ extension View {
 }
 
 struct HouseholdIdentityPrompt: View {
+    @Environment(\.homeWowType) private var wow
     var adults: [FamilyAdultProfile]
     var message: String
     var choose: (HouseholdPerson) -> Void
@@ -114,7 +115,7 @@ struct HouseholdIdentityPrompt: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(message)
-                .font(.subheadline)
+                .font(wow ? .body : .subheadline)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {

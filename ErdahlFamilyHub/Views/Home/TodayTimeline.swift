@@ -107,7 +107,7 @@ struct TodayTimelineSection: View {
     var body: some View {
         let earlierItems = earlierItems
         let upcomingItems = upcomingItems
-        HubSectionCard(icon: "list.bullet.clipboard.fill", title: "Today", tint: HubColor.sectionHome) {
+        HubSectionCard(icon: "list.bullet.clipboard.fill", title: "Today", tint: HubColor.sectionHome, titleOutside: true) {
             VStack(alignment: .leading, spacing: 10) {
                 if !earlierItems.isEmpty {
                     DisclosureGroup("Earlier today (\(earlierItems.count))") {
@@ -118,7 +118,7 @@ struct TodayTimelineSection: View {
                         }
                         .padding(.top, 10)
                     }
-                    .font(.subheadline.weight(.semibold))
+                    .font(.body.weight(.semibold))
                     .tint(HubColor.textSecondary)
                 }
 
@@ -129,7 +129,7 @@ struct TodayTimelineSection: View {
                     }
                 } else {
                     Text(earlierItems.isEmpty ? "Nothing on the list today 🎉" : "Nothing else today 🎉")
-                        .font(.subheadline)
+                        .font(.body)
                         .foregroundStyle(HubColor.textSecondary)
                 }
             }
@@ -142,7 +142,7 @@ struct TodayTimelineSection: View {
                 .fill(Color.accentColor)
                 .frame(width: 6, height: 6)
             Text("Now")
-                .font(.caption.weight(.bold))
+                .font(.subheadline.weight(.bold))
                 .foregroundStyle(Color.accentColor)
             Rectangle()
                 .fill(Color.accentColor.opacity(0.25))
@@ -157,8 +157,8 @@ struct TodayTimelineSection: View {
             HStack(spacing: 10) {
                 timeText(item.timeLabel)
                 Text(entry.title)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
+                    .font(.body.weight(.semibold))
+                    .lineLimit(2)
                 Spacer(minLength: 0)
                 Image(systemName: entry.symbolName)
                     .font(.caption)
@@ -170,8 +170,8 @@ struct TodayTimelineSection: View {
             HStack(spacing: 10) {
                 timeText(item.timeLabel)
                 Text(event.displayTitle)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
+                    .font(.body.weight(.semibold))
+                    .lineLimit(2)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
                     .font(.caption2.weight(.semibold))
@@ -189,8 +189,8 @@ struct TodayTimelineSection: View {
             HStack(spacing: 10) {
                 timeText(timeLabel)
                 Text(item.displayTitle)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
+                    .font(.body.weight(.semibold))
+                    .lineLimit(2)
                     .strikethrough(item.isCompleted)
                     .foregroundStyle(item.isCompleted ? HubColor.textSecondary : .primary)
                 Spacer(minLength: 8)
@@ -210,12 +210,14 @@ struct TodayTimelineSection: View {
     private func timeText(_ label: String?) -> some View {
         if let label {
             Text(label)
-                .font(.caption.weight(.bold))
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 // The "Fed"/event/task timeline rows' own time column —
                 // Nov 15 feedback called out dim captions right next to this kind
                 // of row on Home.
                 .foregroundStyle(HubColor.textSecondary)
-                .frame(width: 72, alignment: .leading)
+                .frame(width: 80, alignment: .leading)
         }
     }
 }

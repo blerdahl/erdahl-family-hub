@@ -25,13 +25,13 @@ struct TonightPlanCard: View {
 
     var body: some View {
         if !candidatePlan.isEmpty {
-            HubSectionCard(icon: "moon.stars.fill", title: "Tonight", tint: HubColor.sectionTodos) {
+            HubSectionCard(icon: "moon.stars.fill", title: "Tonight", tint: HubColor.sectionTodos, titleOutside: true) {
                 VStack(alignment: .leading, spacing: 12) {
                     if let plan {
                         planList(plan)
                     } else {
                         Text("Split up tonight's open chores and to-dos by who's done the most this week and who's busiest tonight.")
-                            .font(.subheadline)
+                            .font(.body)
                             .foregroundStyle(.secondary)
                         Button(action: startPlan) {
                             Label("Plan tonight", systemImage: "wand.and.stars")
@@ -61,7 +61,7 @@ struct TonightPlanCard: View {
                 .font(.subheadline)
                 .foregroundStyle(assignment.isDropped ? .tertiary : .secondary)
             Text(assignment.item.displayTitle)
-                .font(.subheadline.weight(.semibold))
+                .font(.body.weight(.semibold))
                 .strikethrough(assignment.isDropped)
                 .foregroundStyle(assignment.isDropped ? Color.secondary : Color.primary)
                 .lineLimit(1)
@@ -90,7 +90,7 @@ struct TonightPlanCard: View {
                 AssigneeChip(person: assignee, adults: adults)
             } else {
                 Text("Unassigned")
-                    .font(.caption2.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
             }
         }
@@ -110,7 +110,7 @@ struct TonightPlanCard: View {
                     .disabled(isConfirming || plan.assignments.allSatisfy(\.isDropped))
             }
         }
-        .font(.subheadline.weight(.semibold))
+        .font(.body.weight(.semibold))
     }
 
     private func startPlan() {

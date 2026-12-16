@@ -2,20 +2,24 @@ import SwiftUI
 import UIKit
 
 struct HomeView: View {
-    @Environment(ReminderStore.self) private var reminders
+    @ScaledMetric(relativeTo: .largeTitle) private var nameSize: CGFloat = 40
+    @ScaledMetric(relativeTo: .largeTitle) private var temperatureSize: CGFloat = 50
+    @ScaledMetric(relativeTo: .largeTitle) private var glanceNumberSize: CGFloat = 38
+    @ScaledMetric(relativeTo: .title) private var nextFeedSize: CGFloat = 36
+    @Environment(ReminderStore.self) var reminders
     @Environment(CalendarStore.self) private var schedule
-    @Environment(JackStore.self) private var jack
-    @Environment(HubSettings.self) private var settings
-    @Environment(HubNavigation.self) private var navigation
+    @Environment(JackStore.self) var jack
+    @Environment(HubSettings.self) var settings
+    @Environment(HubNavigation.self) var navigation
     @Environment(TaskNotificationScheduler.self) private var notifications
-    @Environment(WeatherStore.self) private var weather
-    @Environment(FamilyProfileStore.self) private var familyProfile
-    @Environment(EntitlementStore.self) private var entitlements
+    @Environment(WeatherStore.self) var weather
+    @Environment(FamilyProfileStore.self) var familyProfile
+    @Environment(EntitlementStore.self) var entitlements
     @Environment(OnDutyShiftStore.self) private var onDutyShift
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
     /// Width offered to the header, so we only stack weather in a very
     /// narrow column (around 320pt) rather than on every compact iPhone.
     @State private var headerAvailableWidth: CGFloat = .infinity
@@ -28,19 +32,38 @@ struct HomeView: View {
     @State private var showingHandoff = false
     @State private var showingOnDutyShift = false
     @State private var showingSettings = false
-    @State private var showPredictionsPaywall = false
+    @State var showPredictionsPaywall = false
     /// Last-known Home snapshot, loaded instantly on open so the glanceable
     /// cards don't sit empty while Reminders/Calendar/Kids tracking reload.
     /// Cleared field by field as each live store finishes loading.
-    @State private var cache: HomeSnapshot?
+    @State var cache: HomeSnapshot?
     /// Mental load and the week outlook aren't needed for first paint, so
     /// they're held back briefly to keep the initial render fast.
-    @State private var showDeferredSections = false
+    @State var showDeferredSections = false
+    /// True once the Sky hero has scrolled away from behind the nav bar.
+    @State private var skyScrolled = false
+    /// Continuous Sky Home scroll offset (0 at rest) for the header crossfade.
+    @State private var skyOffset: CGFloat = 0
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+            if skyEnabled {
+                skyContent
+                    .padding(.bottom, 24)
+                    .hubReadableWidth()
+                    .environment(\.homeWowType, true)
+                    .environment(\.skyHome, true)
+            } else if HomeVariant.current.isAlternative {
+                variantContent
+                    .padding(.horizontal, 20)
+                    .padding(.top, 8)
+                    .padding(.bottom, 24)
+                    .hubReadableWidth()
+                    .environment(\.homeWowType, true)
+                    .environment(\.homeVariant, HomeVariant.current)
+              } else {
+                VStack(alignment: .leading, spacing: 20) {
                     // Greeting + weather: one glanceable unit at the top.
                     VStack(alignment: .leading, spacing: 12) {
                         header
@@ -66,12 +89,12 @@ struct HomeView: View {
                             if showsFirstKidNextFeed {
                                 if entitlements.isUnlocked(.predictions) {
                                     if let nextFeed = jack.summary?.nextFeed {
-                                        nextFeedCard(text: nextFeed.displayText)
+                                        nextFeedCard(text: nextFeed.displayText, time: nextFeed.timeText, countdown: nextFeed.countdownText)
                                     } else if jack.summary == nil, let text = cache?.babyNextFeedText {
                                         nextFeedCard(text: text)
                                     }
                                     if let nextNap = jack.summary?.nextNap {
-                                        nextNapCard(text: nextNap.displayText)
+                                        nextNapCard(text: nextNap.displayText, range: nextNap.rangeText)
                                     } else if jack.summary == nil, let text = cache?.babyNextNapText {
                                         nextNapCard(text: text)
                                     }
@@ -132,6 +155,8 @@ struct HomeView: View {
                 }
                 .padding(16)
                 .hubReadableWidth()
+                .environment(\.homeWowType, true)
+              }
             }
             // The floating `SageTabBar`'s own `safeAreaInset` (applied in
             // `RootTabView`'s `SageTabBarInset`, outside this view's own
@@ -145,10 +170,13 @@ struct HomeView: View {
             // helped once you'd scrolled all the way down) rather than
             // stacking on top of it.
             .sageTabBarClearance()
-            .background(HubBackground())
+            .background(skyEnabled ? AnyView(HubBackground()) : AnyView(HomeVariantBackground(variant: HomeVariant.current)))
+            .modifier(SkyScrollTracker(scrolled: $skyScrolled, offset: $skyOffset))
             .environment(\.hubLightToolbar, true)
-            .sageBrandToolbar(title: "Home")
-            .modifier(HomeMoreMenu(
+            .modifier(SkyHomeChrome(
+                sky: skyEnabled,
+                progress: skyHeaderProgress,
+                showingSettings: $showingSettings,
                 onDutyShift: { showingOnDutyShift = true },
                 handoff: { showingHandoff = true }
             ))
@@ -161,7 +189,7 @@ struct HomeView: View {
             .sheet(isPresented: $showPredictionsPaywall) {
                 PaywallView()
             }
-            .hubSettings(isPresented: $showingSettings)
+            .modifier(HomeSettingsAttachment(sky: skyEnabled, showingSettings: $showingSettings))
             .onChange(of: navigation.pendingOpenScreen) { _, _ in
                 consumePendingOpenScreen()
             }
@@ -187,6 +215,7 @@ struct HomeView: View {
             }
         }
         .environment(\.hubLightToolbar, true)
+        .environment(\.colorScheme, HomeVariant.current == .b ? .dark : colorScheme)
         .task {
             cache = HomeSnapshotCache.load()
             // Each section loads independently and renders as soon as its
@@ -251,7 +280,8 @@ struct HomeView: View {
             accessibilitySize: dynamicTypeSize.isAccessibilitySize,
             availableWidth: Double(headerAvailableWidth)
         )
-        return Group {
+        return VStack(alignment: .leading, spacing: 2) {
+        Group {
             if stacks {
                 VStack(alignment: .leading, spacing: 8) {
                     greetingBlock
@@ -268,6 +298,10 @@ struct HomeView: View {
                     headerTrailing
                 }
             }
+        }
+        if !dynamicTypeSize.isAccessibilitySize {
+            dateLine
+        }
         }
         // Measured before the wash's padding is added, so the stacking
         // rule above sees the width the greeting and weather really get.
@@ -321,8 +355,7 @@ struct HomeView: View {
                 if let name = greeting.firstName {
                     salutationRow(large: false)
                     Text(name)
-                        .font(.largeTitle.weight(.bold))
-                        .fontDesign(.serif)
+                        .font(.system(size: nameSize, weight: .bold, design: .serif))
                         .foregroundStyle(HubColor.ink)
                         .lineLimit(HomeGreetingLayout.nameLineLimit)
                         .minimumScaleFactor(CGFloat(HomeGreetingLayout.nameMinimumScaleFactor))
@@ -336,11 +369,22 @@ struct HomeView: View {
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("home-greeting")
 
-            Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
-                .font(.subheadline)
-                .foregroundStyle(HubColor.textSecondary)
-                .padding(.top, 2)
+            // At accessibility sizes the weather stacks below, so the
+            // date stays here; otherwise it spans the full header width
+            // under the row (see `header`) so it never wraps.
+            if dynamicTypeSize.isAccessibilitySize {
+                dateLine
+            }
         }
+    }
+
+    private var dateLine: some View {
+        Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
+            .font(.body)
+            .foregroundStyle(HubColor.textSecondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .padding(.top, 2)
     }
 
     /// Salutation plus a small time-of-day symbol, in the period's accent
@@ -348,10 +392,10 @@ struct HomeView: View {
     private func salutationRow(large: Bool) -> some View {
         // With a name below it, the salutation is a small secondary line;
         // with no name it stays the big hero line.
-        let font: Font = large ? .largeTitle.weight(.bold) : .subheadline.weight(.semibold)
-        return HStack(alignment: .firstTextBaseline, spacing: large ? 8 : 5) {
+        let font: Font = large ? .largeTitle.weight(.bold) : .body.weight(.semibold)
+        return HStack(alignment: .firstTextBaseline, spacing: large ? 8 : 6) {
             Image(systemName: greeting.period.symbolName)
-                .font(large ? .title.weight(.semibold) : .footnote.weight(.semibold))
+                .font(large ? .title.weight(.semibold) : .subheadline.weight(.semibold))
                 .foregroundStyle(greetingAccent)
                 .symbolRenderingMode(.hierarchical)
                 .accessibilityHidden(true)
@@ -403,7 +447,7 @@ struct HomeView: View {
         .accessibilityIdentifier("home-mic")
     }
 
-    private var greeting: HomeGreeting {
+    var greeting: HomeGreeting {
         HomeGreeting.make(displayName: greetingDisplayName)
     }
 
@@ -423,7 +467,7 @@ struct HomeView: View {
     /// so this view takes up zero space — no reserved gap before
     /// `HearthNowCard` — while there's no active shift to show.
     @ViewBuilder
-    private var onDutyBanner: some View {
+    var onDutyBanner: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             if let shift = onDutyShift.activeShift(at: context.date) {
                 OnDutyShiftBanner(shift: shift) { showingOnDutyShift = true }
@@ -432,8 +476,8 @@ struct HomeView: View {
         }
     }
 
-    private var identityCard: some View {
-        HubSectionCard(icon: "person.fill.questionmark", title: "Welcome", tint: .accentColor) {
+    var identityCard: some View {
+        HubSectionCard(icon: "person.fill.questionmark", title: "Welcome", tint: .accentColor, titleOutside: true) {
             HouseholdIdentityPrompt(adults: familyProfile.profile?.adults ?? [], message: "Who uses this phone?") { person in
                 Task {
                     await notifications.choosePerson(person, settings: settings, reminders: reminders)
@@ -453,27 +497,27 @@ struct HomeView: View {
     /// H/L line. `minimumScaleFactor` is the fallback for a narrow phone at
     /// a large Dynamic Type size instead of ever wrapping again.
     private func weatherSummary(_ snapshot: WeatherStore.Snapshot) -> some View {
-        VStack(alignment: .trailing, spacing: 1) {
-            HStack(spacing: 4) {
+        VStack(alignment: .trailing, spacing: 2) {
+            HStack(alignment: .center, spacing: 6) {
                 // Multicolor keeps the sun/cloud colors; the explicit ink
                 // style fills the symbol's non-colored layers (moon, stars,
                 // cloud outlines) so they stay visible on the dark canvas
                 // instead of defaulting to a dim inherited tint.
                 Image(systemName: snapshot.symbolName)
-                    .font(.body)
+                    .font(.title2)
                     .symbolRenderingMode(.multicolor)
                     .foregroundStyle(HubColor.ink)
                 Text(snapshot.temperature)
-                    .font(.headline.weight(.bold))
+                    .font(.system(size: temperatureSize, weight: .medium, design: .rounded))
                     .foregroundStyle(HubColor.ink)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .minimumScaleFactor(0.6)
             }
-            HStack(spacing: 4) {
+            HStack(spacing: 6) {
                 Text("H:\(snapshot.high)")
                 Text("L:\(snapshot.low)")
             }
-            .font(.caption.weight(.semibold))
+            .font(.subheadline.weight(.semibold))
             .foregroundStyle(HubColor.textSecondary)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
@@ -481,7 +525,7 @@ struct HomeView: View {
             // require; kept compact so it doesn't add a tall trailing column,
             // and underlined at caption size so it stays legible on the wash.
             Link("Weather", destination: weatherAttributionURL)
-                .font(.caption)
+                .font(.footnote)
                 .underline()
                 .foregroundStyle(HubColor.textSecondary)
                 .lineLimit(1)
@@ -493,9 +537,9 @@ struct HomeView: View {
     /// while weather is loading or has no usable snapshot, so the Home
     /// screen never just silently drops the weather feature.
     @ViewBuilder
-    private var weatherStatusCard: some View {
+    var weatherStatusCard: some View {
         if weather.snapshot == nil {
-            HubSectionCard(icon: "cloud.sun.fill", title: "Weather", tint: HubColor.dustyBlue) {
+            HubSectionCard(icon: "cloud.sun.fill", title: "Weather", tint: HubColor.dustyBlue, titleOutside: true) {
                 weatherStatusContent
             }
         }
@@ -507,13 +551,13 @@ struct HomeView: View {
             HStack(spacing: 10) {
                 ProgressView()
                 Text("Checking weather…")
-                    .font(.subheadline)
+                    .font(.body)
                     .foregroundStyle(HubColor.textSecondary)
             }
         } else if weather.failure == .locationDenied {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Turn on Location for BrightDoor to see weather")
-                    .font(.subheadline)
+                    .font(.body)
                     .foregroundStyle(HubColor.textSecondary)
                 Button("Open Settings", action: openLocationSettings)
                     .font(.subheadline.weight(.semibold))
@@ -521,7 +565,7 @@ struct HomeView: View {
         } else {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Weather unavailable right now")
-                    .font(.subheadline)
+                    .font(.body)
                     .foregroundStyle(HubColor.textSecondary)
                 Button("Retry") { weather.retry() }
                     .font(.subheadline.weight(.semibold))
@@ -534,7 +578,7 @@ struct HomeView: View {
         UIApplication.shared.open(url)
     }
 
-    private var weatherAttributionURL: URL {
+    var weatherAttributionURL: URL {
         URL(string: "https://weatherkit.apple.com/legal-attribution.html")!
     }
 
@@ -545,8 +589,8 @@ struct HomeView: View {
         case todo
     }
 
-    private var quickAddCard: some View {
-        HubSectionCard(icon: "plus.circle.fill", title: "Quick Add", tint: HubColor.sectionHome) {
+    var quickAddCard: some View {
+        HubSectionCard(icon: "plus.circle.fill", title: "Quick Add", tint: HubColor.sectionHome, titleOutside: true) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Picker("Add to", selection: $quickAddKind) {
@@ -558,7 +602,7 @@ struct HomeView: View {
                     Spacer()
                     if let quickAddConfirmation {
                         Label(quickAddConfirmation, systemImage: "checkmark.circle.fill")
-                            .font(.caption.weight(.semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(HubColor.sage)
                             .transition(.opacity)
                     }
@@ -646,12 +690,12 @@ struct HomeView: View {
     /// Display-ready rather than the raw `CalendarEventItem`/`ReminderItem`,
     /// so a cached snapshot from before those stores finished loading can
     /// stand in using the exact same card.
-    fileprivate enum UpNextItem {
+    enum UpNextItem {
         case event(title: String, subtitle: String)
         case task(title: String, subtitle: String, isOverdue: Bool)
     }
 
-    private var upNextItem: UpNextItem? {
+    var upNextItem: UpNextItem? {
         if let event = nextEvent {
             return .event(title: event.displayTitle, subtitle: event.isAllDay ? "All day" : shortTime(event))
         }
@@ -694,7 +738,7 @@ struct HomeView: View {
 
     // MARK: - Stat tiles
 
-    private struct StatTileModel: Identifiable {
+    struct StatTileModel: Identifiable {
         var id: String
         var systemImage: String
         var tint: Color
@@ -708,7 +752,7 @@ struct HomeView: View {
         var isPlaceholder: Bool = false
     }
 
-    private var statTiles: [StatTileModel] {
+    var statTiles: [StatTileModel] {
         guard reminders.access == .granted else { return [] }
         // Access itself is known synchronously (no network/EventKit fetch
         // involved), so while the real counts are still loading, the row
@@ -770,25 +814,38 @@ struct HomeView: View {
 
     /// `nil` until Reminders has loaded for real, so the preview row below
     /// `statRow` never shows stale/empty names during the placeholder pass.
-    private var grocerySummary: HomeGrocerySummary.Content? {
+    var grocerySummary: HomeGrocerySummary.Content? {
         reminders.hasLoaded ? HomeGrocerySummary.make(from: openGroceries) : nil
     }
 
-    private var dueTodayCount: Int {
+    var dueTodayCount: Int {
         openTodos.filter(isDueToday).count
     }
 
     private var statRow: some View {
-        HubSectionCard(icon: "chart.bar.fill", title: "At a Glance", tint: HubColor.sectionFamily) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .top, spacing: 12) {
-                    ForEach(statTiles) { tile in
+        HubSectionCard(icon: "chart.bar.fill", title: "At a Glance", tint: HubColor.sectionFamily, titleOutside: true) {
+            VStack(alignment: .leading, spacing: 12) {
+                // One card, three columns split by hairlines — no
+                // cards-inside-a-card.
+                HStack(alignment: .top, spacing: 0) {
+                    ForEach(Array(statTiles.enumerated()), id: \.element.id) { index, tile in
+                        if index > 0 {
+                            Rectangle()
+                                .fill(HubColor.ink.opacity(0.10))
+                                .frame(width: 0.5)
+                                .padding(.vertical, 4)
+                                .accessibilityHidden(true)
+                        }
                         StatTileView(tile: tile) { tab in
                             navigation.tab = tab
                         }
                     }
                 }
-                groceryPreviewLine
+                .fixedSize(horizontal: false, vertical: true)
+                if grocerySummary != nil {
+                    Divider()
+                    groceryPreviewLine
+                }
             }
         }
     }
@@ -805,9 +862,9 @@ struct HomeView: View {
                 navigation.tab = .groceries
             } label: {
                 Text(text)
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(HubColor.textSecondary)
-                    .lineLimit(1)
+                    .lineLimit(2)
                     .truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -820,18 +877,20 @@ struct HomeView: View {
     private struct StatTileView: View {
         var tile: StatTileModel
         var onSelect: (HubTab) -> Void
+        @ScaledMetric(relativeTo: .largeTitle) private var numberSize: CGFloat = 38
 
         var body: some View {
             Button {
                 onSelect(tile.destinationTab)
             } label: {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 6) {
                     Image(systemName: tile.systemImage)
                         .font(.title3.weight(.semibold))
                         .symbolRenderingMode(.hierarchical)
                         .foregroundStyle(tile.tint)
+                        .padding(.bottom, 4)
                     Text(tile.value)
-                        .font(.title2.weight(.bold))
+                        .font(.system(size: numberSize, weight: .bold, design: .rounded))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -840,7 +899,7 @@ struct HomeView: View {
                         .hubAnimation(Motion.standard, value: tile.value)
                         .redacted(reason: tile.isPlaceholder ? .placeholder : [])
                     Text(tile.label)
-                        .font(.caption.weight(.semibold))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
                         .minimumScaleFactor(0.8)
@@ -848,18 +907,9 @@ struct HomeView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                .padding(14)
-                .hearthCard()
-                .overlay {
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [tile.tint.opacity(0.14), .clear],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 2)
+                .contentShape(Rectangle())
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(tile.accessibilityLabel ?? "\(tile.value) \(tile.label)")
                 .accessibilityHint(tile.destinationTab == .groceries ? "Opens Groceries" : "Opens To-dos")
@@ -868,23 +918,43 @@ struct HomeView: View {
         }
     }
 
-    private func nextFeedCard(text: String) -> some View {
+    private func nextFeedCard(text: String, time: String? = nil, countdown: String? = nil) -> some View {
         Button {
             navigation.tab = .kids
         } label: {
-            HubSectionCard(icon: "fork.knife", title: familyProfile.kidName, tint: HubColor.jordyn) {
-                HStack(spacing: 12) {
-                    Text(text)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
-                    Spacer()
+            HubSectionCard(icon: "fork.knife", title: "Next feed", tint: HubColor.jordyn, titleOutside: true) {
+                HStack(alignment: .center, spacing: 12) {
+                    if let time {
+                        // Big time figure with a short "Next feed" label
+                        // and the countdown under it.
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("~\(time)")
+                                .font(.system(size: nextFeedSize, weight: .semibold, design: .rounded))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.6)
+                            if let countdown {
+                                Text(countdown)
+                                    .font(.body.weight(.semibold))
+                                    .foregroundStyle(HubColor.jordyn)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.7)
+                            }
+                        }
+                    } else {
+                        Text(text)
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(.primary)
+                    }
+                    Spacer(minLength: 8)
                     Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(HubColor.textTertiary)
                 }
             }
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(text)
     }
 
     /// Compact, one-line locked teaser shown in place of `nextFeedCard` when
@@ -894,10 +964,10 @@ struct HomeView: View {
         Button {
             showPredictionsPaywall = true
         } label: {
-            HubSectionCard(icon: "fork.knife", title: familyProfile.kidName, tint: HubColor.jordyn) {
+            HubSectionCard(icon: "fork.knife", title: "Next feed", tint: HubColor.jordyn, titleOutside: true) {
                 HStack(spacing: 12) {
                     Text("Next feed prediction — BrightDoor Premium")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.body.weight(.semibold))
                         .foregroundStyle(.primary)
                     Spacer()
                     Image(systemName: "lock.fill")
@@ -911,15 +981,25 @@ struct HomeView: View {
 
     /// `nextFeedCard`'s sibling for the predicted next nap window — same
     /// shell, a moon icon instead of a fork, and taps through to Kids too.
-    private func nextNapCard(text: String) -> some View {
+    private func nextNapCard(text: String, range: String? = nil) -> some View {
         Button {
             navigation.tab = .kids
         } label: {
-            HubSectionCard(icon: "moon.zzz.fill", title: familyProfile.kidName, tint: HubColor.jordyn) {
+            HubSectionCard(icon: "moon.zzz.fill", title: "Next nap", tint: HubColor.jordyn, titleOutside: true) {
                 HStack(spacing: 12) {
-                    Text(text)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
+                    if let range {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("~\(range)")
+                                .font(.system(size: nextFeedSize, weight: .semibold, design: .rounded))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.5)
+                        }
+                    } else {
+                        Text(text)
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(.primary)
+                    }
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.caption.weight(.semibold))
@@ -935,10 +1015,10 @@ struct HomeView: View {
         Button {
             showPredictionsPaywall = true
         } label: {
-            HubSectionCard(icon: "moon.zzz.fill", title: familyProfile.kidName, tint: HubColor.jordyn) {
+            HubSectionCard(icon: "moon.zzz.fill", title: "Next nap", tint: HubColor.jordyn, titleOutside: true) {
                 HStack(spacing: 12) {
                     Text("Next nap prediction — BrightDoor Premium")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.body.weight(.semibold))
                         .foregroundStyle(.primary)
                     Spacer()
                     Image(systemName: "lock.fill")
@@ -982,7 +1062,7 @@ struct HomeView: View {
     /// so `jack.summary`'s next-feed estimate and recent timeline only apply
     /// while that kid is the one selected on the Kids tab — otherwise
     /// they'd show the first kid's prediction under a different kid's name.
-    private var showsFirstKidNextFeed: Bool {
+    var showsFirstKidNextFeed: Bool {
         familyProfile.isFirstKid(familyProfile.selectedKidID)
     }
 
@@ -994,7 +1074,7 @@ struct HomeView: View {
         items.filter { $0.isCompleted && $0.completionDate.map(Calendar.current.isDateInToday) == true }
     }
 
-    private var showsTodayTimeline: Bool {
+    var showsTodayTimeline: Bool {
         (reminders.access == .granted && reminders.hasLoaded)
             || (schedule.access == .granted && schedule.hasLoaded)
             || !babyTodayEntries.isEmpty
@@ -1009,7 +1089,7 @@ struct HomeView: View {
         return items
     }
 
-    private var todayTimelineSection: some View {
+    var todayTimelineSection: some View {
         TodayTimelineSection(
             items: todayTimelineItems,
             now: Date(),
@@ -1020,7 +1100,7 @@ struct HomeView: View {
         )
     }
 
-    private func shortTime(_ event: CalendarEventItem) -> String {
+    func shortTime(_ event: CalendarEventItem) -> String {
         if event.isAllDay { return "All day" }
         return event.start.formatted(date: .omitted, time: .shortened)
     }
@@ -1028,7 +1108,7 @@ struct HomeView: View {
     // MARK: - This week outlook
 
     /// Events through the next six days. `CalendarStore` already loads this horizon.
-    private var weekEvents: [CalendarEventItem] {
+    var weekEvents: [CalendarEventItem] {
         guard schedule.access == .granted, schedule.hasLoaded else { return [] }
         return schedule.comingUp
     }
@@ -1038,7 +1118,7 @@ struct HomeView: View {
         return Calendar.current.date(byAdding: .day, value: 7, to: today) ?? today
     }
 
-    private var weekTasksDue: [ReminderItem] {
+    var weekTasksDue: [ReminderItem] {
         guard reminders.access == .granted, reminders.hasLoaded else { return [] }
         let today = Calendar.current.startOfDay(for: Date())
         let end = weekEnd
@@ -1060,13 +1140,13 @@ struct HomeView: View {
     }
 
     /// The 7 days shown in the strip, starting today.
-    private var weekDays: [Date] {
+    var weekDays: [Date] {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
         return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
     }
 
-    private func events(on day: Date) -> [CalendarEventItem] {
+    func events(on day: Date) -> [CalendarEventItem] {
         let calendar = Calendar.current
         return weekEvents
             .filter { $0.occurs(on: day, calendar: calendar) }
@@ -1077,7 +1157,7 @@ struct HomeView: View {
             }
     }
 
-    private func tasks(on day: Date) -> [ReminderItem] {
+    func tasks(on day: Date) -> [ReminderItem] {
         let calendar = Calendar.current
         return weekTasksDue.filter { item in
             guard let due = item.dueDate else { return false }
@@ -1085,8 +1165,44 @@ struct HomeView: View {
         }
     }
 
-    private var weekOutlookCard: some View {
-        HubSectionCard(icon: "calendar.badge.clock", title: "This week", tint: HubColor.sectionSchedule) {
+    @ViewBuilder
+    var weekOutlookCard: some View {
+      if skyEnabled {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                SkySectionTitle("This week")
+                Spacer()
+                Button {
+                    navigation.tab = .schedule
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(HubColor.muted)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("See full schedule")
+            }
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 6) {
+                    ForEach(weekDays, id: \.self) { day in
+                        SkyWeekDay(
+                            day: day,
+                            isToday: Calendar.current.isDateInToday(day),
+                            isSelected: Calendar.current.isDate(day, inSameDayAs: selectedWeekDay),
+                            eventCount: events(on: day).count,
+                            taskCount: tasks(on: day).count
+                        ) {
+                            hubWithAnimation(Motion.snappy, reduceMotion: reduceMotion) { selectedWeekDay = day }
+                        }
+                    }
+                }
+                Divider()
+                selectedWeekDayDetail
+            }
+            .skyCard()
+        }
+      } else {
+        HubSectionCard(icon: "calendar.badge.clock", title: "This week", tint: HubColor.sectionSchedule, titleOutside: true) {
             Button {
                 navigation.tab = .schedule
             } label: {
@@ -1115,6 +1231,7 @@ struct HomeView: View {
                 selectedWeekDayDetail
             }
         }
+      }
     }
 
     @ViewBuilder
@@ -1130,14 +1247,14 @@ struct HomeView: View {
                 ForEach(dayEvents) { event in
                     HStack(spacing: 10) {
                         Text(shortTime(event))
-                            .font(.caption.weight(.bold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                             .fixedSize(horizontal: true, vertical: false)
                         Text(event.displayTitle)
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(1)
+                            .font(.body.weight(.semibold))
+                            .lineLimit(2)
                     }
                 }
                 ForEach(dayTasks) { item in
@@ -1147,8 +1264,8 @@ struct HomeView: View {
                             .foregroundStyle(HubColor.sectionTodos)
                             .frame(width: 20, alignment: .leading)
                         Text(item.displayTitle)
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(1)
+                            .font(.body.weight(.semibold))
+                            .lineLimit(2)
                     }
                 }
             }
@@ -1161,14 +1278,14 @@ struct HomeView: View {
     /// Sunday itself (when the notification also fires) so it's easy to
     /// find right when it's most relevant, without taking over Home the
     /// rest of the week.
-    private var sundayDigestCard: some View {
+    var sundayDigestCard: some View {
         Button {
             navigation.showWeeklyReview = true
         } label: {
-            HubSectionCard(icon: "sparkles.rectangle.stack.fill", title: "Sunday digest", tint: HubColor.sectionFamily) {
+            HubSectionCard(icon: "sparkles.rectangle.stack.fill", title: "Sunday digest", tint: HubColor.sectionFamily, titleOutside: true) {
                 HStack(spacing: 12) {
                     Text(isSunday ? "This week, wrapped — ready to read" : "See last week's recap and what's next")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.body.weight(.semibold))
                         .foregroundStyle(.primary)
                     Spacer(minLength: 8)
                     Image(systemName: "chevron.right")
@@ -1191,6 +1308,76 @@ struct HomeView: View {
         // sheet (same issue as the tour / Kids paywall). Defer one turn.
         DispatchQueue.main.async {
             showingSettings = true
+        }
+    }
+}
+
+extension HomeView {
+    /// 0 while the sky is behind the header, 1 once it has scrolled away
+    /// (smooth ramp between 60pt and 140pt of scroll).
+    var skyHeaderProgress: CGFloat {
+        min(max((skyOffset - 60) / 80, 0), 1)
+    }
+}
+
+/// r20: on Sky Home the system navigation bar (and its toolbar items) is
+/// hidden and Home draws its own pinned `SkyHomeHeader` instead. The other
+/// Home variants keep the r18/r19 system toolbar unchanged.
+private struct SkyHomeChrome: ViewModifier {
+    var sky: Bool
+    var progress: CGFloat
+    @Binding var showingSettings: Bool
+    var onDutyShift: () -> Void
+    var handoff: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(HubNavigation.self) private var navigation
+
+    /// White over the dark sky in light mode; dark once the cream header is
+    /// in place. Dark mode, and any other selected tab, keeps the default.
+    private var statusLightContent: Bool? {
+        guard colorScheme == .light, navigation.tab == .home else { return nil }
+        return progress < 0.5
+    }
+
+    func body(content: Content) -> some View {
+        if sky {
+            content
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    SkyHomeHeader(
+                        progress: progress,
+                        showingSettings: $showingSettings,
+                        onDutyShift: onDutyShift,
+                        handoff: handoff
+                    )
+                    // The header row keeps its size at accessibility text
+                    // sizes so the logo, wordmark and buttons stay on one line.
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                }
+                .toolbar(.hidden, for: .navigationBar)
+                .background(
+                    SkyStatusBarStyle(lightContent: statusLightContent)
+                        .frame(width: 0, height: 0)
+                        .allowsHitTesting(false)
+                )
+        } else {
+            content
+                .environment(\.skyToolbarLight, false)
+                .sageBrandToolbar(title: "Home")
+                .modifier(HomeMoreMenu(onDutyShift: onDutyShift, handoff: handoff))
+        }
+    }
+}
+
+/// Sky Home draws its own gear, so it only attaches the Settings sheet;
+/// other variants keep the shared gear toolbar button.
+private struct HomeSettingsAttachment: ViewModifier {
+    var sky: Bool
+    @Binding var showingSettings: Bool
+    func body(content: Content) -> some View {
+        if sky {
+            content.hubSettingsSheet(isPresented: $showingSettings)
+        } else {
+            content.hubSettings(isPresented: $showingSettings)
         }
     }
 }
@@ -1238,11 +1425,11 @@ private struct WeekDayChip: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 4) {
-                Text(day, format: .dateTime.weekday(.narrow))
-                    .font(.caption2.weight(.bold))
+                Text(day, format: .dateTime.weekday(.abbreviated))
+                    .font(.footnote.weight(.bold))
                     .foregroundStyle(isSelected ? .white : .secondary)
                 Text(day, format: .dateTime.day())
-                    .font(.subheadline.weight(.bold))
+                    .font(.title3.weight(.bold))
                     .foregroundStyle(isSelected ? .white : (isToday ? Color.accentColor : .primary))
                 HStack(spacing: 3) {
                     if eventCount > 0 {
@@ -1297,7 +1484,7 @@ private struct UpNextHeroCard: View {
                         .font(.subheadline.weight(.bold))
                         .symbolRenderingMode(.hierarchical)
                     Text(kicker)
-                        .font(.caption.weight(.bold))
+                        .font(.subheadline.weight(.bold))
                         .textCase(.uppercase)
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right")
@@ -1309,10 +1496,11 @@ private struct UpNextHeroCard: View {
                 // wordmark, a greeting, or a kid's name — the only things
                 // the type rule allows serif for.
                 Text(title)
-                    .font(.title2.weight(.bold))
+                    .font(.title.weight(.bold))
                     .lineLimit(2)
+                    .minimumScaleFactor(0.8)
                 Text(subtitle)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.body.weight(.semibold))
                     .opacity(0.9)
             }
             .foregroundStyle(.white)
@@ -1389,5 +1577,604 @@ private struct HomeHeaderWidthKey: PreferenceKey {
     static var defaultValue: CGFloat = .infinity
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
         value = nextValue()
+    }
+}
+
+// MARK: - Round 16 alternative layouts (A / B / C)
+
+extension HomeView {
+    private var variant: HomeVariant { HomeVariant.current }
+    private var vInk: Color { variant == .b ? HVColor.bInk : HVColor.ink }
+    private var vSecondary: Color { variant == .b ? HVColor.bSecondary : HVColor.secondary }
+    private var vAccent: Color { variant == .b ? HVColor.bAccent : HVColor.accent }
+
+    @ViewBuilder
+    var variantContent: some View {
+        switch variant {
+        case .c:
+            variantCContent
+        default:
+            variantListContent
+        }
+    }
+
+    /// Sections below the hero, in the classic order, shared by A and B.
+    @ViewBuilder
+    private var variantSections: some View {
+        if !statTiles.isEmpty {
+            variantGlance
+        }
+        VStack(alignment: .leading, spacing: 0) {
+            onDutyBanner
+            VStack(alignment: .leading, spacing: 22) {
+                HearthNowCard()
+                variantPredictions
+            }
+        }
+        variantUpNext
+        if showsTodayTimeline {
+            todayTimelineSection
+        }
+        if reminders.access == .granted && reminders.hasLoaded {
+            quickAddCard
+        }
+        TonightPlanCard()
+        if showDeferredSections, !weekEvents.isEmpty || !weekTasksDue.isEmpty {
+            weekOutlookCard
+        }
+        sundayDigestCard
+        if settings.sundayResetEnabled,
+           SundayReset.shouldOfferOnHome(now: Date(), lastCompleted: settings.sundayResetLastCompleted, calendar: .current) {
+            Button {
+                navigation.showSundayReset = true
+            } label: {
+                Label("Start Sunday reset", systemImage: "arrow.triangle.2.circlepath")
+            }
+            .buttonStyle(.sageSecondary)
+        }
+        if showDeferredSections {
+            MentalLoadBalanceCard()
+            WeeklyWinsCard()
+        }
+        if settings.householdPerson == nil, !(familyProfile.profile?.adults ?? []).isEmpty {
+            identityCard
+        }
+    }
+
+    private var variantListContent: some View {
+        VStack(alignment: .leading, spacing: variant == .b ? 16 : 26) {
+            variantHero
+            weatherStatusCard
+            variantSections
+        }
+    }
+
+    // MARK: Hero
+
+    private var variantHero: some View {
+        let stacks = dynamicTypeSize.isAccessibilitySize
+        return VStack(alignment: .leading, spacing: variant == .b ? 18 : 14) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(vSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer(minLength: 8)
+                talkToAskButton
+            }
+            let layout = stacks
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+            layout {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(greeting.salutation + (greeting.firstName == nil ? "" : ","))
+                        .font(.title3.weight(.medium))
+                        .foregroundStyle(vSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let name = greeting.firstName {
+                        Text(name)
+                            .font(.system(size: variant == .b ? 46 : 44, weight: variant == .b ? .light : .semibold))
+                            .tracking(-1)
+                            .foregroundStyle(vInk)
+                            .lineLimit(HomeGreetingLayout.nameLineLimit)
+                            .minimumScaleFactor(CGFloat(HomeGreetingLayout.nameMinimumScaleFactor))
+                    }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(greeting.spoken)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("home-greeting")
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let snapshot = weather.snapshot {
+                    variantWeather(snapshot, alignment: stacks ? .leading : .trailing)
+                }
+            }
+            variantStateLine
+        }
+        .padding(.top, 4)
+        .padding(.bottom, variant == .a ? 4 : 8)
+    }
+
+    private func variantWeather(_ snapshot: WeatherStore.Snapshot, alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: 2) {
+            HStack(alignment: .center, spacing: 8) {
+                Image(systemName: snapshot.symbolName)
+                    .font(.title2.weight(.regular))
+                    .symbolRenderingMode(.monochrome)
+                    .foregroundStyle(vInk)
+                Text(snapshot.temperature)
+                    .font(.system(size: variant == .b ? 60 : 54, weight: variant == .b ? .thin : .regular))
+                    .tracking(-1.5)
+                    .foregroundStyle(vInk)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+            Text("H \(snapshot.high)   L \(snapshot.low)")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(vSecondary)
+                .lineLimit(1)
+            Link("Weather", destination: weatherAttributionURL)
+                .font(.footnote)
+                .underline()
+                .foregroundStyle(vSecondary)
+        }
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    /// One line that sums up the day: counts and the next feed.
+    private var variantStateParts: [String] {
+        var parts: [String] = []
+        if reminders.access == .granted {
+            let overdue = reminders.hasLoaded ? reminders.overdueCount : (cache?.overdueCount ?? 0)
+            let due = reminders.hasLoaded ? dueTodayCount : (cache?.dueTodayCount ?? 0)
+            if overdue > 0 { parts.append("\(overdue) overdue") }
+            parts.append("\(due) due today")
+        }
+        if showsFirstKidNextFeed, entitlements.isUnlocked(.predictions) {
+            if let next = jack.summary?.nextFeed {
+                parts.append("next feed \(next.timeText)")
+            }
+        }
+        if let item = upNextItem {
+            switch item {
+            case .event(let title, let subtitle): parts.append("\(title) \(subtitle.lowercased() == "all day" ? "" : subtitle)".trimmingCharacters(in: .whitespaces))
+            case .task: break
+            }
+        }
+        return parts
+    }
+
+    @ViewBuilder
+    private var variantStateLine: some View {
+        let parts = variantStateParts
+        if !parts.isEmpty {
+            Text(parts.joined(separator: "  ·  "))
+                .font(.system(.title3, weight: .medium))
+                .foregroundStyle(vInk)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 4)
+        }
+    }
+
+    // MARK: At a glance
+
+    private var variantGlance: some View {
+        HomeVariantSection(title: "At a Glance") {
+            VStack(alignment: .leading, spacing: 14) {
+                if dynamicTypeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 14) {
+                        ForEach(statTiles) { tile in
+                            variantGlanceCell(tile, horizontal: true)
+                        }
+                    }
+                } else {
+                    HStack(alignment: .top, spacing: 0) {
+                        ForEach(Array(statTiles.enumerated()), id: \.element.id) { index, tile in
+                            if index > 0 && variant != .c {
+                                Rectangle().fill(HVColor.hairline).frame(width: 0.5).padding(.vertical, 6)
+                            }
+                            variantGlanceCell(tile, horizontal: false)
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                if let grocerySummary {
+                    let text = grocerySummary.previewText ?? "All stocked up"
+                    Button {
+                        navigation.tab = .groceries
+                    } label: {
+                        Text(text)
+                            .font(.subheadline)
+                            .foregroundStyle(vSecondary)
+                            .lineLimit(2)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private func variantGlanceCell(_ tile: StatTileModel, horizontal: Bool) -> some View {
+        Button {
+            navigation.tab = tile.destinationTab
+        } label: {
+            let layout = horizontal
+                ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 14))
+                : AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            layout {
+                Text(tile.value)
+                    .font(.system(size: variant == .b ? 46 : 40, weight: variant == .b ? .thin : (variant == .c ? .semibold : .regular)))
+                    .monospacedDigit()
+                    .tracking(-1)
+                    .foregroundStyle(vInk)
+                    .redacted(reason: tile.isPlaceholder ? .placeholder : [])
+                Text(tile.label)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(vSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, horizontal ? 0 : 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(tile.accessibilityLabel ?? "\(tile.value) \(tile.label)")
+    }
+
+    // MARK: Predictions
+
+    @ViewBuilder
+    private var variantPredictions: some View {
+        if showsFirstKidNextFeed {
+            if entitlements.isUnlocked(.predictions) {
+                if let nextFeed = jack.summary?.nextFeed {
+                    variantPrediction(title: "Next feed", figure: "~\(nextFeed.timeText)", detail: nextFeed.countdownText, fallback: nextFeed.displayText, locked: false)
+                } else if jack.summary == nil, let text = cache?.babyNextFeedText {
+                    variantPrediction(title: "Next feed", figure: nil, detail: nil, fallback: text, locked: false)
+                }
+                if let nextNap = jack.summary?.nextNap {
+                    variantPrediction(title: "Next nap", figure: "~\(nextNap.rangeText)", detail: nil, fallback: nextNap.displayText, locked: false)
+                } else if jack.summary == nil, let text = cache?.babyNextNapText {
+                    variantPrediction(title: "Next nap", figure: nil, detail: nil, fallback: text, locked: false)
+                }
+            } else {
+                if jack.summary?.nextFeed != nil {
+                    variantPrediction(title: "Next feed", figure: nil, detail: nil, fallback: "BrightDoor Premium", locked: true)
+                }
+                if jack.summary?.nextNap != nil {
+                    variantPrediction(title: "Next nap", figure: nil, detail: nil, fallback: "BrightDoor Premium", locked: true)
+                }
+            }
+        }
+    }
+
+    private func variantPrediction(title: String, figure: String?, detail: String?, fallback: String, locked: Bool) -> some View {
+        Button {
+            if locked { showPredictionsPaywall = true } else { navigation.tab = .kids }
+        } label: {
+            HomeVariantSection(title: title) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    if let figure {
+                        Text(figure)
+                            .font(.system(size: 36, weight: variant == .b ? .light : .semibold))
+                            .tracking(-0.8)
+                            .foregroundStyle(vInk)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                        if let detail {
+                            Text(detail)
+                                .font(.body.weight(.medium))
+                                .foregroundStyle(vAccent)
+                                .lineLimit(1)
+                        }
+                    } else {
+                        if locked {
+                            Image(systemName: "lock")
+                                .font(.body)
+                                .foregroundStyle(vSecondary)
+                        }
+                        Text(fallback)
+                            .font(.title3.weight(.medium))
+                            .foregroundStyle(vInk)
+                    }
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(vSecondary)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(locked ? "\(title) prediction, BrightDoor Premium" : fallback)
+    }
+
+    // MARK: Up next
+
+    @ViewBuilder
+    private var variantUpNext: some View {
+        if let item = upNextItem {
+            let (title, subtitle, kicker): (String, String, String) = {
+                switch item {
+                case .event(let t, let s): return (t, s, "Up next")
+                case .task(let t, let s, let overdue): return (t, s, overdue ? "Overdue" : "Due soon")
+                }
+            }()
+            Button {
+                switch item {
+                case .event: navigation.tab = .schedule
+                case .task: navigation.tab = .todos
+                }
+            } label: {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text(kicker)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(variant == .b ? HVColor.bAccent : HVColor.accent)
+                        Spacer()
+                        Image(systemName: "arrow.right")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(vSecondary)
+                    }
+                    Text(title)
+                        .font(.system(.title, weight: .semibold))
+                        .tracking(-0.5)
+                        .foregroundStyle(vInk)
+                        .lineLimit(3)
+                        .multilineTextAlignment(.leading)
+                    Text(subtitle)
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(vSecondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(variant == .a ? 0 : 18)
+                .padding(.top, variant == .a ? 6 : 0)
+                .background {
+                    if variant == .a {
+                        VStack { Rectangle().fill(HVColor.hairline).frame(height: 0.5); Spacer() }
+                    } else if variant == .b {
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(Color.white.opacity(0.07))
+                            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 0.75))
+                    } else {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous).fill(HVColor.cTile)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    // MARK: C — tiles grid
+
+    private var variantCContent: some View {
+        let ax = dynamicTypeSize.isAccessibilitySize
+        let columns = ax ? [GridItem(.flexible())] : [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
+        return VStack(alignment: .leading, spacing: 10) {
+            variantCHeader
+            weatherStatusCard
+            onDutyBanner
+            variantUpNext
+            LazyVGrid(columns: columns, spacing: 10) {
+                if !statTiles.isEmpty {
+                    ForEach(statTiles.prefix(2)) { tile in
+                        variantCCountTile(tile)
+                    }
+                }
+                if reminders.access == .granted, let grocerySummary {
+                    variantCGroceriesTile(grocerySummary)
+                }
+                variantCWeatherTile
+                variantCPredictionTiles
+            }
+            HearthNowCard()
+            if showsTodayTimeline {
+                todayTimelineSection
+            }
+            if reminders.access == .granted && reminders.hasLoaded {
+                quickAddCard
+            }
+            TonightPlanCard()
+            if showDeferredSections, !weekEvents.isEmpty || !weekTasksDue.isEmpty {
+                weekOutlookCard
+            }
+            sundayDigestCard
+            if settings.sundayResetEnabled,
+               SundayReset.shouldOfferOnHome(now: Date(), lastCompleted: settings.sundayResetLastCompleted, calendar: .current) {
+                Button {
+                    navigation.showSundayReset = true
+                } label: {
+                    Label("Start Sunday reset", systemImage: "arrow.triangle.2.circlepath")
+                }
+                .buttonStyle(.sageSecondary)
+            }
+            if showDeferredSections {
+                MentalLoadBalanceCard()
+                WeeklyWinsCard()
+            }
+            if settings.householdPerson == nil, !(familyProfile.profile?.adults ?? []).isEmpty {
+                identityCard
+            }
+        }
+    }
+
+    private var variantCHeader: some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(greeting.salutation + (greeting.firstName == nil ? "" : ","))
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(HVColor.secondary)
+                if let name = greeting.firstName {
+                    Text(name)
+                        .font(.system(size: 36, weight: .bold))
+                        .tracking(-0.8)
+                        .foregroundStyle(HVColor.ink)
+                        .lineLimit(HomeGreetingLayout.nameLineLimit)
+                        .minimumScaleFactor(CGFloat(HomeGreetingLayout.nameMinimumScaleFactor))
+                }
+                Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(HVColor.secondary)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(greeting.spoken)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("home-greeting")
+            Spacer(minLength: 8)
+            talkToAskButton
+        }
+        .padding(.horizontal, 4)
+        .padding(.bottom, 6)
+    }
+
+    private func variantCTile<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        content()
+            .padding(14)
+            .frame(maxWidth: .infinity, minHeight: 124, maxHeight: .infinity, alignment: .topLeading)
+            .background(HVColor.cTile, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private func variantCCountTile(_ tile: StatTileModel) -> some View {
+        Button {
+            navigation.tab = tile.destinationTab
+        } label: {
+            variantCTile {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(tile.label)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HVColor.secondary)
+                        .lineLimit(2)
+                    Spacer(minLength: 8)
+                    Text(tile.value)
+                        .font(.system(size: 44, weight: .semibold))
+                        .monospacedDigit()
+                        .tracking(-1)
+                        .foregroundStyle(HVColor.ink)
+                        .redacted(reason: tile.isPlaceholder ? .placeholder : [])
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(tile.accessibilityLabel ?? "\(tile.value) \(tile.label)")
+    }
+
+    private func variantCGroceriesTile(_ summary: HomeGrocerySummary.Content) -> some View {
+        Button {
+            navigation.tab = .groceries
+        } label: {
+            variantCTile {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Groceries & Home")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HVColor.secondary)
+                        .lineLimit(2)
+                    Spacer(minLength: 8)
+                    Text("\(summary.neededCount)")
+                        .font(.system(size: 44, weight: .semibold))
+                        .monospacedDigit()
+                        .tracking(-1)
+                        .foregroundStyle(HVColor.ink)
+                    if let preview = summary.previewText {
+                        Text(preview)
+                            .font(.subheadline)
+                            .foregroundStyle(HVColor.secondary)
+                            .lineLimit(2)
+                    }
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var variantCWeatherTile: some View {
+        variantCTile {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Weather")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(HVColor.secondary)
+                Spacer(minLength: 8)
+                if let snapshot = weather.snapshot {
+                    HStack(alignment: .center, spacing: 6) {
+                        Image(systemName: snapshot.symbolName)
+                            .font(.title3)
+                            .symbolRenderingMode(.monochrome)
+                            .foregroundStyle(HVColor.ink)
+                        Text(snapshot.temperature)
+                            .font(.system(size: 44, weight: .semibold))
+                            .tracking(-1)
+                            .foregroundStyle(HVColor.ink)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                    }
+                    Text("H \(snapshot.high)   L \(snapshot.low)")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(HVColor.secondary)
+                    Link("Weather", destination: weatherAttributionURL)
+                        .font(.footnote)
+                        .underline()
+                        .foregroundStyle(HVColor.secondary)
+                } else {
+                    Text("—")
+                        .font(.system(size: 44, weight: .semibold))
+                        .foregroundStyle(HVColor.secondary)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var variantCPredictionTiles: some View {
+        if showsFirstKidNextFeed {
+            if entitlements.isUnlocked(.predictions) {
+                if let nextFeed = jack.summary?.nextFeed {
+                    variantCPredictionTile(title: "Next feed", figure: nextFeed.timeText, detail: nextFeed.countdownText, locked: false)
+                } else if jack.summary == nil, let text = cache?.babyNextFeedText {
+                    variantCPredictionTile(title: "Next feed", figure: nil, detail: text, locked: false)
+                }
+                if let nextNap = jack.summary?.nextNap {
+                    variantCPredictionTile(title: "Next nap", figure: nextNap.rangeText, detail: nil, locked: false)
+                } else if jack.summary == nil, let text = cache?.babyNextNapText {
+                    variantCPredictionTile(title: "Next nap", figure: nil, detail: text, locked: false)
+                }
+            } else {
+                if jack.summary?.nextFeed != nil {
+                    variantCPredictionTile(title: "Next feed", figure: nil, detail: "BrightDoor Premium", locked: true)
+                }
+                if jack.summary?.nextNap != nil {
+                    variantCPredictionTile(title: "Next nap", figure: nil, detail: "BrightDoor Premium", locked: true)
+                }
+            }
+        }
+    }
+
+    private func variantCPredictionTile(title: String, figure: String?, detail: String?, locked: Bool) -> some View {
+        Button {
+            if locked { showPredictionsPaywall = true } else { navigation.tab = .kids }
+        } label: {
+            variantCTile {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HVColor.secondary)
+                    Spacer(minLength: 8)
+                    if let figure {
+                        Text(figure)
+                            .font(.system(size: 28, weight: .semibold))
+                            .tracking(-0.6)
+                            .foregroundStyle(HVColor.ink)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                    }
+                    if let detail {
+                        Text(detail)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(locked ? HVColor.secondary : HVColor.accent)
+                            .lineLimit(2)
+                    }
+                }
+            }
+        }
+        .buttonStyle(.plain)
     }
 }

@@ -25,6 +25,7 @@ struct MentalLoadBalanceView: View {
 /// noticed/planned to tasks finished per adult. No scores or rankings —
 /// just the two counts side by side.
 struct MentalLoadBalanceContent: View {
+    @Environment(\.homeWowType) private var wow
     var reminders: ReminderStore
     var adults: [FamilyAdultProfile]
 
@@ -46,13 +47,13 @@ struct MentalLoadBalanceContent: View {
 
             if snapshot.isEmpty {
                 Text("Nothing noticed, planned, or finished by either adult in the last \(window.title) yet.")
-                    .font(.subheadline)
+                    .font(wow ? .body : .subheadline)
                     .foregroundStyle(.secondary)
             } else {
                 chart(snapshot)
                     .frame(height: 180)
                 Text("Noticed & planned vs. finished, over the last \(window.title). A shared view, not a scoreboard.")
-                    .font(.caption)
+                    .font(wow ? .subheadline : .caption)
                     .foregroundStyle(.secondary)
             }
         }

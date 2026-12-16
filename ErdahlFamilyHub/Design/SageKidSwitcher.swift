@@ -9,6 +9,8 @@ import SwiftUI
 /// label shrinks with `minimumScaleFactor` before it would overflow the
 /// chip itself.
 struct SageKidSwitcher: View {
+    @Environment(\.homeWowType) private var wow
+    @Environment(\.homeVariant) private var variant
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     var kids: [FamilyKidProfile]
@@ -44,13 +46,21 @@ struct SageKidSwitcher: View {
             selection = kid.id
         } label: {
             Text(displayName(kid))
-                .font(.subheadline.weight(.semibold))
+                .font(wow ? .body.weight(.semibold) : .subheadline.weight(.semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
                 .padding(.horizontal, 14)
                 .frame(height: chipHeight)
-                .foregroundStyle(isSelected ? .white : HubColor.ink)
-                .background(fill(isSelected: isSelected), in: Capsule())
+                .foregroundStyle(variant.isAlternative ? (variant == .b ? (isSelected ? HVColor.bInk : HVColor.bSecondary) : (isSelected ? HVColor.ink : HVColor.secondary)) : (isSelected ? .white : HubColor.ink))
+                .background(variant.isAlternative ? Color.clear : fill(isSelected: isSelected), in: Capsule())
+                .overlay(alignment: .bottom) {
+                    if variant.isAlternative && isSelected {
+                        Rectangle()
+                            .fill(variant == .b ? HVColor.bAccent : HVColor.ink)
+                            .frame(height: 2)
+                            .padding(.horizontal, 12)
+                    }
+                }
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])

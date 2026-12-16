@@ -67,7 +67,7 @@ struct SleepSection: View {
                 statTile(symbol: "cloud.sun.fill", tint: HubColor.sectionKids, value: daytime, label: "daytime sleep")
             }
             if let night = pattern.typicalNightText {
-                statTile(symbol: "moon.stars.fill", tint: HubColor.dustyBlue, value: night, label: "night sleep")
+                statTile(symbol: "moon.stars.fill", tint: HubColor.accentSleep, value: night, label: "night sleep")
             }
             if let bedtime = pattern.typicalBedtimeText {
                 statTile(symbol: "bed.double.fill", tint: HubColor.jordyn, value: bedtime, label: "typical bedtime")
@@ -172,7 +172,7 @@ struct SleepSection: View {
         }
         .chartForegroundStyleScale([
             "Day": Color("HubHoney"),
-            "Night": HubColor.dustyBlue
+            "Night": HubColor.accentSleep
         ])
         .chartLegend(position: .bottom, alignment: .leading)
         .chartYScale(domain: 0.0...peak)

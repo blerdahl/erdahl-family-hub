@@ -109,8 +109,8 @@ struct WeeklyPatternsSection: View {
             .cornerRadius(4)
         }
         .chartForegroundStyleScale([
-            "Feeds": HubColor.amber,
-            "Sleep": HubColor.dustyBlue
+            "Feeds": HubColor.accentFeed,
+            "Sleep": HubColor.accentSleep
         ])
         .chartLegend(position: .bottom, alignment: .leading)
         .chartYAxis(.hidden)
@@ -127,8 +127,8 @@ struct WeeklyPatternsSection: View {
     private func timeOfDayStrip(_ days: [WeeklyPatternDay]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                legendDot(color: HubColor.amber, label: "Feed")
-                legendDot(color: HubColor.dustyBlue, label: "Sleep")
+                legendDot(color: HubColor.accentFeed, label: "Feed")
+                legendDot(color: HubColor.accentSleep, label: "Sleep")
             }
             .font(.caption2)
             .foregroundStyle(.secondary)
@@ -219,7 +219,7 @@ struct WeeklyPatternsSection: View {
         let startX = fraction(of: clippedStart, dayStart: dayStart) * width
         let endX = fraction(of: clippedEnd, dayStart: dayStart) * width
         return RoundedRectangle(cornerRadius: 3)
-            .fill(HubColor.dustyBlue.opacity(0.85))
+            .fill(HubColor.accentSleep.opacity(0.85))
             .frame(width: max(2, endX - startX), height: 10)
             .offset(x: startX)
     }
@@ -227,7 +227,7 @@ struct WeeklyPatternsSection: View {
     private func feedDot(_ time: Date, dayStart: Date, width: CGFloat) -> some View {
         let x = fraction(of: time, dayStart: dayStart) * width
         return Circle()
-            .fill(HubColor.amber)
+            .fill(HubColor.accentFeed)
             .frame(width: 6, height: 6)
             .offset(x: max(0, x - 3))
     }
@@ -287,7 +287,7 @@ private struct WeeklyPatternsTrendScreen: View {
             Section("Feeds per day") {
                 trendChart(
                     Self.trendPoints(weeks, value: { $0.averageFeedsPerDay }),
-                    color: HubColor.amber,
+                    color: HubColor.accentFeed,
                     unitLabel: "feeds a day"
                 )
                 .frame(height: 140)
@@ -295,7 +295,7 @@ private struct WeeklyPatternsTrendScreen: View {
             Section("Sleep hours per day") {
                 trendChart(
                     Self.trendPoints(weeks, value: { $0.averageSleepHoursPerDay }),
-                    color: HubColor.dustyBlue,
+                    color: HubColor.accentSleep,
                     unitLabel: "hours of sleep a day"
                 )
                 .frame(height: 140)
