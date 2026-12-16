@@ -50,6 +50,7 @@ struct HomeView: View {
             ScrollView {
             if skyEnabled {
                 skyContent
+                    .environment(\.skyInkOnSky, skyUsesInk)
                     .padding(.bottom, 24)
                     .hubReadableWidth()
                     .environment(\.homeWowType, true)
@@ -1336,6 +1337,9 @@ private struct SkyHomeChrome: ViewModifier {
     /// in place. Dark mode, and any other selected tab, keeps the default.
     private var statusLightContent: Bool? {
         guard colorScheme == .light, navigation.tab == .home else { return nil }
+        // r23: on the pale morning/day sky the status bar is dark, like the
+        // ink header; on evening/night skies it stays white until scrolled.
+        if skyUsesInk { return false }
         return progress < 0.5
     }
 
@@ -1345,6 +1349,7 @@ private struct SkyHomeChrome: ViewModifier {
                 .safeAreaInset(edge: .top, spacing: 0) {
                     SkyHomeHeader(
                         progress: progress,
+                        inkOverSky: skyUsesInk,
                         showingSettings: $showingSettings,
                         onDutyShift: onDutyShift,
                         handoff: handoff

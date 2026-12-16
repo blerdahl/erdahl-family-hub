@@ -3,7 +3,10 @@ import SwiftUI
 // MARK: - r18 V1 "Sky" Home
 
 extension HomeView {
-    var skyPhase: SkyPhase { SkyPhase.current() }
+    var skyPhase: SkyPhase { SkyPhase.seeded() ?? SkyPhase.current() }
+
+    /// Dark ink over the pale morning/day sky (light mode only).
+    var skyUsesInk: Bool { colorScheme == .light && !skyPhase.isDarkSky }
 
     /// Full-bleed sky hero: greeting, name, big thin temperature,
     /// condition + H/L, attribution, glassy status chips and the hourly strip.
@@ -14,13 +17,13 @@ extension HomeView {
             VStack(alignment: .leading, spacing: 2) {
                 Text(greeting.salutation + (greeting.firstName == nil ? "" : ","))
                     .font(.title3.weight(.medium))
-                    .foregroundStyle(.white.opacity(0.9))
+                    .foregroundStyle(SkyInk.secondary(skyUsesInk, whiteOpacity: 0.9))
                     .fixedSize(horizontal: false, vertical: true)
                 if let name = greeting.firstName {
                     Text(name)
                         .font(.system(size: 40, weight: .bold))
                         .tracking(-1)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(SkyInk.primary(skyUsesInk))
                         .lineLimit(HomeGreetingLayout.nameLineLimit)
                         .minimumScaleFactor(CGFloat(HomeGreetingLayout.nameMinimumScaleFactor))
                 }
@@ -62,23 +65,24 @@ extension HomeView {
             : AnyLayout(HStackLayout(alignment: .bottom, spacing: 12))
         layout {
             Text(snapshot.temperature)
-                .font(.system(size: 92, weight: .thin))
+                // r23: light instead of thin so the digits hold up over the sky.
+                .font(.system(size: 92, weight: .light))
                 .tracking(-4)
-                .foregroundStyle(.white)
+                .foregroundStyle(SkyInk.primary(skyUsesInk))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             if !ax { Spacer(minLength: 8) }
             VStack(alignment: ax ? .leading : .trailing, spacing: 2) {
                 Text(snapshot.conditionDisplay)
                     .font(.title3.weight(.semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(SkyInk.primary(skyUsesInk))
                 Text("H:\(snapshot.high)   L:\(snapshot.low)")
                     .font(.body.weight(.medium))
-                    .foregroundStyle(.white.opacity(0.88))
+                    .foregroundStyle(SkyInk.secondary(skyUsesInk, whiteOpacity: 0.88))
                 Link("Weather", destination: weatherAttributionURL)
                     .font(.footnote)
                     .underline()
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(SkyInk.secondary(skyUsesInk, whiteOpacity: 0.85))
                     .padding(.top, 2)
             }
             .lineLimit(1)
@@ -118,11 +122,11 @@ extension HomeView {
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                     }
-                    .foregroundStyle(.white)
+                    .foregroundStyle(SkyInk.primary(skyUsesInk))
                     .padding(.horizontal, 12)
                     .padding(.vertical, 7)
-                    .background(.white.opacity(0.14), in: Capsule())
-                    .overlay(Capsule().strokeBorder(.white.opacity(0.22), lineWidth: 0.75))
+                    .background(SkyInk.fill(skyUsesInk), in: Capsule())
+                    .overlay(Capsule().strokeBorder(SkyInk.stroke(skyUsesInk, whiteOpacity: 0.22), lineWidth: 0.75))
                 }
             }
         }
@@ -148,10 +152,12 @@ struct SkyHourlyStrip: View {
                 .font(.body.weight(.semibold))
                 .fixedSize()
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(SkyInk.primary(inkOnSky))
         .lineLimit(1)
         .accessibilityElement(children: .combine)
     }
+
+    @Environment(\.skyInkOnSky) private var inkOnSky
 
     var body: some View {
         Group {
@@ -177,8 +183,8 @@ struct SkyHourlyStrip: View {
         }
         .padding(.vertical, 12)
         .padding(.horizontal, 6)
-        .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(.white.opacity(0.2), lineWidth: 0.75))
+        .background(SkyInk.fill(inkOnSky), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(SkyInk.stroke(inkOnSky, whiteOpacity: 0.2), lineWidth: 0.75))
         .accessibilityElement(children: .combine)
     }
 }
@@ -703,6 +709,9 @@ struct SkyHomeHeader: View {
     @Binding var showingSettings: Bool
     var onDutyShift: () -> Void
     var handoff: () -> Void
+    /// r23: the sky behind the header is pale (morning/day, light mode), so
+    /// the over-sky content is dark ink rather than white.
+    var inkOverSky: Bool = false
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -711,7 +720,7 @@ struct SkyHomeHeader: View {
 
     var body: some View {
         ZStack {
-            row(tint: .white)
+            row(tint: inkOverSky ? SkyInk.dark : .white)
                 .opacity(1 - p)
                 .accessibilityHidden(p >= 0.5)
             row(tint: HubColor.ink)
