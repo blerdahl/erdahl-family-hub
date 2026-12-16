@@ -20,6 +20,70 @@ enum SkyPhase: Equatable {
     }
 
     var isDarkSky: Bool { self == .evening || self == .night }
+
+    /// r23 QA hook (DEBUG only): `-SeedSkyPhase morning|day|evening|night`
+    /// pins the sky phase so screenshots can capture any time of day.
+    static func seeded() -> SkyPhase? {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-SeedSkyPhase"), i + 1 < args.count {
+            switch args[i + 1].lowercased() {
+            case "morning": return .morning
+            case "day": return .day
+            case "evening": return .evening
+            case "night": return .night
+            default: return nil
+            }
+        }
+        #endif
+        return nil
+    }
+}
+
+/// r23: true when the Sky hero's text and icons are dark brand ink instead
+/// of white — on the pale morning/day skies in light mode, where white text
+/// measured about 1.7–2.3:1. Evening/night skies and dark mode keep white.
+private struct SkyDuskGlassKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var skyDuskGlass: Bool {
+        get { self[SkyDuskGlassKey.self] }
+        set { self[SkyDuskGlassKey.self] = newValue }
+    }
+}
+
+private struct SkyInkOnSkyKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var skyInkOnSky: Bool {
+        get { self[SkyInkOnSkyKey.self] }
+        set { self[SkyInkOnSkyKey.self] = newValue }
+    }
+}
+
+/// Colors for content drawn over the sky.
+enum SkyInk {
+    /// Near-black warm brand ink (light-mode `HubColor.ink`), fixed so it
+    /// never turns light in dark mode.
+    static let dark = Color(hex: 0x2B2622)
+
+    static func primary(_ ink: Bool) -> Color { ink ? dark : .white }
+    static func secondary(_ ink: Bool, whiteOpacity: Double) -> Color {
+        ink ? dark.opacity(0.86) : .white.opacity(whiteOpacity)
+    }
+    /// Chip / hourly-strip fill.
+    static func fill(_ ink: Bool) -> Color { ink ? dark.opacity(0.07) : .white.opacity(0.14) }
+    /// r23b: evening/night light mode — darker deep-sage tinted glass behind
+    /// the chips and hourly strip so their white text clears 4.5:1 where the
+    /// plum sky and warm glow are lighter.
+    static let duskGlass = Color(hex: 0x2F4A3C).opacity(0.36)
+    static func stroke(_ ink: Bool, whiteOpacity: Double) -> Color {
+        ink ? dark.opacity(0.24) : .white.opacity(whiteOpacity)
+    }
 }
 
 enum SkyCondition {

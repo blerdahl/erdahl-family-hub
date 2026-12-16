@@ -18,7 +18,7 @@ struct HomeView: View {
     @Environment(OnDutyShiftStore.self) private var onDutyShift
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorScheme) var colorScheme
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
     /// Width offered to the header, so we only stack weather in a very
     /// narrow column (around 320pt) rather than on every compact iPhone.
@@ -50,6 +50,8 @@ struct HomeView: View {
             ScrollView {
             if skyEnabled {
                 skyContent
+                    .environment(\.skyInkOnSky, skyUsesInk)
+                    .environment(\.skyDuskGlass, skyUsesDuskGlass)
                     .padding(.bottom, 24)
                     .hubReadableWidth()
                     .environment(\.homeWowType, true)
@@ -176,6 +178,7 @@ struct HomeView: View {
             .modifier(SkyHomeChrome(
                 sky: skyEnabled,
                 progress: skyHeaderProgress,
+                inkOverSky: skyUsesInk,
                 showingSettings: $showingSettings,
                 onDutyShift: { showingOnDutyShift = true },
                 handoff: { showingHandoff = true }
@@ -1326,6 +1329,7 @@ extension HomeView {
 private struct SkyHomeChrome: ViewModifier {
     var sky: Bool
     var progress: CGFloat
+    var inkOverSky: Bool = false
     @Binding var showingSettings: Bool
     var onDutyShift: () -> Void
     var handoff: () -> Void
@@ -1336,6 +1340,9 @@ private struct SkyHomeChrome: ViewModifier {
     /// in place. Dark mode, and any other selected tab, keeps the default.
     private var statusLightContent: Bool? {
         guard colorScheme == .light, navigation.tab == .home else { return nil }
+        // r23: on the pale morning/day sky the status bar is dark, like the
+        // ink header; on evening/night skies it stays white until scrolled.
+        if inkOverSky { return false }
         return progress < 0.5
     }
 
@@ -1347,7 +1354,8 @@ private struct SkyHomeChrome: ViewModifier {
                         progress: progress,
                         showingSettings: $showingSettings,
                         onDutyShift: onDutyShift,
-                        handoff: handoff
+                        handoff: handoff,
+                        inkOverSky: inkOverSky
                     )
                     // The header row keeps its size at accessibility text
                     // sizes so the logo, wordmark and buttons stay on one line.

@@ -439,6 +439,29 @@ final class IPhoneQAScreenshotTests: XCTestCase {
         ax.terminate()
     }
 
+    /// CP-26 round 23: Home top for each pinned sky phase (morning/day are
+    /// the pale skies where white text was hard to read), light and dark.
+    func testHomeSkyPhaseCaptures() {
+        for phase in ["morning", "day", "evening", "night"] {
+            for appearance in ["light", "dark"] {
+                let app = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", appearance, "-SeedSkyPhase", phase])
+                RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+                dismissSystemAlerts(wait: 3)
+                dismissAppAlerts(app, wait: 3)
+                RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+                dismissAppAlerts(app, wait: 0)
+                attach(app, "iphone-r23-home-\(phase)-\(appearance)")
+                app.terminate()
+            }
+        }
+        let ax = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", "light", "-SeedSkyPhase", "morning", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"])
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        dismissSystemAlerts(wait: 3)
+        dismissAppAlerts(ax, wait: 3)
+        attach(ax, "iphone-r23-home-morning-light-ax")
+        ax.terminate()
+    }
+
     /// CP-26 round 11: Home in dark mode, and the Kids tab (light and dark,
     /// top plus two swipes) to check the order (Latest, Today so far, then
     /// the supply cards) and that no blank gap sits between the cards.

@@ -22,12 +22,33 @@ struct SkyBackdrop: View {
         case .evening:
             return dark
                 ? [Color(hex: 0x2A2230), Color(hex: 0x4A3546), Color(hex: 0x7A5248)]
-                : [HubColor.skyDeepSage, HubColor.skyPlum, HubColor.skyClay, HubColor.skyOchre]
+                // r23b: hold the deep sage/plum through the chips and hourly
+                // strip; the clay/ochre sunset now lives in the glow below.
+                : [HubColor.skyDeepSage, HubColor.skyDeepSage, HubColor.skyPlum, HubColor.skyPlum]
         case .night:
             return dark
                 ? [Color(hex: 0x141A18), Color(hex: 0x1E2A26), Color(hex: 0x2A3430)]
                 : [Color(hex: 0x1E2C27), HubColor.skyDeepSage, Color(hex: 0x4A5E55)]
         }
+    }
+
+    /// r23b: evening/night in light mode keep their dark brand tone down
+    /// through the hourly strip, then fade to the cream page below it.
+    private var holdsDarkTone: Bool { colorScheme == .light && phase.isDarkSky }
+
+    private var fadeStops: [Gradient.Stop] {
+        if holdsDarkTone {
+            return [
+                .init(color: HubColor.canvas.opacity(0), location: 0.80),
+                .init(color: HubColor.canvas.opacity(0.35), location: 0.90),
+                .init(color: HubColor.canvas, location: 1.0)
+            ]
+        }
+        return [
+            .init(color: HubColor.canvas.opacity(0), location: 0.52),
+            .init(color: HubColor.canvas.opacity(0.55), location: 0.78),
+            .init(color: HubColor.canvas, location: 1.0)
+        ]
     }
 
     private var showsStars: Bool { phase == .night || phase == .evening }
@@ -137,11 +158,7 @@ struct SkyBackdrop: View {
                 }
                 // Fade into the page.
                 LinearGradient(
-                    stops: [
-                        .init(color: HubColor.canvas.opacity(0), location: 0.52),
-                        .init(color: HubColor.canvas.opacity(0.55), location: 0.78),
-                        .init(color: HubColor.canvas, location: 1.0)
-                    ],
+                    stops: fadeStops,
                     startPoint: .top, endPoint: .bottom
                 )
             }
