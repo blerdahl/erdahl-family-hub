@@ -787,25 +787,109 @@ struct SkyHomeHeader: View {
     }
 }
 
-/// Status bar text over Home: light (white) while the dark sky is behind
-/// it, following the app appearance once the header is solid.
+/// r22: status bar text over Home. With the navigation bar hidden, SwiftUI
+/// ignores `toolbarColorScheme`, and a child controller's
+/// `preferredStatusBarStyle` is never consulted. So Home asks the window's
+/// root controller directly: its `preferredStatusBarStyle` (and
+/// `childForStatusBarStyle`) are swapped for versions that answer with
+/// Home's requested style while Home is showing, and fall through to the
+/// original behaviour otherwise. Other tabs are unaffected.
+@MainActor
+enum SkyStatusBar {
+    /// nil = default behaviour; true = white (light content); false = dark content.
+    static var lightContent: Bool?
+    private static var installedClass: AnyClass?
+
+    private static func rootController() -> UIViewController? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let window = scenes.flatMap(\.windows).first(where: \.isKeyWindow) ?? scenes.first?.windows.first
+        return window?.rootViewController
+    }
+
+    static func install() {
+        guard let root = rootController() else { return }
+        let cls: AnyClass = type(of: root)
+        if installedClass === cls { return }
+        installedClass = cls
+        swap(cls, #selector(getter: UIViewController.preferredStatusBarStyle), #selector(UIViewController.sky_preferredStatusBarStyle))
+        swap(cls, #selector(getter: UIViewController.childForStatusBarStyle), #selector(UIViewController.sky_childForStatusBarStyle))
+    }
+
+    private static func swap(_ cls: AnyClass, _ original: Selector, _ replacement: Selector) {
+        guard let replacementMethod = class_getInstanceMethod(UIViewController.self, replacement) else { return }
+        if let originalMethod = class_getInstanceMethod(cls, original) {
+            // Remember the implementation `original` resolves to before any change
+            // (the class's own or an inherited one).
+            let previousIMP = method_getImplementation(originalMethod)
+            let added = class_addMethod(cls, original, method_getImplementation(replacementMethod), method_getTypeEncoding(replacementMethod))
+            if added {
+                // `replacement` still falls through to UIViewController's version,
+                // which would recurse; point it at the previous implementation.
+                class_replaceMethod(cls, replacement, previousIMP, method_getTypeEncoding(originalMethod))
+            } else {
+                method_exchangeImplementations(originalMethod, replacementMethod)
+            }
+        } else {
+            class_addMethod(cls, original, method_getImplementation(replacementMethod), method_getTypeEncoding(replacementMethod))
+        }
+    }
+
+    static func set(lightContent value: Bool?) {
+        install()
+        guard lightContent != value else { return }
+        lightContent = value
+        rootController()?.setNeedsStatusBarAppearanceUpdate()
+    }
+}
+
+extension UIViewController {
+    @objc fileprivate func sky_preferredStatusBarStyle() -> UIStatusBarStyle {
+        if self === view.window?.rootViewController, let light = SkyStatusBar.lightContent {
+            return light ? .lightContent : .darkContent
+        }
+        // After the swap this calls the original implementation.
+        return sky_preferredStatusBarStyle()
+    }
+
+    @objc fileprivate func sky_childForStatusBarStyle() -> UIViewController? {
+        if self === view.window?.rootViewController, SkyStatusBar.lightContent != nil {
+            return nil
+        }
+        return sky_childForStatusBarStyle()
+    }
+}
+
+/// Invisible helper that keeps the status bar style in sync with Home.
 struct SkyStatusBarStyle: UIViewControllerRepresentable {
-    var light: Bool
+    /// nil when Home is not the visible Sky Home.
+    var lightContent: Bool?
     func makeUIViewController(context: Context) -> Controller { Controller() }
     func updateUIViewController(_ vc: Controller, context: Context) {
-        vc.light = light
-        var top: UIViewController = vc
-        while let parent = top.parent { top = parent }
-        top.setNeedsStatusBarAppearanceUpdate()
-        vc.setNeedsStatusBarAppearanceUpdate()
+        vc.lightContent = lightContent
+        vc.apply()
     }
     final class Controller: UIViewController {
-        var light = true { didSet { setNeedsStatusBarAppearanceUpdate() } }
-        override var preferredStatusBarStyle: UIStatusBarStyle { light ? .lightContent : .default }
+        var lightContent: Bool?
         override func viewDidLoad() {
             super.viewDidLoad()
             view.backgroundColor = .clear
             view.isUserInteractionEnabled = false
+        }
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            apply()
+        }
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            SkyStatusBar.set(lightContent: nil)
+        }
+        override func didMove(toWindow window: UIWindow?) {
+            super.didMove(toWindow: window)
+            if window != nil { apply() }
+        }
+        func apply() {
+            guard viewIfLoaded?.window != nil else { return }
+            SkyStatusBar.set(lightContent: lightContent)
         }
     }
 }

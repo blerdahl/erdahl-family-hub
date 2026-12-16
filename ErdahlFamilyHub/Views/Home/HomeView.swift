@@ -1329,6 +1329,15 @@ private struct SkyHomeChrome: ViewModifier {
     @Binding var showingSettings: Bool
     var onDutyShift: () -> Void
     var handoff: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(HubNavigation.self) private var navigation
+
+    /// White over the dark sky in light mode; dark once the cream header is
+    /// in place. Dark mode, and any other selected tab, keeps the default.
+    private var statusLightContent: Bool? {
+        guard colorScheme == .light, navigation.tab == .home else { return nil }
+        return progress < 0.5
+    }
 
     func body(content: Content) -> some View {
         if sky {
@@ -1345,7 +1354,11 @@ private struct SkyHomeChrome: ViewModifier {
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 }
                 .toolbar(.hidden, for: .navigationBar)
-                .background(SkyStatusBarStyle(light: progress < 0.5).frame(width: 0, height: 0))
+                .background(
+                    SkyStatusBarStyle(lightContent: statusLightContent)
+                        .frame(width: 0, height: 0)
+                        .allowsHitTesting(false)
+                )
         } else {
             content
                 .environment(\.skyToolbarLight, false)
