@@ -147,7 +147,7 @@ struct SageBrandMark: View {
             Text("BrightDoor")
                 .font(.title3.weight(.semibold))
                 .fontDesign(.serif)
-                .foregroundStyle(skyLight ? Color.white : HubColor.ink)
+                .foregroundStyle(skyLight ? AnyShapeStyle(Color.white) : AnyShapeStyle(HierarchicalShapeStyle.primary))
                 .lineLimit(1)
                 // A last-resort shrink for xxxLarge Dynamic Type, so the
                 // wordmark never truncates/clips — see `sageBrandToolbar`.
@@ -283,7 +283,7 @@ struct SageToolbarIcon: View {
 
     private var tint: Color {
         if skyLight { return .white }
-        if isLight { return HubColor.ink }
+        if isLight { return Color.primary }
         return colorScheme == .dark ? HubColor.sage : HubColor.sageHeroStart
     }
 }
@@ -323,6 +323,7 @@ struct SageSectionHeader: View {
 /// can't be a plain `Button` (e.g. one with its own nested controls, where
 /// nesting a `Button` inside a `Button` would break hit-testing).
 struct SageTileBackgroundModifier: ViewModifier {
+    @Environment(\.skyHome) private var skyHome
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.homeWowType) private var wow
     @Environment(\.homeVariant) private var variant
@@ -334,7 +335,7 @@ struct SageTileBackgroundModifier: ViewModifier {
             // `maxHeight` pins this to the same outer height as every other
             // `SageTile` regardless of content — see `SageMetrics.tileHeight`.
             // On Home (larger type) the tiles may grow past the fixed height.
-            .frame(maxWidth: .infinity, minHeight: SageMetrics.tileHeight, maxHeight: wow ? nil : SageMetrics.tileHeight, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: SageMetrics.tileHeight, maxHeight: (wow && !skyHome) ? nil : (skyHome ? .infinity : SageMetrics.tileHeight), alignment: .topLeading)
             .background(variantFill, in: RoundedRectangle(cornerRadius: variant.isAlternative ? 12 : SageMetrics.tileRadius, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: variant.isAlternative ? 12 : SageMetrics.tileRadius, style: .continuous)

@@ -207,7 +207,7 @@ struct HearthNowCard: View {
     /// `quickLogDiaper`, `toggleSleep`, and the three sheets below) is
     /// unchanged from before.
     private func actionRow(_ kid: FamilyKidProfile, now: Date) -> some View {
-        HStack(spacing: 10) {
+        HStack(alignment: skyHome ? .top : .center, spacing: 10) {
             feedTile(kid, now: now)
             sleepTile(kid, now: now)
             diaperTile(kid, now: now)
@@ -766,27 +766,6 @@ extension HearthNowCard {
     func skyCard(for kid: FamilyKidProfile, now: Date) -> some View {
         let name = displayName(kid)
         return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .center) {
-                Text(name)
-                    .font(.title2.weight(.bold))
-                    .tracking(-0.4)
-                    .foregroundStyle(HubColor.ink)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer()
-                Button {
-                    openKidDetail(kid)
-                } label: {
-                    HStack(spacing: 2) {
-                        Text("Kids")
-                        Image(systemName: "chevron.right").font(.subheadline.weight(.semibold))
-                    }
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(HubColor.muted)
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(.horizontal, 4)
-
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .center, spacing: 12) {
                     Text(String(name.prefix(1)).uppercased())
@@ -991,15 +970,26 @@ struct SkyDayStrip: View {
                 ctx.stroke(nowLine, with: .color(HubColor.ink.opacity(0.6)), style: StrokeStyle(lineWidth: 1.5, dash: [2, 3]))
             }
             .frame(height: 58)
-            HStack {
+            // Each label is centered on its 6-hour tick (first/last hug the
+            // strip edges), matching the marks drawn above.
+            GeometryReader { geo in
+                let w = geo.size.width
                 ForEach(0..<5, id: \.self) { i in
                     let d = start.addingTimeInterval(Double(i) * 6 * 3600)
-                    Text(i == 4 ? "Now" : d.formatted(.dateTime.hour()))
+                    let label = Text(i == 4 ? "Now" : d.formatted(.dateTime.hour()))
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(HubColor.muted)
-                    if i < 4 { Spacer() }
+                        .fixedSize()
+                    if i == 0 {
+                        label.frame(width: w, alignment: .leading)
+                    } else if i == 4 {
+                        label.frame(width: w, alignment: .trailing)
+                    } else {
+                        label.position(x: w * CGFloat(i) / 4, y: geo.size.height / 2)
+                    }
                 }
             }
+            .frame(height: 20)
             HStack(spacing: 14) {
                 legend(color: HubColor.accentSleep, text: "Sleep", triangle: false)
                 legend(color: HubColor.accentFeed, text: "Feed", triangle: true)

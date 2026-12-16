@@ -172,6 +172,7 @@ struct HomeView: View {
             .modifier(SkyScrollTracker(scrolled: $skyScrolled))
             .environment(\.hubLightToolbar, true)
             .environment(\.skyToolbarLight, skyEnabled && !skyScrolled)
+            .environment(\.skyToolbarScrolled, skyEnabled && skyScrolled)
             .modifier(SkyToolbarScheme(active: skyEnabled && !skyScrolled, scrolled: skyEnabled && skyScrolled))
             .sageBrandToolbar(title: "Home")
             .modifier(HomeMoreMenu(
@@ -1180,7 +1181,6 @@ struct HomeView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("See full schedule")
             }
-            .padding(.horizontal, 4)
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 6) {
                     ForEach(weekDays, id: \.self) { day in

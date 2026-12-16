@@ -893,6 +893,7 @@ extension View {
 struct HubSectionCard<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.homeWowType) private var wow
+    @Environment(\.skyHome) private var skyHome
     @Environment(\.homeVariant) private var variant
     /// When set, on Home only (see `homeWowType`), the card title sits
     /// *above* the card on the canvas instead of inside it under an icon tile.
@@ -957,7 +958,8 @@ struct HubSectionCard<Content: View>: View {
                 trailing()
             }
         }
-        .padding(.horizontal, 4)
+        // Sky Home: titles line up with the card edges below them.
+        .padding(.horizontal, skyHome ? 0 : 4)
         .accessibilityAddTraits(.isHeader)
     }
 

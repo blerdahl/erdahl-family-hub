@@ -98,3 +98,16 @@ struct SkyScrollOffsetKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
+
+private struct SkyToolbarScrolledKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// True on the Sky Home once the hero has scrolled away and the
+    /// toolbar shows the canvas background; toolbar items use brand ink.
+    var skyToolbarScrolled: Bool {
+        get { self[SkyToolbarScrolledKey.self] }
+        set { self[SkyToolbarScrolledKey.self] = newValue }
+    }
+}

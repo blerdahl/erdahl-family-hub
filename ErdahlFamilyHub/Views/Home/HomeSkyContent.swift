@@ -44,7 +44,7 @@ extension HomeView {
                     .padding(.top, 14)
             }
         }
-        .padding(.horizontal, 22)
+        .padding(.horizontal, 16)
         .padding(.bottom, 26)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(alignment: .top) {
@@ -256,7 +256,6 @@ struct SkySectionTitle<Trailing: View>: View {
             Spacer(minLength: 8)
             trailing()
         }
-        .padding(.horizontal, 4)
     }
 }
 
@@ -340,7 +339,6 @@ extension HomeView {
                     SkyStatTile(tile: tile, horizontal: ax) { tab in navigation.tab = tab }
                 }
             }
-            .fixedSize(horizontal: false, vertical: true)
             if let grocerySummary, !grocerySummary.previewNames.isEmpty {
                 skyGroceryChips(grocerySummary)
             }
@@ -435,12 +433,13 @@ struct SkyStatTile: View {
                 Text(tile.label)
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(HubColor.muted)
-                    .lineLimit(2)
+                    .lineLimit(2, reservesSpace: !horizontal)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, horizontal ? 0 : 4)
                 if horizontal { Spacer(minLength: 0) }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            // Equal-height tiles in the row, even when one label wraps.
+            .frame(maxWidth: .infinity, maxHeight: horizontal ? nil : .infinity, alignment: .topLeading)
             .skyCard(padding: 14)
         }
         .buttonStyle(.plain)
@@ -652,9 +651,14 @@ struct SkyWeekDay: View {
 struct SkyToolbarScheme: ViewModifier {
     var active: Bool
     var scrolled: Bool = false
+    @Environment(\.colorScheme) private var colorScheme
     func body(content: Content) -> some View {
         content
-            .toolbarColorScheme(active ? .dark : nil, for: .navigationBar)
+            // Over the sky the bar is dark-styled (white status bar and
+            // items). Once scrolled onto the canvas it follows the app's
+            // appearance, so system-drawn items turn ink on cream (or
+            // light on charcoal in dark mode).
+            .toolbarColorScheme(active ? .dark : (scrolled ? colorScheme : nil), for: .navigationBar)
             .toolbarBackground(scrolled ? .visible : .automatic, for: .navigationBar)
             .toolbarBackground(HubColor.canvas, for: .navigationBar)
     }
