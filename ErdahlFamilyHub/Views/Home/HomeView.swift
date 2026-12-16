@@ -216,6 +216,19 @@ struct HomeView: View {
         }
         .environment(\.hubLightToolbar, true)
         .environment(\.colorScheme, HomeVariant.current == .b ? .dark : colorScheme)
+        .overlay(alignment: .top) {
+            if skyEnabled {
+                // r21: Home's own header, drawn over the empty (invisible)
+                // navigation bar and pinned below the status bar.
+                SkyHomeHeader(
+                    progress: skyHeaderProgress,
+                    showingSettings: $showingSettings,
+                    onDutyShift: { showingOnDutyShift = true },
+                    handoff: { showingHandoff = true }
+                )
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            }
+        }
         .task {
             cache = HomeSnapshotCache.load()
             // Each section loads independently and renders as soon as its
@@ -1329,29 +1342,32 @@ private struct SkyHomeChrome: ViewModifier {
     @Binding var showingSettings: Bool
     var onDutyShift: () -> Void
     var handoff: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
 
     func body(content: Content) -> some View {
         if sky {
             content
-                .safeAreaInset(edge: .top, spacing: 0) {
-                    SkyHomeHeader(
-                        progress: progress,
-                        showingSettings: $showingSettings,
-                        onDutyShift: onDutyShift,
-                        handoff: handoff
-                    )
-                    // The header row keeps its size at accessibility text
-                    // sizes so the logo, wordmark and buttons stay on one line.
-                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                }
-                .toolbar(.hidden, for: .navigationBar)
-                .background(SkyStatusBarStyle(light: progress < 0.5).frame(width: 0, height: 0))
+                // r21: keep an empty, invisible navigation bar so UIKit still
+                // takes the status bar style from it (r20 hid the bar, which
+                // turned the status bar dark over the sky in light mode).
+                // Home's own header is drawn over that empty bar.
+                .navigationTitle("")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbarBackground(.hidden, for: .navigationBar)
+                .toolbarColorScheme(statusScheme, for: .navigationBar)
         } else {
             content
                 .environment(\.skyToolbarLight, false)
                 .sageBrandToolbar(title: "Home")
                 .modifier(HomeMoreMenu(onDutyShift: onDutyShift, handoff: handoff))
         }
+    }
+
+    /// White status bar over the dark sky (and always in dark mode); dark
+    /// status bar once the light-mode header has turned cream.
+    private var statusScheme: ColorScheme {
+        if progress < 0.5 || colorScheme == .dark { return .dark }
+        return .light
     }
 }
 
