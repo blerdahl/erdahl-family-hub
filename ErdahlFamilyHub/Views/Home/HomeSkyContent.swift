@@ -883,9 +883,9 @@ struct SkyStatusBarStyle: UIViewControllerRepresentable {
             super.viewWillDisappear(animated)
             SkyStatusBar.set(lightContent: nil)
         }
-        override func didMove(toWindow window: UIWindow?) {
-            super.didMove(toWindow: window)
-            if window != nil { apply() }
+        override func viewDidLayoutSubviews() {
+            super.viewDidLayoutSubviews()
+            apply()
         }
         func apply() {
             guard viewIfLoaded?.window != nil else { return }
