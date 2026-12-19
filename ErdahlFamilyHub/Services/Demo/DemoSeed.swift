@@ -46,7 +46,8 @@ enum DemoSeed {
         isActive = true
 
         let now = Date()
-        let seed = DemoSeedBuilder.build(scenario: scenario, now: now)
+        var seed = DemoSeedBuilder.build(scenario: scenario, now: now)
+        applyUpNextSeedIfRequested(to: &seed, arguments: arguments, now: now)
         VoiceTestProbe.shared.load(from: arguments)
 
         var profile = seed.profile
@@ -258,5 +259,47 @@ enum DemoSeed {
         default: return nil
         }
     }
+
+    /// CP-27 QA hook (DEBUG only): `-SeedUpNext timed|allday`.
+    /// - `timed`: adds an all-day "🏋️ Strength session • 40m - 50m" event
+    ///   today next to the scenario's timed events. Up next must skip it and
+    ///   show the next timed event.
+    /// - `allday`: keeps only that all-day event (nothing timed today or
+    ///   tomorrow) and moves every open to-do due today or earlier to later
+    ///   in the week, so Up next falls back to the quiet all-day card.
+    @MainActor
+    private static func applyUpNextSeedIfRequested(to seed: inout DemoSeedBundle, arguments: [String], now: Date) {
+        guard let i = arguments.firstIndex(of: "-SeedUpNext"), i + 1 < arguments.count else { return }
+        let mode = arguments[i + 1]
+        guard mode == "timed" || mode == "allday" else { return }
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+        guard var allDay = seed.events.first else { return }
+        allDay.title = "🏋️ Strength session • 40m - 50m"
+        allDay.start = today
+        allDay.end = today
+        allDay.isAllDay = true
+        allDay.location = ""
+        if mode == "timed" {
+            seed.events.append(allDay)
+            return
+        }
+        seed.events = [allDay] + seed.events.filter { event in
+            !event.occurs(on: today, calendar: calendar)
+                && !event.occurs(on: calendar.date(byAdding: .day, value: 1, to: today) ?? today, calendar: calendar)
+        }
+        let later = calendar.date(byAdding: .day, value: 3, to: today) ?? today
+        func postpone(_ items: inout [ReminderItem]) {
+            for index in items.indices {
+                guard !items[index].isCompleted, let due = items[index].dueDate, due < calendar.date(byAdding: .day, value: 1, to: today) ?? today else { continue }
+                items[index].dueDate = later
+            }
+        }
+        postpone(&seed.houseItems)
+        postpone(&seed.taskItems)
+        postpone(&seed.groceryItems)
+    }
+
 }
+
 #endif

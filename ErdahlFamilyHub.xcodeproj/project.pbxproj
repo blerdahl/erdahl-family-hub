@@ -87,6 +87,7 @@
 		EFFE00000000000000000002 /* JackSleepPatternTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFFE00000000000000000001 /* JackSleepPatternTests.swift */; };
 		EFF200000000000000000002 /* WeatherStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF200000000000000000001 /* WeatherStore.swift */; };
 		EFF200000000000000000004 /* HomeSnapshotCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF200000000000000000003 /* HomeSnapshotCache.swift */; };
+		EFUP27000000000000000002 /* HomeUpNext.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFUP27000000000000000001 /* HomeUpNext.swift */; };
 		EFGS00000000000000000002 /* HomeGrocerySummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFGS00000000000000000001 /* HomeGrocerySummary.swift */; };
 		EFGL00000000000000000002 /* GroceryTripSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFGL00000000000000000001 /* GroceryTripSummary.swift */; };
 		EFTD00000000000000000002 /* GroceryTripDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFTD00000000000000000001 /* GroceryTripDetail.swift */; };
@@ -270,6 +271,7 @@
 		EFAB00000000000000AA0004 /* AskMultiKidTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB00000000000000AA0003 /* AskMultiKidTests.swift */; };
 		EFAB00000000000000AA0016 /* VoiceConversationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB00000000000000AA0015 /* VoiceConversationTests.swift */; };
 		EFAB00000000000000AA001A /* HomeGreetingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB00000000000000AA0019 /* HomeGreetingTests.swift */; };
+		EFUP27000000000000000004 /* HomeUpNextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFUP27000000000000000003 /* HomeUpNextTests.swift */; };
 		EFAB00000000000000AA001E /* FeedbackMailTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB00000000000000AA001D /* FeedbackMailTests.swift */; };
 		EFSC00000000000000002102 /* ScenarioLogicTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSC00000000000000002101 /* ScenarioLogicTests.swift */; };
 		EFAB00000000000000BD1A04 /* BroadKTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB00000000000000BD1A03 /* BroadKTests.swift */; };
@@ -443,6 +445,7 @@
 		EFB000000000000000000072 /* JackSummaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JackSummaryTests.swift; sourceTree = "<group>"; };
 		EFF200000000000000000001 /* WeatherStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherStore.swift; sourceTree = "<group>"; };
 		EFF200000000000000000003 /* HomeSnapshotCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeSnapshotCache.swift; sourceTree = "<group>"; };
+		EFUP27000000000000000001 /* HomeUpNext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeUpNext.swift; sourceTree = "<group>"; };
 		EFGS00000000000000000001 /* HomeGrocerySummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeGrocerySummary.swift; sourceTree = "<group>"; };
 		EFGL00000000000000000001 /* GroceryTripSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroceryTripSummary.swift; sourceTree = "<group>"; };
 		EFTD00000000000000000001 /* GroceryTripDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroceryTripDetail.swift; sourceTree = "<group>"; };
@@ -632,6 +635,7 @@
 		EFAB00000000000000AA0003 /* AskMultiKidTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskMultiKidTests.swift; sourceTree = "<group>"; };
 		EFAB00000000000000AA0015 /* VoiceConversationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceConversationTests.swift; sourceTree = "<group>"; };
 		EFAB00000000000000AA0019 /* HomeGreetingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeGreetingTests.swift; sourceTree = "<group>"; };
+		EFUP27000000000000000003 /* HomeUpNextTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeUpNextTests.swift; sourceTree = "<group>"; };
 		EFAB00000000000000AA001D /* FeedbackMailTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedbackMailTests.swift; sourceTree = "<group>"; };
 		EFSC00000000000000002101 /* ScenarioLogicTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScenarioLogicTests.swift; sourceTree = "<group>"; };
 		EFAB00000000000000BD1A03 /* BroadKTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BroadKTests.swift; sourceTree = "<group>"; };
@@ -940,6 +944,7 @@
 				EFT200000000000000000001 /* WeeklyPatterns.swift */,
 				EFF200000000000000000001 /* WeatherStore.swift */,
 				EFF200000000000000000003 /* HomeSnapshotCache.swift */,
+				EFUP27000000000000000001 /* HomeUpNext.swift */,
 				EFGS00000000000000000001 /* HomeGrocerySummary.swift */,
 				EFGL00000000000000000001 /* GroceryTripSummary.swift */,
 				EFTD00000000000000000001 /* GroceryTripDetail.swift */,
@@ -1315,6 +1320,7 @@
 				EFAB00000000000000AA0003 /* AskMultiKidTests.swift */,
 				EFAB00000000000000AA0015 /* VoiceConversationTests.swift */,
 				EFAB00000000000000AA0019 /* HomeGreetingTests.swift */,
+				EFUP27000000000000000003 /* HomeUpNextTests.swift */,
 				EFAB00000000000000AA001D /* FeedbackMailTests.swift */,
 				EFSC00000000000000002101 /* ScenarioLogicTests.swift */,
 				EFAB00000000000000BD1A03 /* BroadKTests.swift */,
@@ -1633,6 +1639,7 @@
 				EFN1000000000000000000002 /* AskDateParser.swift in Sources */,
 				EFN1000000000000000000006 /* AskActionResultView.swift in Sources */,
 				EFF200000000000000000002 /* WeatherStore.swift in Sources */,
+				EFUP27000000000000000002 /* HomeUpNext.swift in Sources */,
 				EFF200000000000000000004 /* HomeSnapshotCache.swift in Sources */,
 				EFGS00000000000000000002 /* HomeGrocerySummary.swift in Sources */,
 				EFGL00000000000000000002 /* GroceryTripSummary.swift in Sources */,
@@ -1873,6 +1880,7 @@
 				EFAB000000000000000000B2 /* AskDailyBriefTests.swift in Sources */,
 				EFAB00000000000000AA0004 /* AskMultiKidTests.swift in Sources */,
 				EFAB00000000000000AA0016 /* VoiceConversationTests.swift in Sources */,
+				EFUP27000000000000000004 /* HomeUpNextTests.swift in Sources */,
 				EFAB00000000000000AA001A /* HomeGreetingTests.swift in Sources */,
 				EFAB00000000000000AA001E /* FeedbackMailTests.swift in Sources */,
 				EFSC00000000000000002102 /* ScenarioLogicTests.swift in Sources */,

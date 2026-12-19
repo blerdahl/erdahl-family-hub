@@ -694,13 +694,27 @@ struct HomeView: View {
     /// so a cached snapshot from before those stores finished loading can
     /// stand in using the exact same card.
     enum UpNextItem {
-        case event(title: String, subtitle: String)
+        /// `isAllDay` lets the card give an all-day fallback a quieter look.
+        case event(title: String, subtitle: String, isAllDay: Bool)
         case task(title: String, subtitle: String, isOverdue: Bool)
     }
 
     var upNextItem: UpNextItem? {
-        if let event = nextEvent {
-            return .event(title: event.displayTitle, subtitle: event.isAllDay ? "All day" : shortTime(event))
+        let now = Date()
+        if schedule.access == .granted, schedule.hasLoaded, let choice = upNextChoice(now: now) {
+            let events = schedule.comingUp
+            switch choice {
+            case .timedEvent(let i):
+                let e = events[i]
+                return .event(title: eventTitle(e.displayTitle), subtitle: HomeUpNext.timedSubtitle(start: e.start, end: e.end, now: now), isAllDay: false)
+            case .tomorrowEvent(let i):
+                let e = events[i]
+                return .event(title: eventTitle(e.displayTitle), subtitle: HomeUpNext.timedSubtitle(start: e.start, end: e.end, now: now, tomorrow: true), isAllDay: false)
+            case .allDayEvent(let i):
+                return .event(title: eventTitle(events[i].displayTitle), subtitle: HomeUpNext.allDaySubtitle, isAllDay: true)
+            case .task:
+                break
+            }
         }
         if let task = mostUrgentTask {
             return .task(title: task.displayTitle, subtitle: task.dueDescription ?? "No due date", isOverdue: task.isOverdue)
@@ -708,9 +722,13 @@ struct HomeView: View {
         // Stores haven't loaded for real yet — fall back to the last snapshot.
         guard !schedule.hasLoaded || !reminders.hasLoaded, let cache else { return nil }
         if let cachedEvent = cache.nextEvent {
+            if cachedEvent.isAllDay {
+                return .event(title: eventTitle(cachedEvent.title), subtitle: HomeUpNext.allDaySubtitle, isAllDay: true)
+            }
             return .event(
-                title: cachedEvent.title,
-                subtitle: cachedEvent.isAllDay ? "All day" : cachedEvent.start.formatted(date: .omitted, time: .shortened)
+                title: eventTitle(cachedEvent.title),
+                subtitle: HomeUpNext.timedSubtitle(start: cachedEvent.start, end: cachedEvent.end, now: now, tomorrow: !Calendar.current.isDateInToday(cachedEvent.start) && cachedEvent.start > now),
+                isAllDay: false
             )
         }
         if let cachedTask = cache.mostUrgentTask {
@@ -719,12 +737,27 @@ struct HomeView: View {
         return nil
     }
 
+    private func eventTitle(_ title: String) -> String {
+        HomeUpNext.stripLeadingEmoji(title)
+    }
+
+    /// CP-27 selection (see `HomeUpNext`): timed event today, then the most
+    /// urgent to-do, then tomorrow's first timed event, then today's all-day event.
+    private func upNextChoice(now: Date) -> HomeUpNext.Choice? {
+        let events = schedule.comingUp.map {
+            HomeUpNext.Event(title: $0.displayTitle, start: $0.start, end: $0.end, isAllDay: $0.isAllDay)
+        }
+        return HomeUpNext.choose(events: events, hasTask: mostUrgentTask != nil, now: now)
+    }
+
+    /// The event the Up next card shows, for the snapshot cache.
     private var nextEvent: CalendarEventItem? {
         guard schedule.access == .granted, schedule.hasLoaded else { return nil }
-        let now = Date()
-        let calendar = Calendar.current
-        return schedule.comingUp.first { event in
-            event.isAllDay ? calendar.isDateInToday(event.start) : event.end >= now
+        switch upNextChoice(now: Date()) {
+        case .timedEvent(let i), .tomorrowEvent(let i), .allDayEvent(let i):
+            return schedule.comingUp[i]
+        case .task, .none:
+            return nil
         }
     }
 
@@ -1504,11 +1537,11 @@ private struct UpNextHeroCard: View {
                 // wordmark, a greeting, or a kid's name — the only things
                 // the type rule allows serif for.
                 Text(title)
-                    .font(.title.weight(.bold))
+                    .font(.title2.weight(.semibold))
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
                 Text(subtitle)
-                    .font(.body.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
                     .opacity(0.9)
             }
             .foregroundStyle(.white)
@@ -1551,14 +1584,14 @@ private struct UpNextHeroCard: View {
 
     private var title: String {
         switch item {
-        case .event(let title, _): return title
+        case .event(let title, _, _): return title
         case .task(let title, _, _): return title
         }
     }
 
     private var subtitle: String {
         switch item {
-        case .event(_, let subtitle): return subtitle
+        case .event(_, let subtitle, _): return subtitle
         case .task(_, let subtitle, _): return subtitle
         }
     }
@@ -1746,7 +1779,7 @@ extension HomeView {
         }
         if let item = upNextItem {
             switch item {
-            case .event(let title, let subtitle): parts.append("\(title) \(subtitle.lowercased() == "all day" ? "" : subtitle)".trimmingCharacters(in: .whitespaces))
+            case .event(let title, let subtitle, _): parts.append("\(title) \(subtitle.lowercased() == "all day" ? "" : subtitle)".trimmingCharacters(in: .whitespaces))
             case .task: break
             }
         }
@@ -1905,7 +1938,7 @@ extension HomeView {
         if let item = upNextItem {
             let (title, subtitle, kicker): (String, String, String) = {
                 switch item {
-                case .event(let t, let s): return (t, s, "Up next")
+                case .event(let t, let s, _): return (t, s, "Up next")
                 case .task(let t, let s, let overdue): return (t, s, overdue ? "Overdue" : "Due soon")
                 }
             }()

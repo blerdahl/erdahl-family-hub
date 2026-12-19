@@ -439,6 +439,31 @@ final class IPhoneQAScreenshotTests: XCTestCase {
         ax.terminate()
     }
 
+    /// CP-27: Home Up next card. `timed` adds an all-day workout next to the
+    /// demo's timed events (card should show the next timed event);
+    /// `allday` leaves only the all-day event (quiet all-day fallback).
+    func testHomeUpNextCaptures() {
+        for mode in ["timed", "allday"] {
+            for appearance in ["light", "dark"] {
+                let app = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", appearance, "-SeedUpNext", mode])
+                RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+                dismissSystemAlerts(wait: 3)
+                dismissAppAlerts(app, wait: 3)
+                RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+                dismissAppAlerts(app, wait: 0)
+                attach(app, "iphone-cp27-upnext-\(mode)-\(appearance)-top")
+                if appearance == "light" {
+                    let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
+                    let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.22))
+                    start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+                    RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+                    attach(app, "iphone-cp27-upnext-\(mode)-light-scrolled")
+                }
+                app.terminate()
+            }
+        }
+    }
+
     /// CP-26 round 23: Home top for each pinned sky phase (morning/day are
     /// the pale skies where white text was hard to read), light and dark.
     func testHomeSkyPhaseCaptures() {
