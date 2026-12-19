@@ -274,10 +274,23 @@ enum DemoSeed {
         guard mode == "timed" || mode == "allday" else { return }
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: now)
-        guard var allDay = seed.events.first else { return }
+        guard let template = seed.events.first else { return }
+        var allDay = CalendarEventItem(
+            id: "seed-upnext-allday",
+            calendarItemIdentifier: "seed-upnext-allday",
+            title: template.title,
+            location: "",
+            notes: "",
+            start: today,
+            end: today,
+            isAllDay: true,
+            calendarID: template.calendarID,
+            calendarTitle: template.calendarTitle,
+            tint: template.tint,
+            isRecurring: false,
+            badges: template.badges
+        )
         allDay.title = "🏋️ Strength session • 40m - 50m"
-        allDay.id = "seed-upnext-allday"
-        allDay.calendarItemIdentifier = "seed-upnext-allday"
         allDay.start = today
         // `comingUp` keeps events with end > start of today, so use the end of the day.
         allDay.end = calendar.date(byAdding: DateComponents(day: 1, second: -1), to: today) ?? today
@@ -290,14 +303,21 @@ enum DemoSeed {
             let soon = now.addingTimeInterval(40 * 60)
             let endOfToday = calendar.date(byAdding: DateComponents(day: 1, second: -1), to: today) ?? soon
             let start = min(soon, endOfToday.addingTimeInterval(-45 * 60))
-            var timed = allDay
-            timed.id = "seed-upnext-timed"
-            timed.calendarItemIdentifier = "seed-upnext-timed"
-            timed.title = "Park walk with the stroller"
-            timed.start = start
-            timed.end = start.addingTimeInterval(45 * 60)
-            timed.isAllDay = false
-            seed.events.append(timed)
+            seed.events.append(CalendarEventItem(
+                id: "seed-upnext-timed",
+                calendarItemIdentifier: "seed-upnext-timed",
+                title: "Park walk with the stroller",
+                location: "",
+                notes: "",
+                start: start,
+                end: start.addingTimeInterval(45 * 60),
+                isAllDay: false,
+                calendarID: allDay.calendarID,
+                calendarTitle: allDay.calendarTitle,
+                tint: allDay.tint,
+                isRecurring: false,
+                badges: allDay.badges
+            ))
             return
         }
         seed.events = [allDay] + seed.events.filter { event in
