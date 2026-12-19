@@ -458,6 +458,12 @@ final class IPhoneQAScreenshotTests: XCTestCase {
                     start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
                     RunLoop.current.run(until: Date().addingTimeInterval(1.5))
                     attach(app, "iphone-cp27-upnext-\(mode)-light-scrolled")
+                    start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+                    RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+                    attach(app, "iphone-cp27-upnext-\(mode)-light-scrolled-2")
+                    start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+                    RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+                    attach(app, "iphone-cp27-upnext-\(mode)-light-scrolled-3")
                 }
                 app.terminate()
             }
