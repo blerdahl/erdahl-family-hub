@@ -452,18 +452,18 @@ final class IPhoneQAScreenshotTests: XCTestCase {
                 RunLoop.current.run(until: Date().addingTimeInterval(1.0))
                 dismissAppAlerts(app, wait: 0)
                 attach(app, "iphone-cp27-upnext-\(mode)-\(appearance)-top")
-                if appearance == "light" {
+                do {
                     let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
                     let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.22))
                     start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
                     RunLoop.current.run(until: Date().addingTimeInterval(1.5))
-                    attach(app, "iphone-cp27-upnext-\(mode)-light-scrolled")
+                    attach(app, "iphone-cp27-upnext-\(mode)-\(appearance)-scrolled")
                     start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
                     RunLoop.current.run(until: Date().addingTimeInterval(1.5))
-                    attach(app, "iphone-cp27-upnext-\(mode)-light-scrolled-2")
+                    attach(app, "iphone-cp27-upnext-\(mode)-\(appearance)-scrolled-2")
                     start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
                     RunLoop.current.run(until: Date().addingTimeInterval(1.5))
-                    attach(app, "iphone-cp27-upnext-\(mode)-light-scrolled-3")
+                    attach(app, "iphone-cp27-upnext-\(mode)-\(appearance)-scrolled-3")
                 }
                 app.terminate()
             }

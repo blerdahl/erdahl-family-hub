@@ -262,8 +262,8 @@ enum DemoSeed {
 
     /// CP-27 QA hook (DEBUG only): `-SeedUpNext timed|allday`.
     /// - `timed`: adds an all-day "🏋️ Strength session • 40m - 50m" event
-    ///   today next to the scenario's timed events. Up next must skip it and
-    ///   show the next timed event.
+    ///   today plus a timed event about 40 minutes from now. Up next must
+    ///   skip the all-day event and show the timed one.
     /// - `allday`: keeps only that all-day event (nothing timed today or
     ///   tomorrow) and moves every open to-do due today or earlier to later
     ///   in the week, so Up next falls back to the quiet all-day card.
@@ -276,12 +276,28 @@ enum DemoSeed {
         let today = calendar.startOfDay(for: now)
         guard var allDay = seed.events.first else { return }
         allDay.title = "🏋️ Strength session • 40m - 50m"
+        allDay.id = "seed-upnext-allday"
+        allDay.calendarItemIdentifier = "seed-upnext-allday"
         allDay.start = today
-        allDay.end = today
+        // `comingUp` keeps events with end > start of today, so use the end of the day.
+        allDay.end = calendar.date(byAdding: DateComponents(day: 1, second: -1), to: today) ?? today
         allDay.isAllDay = true
         allDay.location = ""
         if mode == "timed" {
             seed.events.append(allDay)
+            // A timed event ~40 min from now (kept inside today), so the
+            // timed case shows whatever time the capture runs.
+            let soon = now.addingTimeInterval(40 * 60)
+            let endOfToday = calendar.date(byAdding: DateComponents(day: 1, second: -1), to: today) ?? soon
+            let start = min(soon, endOfToday.addingTimeInterval(-45 * 60))
+            var timed = allDay
+            timed.id = "seed-upnext-timed"
+            timed.calendarItemIdentifier = "seed-upnext-timed"
+            timed.title = "Park walk with the stroller"
+            timed.start = start
+            timed.end = start.addingTimeInterval(45 * 60)
+            timed.isAllDay = false
+            seed.events.append(timed)
             return
         }
         seed.events = [allDay] + seed.events.filter { event in
