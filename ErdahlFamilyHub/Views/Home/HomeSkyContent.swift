@@ -557,8 +557,18 @@ extension HomeView {
         if let item = upNextItem {
             let (title, subtitle, kicker): (String, String, String) = {
                 switch item {
-                case .event(let t, let s): return (t, s, "Up next")
+                case .event(let t, let s, _): return (t, s, "Up next")
                 case .task(let t, let s, let overdue): return (t, s, overdue ? "Overdue" : "Due soon")
+                }
+            }()
+            let isAllDay: Bool = {
+                if case .event(_, _, let allDay) = item { return allDay }
+                return false
+            }()
+            let watermark: String = {
+                switch item {
+                case .event: return "calendar"
+                case .task: return "checkmark.circle"
                 }
             }()
             Button {
@@ -572,33 +582,39 @@ extension HomeView {
                         colors: [HubColor.skyDeepSage, HubColor.sageHeroStart, HubColor.sage],
                         startPoint: .topLeading, endPoint: .bottomTrailing
                     )
-                    Image(systemName: {
-                            switch item {
-                            case .event: return "fork.knife"
-                            case .task: return "checklist"
-                            }
-                        }())
-                        .font(.system(size: 120, weight: .ultraLight))
-                        .foregroundStyle(.white.opacity(0.16))
-                        .offset(x: 14, y: 22)
+                    // CP-27: watermark matches the item type (calendar for
+                    // events, a checkmark for to-dos). Quieter for an
+                    // all-day fallback.
+                    Image(systemName: watermark)
+                        .font(.system(size: 104, weight: .ultraLight))
+                        .foregroundStyle(.white.opacity(isAllDay ? 0.10 : 0.15))
+                        .offset(x: 10, y: 18)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(spacing: 6) {
                             Image(systemName: "clock")
-                                .font(.subheadline.weight(.semibold))
+                                .font(.footnote.weight(.semibold))
                             Text(kicker.uppercased())
-                                .font(.subheadline.weight(.semibold))
-                                .tracking(0.6)
+                                .font(.footnote.weight(.semibold))
+                                .tracking(0.8)
                         }
-                        .opacity(0.88)
+                        .opacity(0.86)
+                        // Item title at a card-heading size (not display
+                        // size), at most 2 lines, shrinking a little before
+                        // it truncates.
                         Text(title)
-                            .font(.system(.title, weight: .bold))
-                            .tracking(-0.6)
+                            .font(.system(.title2, weight: .semibold))
+                            .tracking(-0.4)
                             .lineLimit(2)
                             .minimumScaleFactor(0.8)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.trailing, 36)
                         Text(subtitle)
-                            .font(.title3.weight(.medium))
-                            .opacity(0.92)
+                            .font(.subheadline.weight(.medium))
+                            .opacity(isAllDay ? 0.8 : 0.92)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                     }
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -608,6 +624,7 @@ extension HomeView {
                 .shadow(color: HubColor.skyDeepSage.opacity(0.22), radius: 14, y: 8)
             }
             .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
         }
     }
 }
