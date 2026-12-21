@@ -81,6 +81,6 @@ If this policy changes, the updated version will be posted at the link below wit
 
 ## Contact
 
-BrightDoor is offered by **Ben Erdahl**. Questions about this policy or your data: **brightdoorapp@gmail.com**
+BrightDoor is offered by **JBJ Technologies LLC**. Questions about this policy or your data: **brightdoorapp@gmail.com**
 
 This policy is also published at [https://brightdoorapp.com/privacy](https://brightdoorapp.com/privacy).

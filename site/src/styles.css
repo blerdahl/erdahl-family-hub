@@ -2174,3 +2174,8 @@ a:hover {
     font-size: 14.5px;
   }
 }
+
+.footer-legal a {
+  color: inherit;
+  text-decoration: underline;
+}
