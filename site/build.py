@@ -90,7 +90,10 @@ FOOTER_HTML = f"""
       </div>
     </div>
     <p class="footer-legal">
-      &copy; 2026 Ben Erdahl. All rights reserved. iPhone, iPad, Apple Watch, iCloud, Apple Reminders, Apple Calendar, Apple Intelligence, and Siri are trademarks of Apple Inc.
+      &copy; 2026 JBJ Technologies LLC. BrightDoor is a product of JBJ Technologies LLC. iPhone, iPad, Apple Watch, iCloud, Apple Reminders, Apple Calendar, Apple Intelligence, and Siri are trademarks of Apple Inc.
+    </p>
+    <p class="footer-legal footer-contact">
+      Questions? Email <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a> &middot; Chicago, Illinois
     </p>
   </div>
 </footer>
@@ -157,7 +160,7 @@ def doc_shell(inner_html: str) -> str:
 SUPPORT_HTML = doc_shell(f"""
 <h1>BrightDoor Support</h1>
 <p>BrightDoor is a shared household and baby organizer for iPhone, iPad, and Apple Watch: groceries and household goods, pantry, your own lists, chores, a family calendar, baby logs, and on-device Ask &mdash; synced through your own iCloud.</p>
-<p>BrightDoor is offered by <strong>Ben Erdahl</strong>. Coming soon to the App Store.</p>
+<p>BrightDoor is a product of <strong>JBJ Technologies LLC</strong>, Chicago, Illinois. Coming soon to the App Store.</p>
 
 <div class="support-grid">
   <div class="support-tile">

@@ -2,7 +2,7 @@
 
 **Effective date:** November 21, 2026
 
-These Terms of Use ("Terms") govern your use of BrightDoor ("the app"), developed by Ben Erdahl ("we", "us", "BrightDoor"). By downloading or using BrightDoor, you agree to these Terms. If you do not agree, do not use the app.
+These Terms of Use ("Terms") govern your use of BrightDoor ("the app"), developed by JBJ Technologies LLC ("we", "us", "BrightDoor"). By downloading or using BrightDoor, you agree to these Terms. If you do not agree, do not use the app.
 
 ## 1. The app
 
@@ -72,6 +72,6 @@ These Terms are governed by the laws applicable to the developer's home jurisdic
 
 ## 12. Contact
 
-Questions about these Terms: **brightdoorapp@gmail.com**. BrightDoor is offered by Ben Erdahl.
+Questions about these Terms: **brightdoorapp@gmail.com**. BrightDoor is offered by JBJ Technologies LLC.
 
 These Terms are also published at [https://brightdoorapp.pages.dev/terms](https://brightdoorapp.pages.dev/terms).
