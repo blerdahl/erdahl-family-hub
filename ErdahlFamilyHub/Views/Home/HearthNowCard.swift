@@ -496,9 +496,7 @@ struct HearthNowCard: View {
         if !nativeLog.feedEvents(forKidID: kid.id).isEmpty { return true }
         if !nativeLog.diaperEvents(forKidID: kid.id).isEmpty { return true }
         if !nativeLog.sleepEvents(forKidID: kid.id).isEmpty { return true }
-        if nativeLog.activeSleep(forKidID: kid.id) != nil { return true }
-        guard usesFirstKidData(for: kid) else { return false }
-        return !jack.feedEvents.isEmpty || !jack.diaperEvents.isEmpty || !jack.sleepEvents.isEmpty
+        return nativeLog.activeSleep(forKidID: kid.id) != nil
     }
 
     // MARK: - Events, per kid
@@ -509,16 +507,20 @@ struct HearthNowCard: View {
         familyProfile.isFirstKid(kid.id)
     }
 
+    /// Every kid, including the first, reads the live native log. `jack`
+    /// keeps its own copy of the first kid's events, refreshed only when
+    /// something asks it to recompute, so reading that copy could leave
+    /// this card showing an older feed, diaper, or sleep than the log has.
     private func feedEvents(for kid: FamilyKidProfile) -> [JackFeedEvent] {
-        usesFirstKidData(for: kid) ? jack.feedEvents : nativeLog.feedEvents(forKidID: kid.id)
+        nativeLog.feedEvents(forKidID: kid.id)
     }
 
     private func diaperEvents(for kid: FamilyKidProfile) -> [JackDiaperEvent] {
-        usesFirstKidData(for: kid) ? jack.diaperEvents : nativeLog.diaperEvents(forKidID: kid.id)
+        nativeLog.diaperEvents(forKidID: kid.id)
     }
 
     private func sleepEvents(for kid: FamilyKidProfile) -> [JackSleepEvent] {
-        usesFirstKidData(for: kid) ? jack.sleepEvents : nativeLog.sleepEvents(forKidID: kid.id)
+        nativeLog.sleepEvents(forKidID: kid.id)
     }
 }
 
