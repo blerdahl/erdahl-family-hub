@@ -15,6 +15,22 @@ import Foundation
 /// it stays listed in the Today card. All-day events start at midnight, so
 /// the old "first upcoming event" rule always picked them.
 enum HomeUpNext {
+    /// QA hook (DEBUG only): `-SeedClockHour H` (0–23) makes Home's Up next
+    /// and Today timeline read the clock as H:00 today, so an evening
+    /// scenario can be captured at any time of day. Release builds always
+    /// use the real clock.
+    static func qaNow(_ real: Date = Date()) -> Date {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-SeedClockHour"), i + 1 < args.count,
+           let hour = Int(args[i + 1]), (0...23).contains(hour) {
+            let calendar = Calendar.current
+            return calendar.date(bySettingHour: hour, minute: 0, second: 0, of: real) ?? real
+        }
+        #endif
+        return real
+    }
+
     struct Event: Equatable {
         var title: String
         var start: Date
