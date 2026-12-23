@@ -9,7 +9,7 @@ enum TodayWidgetSummaryWriter {
     static func write(reminders: ReminderStore, schedule: CalendarStore, now: Date = Date(), calendar: Calendar = .current) {
         let day = calendar.startOfDay(for: now)
         let nextDay = calendar.date(byAdding: .day, value: 1, to: day) ?? now
-        let events = schedule.events(on: day)
+        let events = schedule.comingUpEvents(on: day)
         let timed = events
             .filter { !$0.isAllDay }
             .sorted { $0.start < $1.start }
