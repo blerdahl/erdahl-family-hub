@@ -211,7 +211,7 @@ def main() -> None:
     write_route(
         "index",
         render_page(
-            title="BrightDoor — Calm Household & Baby Organizer for iPhone",
+            title="BrightDoor — Where Family Life Comes Together",
             description="Groceries and household goods, to-dos, shared calendar, baby logs, widgets, Apple Watch, and on-device Ask — synced privately in your own iCloud.",
             canonical_path="/",
             active_nav="home",
