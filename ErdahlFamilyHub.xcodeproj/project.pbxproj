@@ -275,6 +275,7 @@
 		EFAB00000000000000AA001E /* FeedbackMailTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB00000000000000AA001D /* FeedbackMailTests.swift */; };
 		EFSC00000000000000002102 /* ScenarioLogicTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFSC00000000000000002101 /* ScenarioLogicTests.swift */; };
 		EFAB00000000000000BD1A04 /* BroadKTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB00000000000000BD1A03 /* BroadKTests.swift */; };
+		EFAB00000000000000BD1B04 /* CP31ScenarioTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB00000000000000BD1B03 /* CP31ScenarioTests.swift */; };
 		EFAB00000000000000BD1904 /* BroadJTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB00000000000000BD1903 /* BroadJTests.swift */; };
 		EFAB00000000000000BD1804 /* BroadITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB00000000000000BD1803 /* BroadITests.swift */; };
 		EFAB00000000000000BD1704 /* BroadHTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAB00000000000000BD1703 /* BroadHTests.swift */; };
@@ -639,6 +640,7 @@
 		EFAB00000000000000AA001D /* FeedbackMailTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedbackMailTests.swift; sourceTree = "<group>"; };
 		EFSC00000000000000002101 /* ScenarioLogicTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScenarioLogicTests.swift; sourceTree = "<group>"; };
 		EFAB00000000000000BD1A03 /* BroadKTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BroadKTests.swift; sourceTree = "<group>"; };
+		EFAB00000000000000BD1B03 /* CP31ScenarioTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CP31ScenarioTests.swift; sourceTree = "<group>"; };
 		EFAB00000000000000BD1903 /* BroadJTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BroadJTests.swift; sourceTree = "<group>"; };
 		EFAB00000000000000BD1803 /* BroadITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BroadITests.swift; sourceTree = "<group>"; };
 		EFAB00000000000000BD1703 /* BroadHTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BroadHTests.swift; sourceTree = "<group>"; };
@@ -1324,6 +1326,7 @@
 				EFAB00000000000000AA001D /* FeedbackMailTests.swift */,
 				EFSC00000000000000002101 /* ScenarioLogicTests.swift */,
 				EFAB00000000000000BD1A03 /* BroadKTests.swift */,
+				EFAB00000000000000BD1B03 /* CP31ScenarioTests.swift */,
 				EFAB00000000000000BD1903 /* BroadJTests.swift */,
 				EFAB00000000000000BD1803 /* BroadITests.swift */,
 				EFAB00000000000000BD1703 /* BroadHTests.swift */,
@@ -1885,6 +1888,7 @@
 				EFAB00000000000000AA001E /* FeedbackMailTests.swift in Sources */,
 				EFSC00000000000000002102 /* ScenarioLogicTests.swift in Sources */,
 				EFAB00000000000000BD1A04 /* BroadKTests.swift in Sources */,
+				EFAB00000000000000BD1B04 /* CP31ScenarioTests.swift in Sources */,
 				EFAB00000000000000BD1904 /* BroadJTests.swift in Sources */,
 				EFAB00000000000000BD1804 /* BroadITests.swift in Sources */,
 				EFAB00000000000000BD1704 /* BroadHTests.swift in Sources */,

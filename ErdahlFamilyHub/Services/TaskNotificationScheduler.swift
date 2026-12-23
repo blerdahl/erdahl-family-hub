@@ -162,7 +162,7 @@ final class TaskNotificationScheduler {
             guard let fireDate = calendar.date(byAdding: .day, value: offset, to: firstFire) else { continue }
             let day = calendar.startOfDay(for: fireDate)
             guard let nextDay = calendar.date(byAdding: .day, value: 1, to: day) else { continue }
-            let events = schedule.events(on: day)
+            let events = schedule.comingUpEvents(on: day)
             let firstTimed = events.first { !$0.isAllDay }
             var input = MorningBriefInput(
                 eventCount: events.count,

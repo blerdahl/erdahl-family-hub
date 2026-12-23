@@ -236,6 +236,24 @@ final class CalendarStore: HubErrorReporting {
             }
     }
 
+    /// Events on `day` from today through the next six days (`comingUp`), which
+    /// doesn't follow the week or month currently open on the Schedule tab.
+    /// The Today widget and the morning brief use this, so browsing another
+    /// week in Schedule doesn't empty today's widget or the brief.
+    func comingUpEvents(on day: Date) -> [CalendarEventItem] {
+        comingUp
+            .filter { $0.occurs(on: day) }
+            .sorted { lhs, rhs in
+                if lhs.isAllDay != rhs.isAllDay {
+                    return lhs.isAllDay && !rhs.isAllDay
+                }
+                if lhs.start != rhs.start {
+                    return lhs.start < rhs.start
+                }
+                return lhs.displayTitle.localizedCaseInsensitiveCompare(rhs.displayTitle) == .orderedAscending
+            }
+    }
+
     func preferredCalendarID() -> String {
         if let id = settings.defaultCalendarID,
            calendars.contains(where: { $0.id == id && $0.allowsModifications }) {
