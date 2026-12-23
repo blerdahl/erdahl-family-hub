@@ -531,7 +531,7 @@ final class ReminderStore: HubErrorReporting {
         let dueDate = record.dueDate ?? Date()
         let hasTime = record.dueHasTime
         let frequency = record.recurrence?.choreFrequency ?? .daily
-        let nextDue = ChoreSchedule.nextDate(after: dueDate, frequency: frequency)
+        let nextDue = ChoreSchedule.nextDueAfterCompletion(dueDate: dueDate, hasTime: hasTime, frequency: frequency, now: Date())
         let nextPerson = ChoreRotation.nextAssignee(
             current: AssigneeTag.person(in: record.notes, adults: adults),
             alternates: ChoreTag.alternates(in: record.notes),

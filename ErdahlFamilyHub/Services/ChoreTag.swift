@@ -133,6 +133,25 @@ enum ChoreSchedule {
         return at(hour: hour, minute: time.minute ?? 0, on: day, calendar: calendar)
     }
 
+    /// The due date for the next occurrence when a repeating chore is checked
+    /// off. Normally the occurrence after this one's due date. When the chore
+    /// was overdue by more than one turn (a daily chore last due three days
+    /// ago), that would still be in the past, so missed turns are skipped and
+    /// the next occurrence lands today (date-only) or later than `now` (timed).
+    static func nextDueAfterCompletion(dueDate: Date, hasTime: Bool, frequency: ChoreFrequency, now: Date, calendar: Calendar = .current) -> Date {
+        var next = nextDate(after: dueDate, frequency: frequency, calendar: calendar)
+        let today = calendar.startOfDay(for: now)
+        // Bounded so a corrupt far-past due date can't spin.
+        for _ in 0..<4000 {
+            let stillMissed = hasTime ? next <= now : calendar.startOfDay(for: next) < today
+            guard stillMissed else { break }
+            let following = nextDate(after: next, frequency: frequency, calendar: calendar)
+            guard following > next else { break }
+            next = following
+        }
+        return next
+    }
+
     /// `hour:minute` on `day`. When that clock time doesn't exist (the hour
     /// skipped when clocks spring forward) it lands the same distance past
     /// midnight instead of collapsing to midnight itself.

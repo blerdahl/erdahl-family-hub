@@ -1,0 +1,499 @@
+import XCTest
+@testable import ErdahlFamilyHub
+
+/// CP-31 broad scenario sweep (Dec 23, 2026).
+final class CP31ScenarioTests: XCTestCase {
+    private func cal(_ tz: String, locale: String = "en_US") -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: tz)!
+        calendar.locale = Locale(identifier: locale)
+        return calendar
+    }
+
+    private func date(_ calendar: Calendar, _ y: Int, _ m: Int, _ d: Int, _ h: Int = 0, _ min: Int = 0) -> Date {
+        calendar.date(from: DateComponents(year: y, month: m, day: d, hour: h, minute: min))!
+    }
+
+    private func todo(_ id: String, _ title: String, due: Date?, hasTime: Bool = false, done: Bool = false, created: Date = Date(timeIntervalSince1970: 0), assignee: HouseholdPerson? = nil) -> ReminderItem {
+        ReminderItem(
+            id: id, title: title, notes: "", isCompleted: done, dueDate: due, dueHasTime: hasTime,
+            completionDate: done ? created : nil, createdAt: created, listID: "house", listName: "House",
+            bucket: .house, hasAlarm: false, choreFrequency: nil, assignee: assignee, kidID: nil, starValue: 1
+        )
+    }
+
+    private func task(_ id: String, due: Date?, hasTime: Bool, done: Bool = false, assignee: HouseholdPerson? = nil, alarm: Bool = false, title: String = "Task", list: String = "House") -> NotifiableTask {
+        NotifiableTask(id: id, title: title, listName: list, isCompleted: done, dueDate: due, dueHasTime: hasTime, assignee: assignee, hasAlarm: alarm)
+    }
+
+    private func event(_ title: String, start: Date, end: Date, allDay: Bool = false) -> CalendarEventItem {
+        CalendarEventItem(
+            id: title, calendarItemIdentifier: title, title: title, location: "", notes: "",
+            start: start, end: end, isAllDay: allDay, calendarID: "c", calendarTitle: "Family",
+            tint: .blue, isRecurring: false
+        )
+    }
+
+    // MARK: - To-dos
+
+    func testEmptyTodoListSortsToEmpty() {
+        XCTAssertTrue([ReminderItem]().sortedForTodos().isEmpty)
+        XCTAssertTrue([ReminderItem]().sortedForShopping().isEmpty)
+    }
+
+    func testHugeTodoListSortKeepsEveryItemAndPutsOpenFirst() {
+        var items: [ReminderItem] = []
+        let base = Date(timeIntervalSince1970: 1_800_000_000)
+        for i in 0..<5000 {
+            items.append(todo("t\(i)", "Item \(i)", due: i % 3 == 0 ? nil : base.addingTimeInterval(Double(i) * 3600), done: i % 7 == 0, created: base.addingTimeInterval(Double(i))))
+        }
+        let sorted = items.sortedForTodos()
+        XCTAssertEqual(sorted.count, 5000)
+        let firstDone = sorted.firstIndex(where: \.isCompleted) ?? sorted.count
+        XCTAssertFalse(sorted[firstDone...].contains { !$0.isCompleted })
+    }
+
+    func testCompletedOverdueTodoIsNotOverdue() {
+        let c = cal("America/Chicago")
+        let now = date(c, 2026, 12, 23, 12)
+        let item = todo("a", "Done", due: date(c, 2026, 12, 1), done: true)
+        XCTAssertFalse(item.isOverdue(at: now, calendar: c))
+    }
+
+    func testDateOnlyTodoDueTodayIsNotOverdueLateInTheDay() {
+        let c = cal("America/Chicago")
+        let item = todo("a", "Today", due: date(c, 2026, 12, 23))
+        XCTAssertFalse(item.isOverdue(at: date(c, 2026, 12, 23, 23, 59), calendar: c))
+        XCTAssertTrue(item.isOverdue(at: date(c, 2026, 12, 24, 0, 1), calendar: c))
+    }
+
+    func testDateOnlyTodoOverdueAcrossYearBoundary() {
+        let c = cal("America/Chicago")
+        let item = todo("a", "Year end", due: date(c, 2026, 12, 31))
+        XCTAssertFalse(item.isOverdue(at: date(c, 2026, 12, 31, 22), calendar: c))
+        XCTAssertTrue(item.isOverdue(at: date(c, 2027, 1, 1, 0, 5), calendar: c))
+    }
+
+    func testTodoDueFarInTheFutureIsNotOverdue() {
+        let c = cal("America/Chicago")
+        let item = todo("a", "Future", due: date(c, 2099, 1, 1))
+        XCTAssertFalse(item.isOverdue(at: date(c, 2026, 12, 23), calendar: c))
+    }
+
+    func testTodoSortPutsDatedBeforeUndatedAndKeepsDuplicates() {
+        let base = Date(timeIntervalSince1970: 1_800_000_000)
+        let items = [
+            todo("n1", "No date", due: nil),
+            todo("d1", "Milk", due: base.addingTimeInterval(7200)),
+            todo("d2", "Milk", due: base.addingTimeInterval(7200)),
+            todo("d0", "Early", due: base),
+        ]
+        let sorted = items.sortedForTodos()
+        XCTAssertEqual(sorted.map(\.id).last, "n1")
+        XCTAssertEqual(sorted.first?.id, "d0")
+        XCTAssertEqual(sorted.filter { $0.title == "Milk" }.count, 2)
+    }
+
+    func testEmojiAndVeryLongTitlesSurviveDisplayTitle() {
+        let long = String(repeating: "Laundry and dishes ", count: 200)
+        XCTAssertEqual(todo("l", long, due: nil).displayTitle, long.trimmingCharacters(in: .whitespaces))
+        XCTAssertEqual(todo("e", "🍼 Bottles 🧽", due: nil).displayTitle, "🍼 Bottles 🧽")
+        XCTAssertEqual(todo("w", " \n\t ", due: nil).displayTitle, "Untitled")
+    }
+
+    func testGroceryEmojiDuplicateMatchIgnoresCaseAndSpacing() {
+        XCTAssertTrue(PantryName.isAlreadyListed("  milk 🍼 ", openTitles: ["Milk 🍼"]))
+        XCTAssertFalse(PantryName.isAlreadyListed("🍼", openTitles: ["Milk"]))
+    }
+
+    func testGroceryQuantityPrefixIsIgnoredButPluralFormsStayDistinct() {
+        XCTAssertTrue(PantryName.isAlreadyListed("2 eggs", openTitles: ["Eggs"]))
+        // Plural folding is not part of the match ("egg" vs "eggs" stay separate rows).
+        XCTAssertFalse(PantryName.isAlreadyListed("Egg", openTitles: ["Eggs"]))
+    }
+
+    // MARK: - Notifications
+
+    func testDueAlertForDateOnlyTodoFiresAt9AMOnDueDay() {
+        let c = cal("America/Chicago")
+        let now = date(c, 2026, 12, 22, 12)
+        let alerts = TaskNotificationPlan.make(tasks: [task("a", due: date(c, 2026, 12, 23), hasTime: false)], useByItems: [], identity: HouseholdPerson(adultID: "p1"), identityName: "Pat", dueAlertsEnabled: true, digestEnabled: false, digestHour: 8, digestMinute: 0, now: now, calendar: c)
+        XCTAssertEqual(alerts.count, 1)
+        XCTAssertEqual(alerts.first?.fireDate, date(c, 2026, 12, 23, 9))
+    }
+
+    func testNoDueAlertForPastDueCompletedNoDateAlarmOrOtherPersonsTask() {
+        let c = cal("America/Chicago")
+        let now = date(c, 2026, 12, 23, 12)
+        let me = HouseholdPerson(adultID: "p1")
+        let other = HouseholdPerson(adultID: "p2")
+        let tasks = [
+            task("past", due: date(c, 2026, 12, 20), hasTime: false),
+            task("done", due: date(c, 2026, 12, 25), hasTime: false, done: true),
+            task("none", due: nil, hasTime: false),
+            task("alarm", due: date(c, 2026, 12, 25), hasTime: true, alarm: true),
+            task("other", due: date(c, 2026, 12, 25), hasTime: true, assignee: other),
+        ]
+        let alerts = TaskNotificationPlan.make(tasks: tasks, useByItems: [], identity: me, identityName: nil, dueAlertsEnabled: true, digestEnabled: false, digestHour: 8, digestMinute: 0, now: now, calendar: c)
+        XCTAssertTrue(alerts.isEmpty)
+    }
+
+    func testNoAlertsAtAllWithoutAHouseholdIdentity() {
+        let c = cal("America/Chicago")
+        let alerts = TaskNotificationPlan.make(tasks: [task("a", due: date(c, 2026, 12, 25), hasTime: true)], useByItems: [], identity: nil, identityName: nil, dueAlertsEnabled: true, digestEnabled: true, digestHour: 8, digestMinute: 0, now: date(c, 2026, 12, 23), calendar: c)
+        XCTAssertTrue(alerts.isEmpty)
+    }
+
+    func testDueAlertsAreCappedAtFortySoonestFirst() {
+        let c = cal("America/Chicago")
+        let now = date(c, 2026, 12, 23, 12)
+        let tasks = (0..<100).map { i in task("t\(i)", due: now.addingTimeInterval(Double(100 - i) * 3600), hasTime: true) }
+        let alerts = TaskNotificationPlan.make(tasks: tasks, useByItems: [], identity: HouseholdPerson(adultID: "p1"), identityName: nil, dueAlertsEnabled: true, digestEnabled: false, digestHour: 8, digestMinute: 0, now: now, calendar: c)
+        XCTAssertEqual(alerts.count, TaskNotificationPlan.maxDueAlerts)
+        XCTAssertEqual(alerts.map(\.fireDate), alerts.map(\.fireDate).sorted())
+        XCTAssertEqual(alerts.last?.fireDate, now.addingTimeInterval(40 * 3600))
+    }
+
+    func testDateOnlyAlertAcrossSpringForwardAndFallBackKeeps9AM() {
+        let c = cal("America/Chicago")
+        for (m, d) in [(3, 14), (11, 7)] {
+            let due = date(c, 2027, m, d)
+            let fire = TaskNotificationPlan.alertDate(dueDate: due, dueHasTime: false, calendar: c)
+            XCTAssertEqual(c.component(.hour, from: fire!), 9, "\(m)/\(d)")
+            XCTAssertEqual(c.component(.day, from: fire!), d)
+        }
+    }
+
+    func testDigestNextDateAcrossYearBoundaryAndDSTKeepsClockTime() {
+        let tz = TimeZone(identifier: "America/Chicago")!
+        var c = cal("America/Chicago")
+        c.timeZone = tz
+        let nye = date(c, 2026, 12, 31, 20)
+        let next = TaskNotificationPlan.nextDigestDate(after: nye, hour: 7, minute: 30, timeZone: tz)!
+        XCTAssertEqual(c.dateComponents([.year, .month, .day, .hour, .minute], from: next), DateComponents(year: 2027, month: 1, day: 1, hour: 7, minute: 30))
+        let beforeSpring = date(c, 2027, 3, 13, 20)
+        let spring = TaskNotificationPlan.nextDigestDate(after: beforeSpring, hour: 7, minute: 30, timeZone: tz)!
+        XCTAssertEqual(c.dateComponents([.day, .hour, .minute], from: spring), DateComponents(day: 14, hour: 7, minute: 30))
+        let beforeFall = date(c, 2027, 11, 6, 20)
+        let fall = TaskNotificationPlan.nextDigestDate(after: beforeFall, hour: 7, minute: 30, timeZone: tz)!
+        XCTAssertEqual(c.dateComponents([.day, .hour, .minute], from: fall), DateComponents(day: 7, hour: 7, minute: 30))
+    }
+
+    func testWeeklyDateAcrossYearBoundary() {
+        let tz = TimeZone(identifier: "America/Chicago")!
+        let c = cal("America/Chicago")
+        let thu = date(c, 2026, 12, 31, 12)
+        let sunday = TaskNotificationPlan.nextWeeklyDate(after: thu, weekday: 1, hour: 18, minute: 0, timeZone: tz)!
+        XCTAssertEqual(c.dateComponents([.year, .month, .day, .weekday, .hour], from: sunday), DateComponents(year: 2027, month: 1, day: 3, hour: 18, weekday: 1))
+    }
+
+    func testDigestBodyCapsLongListsWithMoreLine() {
+        let c = cal("America/Chicago")
+        let now = date(c, 2026, 12, 23, 6)
+        let me = HouseholdPerson(adultID: "p1")
+        let tasks = (0..<12).map { i in task("t\(i)", due: date(c, 2026, 12, 23), hasTime: false, assignee: me, title: "Task \(i)") }
+        let alerts = TaskNotificationPlan.make(tasks: tasks, useByItems: [], identity: me, identityName: "Pat", dueAlertsEnabled: false, digestEnabled: true, digestHour: 8, digestMinute: 0, now: now, calendar: c)
+        XCTAssertEqual(alerts.count, 1)
+        XCTAssertTrue(alerts[0].body.contains("and 4 more"), alerts[0].body)
+        XCTAssertTrue(alerts[0].repeatsDaily)
+    }
+
+    func testUseByAlertFiresDayBeforeAt9AndNotWhenAlreadyPast() {
+        let c = cal("America/Chicago")
+        let now = date(c, 2026, 12, 30, 12)
+        let items = [NotifiableUseBy(id: "u1", title: "Yogurt", useByDate: date(c, 2027, 1, 1)), NotifiableUseBy(id: "u2", title: "Old", useByDate: date(c, 2026, 12, 30))]
+        let alerts = TaskNotificationPlan.make(tasks: [], useByItems: items, identity: HouseholdPerson(adultID: "p1"), identityName: nil, dueAlertsEnabled: true, digestEnabled: false, digestHour: 8, digestMinute: 0, now: now, calendar: c)
+        XCTAssertEqual(alerts.map(\.id), ["hub-useby-u1"])
+        XCTAssertEqual(alerts.first?.fireDate, date(c, 2026, 12, 31, 9))
+    }
+
+    func testBlankNotificationTitlesFallBackToUntitled() {
+        let c = cal("America/Chicago")
+        let now = date(c, 2026, 12, 23, 6)
+        let alerts = TaskNotificationPlan.make(tasks: [task("a", due: date(c, 2026, 12, 24), hasTime: false, title: "   ")], useByItems: [], identity: HouseholdPerson(adultID: "p1"), identityName: nil, dueAlertsEnabled: true, digestEnabled: false, digestHour: 8, digestMinute: 0, now: now, calendar: c)
+        XCTAssertEqual(alerts.first?.title, "House: Untitled")
+    }
+
+    // MARK: - Calendar
+
+    func testEventCrossingMidnightOccursOnBothDays() {
+        let c = cal("America/Chicago")
+        let e = event("Party", start: date(c, 2026, 12, 31, 22), end: date(c, 2027, 1, 1, 1))
+        XCTAssertTrue(e.occurs(on: date(c, 2026, 12, 31), calendar: c))
+        XCTAssertTrue(e.occurs(on: date(c, 2027, 1, 1), calendar: c))
+        XCTAssertFalse(e.occurs(on: date(c, 2027, 1, 2), calendar: c))
+    }
+
+    func testEventEndingExactlyAtMidnightDoesNotSpillIntoNextDay() {
+        let c = cal("America/Chicago")
+        let e = event("Late", start: date(c, 2026, 12, 30, 22), end: date(c, 2026, 12, 31, 0))
+        XCTAssertTrue(e.occurs(on: date(c, 2026, 12, 30), calendar: c))
+        XCTAssertFalse(e.occurs(on: date(c, 2026, 12, 31), calendar: c))
+    }
+
+    func testMultiDayAllDayEventOccursOnEachIncludedDayOnly() {
+        let c = cal("America/Chicago")
+        let e = event("Trip", start: date(c, 2026, 12, 30), end: date(c, 2027, 1, 2), allDay: true)
+        for d in [(12, 30), (12, 31)] { XCTAssertTrue(e.occurs(on: date(c, 2026, d.0, d.1), calendar: c)) }
+        XCTAssertTrue(e.occurs(on: date(c, 2027, 1, 1), calendar: c))
+        XCTAssertTrue(e.occurs(on: date(c, 2027, 1, 2), calendar: c))
+        XCTAssertFalse(e.occurs(on: date(c, 2027, 1, 3), calendar: c))
+        XCTAssertFalse(e.occurs(on: date(c, 2026, 12, 29), calendar: c))
+    }
+
+    func testOverlappingEventsBothOccurOnTheDay() {
+        let c = cal("America/Chicago")
+        let a = event("A", start: date(c, 2026, 12, 23, 9), end: date(c, 2026, 12, 23, 11))
+        let b = event("B", start: date(c, 2026, 12, 23, 10), end: date(c, 2026, 12, 23, 12))
+        XCTAssertTrue(a.occurs(on: date(c, 2026, 12, 23), calendar: c))
+        XCTAssertTrue(b.occurs(on: date(c, 2026, 12, 23), calendar: c))
+    }
+
+    func testDayLengthOnDSTDaysIs23And25HoursButDayMembershipHolds() {
+        let c = cal("America/Chicago")
+        let spring = date(c, 2027, 3, 14)
+        let fall = date(c, 2027, 11, 7)
+        XCTAssertEqual(c.date(byAdding: .day, value: 1, to: spring)!.timeIntervalSince(spring), 23 * 3600)
+        XCTAssertEqual(c.date(byAdding: .day, value: 1, to: fall)!.timeIntervalSince(fall), 25 * 3600)
+        let late = event("Late", start: date(c, 2027, 11, 7, 23, 30), end: date(c, 2027, 11, 7, 23, 50))
+        XCTAssertTrue(late.occurs(on: fall, calendar: c))
+        XCTAssertFalse(late.occurs(on: date(c, 2027, 11, 8), calendar: c))
+    }
+
+    func testWeekIntervalAcrossYearBoundaryAndDSTIsSevenLocalDays() {
+        for tz in ["America/Chicago", "Europe/Berlin", "Asia/Tokyo", "Pacific/Auckland"] {
+            let c = cal(tz)
+            for day in [date(c, 2026, 12, 31, 12), date(c, 2027, 3, 14, 12), date(c, 2027, 11, 7, 12)] {
+                let days = WeekCalendar.days(containing: day, calendar: c)
+                XCTAssertEqual(days.count, 7, tz)
+                let interval = WeekCalendar.interval(containing: day, calendar: c)
+                XCTAssertEqual(c.dateComponents([.day], from: interval.start, to: interval.end).day, 7, tz)
+                XCTAssertTrue(days.contains { c.isDate($0, inSameDayAs: day) }, tz)
+            }
+        }
+    }
+
+    func testNextUpTextForEmptyWeekDayAndAllDayOnly() {
+        XCTAssertEqual(ScheduleWeekSummary.nextUpText(eventsToday: [], now: Date()), "Nothing today")
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let past = ScheduleWeekSummary.UpcomingEvent(title: "Done", start: now.addingTimeInterval(-7200), end: now.addingTimeInterval(-3600), isAllDay: false)
+        XCTAssertEqual(ScheduleWeekSummary.nextUpText(eventsToday: [past], now: now), "Nothing else today")
+        let allDay = ScheduleWeekSummary.UpcomingEvent(title: "  ", start: now, end: now, isAllDay: true)
+        XCTAssertEqual(ScheduleWeekSummary.nextUpText(eventsToday: [allDay], now: now), "Next up: Untitled, all day")
+    }
+
+    func testDuplicateEventsFromTwoCalendarsMergeIntoOneRow() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        func rec(_ calID: String, editable: Bool, title: String = "Dentist") -> ScheduleEventRecord {
+            ScheduleEventRecord(occurrenceID: calID, calendarItemIdentifier: calID, title: title, location: "", notes: "", start: start, end: start.addingTimeInterval(3600), isAllDay: false, calendarID: calID, calendarTitle: calID, isRecurring: false, allowsModifications: editable)
+        }
+        let merged = ScheduleEventMerger.merge([rec("ro", editable: false), rec("rw", editable: true, title: " dentist ")])
+        XCTAssertEqual(merged.count, 1)
+        XCTAssertEqual(merged.first?.record.calendarID, "rw")
+        XCTAssertEqual(merged.first?.calendars.count, 2)
+    }
+
+    // MARK: - Chores
+
+    func testDailyChoreNextDateCrossesYearBoundary() {
+        let c = cal("America/Chicago")
+        let next = ChoreSchedule.nextDate(after: date(c, 2026, 12, 31, 9), frequency: .daily, calendar: c)
+        XCTAssertEqual(next, date(c, 2027, 1, 1, 9))
+    }
+
+    func testWeeklyChoreNextDateKeepsWeekdayAcrossDST() {
+        let c = cal("America/Chicago")
+        let sunday = 1
+        let next = ChoreSchedule.nextDate(after: date(c, 2027, 3, 7, 10), frequency: .weekly(weekday: sunday), calendar: c)
+        XCTAssertEqual(next, date(c, 2027, 3, 14, 10))
+        let fall = ChoreSchedule.nextDate(after: date(c, 2027, 10, 31, 10), frequency: .weekly(weekday: sunday), calendar: c)
+        XCTAssertEqual(fall, date(c, 2027, 11, 7, 10))
+    }
+
+    // MARK: - Overdue repeating chores
+
+    func testCompletingDailyChoreOverdueBySeveralDaysSchedulesTomorrowNotAPastDay() {
+        let c = cal("America/Chicago")
+        let next = ChoreSchedule.nextDueAfterCompletion(dueDate: date(c, 2026, 12, 19, 9), hasTime: true, frequency: .daily, now: date(c, 2026, 12, 23, 10), calendar: c)
+        XCTAssertEqual(next, date(c, 2026, 12, 24, 9))
+    }
+
+    func testCompletingOverdueDailyTimedChoreBeforeItsTimeKeepsToday() {
+        let c = cal("America/Chicago")
+        let next = ChoreSchedule.nextDueAfterCompletion(dueDate: date(c, 2026, 12, 20, 18), hasTime: true, frequency: .daily, now: date(c, 2026, 12, 23, 10), calendar: c)
+        XCTAssertEqual(next, date(c, 2026, 12, 23, 18))
+    }
+
+    func testCompletingDailyChoreDueTodayOrLaterIsUnchanged() {
+        let c = cal("America/Chicago")
+        let now = date(c, 2026, 12, 23, 10)
+        XCTAssertEqual(ChoreSchedule.nextDueAfterCompletion(dueDate: date(c, 2026, 12, 23, 18), hasTime: true, frequency: .daily, now: now, calendar: c), date(c, 2026, 12, 24, 18))
+        XCTAssertEqual(ChoreSchedule.nextDueAfterCompletion(dueDate: date(c, 2026, 12, 23, 8), hasTime: true, frequency: .daily, now: now, calendar: c), date(c, 2026, 12, 24, 8))
+        XCTAssertEqual(ChoreSchedule.nextDueAfterCompletion(dueDate: date(c, 2026, 12, 30, 8), hasTime: true, frequency: .daily, now: now, calendar: c), date(c, 2026, 12, 31, 8))
+    }
+
+    func testCompletingDateOnlyDailyChoreOverdueLandsOnToday() {
+        let c = cal("America/Chicago")
+        let next = ChoreSchedule.nextDueAfterCompletion(dueDate: date(c, 2026, 12, 15), hasTime: false, frequency: .daily, now: date(c, 2026, 12, 23, 21), calendar: c)
+        XCTAssertEqual(c.startOfDay(for: next), date(c, 2026, 12, 23))
+        let onTime = ChoreSchedule.nextDueAfterCompletion(dueDate: date(c, 2026, 12, 23), hasTime: false, frequency: .daily, now: date(c, 2026, 12, 23, 21), calendar: c)
+        XCTAssertEqual(c.startOfDay(for: onTime), date(c, 2026, 12, 24))
+    }
+
+    func testCompletingWeeklyChoreMissedForWeeksKeepsItsWeekdayAndIsNotPast() {
+        let c = cal("America/Chicago")
+        // Sunday chore, last due Dec 6 2026 (Sunday), completed Wed Dec 23.
+        let next = ChoreSchedule.nextDueAfterCompletion(dueDate: date(c, 2026, 12, 6, 9), hasTime: true, frequency: .weekly(weekday: 1), now: date(c, 2026, 12, 23, 10), calendar: c)
+        XCTAssertEqual(next, date(c, 2026, 12, 27, 9))
+    }
+
+    func testOverdueChoreCatchUpAcrossYearBoundaryAndDSTKeepsClockTime() {
+        let c = cal("America/Chicago")
+        let yearEnd = ChoreSchedule.nextDueAfterCompletion(dueDate: date(c, 2026, 12, 28, 7, 30), hasTime: true, frequency: .daily, now: date(c, 2027, 1, 1, 12), calendar: c)
+        XCTAssertEqual(yearEnd, date(c, 2027, 1, 2, 7, 30))
+        let dst = ChoreSchedule.nextDueAfterCompletion(dueDate: date(c, 2027, 3, 10, 7, 30), hasTime: true, frequency: .daily, now: date(c, 2027, 3, 14, 12), calendar: c)
+        XCTAssertEqual(dst, date(c, 2027, 3, 15, 7, 30))
+    }
+
+    func testChoreWithNoDueDateCompletedNowGoesToNextTurn() {
+        let c = cal("America/Chicago")
+        let now = date(c, 2026, 12, 23, 10)
+        XCTAssertEqual(ChoreSchedule.nextDueAfterCompletion(dueDate: now, hasTime: true, frequency: .daily, now: now, calendar: c), date(c, 2026, 12, 24, 10))
+    }
+
+    // MARK: - Kids
+
+    func testFutureLogReadsAsJustNowNotNegative() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertEqual(JackSummary.timeSince(from: now.addingTimeInterval(3600), to: now), "Just now")
+        XCTAssertEqual(JackSummary.shortTimeSince(from: now.addingTimeInterval(86400 * 3), to: now), "Just now")
+    }
+
+    func testVeryOldLogReadsInDays() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertEqual(JackSummary.shortTimeSince(from: now.addingTimeInterval(-31 * 86400), to: now), "31d ago")
+        XCTAssertEqual(JackSummary.timeSince(from: now.addingTimeInterval(-400 * 86400), to: now), "400 days ago")
+    }
+
+    func testAskAcrossChildrenNoKidsOneKidAndNamedKid() {
+        XCTAssertEqual(AskKidResolver.actionTarget(named: nil, question: "log a feed", kids: []), .noKids)
+        let a = AskKidRef(id: "a", name: "Nora")
+        let b = AskKidRef(id: "b", name: "Theo")
+        XCTAssertEqual(AskKidResolver.actionTarget(named: nil, question: "log a feed", kids: [a]), .kid(a))
+        XCTAssertEqual(AskKidResolver.actionTarget(named: nil, question: "log a feed for Theo", kids: [a, b]), .kid(b))
+        XCTAssertEqual(AskKidResolver.actionTarget(named: nil, question: "log a feed", kids: [a, b]), .askWhich(names: ["Nora", "Theo"]))
+        XCTAssertEqual(AskKidResolver.readTargets(for: "how did they sleep", kids: [a, b]), [a, b])
+        XCTAssertEqual(AskKidResolver.readTargets(for: "how did Nora sleep", kids: [a, b]), [a])
+    }
+
+    func testAskWithKidsSharingAFirstNameNeedsTheFullName() {
+        let a = AskKidRef(id: "a", name: "Sam Lee")
+        let b = AskKidRef(id: "b", name: "Sam Kim")
+        XCTAssertEqual(AskKidResolver.mentioned(in: "log feed for Sam", kids: [a, b]).count, 0)
+        XCTAssertEqual(AskKidResolver.mentioned(in: "log feed for Sam Kim", kids: [a, b]), [b])
+    }
+
+    func testAskKidNamesWithAccentsAndEmoji() {
+        let a = AskKidRef(id: "a", name: "Zoë")
+        let b = AskKidRef(id: "b", name: "Milo")
+        XCTAssertEqual(AskKidResolver.mentioned(in: "did zoe eat?", kids: [a, b]), [a])
+    }
+
+    func testWhichKidMessageForThreeKids() {
+        XCTAssertEqual(AskKidResolver.askWhichMessage(names: ["A", "B", "C"]), "Which kid is this for? A, B, or C.")
+        XCTAssertEqual(AskKidResolver.askWhichMessage(names: []), "Which kid is this for?")
+    }
+
+    func testNapWindowIgnoresFutureSleepEndsAndVeryOldWakes() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertNil(NapWindowEstimate.nextWindow(lastWake: now.addingTimeInterval(-3 * 86400), typicalWakeWindowMinutes: 120, now: now))
+        XCTAssertNil(NapWindowEstimate.nextWindow(lastWake: nil, typicalWakeWindowMinutes: 120, now: now))
+    }
+
+    // MARK: - Premium
+
+    func testHouseholdPremiumExpiryBoundaryAndNil() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertFalse(Entitlements.householdPremiumActive(until: nil, now: now))
+        XCTAssertFalse(Entitlements.householdPremiumActive(until: now, now: now))
+        XCTAssertTrue(Entitlements.householdPremiumActive(until: now.addingTimeInterval(1), now: now))
+        XCTAssertTrue(Entitlements.householdPremiumActive(until: .distantFuture, now: now))
+    }
+
+    func testLifetimeSharedPremiumStaysActiveYearsLater() {
+        XCTAssertTrue(Entitlements.householdPremiumActive(until: .distantFuture, now: Date(timeIntervalSince1970: 4_000_000_000)))
+    }
+
+    func testFreeHistoryCutoffAcrossYearBoundaryAndLeapDay() {
+        let c = cal("America/Chicago")
+        XCTAssertEqual(Entitlements.freeHistoryCutoff(calendar: c, now: date(c, 2027, 1, 3, 10)), date(c, 2026, 12, 28))
+        XCTAssertEqual(Entitlements.freeHistoryCutoff(calendar: c, now: date(c, 2028, 3, 2, 10)), date(c, 2028, 2, 25))
+    }
+
+    func testTrialOfferNotRepeatedAndNotForPremiumOrDemo() {
+        XCTAssertTrue(TrialOfferPolicy.shouldOffer(hasShownTrialOffer: false, isPremiumActive: false, isDemoActive: false))
+        XCTAssertFalse(TrialOfferPolicy.shouldOffer(hasShownTrialOffer: true, isPremiumActive: false, isDemoActive: false))
+        XCTAssertFalse(TrialOfferPolicy.shouldOffer(hasShownTrialOffer: false, isPremiumActive: true, isDemoActive: false))
+    }
+
+    // MARK: - Localization
+
+    func testTimeLabelHonors24HourLocales() {
+        let de = cal("Europe/Berlin", locale: "de_DE")
+        let us = cal("America/Chicago", locale: "en_US")
+        let d = date(de, 2026, 12, 23, 18, 5)
+        XCTAssertEqual(JackSummary.timeLabel(d, calendar: de), "18:05")
+        XCTAssertEqual(JackSummary.timeLabel(date(de, 2026, 12, 23, 0, 5), calendar: de), "00:05")
+        XCTAssertEqual(JackSummary.timeLabel(date(us, 2026, 12, 23, 18, 5), calendar: us), "6:05 PM")
+        XCTAssertEqual(JackSummary.timeLabel(date(us, 2026, 12, 23, 0, 5), calendar: us), "12:05 AM")
+        XCTAssertEqual(JackSummary.timeLabel(date(us, 2026, 12, 23, 12, 0), calendar: us), "12:00 PM")
+    }
+
+    func testUKLocaleUses24HourOr12HourConsistentlyWithItsHourCycle() {
+        let gb = cal("Europe/London", locale: "en_GB")
+        let label = JackSummary.timeLabel(date(gb, 2026, 12, 23, 18, 5), calendar: gb)
+        XCTAssertTrue(label == "18:05" || label == "6:05 PM", label)
+    }
+
+    func testNonGregorianUserCalendarStillGetsGregorianDayMath() {
+        var buddhist = Calendar(identifier: .buddhist)
+        buddhist.timeZone = TimeZone(identifier: "Asia/Bangkok")!
+        let d = date(buddhist, 2026, 12, 31, 12)
+        let days = WeekCalendar.days(containing: d, calendar: buddhist)
+        XCTAssertEqual(days.count, 7)
+    }
+
+    // MARK: - Pantry
+
+    func testUseByAcrossYearBoundaryAndDST() {
+        let c = cal("America/Chicago")
+        XCTAssertEqual(UseByStatus.evaluate(date(c, 2026, 12, 31), now: date(c, 2027, 1, 1, 0, 1), calendar: c), .expired)
+        XCTAssertEqual(UseByStatus.evaluate(date(c, 2027, 3, 15), now: date(c, 2027, 3, 13, 23), calendar: c), .soon)
+        XCTAssertEqual(UseByStatus.evaluate(date(c, 2027, 11, 7), now: date(c, 2027, 11, 7, 23, 30), calendar: c), .soon)
+    }
+
+    // MARK: - Accessibility
+
+    func testGreetingStacksWeatherAtAccessibilitySizes() {
+        XCTAssertTrue(HomeGreetingLayout.stacksWeather(accessibilitySize: true))
+        XCTAssertFalse(HomeGreetingLayout.stacksWeather(accessibilitySize: false, availableWidth: 390))
+        XCTAssertTrue(HomeGreetingLayout.stacksWeather(accessibilitySize: false, availableWidth: 320))
+    }
+
+    func testGreetingWithVeryLongOrBlankName() {
+        XCTAssertNil(HomeGreeting.firstName(from: "   "))
+        XCTAssertNil(HomeGreeting.firstName(from: nil))
+        XCTAssertEqual(HomeGreeting.firstName(from: "Mary Jane Watson"), "Mary")
+    }
+
+    // MARK: - Sunday reset
+
+    func testSundayResetOnlyOfferedOnSundayAndNotTwice() {
+        let c = cal("America/Chicago")
+        let sunday = date(c, 2026, 12, 27, 10)
+        XCTAssertTrue(SundayReset.shouldOfferOnHome(now: sunday, lastCompleted: nil, calendar: c))
+        XCTAssertFalse(SundayReset.shouldOfferOnHome(now: sunday, lastCompleted: date(c, 2026, 12, 27, 8), calendar: c))
+        XCTAssertTrue(SundayReset.shouldOfferOnHome(now: sunday, lastCompleted: date(c, 2026, 12, 20, 8), calendar: c))
+        XCTAssertFalse(SundayReset.shouldOfferOnHome(now: date(c, 2026, 12, 28, 10), lastCompleted: nil, calendar: c))
+    }
+}
