@@ -81,6 +81,12 @@ struct HouseholdListRecord: Codable, Equatable {
 }
 
 extension HouseholdListRecord {
+    enum CodingKeys: String, CodingKey {
+        case id, bucket, title, notes, isCompleted, dueDate, dueHasTime, completionDate, createdAt, recurrence
+        /// "yyyy-MM-dd" of a date-only due date. See `DateOnlyDue`.
+        case dueDay
+    }
+
     /// Every field decodes with a fallback (declared in an extension so the
     /// memberwise/default initializer above stays available), the same way
     /// `BrightDoorWidgetSnapshot` does — so a record written by an older or
@@ -95,13 +101,41 @@ extension HouseholdListRecord {
         title = try container.decodeIfPresent(String.self, forKey: .title) ?? ""
         notes = try container.decodeIfPresent(String.self, forKey: .notes) ?? ""
         isCompleted = try container.decodeIfPresent(Bool.self, forKey: .isCompleted) ?? false
-        dueDate = try container.decodeIfPresent(Date.self, forKey: .dueDate)
         dueHasTime = try container.decodeIfPresent(Bool.self, forKey: .dueHasTime) ?? false
+        let storedDue = try container.decodeIfPresent(Date.self, forKey: .dueDate)
+        if let storedDue, !dueHasTime {
+            dueDate = DateOnlyDue.inMemory(stored: storedDue, dueDay: try? container.decodeIfPresent(String.self, forKey: .dueDay))
+        } else {
+            dueDate = storedDue
+        }
         completionDate = try container.decodeIfPresent(Date.self, forKey: .completionDate)
         createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
         recurrence = try container.decodeIfPresent(HouseholdRecurrence.self, forKey: .recurrence)
     }
+    /// Writes date-only due dates in the floating-day format (noon UTC plus
+    /// `dueDay`); see `DateOnlyDue`.
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(bucket, forKey: .bucket)
+        try container.encode(title, forKey: .title)
+        try container.encode(notes, forKey: .notes)
+        try container.encode(isCompleted, forKey: .isCompleted)
+        try container.encode(dueHasTime, forKey: .dueHasTime)
+        if let dueDate, !dueHasTime {
+            let floating = DateOnlyDue.stored(inMemory: dueDate)
+            try container.encode(floating.date, forKey: .dueDate)
+            try container.encode(floating.dueDay, forKey: .dueDay)
+        } else {
+            try container.encodeIfPresent(dueDate, forKey: .dueDate)
+        }
+        try container.encodeIfPresent(completionDate, forKey: .completionDate)
+        try container.encode(createdAt, forKey: .createdAt)
+        try container.encodeIfPresent(recurrence, forKey: .recurrence)
+    }
+
 }
+
 
 /// Groceries, Pantry, House/Tasks to-dos (including chores), and Milestones
 /// — every list `ReminderStore` used to keep in Apple Reminders, now synced
@@ -471,6 +505,12 @@ struct HouseholdCustomListItem: Codable, Equatable, Identifiable {
 }
 
 extension HouseholdCustomListItem {
+    enum CodingKeys: String, CodingKey {
+        case id, listID, title, isCompleted, createdAt, completionDate, notes, dueDate, dueHasTime
+        /// "yyyy-MM-dd" of a date-only due date. See `DateOnlyDue`.
+        case dueDay
+    }
+
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decodeIfPresent(String.self, forKey: .id) ?? UUID().uuidString
@@ -480,10 +520,37 @@ extension HouseholdCustomListItem {
         createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
         completionDate = try container.decodeIfPresent(Date.self, forKey: .completionDate)
         notes = try container.decodeIfPresent(String.self, forKey: .notes) ?? ""
-        dueDate = try container.decodeIfPresent(Date.self, forKey: .dueDate)
         dueHasTime = try container.decodeIfPresent(Bool.self, forKey: .dueHasTime) ?? false
+        let storedDue = try container.decodeIfPresent(Date.self, forKey: .dueDate)
+        if let storedDue, !dueHasTime {
+            dueDate = DateOnlyDue.inMemory(stored: storedDue, dueDay: try? container.decodeIfPresent(String.self, forKey: .dueDay))
+        } else {
+            dueDate = storedDue
+        }
     }
+    /// Writes date-only due dates in the floating-day format (noon UTC plus
+    /// `dueDay`); see `DateOnlyDue`.
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(listID, forKey: .listID)
+        try container.encode(title, forKey: .title)
+        try container.encode(isCompleted, forKey: .isCompleted)
+        try container.encode(createdAt, forKey: .createdAt)
+        try container.encodeIfPresent(completionDate, forKey: .completionDate)
+        try container.encode(notes, forKey: .notes)
+        try container.encode(dueHasTime, forKey: .dueHasTime)
+        if let dueDate, !dueHasTime {
+            let floating = DateOnlyDue.stored(inMemory: dueDate)
+            try container.encode(floating.date, forKey: .dueDate)
+            try container.encode(floating.dueDay, forKey: .dueDay)
+        } else {
+            try container.encodeIfPresent(dueDate, forKey: .dueDate)
+        }
+    }
+
 }
+
 
 /// Display name/icon/hidden flag for House and Tasks, letting a family
 /// rename, re-icon, or hide BrightDoor's two built-in to-do lists the same

@@ -102,6 +102,16 @@ enum Entitlements {
     /// device — `until` set and still in the future. `until == nil` (no
     /// shared Premium yet, or a record from before this field existed)
     /// reads as not active rather than crashing or assuming coverage.
+    /// This device's own Premium, re-checked against the clock: StoreKit is
+    /// only re-read on launch, foreground, and transaction updates, so a
+    /// subscription that runs out while the app stays open would otherwise
+    /// keep Premium unlocked until the next refresh.
+    static func ownPremiumActive(isPremium: Bool, until: Date?, now: Date = Date()) -> Bool {
+        guard isPremium else { return false }
+        guard let until else { return true }
+        return until > now
+    }
+
     static func householdPremiumActive(until: Date?, now: Date = Date()) -> Bool {
         guard let until else { return false }
         return until > now

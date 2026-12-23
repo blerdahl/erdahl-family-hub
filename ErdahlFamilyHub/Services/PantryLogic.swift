@@ -96,9 +96,21 @@ enum PantryName {
     ]
 
     static func matchKey(_ raw: String) -> String {
-        let name = parse(raw).name
+        let name = droppingTrailingCount(parse(raw).name)
         guard !name.isEmpty else { return "" }
         return IngredientLineParser.matchKey(name)
+    }
+
+    /// "milk x2", "milk ×2", "milk (2)", "milk (x2)" name the same item as
+    /// "milk" for duplicate checks. Only used for matching, never display.
+    static func droppingTrailingCount(_ name: String) -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        let pattern = #"^(.*\S)\s*(?:[x×]\s*\d+|\(\s*[x×]?\s*\d+\s*\))$"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return trimmed }
+        let range = NSRange(trimmed.startIndex..., in: trimmed)
+        guard let match = regex.firstMatch(in: trimmed, range: range),
+              let r = Range(match.range(at: 1), in: trimmed) else { return trimmed }
+        return String(trimmed[r])
     }
 
     static func parse(_ raw: String) -> Parsed {
@@ -113,7 +125,27 @@ enum PantryName {
         guard let leading = leadingAmount(in: collapsed) else {
             return Parsed(name: stripPeriod(collapsed), quantity: nil, unit: nil)
         }
-        let afterAmount = leading.rest.trimmingCharacters(in: .whitespaces)
+        // A number glued to letters or a hyphen is part of the name, not a
+        // count: "7up", "7-up". Glued units ("2lb milk") still count.
+        if let first = leading.rest.first, first.isLetter || first == "-" {
+            let word = String(leading.rest.prefix(while: \.isLetter))
+            let isUnit = PantryUnits.canonical(word) != nil
+            let isTimes = ["x", "X", "×"].contains(word) && leading.rest.dropFirst(word.count).first?.isWhitespace == true
+            if !isUnit && !isTimes {
+                return Parsed(name: stripPeriod(collapsed), quantity: nil, unit: nil)
+            }
+        }
+        var afterAmount = leading.rest.trimmingCharacters(in: .whitespaces)
+        // "2x milk" / "2 x milk" / "2× milk": the x is a count marker.
+        if let marker = afterAmount.first, marker == "x" || marker == "X" || marker == "×" {
+            let rest = afterAmount.dropFirst()
+            if rest.first?.isWhitespace == true {
+                let name = cleanName(String(rest))
+                if !name.isEmpty {
+                    return Parsed(name: name, quantity: leading.value, unit: nil)
+                }
+            }
+        }
         if let unit = leadingUnit(in: afterAmount) {
             let name = cleanName(unit.rest)
             if !name.isEmpty {

@@ -140,6 +140,9 @@ struct ErdahlFamilyHubApp: App {
 
     init() {
         HubAppearance.install()
+        // Remember the zone older date-only due dates were written in, before
+        // any list is read (see `DateOnlyDue`).
+        _ = DateOnlyDue.legacyTimeZone()
         let graph = AppGraph()
         _graph = State(initialValue: graph)
         FamilyCloudAppDelegate.sharedFamilyCloud = graph.familyCloud

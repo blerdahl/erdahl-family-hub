@@ -19,6 +19,8 @@ import StoreKit
 @Observable
 final class EntitlementStore {
     private(set) var isPremium = false
+    /// When this device's own Premium runs out (nil if unknown or none).
+    private(set) var ownPremiumUntil: Date?
     private(set) var products: [Product] = []
     private(set) var isLoadingProducts = false
     private(set) var purchaseError: String?
@@ -130,19 +132,20 @@ final class EntitlementStore {
         // `expirationDate`; treated as covering indefinitely, same as what
         // `HouseholdPremiumRecord.premiumUntil` stores for a lifetime
         // purchase shared with the household.
-        var ownPremiumUntil: Date?
+        var latestUntil: Date?
         for await result in Transaction.currentEntitlements {
             guard case .verified(let transaction) = result else { continue }
             if Entitlements.productIDs.contains(transaction.productID), transaction.revocationDate == nil {
                 active = true
                 let until = transaction.expirationDate ?? .distantFuture
-                if until > (ownPremiumUntil ?? .distantPast) {
-                    ownPremiumUntil = until
+                if until > (latestUntil ?? .distantPast) {
+                    latestUntil = until
                 }
             }
         }
         isPremium = active
-        await retractSharedPremiumIfNeeded(ownUntil: active ? ownPremiumUntil : nil)
+        ownPremiumUntil = active ? latestUntil : nil
+        await retractSharedPremiumIfNeeded(ownUntil: active ? latestUntil : nil)
         if active {
             await shareOwnPremiumWithHouseholdIfNeeded(until: ownPremiumUntil)
         }
@@ -281,7 +284,7 @@ final class EntitlementStore {
 
     func isUnlocked(_ feature: Entitlements.Feature) -> Bool {
         Self.resolvedUnlock(
-            isPremium: isPremium,
+            isPremium: Entitlements.ownPremiumActive(isPremium: isPremium, until: ownPremiumUntil),
             debugForceFreeTier: debugForceFreeTier,
             unlocksEverythingForTesting: unlocksEverythingForTesting,
             householdPremiumActive: Entitlements.householdPremiumActive(until: householdPremiumUntil)
@@ -292,7 +295,7 @@ final class EntitlementStore {
     /// row), using the same precedence as `isUnlocked`.
     var isPremiumActive: Bool {
         Self.resolvedUnlock(
-            isPremium: isPremium,
+            isPremium: Entitlements.ownPremiumActive(isPremium: isPremium, until: ownPremiumUntil),
             debugForceFreeTier: debugForceFreeTier,
             unlocksEverythingForTesting: unlocksEverythingForTesting,
             householdPremiumActive: Entitlements.householdPremiumActive(until: householdPremiumUntil)
@@ -303,7 +306,7 @@ final class EntitlementStore {
     /// purchase rather than this device's own — Settings' status row uses
     /// this to show "Premium (shared by <name>)" instead of plain "Active".
     var isPremiumViaHousehold: Bool {
-        guard !isPremium, !debugForceFreeTier, !unlocksEverythingForTesting else { return false }
+        guard !Entitlements.ownPremiumActive(isPremium: isPremium, until: ownPremiumUntil), !debugForceFreeTier, !unlocksEverythingForTesting else { return false }
         return Entitlements.householdPremiumActive(until: householdPremiumUntil)
     }
 

@@ -1439,8 +1439,16 @@ final class ReminderStore: HubErrorReporting {
         if components.calendar == nil {
             components.calendar = .current
         }
+        let hasTime = components.hour != nil
+        // A date-only Reminders due date names a calendar day; read its
+        // year/month/day directly so a time zone on the components (or a
+        // different zone on this phone) can't move it to the day before or after.
+        if !hasTime, let year = components.year, let month = components.month, let day = components.day,
+           let noon = DateOnlyDue.inMemory(year: year, month: month, day: day) {
+            return (noon, false)
+        }
         guard let date = components.date else { return nil }
-        return (date, components.hour != nil)
+        return (date, hasTime)
     }
 
     private func resolveCalendar(id: String?, name: String, in calendars: [EKCalendar]? = nil) -> EKCalendar? {

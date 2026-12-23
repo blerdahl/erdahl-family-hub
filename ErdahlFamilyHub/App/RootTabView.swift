@@ -78,6 +78,9 @@ struct RootTabView: View {
             adoptCurrentTimeZoneIfChanged()
             jack.recomputeFromCache()
             schedule.reloadAnchor()
+            // Date-only due dates are held as noon on their day in the
+            // phone's zone, so re-read the lists in the new zone.
+            Task { await reminders.refresh() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in
             Task {
@@ -128,10 +131,12 @@ struct RootTabView: View {
                 Task {
                     await jackNativeLog.drainPendingWidgetLogs()
                     jackNativeLog.refreshWidgetSnapshots()
+                    // Reset the zone before re-reading lists, so date-only due
+                    // dates are placed on their day in the phone's new zone.
+                    adoptCurrentTimeZoneIfChanged()
                     await reminders.refresh()
                     schedule.reloadAnchor()
                     family.refresh()
-                    adoptCurrentTimeZoneIfChanged()
                     await jack.refreshIfSignedIn()
                     await entitlements.refreshOnForeground()
                     // Still catch up on foreground: a silent push can be

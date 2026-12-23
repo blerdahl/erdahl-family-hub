@@ -593,7 +593,8 @@ final class CP31ScenarioTests: XCTestCase {
         let merged = FamilyRecordMerge.resolve(local: syncRecord(jsonText(local), 20), remote: syncRecord(jsonText(remote), 10), basePayload: jsonText(base))
         let item = try decodeItem(merged.payload)
         XCTAssertEqual(item.title, "Dishes and pans")
-        XCTAssertEqual(item.dueDate, Date(timeIntervalSince1970: 1_800_090_000))
+        // Date-only due dates are read back as noon on their calendar day (see DateOnlyDue).
+        XCTAssertEqual(item.dueDate.map { Calendar.current.startOfDay(for: $0) }, Calendar.current.startOfDay(for: Date(timeIntervalSince1970: 1_800_090_000)))
     }
 
     func testMergeSameFieldChangedOnBothPhonesUsesNewerWrite() throws {
