@@ -496,4 +496,142 @@ final class CP31ScenarioTests: XCTestCase {
         XCTAssertTrue(SundayReset.shouldOfferOnHome(now: sunday, lastCompleted: date(c, 2026, 12, 20, 8), calendar: c))
         XCTAssertFalse(SundayReset.shouldOfferOnHome(now: date(c, 2026, 12, 28, 10), lastCompleted: nil, calendar: c))
     }
+
+    // MARK: - Memories / monthly birthdays
+
+    func testOnThisDayMonthEndRuleAndFutureEntries() {
+        let c = cal("America/Chicago")
+        XCTAssertEqual(OnThisDay.monthsAgo(from: date(c, 2026, 1, 31), to: date(c, 2026, 2, 28), calendar: c), 1)
+        XCTAssertNil(OnThisDay.monthsAgo(from: date(c, 2026, 1, 31), to: date(c, 2026, 2, 27), calendar: c))
+        XCTAssertEqual(OnThisDay.monthsAgo(from: date(c, 2025, 12, 23), to: date(c, 2026, 12, 23), calendar: c), 12)
+        XCTAssertNil(OnThisDay.monthsAgo(from: date(c, 2027, 1, 23), to: date(c, 2026, 12, 23), calendar: c))
+        XCTAssertNil(OnThisDay.monthsAgo(from: date(c, 2026, 12, 23), to: date(c, 2026, 12, 23), calendar: c))
+        XCTAssertEqual(OnThisDay.label(monthsAgo: 12), "1 year ago today")
+        XCTAssertEqual(OnThisDay.label(monthsAgo: 24), "2 years ago today")
+    }
+
+    func testLeapDayBirthdayMonthlyPromptLandsOnFeb28InNonLeapYears() {
+        let c = cal("America/Chicago")
+        XCTAssertEqual(MonthlyBirthday.monthsOldToday(birthDate: date(c, 2028, 2, 29), today: date(c, 2029, 2, 28), calendar: c), 12)
+        XCTAssertEqual(MonthlyBirthday.monthsOldToday(birthDate: date(c, 2028, 2, 29), today: date(c, 2028, 3, 29), calendar: c), 1)
+    }
+
+    func testNextMonthlyBirthdayIsAlwaysInTheFutureAndAt9AM() {
+        let c = cal("America/Chicago")
+        let birth = date(c, 2026, 3, 31)
+        for now in [date(c, 2026, 4, 30, 10), date(c, 2026, 12, 31, 23), date(c, 2028, 2, 29, 8), date(c, 2029, 6, 15)] {
+            let next = MonthlyBirthday.next(birthDate: birth, after: now, calendar: c)
+            XCTAssertNotNil(next)
+            if let next {
+                XCTAssertGreaterThan(next.date, now)
+                XCTAssertEqual(c.component(.hour, from: next.date), 9)
+                XCTAssertTrue(MonthlyBirthday.shouldPrompt(months: next.months))
+            }
+        }
+    }
+
+    func testMonthlyBirthdayPromptsStopAfterTwoYearsExceptWholeYears() {
+        XCTAssertTrue(MonthlyBirthday.shouldPrompt(months: 24))
+        XCTAssertFalse(MonthlyBirthday.shouldPrompt(months: 25))
+        XCTAssertTrue(MonthlyBirthday.shouldPrompt(months: 36))
+        XCTAssertFalse(MonthlyBirthday.shouldPrompt(months: 0))
+    }
+
+    // MARK: - Partner heads-up / sync
+
+    func testPartnerHeadsUpIgnoresFirstLookOwnLogsAndStaleLogs() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let current = ["new": now.addingTimeInterval(-60), "mine": now, "old": now.addingTimeInterval(-3 * 3600), "seen": now]
+        XCTAssertEqual(PartnerHeadsUp.newPartnerLogKeys(previousKeys: nil, current: current, localKeys: [], now: now), [])
+        XCTAssertEqual(PartnerHeadsUp.newPartnerLogKeys(previousKeys: ["seen"], current: current, localKeys: ["mine"], now: now), ["new"])
+        XCTAssertEqual(PartnerHeadsUp.newPartnerCompletions(previousCompleted: nil, currentCompleted: ["a"], localIDs: []), [])
+        XCTAssertEqual(PartnerHeadsUp.newPartnerCompletions(previousCompleted: ["a"], currentCompleted: ["a", "b", "c"], localIDs: ["c"]), ["b"])
+    }
+
+    func testHeadsUpDuringQuietHoursWaitsUntilQuietEndsAcrossDSTAndYearEnd() {
+        let c = cal("America/Chicago")
+        let nye = date(c, 2026, 12, 31, 23, 30)
+        let delivered = PartnerHeadsUp.deliveryDate(now: nye, lastFired: nil, startHour: 22, endHour: 7, calendar: c)
+        XCTAssertEqual(delivered, date(c, 2027, 1, 1, 7))
+        let springNight = date(c, 2027, 3, 14, 1, 30)
+        let springDelivered = PartnerHeadsUp.deliveryDate(now: springNight, lastFired: nil, startHour: 22, endHour: 7, calendar: c)
+        XCTAssertEqual(springDelivered, date(c, 2027, 3, 14, 7))
+        let noon = date(c, 2026, 12, 23, 12)
+        XCTAssertEqual(PartnerHeadsUp.deliveryDate(now: noon, lastFired: nil, startHour: 22, endHour: 7, calendar: c), noon)
+    }
+
+    func testHeadsUpTitleFallsBackWhenPartnerNameBlank() {
+        XCTAssertEqual(PartnerHeadsUp.title(partnerName: "  "), "Your partner")
+        XCTAssertEqual(PartnerHeadsUp.title(partnerName: nil), "Your partner")
+        XCTAssertNil(PartnerHeadsUp.body([], calendar: .current))
+    }
+
+    func testCompletedSnapshotIsBoundedAndNewestFirst() {
+        let base = Date(timeIntervalSince1970: 1_800_000_000)
+        let items = (0..<1200).map { (id: "i\($0)", completedAt: Optional(base.addingTimeInterval(Double($0)))) }
+        let snap = PartnerHeadsUp.completedSnapshot(items)
+        XCTAssertEqual(snap.count, PartnerHeadsUp.completedSnapshotLimit)
+        XCTAssertEqual(snap.first, "i1199")
+    }
+
+    // MARK: - CloudKit merge conflicts
+
+    private func jsonText<T: Encodable>(_ v: T) -> String {
+        let e = JSONEncoder(); e.dateEncodingStrategy = .iso8601
+        return String(data: try! e.encode(v), encoding: .utf8)!
+    }
+    private func syncRecord(_ p: String, _ t: TimeInterval) -> FamilyExtraRecord { FamilyExtraRecord(key: "k", payload: p, updatedAt: Date(timeIntervalSince1970: t)) }
+    private func decodeItem(_ p: String) throws -> HouseholdListRecord {
+        let d = JSONDecoder(); d.dateDecodingStrategy = .iso8601
+        return try d.decode(HouseholdListRecord.self, from: Data(p.utf8))
+    }
+
+    func testMergeKeepsTitleFromOnePhoneAndDueDateFromTheOther() throws {
+        let base = HouseholdListRecord(id: "t1", bucket: .house, title: "Dishes", dueDate: Date(timeIntervalSince1970: 1_800_000_000))
+        var local = base; local.title = "Dishes and pans"
+        var remote = base; remote.dueDate = Date(timeIntervalSince1970: 1_800_090_000)
+        let merged = FamilyRecordMerge.resolve(local: syncRecord(jsonText(local), 20), remote: syncRecord(jsonText(remote), 10), basePayload: jsonText(base))
+        let item = try decodeItem(merged.payload)
+        XCTAssertEqual(item.title, "Dishes and pans")
+        XCTAssertEqual(item.dueDate, Date(timeIntervalSince1970: 1_800_090_000))
+    }
+
+    func testMergeSameFieldChangedOnBothPhonesUsesNewerWrite() throws {
+        let base = HouseholdListRecord(id: "t1", bucket: .house, title: "Dishes")
+        var local = base; local.title = "Local"
+        var remote = base; remote.title = "Remote"
+        let newerRemote = FamilyRecordMerge.resolve(local: syncRecord(jsonText(local), 10), remote: syncRecord(jsonText(remote), 20), basePayload: jsonText(base))
+        XCTAssertEqual(try decodeItem(newerRemote.payload).title, "Remote")
+        let newerLocal = FamilyRecordMerge.resolve(local: syncRecord(jsonText(local), 30), remote: syncRecord(jsonText(remote), 20), basePayload: jsonText(base))
+        XCTAssertEqual(try decodeItem(newerLocal.payload).title, "Local")
+    }
+
+    func testMergeWithoutBaseFallsBackToNewerWrite() throws {
+        var a = HouseholdListRecord(id: "t1", bucket: .house, title: "A")
+        a.notes = "x"
+        let b = HouseholdListRecord(id: "t1", bucket: .house, title: "B")
+        let merged = FamilyRecordMerge.resolve(local: syncRecord(jsonText(a), 5), remote: syncRecord(jsonText(b), 9), basePayload: nil)
+        XCTAssertEqual(try decodeItem(merged.payload).title, "B")
+    }
+
+    func testMergeKeepsEmojiAndVeryLongTitles() throws {
+        let long = String(repeating: "x", count: 5000)
+        let base = HouseholdListRecord(id: "t1", bucket: .groceries, title: "Milk")
+        var local = base; local.title = "🍼 " + long
+        var remote = base; remote.isCompleted = true
+        let merged = FamilyRecordMerge.resolve(local: syncRecord(jsonText(local), 20), remote: syncRecord(jsonText(remote), 10), basePayload: jsonText(base))
+        let item = try decodeItem(merged.payload)
+        XCTAssertEqual(item.title, "🍼 " + long)
+        XCTAssertTrue(item.isCompleted)
+    }
+
+    func testMergeClearingADueDateOnOnePhoneSurvives() throws {
+        let base = HouseholdListRecord(id: "t1", bucket: .house, title: "Dishes", dueDate: Date(timeIntervalSince1970: 1_800_000_000))
+        var local = base; local.dueDate = nil
+        var remote = base; remote.title = "Dishes tonight"
+        let merged = FamilyRecordMerge.resolve(local: syncRecord(jsonText(local), 20), remote: syncRecord(jsonText(remote), 10), basePayload: jsonText(base))
+        let item = try decodeItem(merged.payload)
+        XCTAssertNil(item.dueDate)
+        XCTAssertEqual(item.title, "Dishes tonight")
+    }
 }
