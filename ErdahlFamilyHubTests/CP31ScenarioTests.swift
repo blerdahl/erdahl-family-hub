@@ -634,4 +634,53 @@ final class CP31ScenarioTests: XCTestCase {
         XCTAssertNil(item.dueDate)
         XCTAssertEqual(item.title, "Dishes tonight")
     }
+
+    // MARK: - Pregnancy tracker
+
+    func testPregnancyProgressClampsFarFutureAndPastDueDates() {
+        let c = cal("America/Chicago")
+        let now = date(c, 2026, 12, 23, 15)
+        let far = PregnancyTracker.progress(dueDate: date(c, 2030, 1, 1), now: now, calendar: c)
+        XCTAssertEqual(far.week, 0)
+        let past = PregnancyTracker.progress(dueDate: date(c, 2026, 12, 1), now: now, calendar: c)
+        XCTAssertEqual(past.week, 40)
+        XCTAssertEqual(past.daysToGo, -22)
+        let due = PregnancyTracker.progress(dueDate: date(c, 2026, 12, 23, 2), now: now, calendar: c)
+        XCTAssertEqual(due.daysToGo, 0)
+        XCTAssertEqual(due.week, 40)
+    }
+
+    func testPregnancyDaysToGoAcrossDSTIsWholeDays() {
+        let c = cal("America/Chicago")
+        let p = PregnancyTracker.progress(dueDate: date(c, 2027, 3, 20), now: date(c, 2027, 3, 10, 23), calendar: c)
+        XCTAssertEqual(p.daysToGo, 10)
+        let fall = PregnancyTracker.progress(dueDate: date(c, 2027, 11, 10), now: date(c, 2027, 11, 3, 1), calendar: c)
+        XCTAssertEqual(fall.daysToGo, 7)
+    }
+
+    func testTrimesterBoundaries() {
+        XCTAssertEqual(PregnancyTracker.trimester(forWeek: 13), 1)
+        XCTAssertEqual(PregnancyTracker.trimester(forWeek: 14), 2)
+        XCTAssertEqual(PregnancyTracker.trimester(forWeek: 27), 2)
+        XCTAssertEqual(PregnancyTracker.trimester(forWeek: 28), 3)
+    }
+
+    // MARK: - Ask fallback parser (used when the on-device model is unavailable)
+
+    func testAskParserHandlesEmptyWhitespaceEmojiAndVeryLongInput() {
+        _ = AskCommandParser.parse("")
+        _ = AskCommandParser.parse("   \n ")
+        _ = AskCommandParser.parse("🍼🍼🍼")
+        _ = AskCommandParser.parse(String(repeating: "add milk and eggs ", count: 500))
+        _ = AskCommandParser.parse("¿Qué hay para cenar? 日本語")
+    }
+
+    func testAskParserGroceryAddSplitsMultipleItems() {
+        let command = AskCommandParser.parse("add milk, eggs and bread to groceries")
+        if case let .addGroceries(items) = command {
+            XCTAssertEqual(items.map { $0.lowercased() }, ["milk", "eggs", "bread"])
+        } else {
+            XCTFail("unexpected \(command)")
+        }
+    }
 }
