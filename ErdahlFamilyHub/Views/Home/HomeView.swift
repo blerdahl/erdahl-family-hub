@@ -721,10 +721,8 @@ struct HomeView: View {
         }
         // Stores haven't loaded for real yet — fall back to the last snapshot.
         guard !schedule.hasLoaded || !reminders.hasLoaded, let cache else { return nil }
-        if let cachedEvent = cache.nextEvent {
-            if cachedEvent.isAllDay {
-                return .event(title: eventTitle(cachedEvent.title), subtitle: HomeUpNext.allDaySubtitle, isAllDay: true)
-            }
+        if let cachedEvent = cache.nextEvent,
+           !HomeUpNext.isAllDayLike(HomeUpNext.Event(title: cachedEvent.title, start: cachedEvent.start, end: cachedEvent.end, isAllDay: cachedEvent.isAllDay)) {
             return .event(
                 title: eventTitle(cachedEvent.title),
                 subtitle: HomeUpNext.timedSubtitle(start: cachedEvent.start, end: cachedEvent.end, now: now, tomorrow: !Calendar.current.isDateInToday(cachedEvent.start) && cachedEvent.start > now),
@@ -741,13 +739,20 @@ struct HomeView: View {
         HomeUpNext.stripLeadingEmoji(title)
     }
 
-    /// CP-27 selection (see `HomeUpNext`): timed event today, then the most
-    /// urgent to-do, then tomorrow's first timed event, then today's all-day event.
+    /// Selection (see `HomeUpNext`): timed event today, then the most urgent
+    /// to-do, then tomorrow's first timed event. In the evening a to-do that
+    /// is only due today comes after tomorrow's event. All-day events are
+    /// never picked.
     private func upNextChoice(now: Date) -> HomeUpNext.Choice? {
         let events = schedule.comingUp.map {
             HomeUpNext.Event(title: $0.displayTitle, start: $0.start, end: $0.end, isAllDay: $0.isAllDay)
         }
-        return HomeUpNext.choose(events: events, hasTask: mostUrgentTask != nil, now: now)
+        return HomeUpNext.choose(
+            events: events,
+            hasTask: mostUrgentTask != nil,
+            now: now,
+            taskIsOverdue: mostUrgentTask?.isOverdue ?? false
+        )
     }
 
     /// The event the Up next card shows, for the snapshot cache.

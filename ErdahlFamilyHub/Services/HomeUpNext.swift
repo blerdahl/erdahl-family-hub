@@ -5,12 +5,15 @@ import Foundation
 /// Order:
 /// 1. The next timed calendar event that hasn't ended and starts today
 ///    (or is still running).
-/// 2. The most urgent overdue / due-today to-do.
+/// 2. The most urgent overdue / due-today to-do — except in the evening,
+///    when a to-do that is only due today (not overdue) comes after
+///    tomorrow's first timed event.
 /// 3. Tomorrow's first timed event (shown with a "Tomorrow" label).
-/// 4. Today's all-day event, as a quiet fallback.
+/// 4. In the evening, a to-do that is due today, if tomorrow has no timed event.
 ///
-/// An all-day event never jumps ahead of a timed item: all-day events start
-/// at midnight, so the old "first upcoming event" rule always picked them.
+/// An all-day event is never "up next": it has no time to be next for, and
+/// it stays listed in the Today card. All-day events start at midnight, so
+/// the old "first upcoming event" rule always picked them.
 enum HomeUpNext {
     struct Event: Equatable {
         var title: String
@@ -33,34 +36,58 @@ enum HomeUpNext {
         case allDayEvent(Int)
     }
 
+    /// Evening starts at 5 PM, the same hour Home's greeting switches to
+    /// "Good evening".
+    static let eveningStartHour = 17
+
+    static func isEvening(_ now: Date, calendar: Calendar = .current) -> Bool {
+        calendar.component(.hour, from: now) >= eveningStartHour
+    }
+
+    /// `taskIsOverdue`: the most urgent to-do is already overdue (rather
+    /// than only due today). An overdue to-do keeps its place ahead of
+    /// tomorrow's event even in the evening.
     static func choose(
         events: [Event],
         hasTask: Bool,
         now: Date,
-        calendar: Calendar = .current
+        calendar: Calendar = .current,
+        taskIsOverdue: Bool = false
     ) -> Choice? {
         let todayStart = calendar.startOfDay(for: now)
         guard let tomorrowStart = calendar.date(byAdding: .day, value: 1, to: todayStart),
               let dayAfterStart = calendar.date(byAdding: .day, value: 2, to: todayStart) else { return nil }
 
         let timedToday = events.enumerated()
-            .filter { _, e in !e.isAllDay && e.end >= now && e.start < tomorrowStart }
+            .filter { _, e in !Self.isAllDayLike(e, calendar: calendar) && e.end >= now && e.start < tomorrowStart }
             .min { $0.element.start < $1.element.start }
         if let timedToday { return .timedEvent(timedToday.offset) }
 
-        if hasTask { return .task }
+        // In the evening, a to-do due today waits behind tomorrow's first
+        // timed event; an overdue one doesn't.
+        let taskWaitsForTomorrow = hasTask && !taskIsOverdue && isEvening(now, calendar: calendar)
+
+        if hasTask && !taskWaitsForTomorrow { return .task }
 
         let timedTomorrow = events.enumerated()
-            .filter { _, e in !e.isAllDay && e.start >= tomorrowStart && e.start < dayAfterStart }
+            .filter { _, e in !Self.isAllDayLike(e, calendar: calendar) && e.start >= tomorrowStart && e.start < dayAfterStart }
             .min { $0.element.start < $1.element.start }
         if let timedTomorrow { return .tomorrowEvent(timedTomorrow.offset) }
 
-        let allDayToday = events.enumerated()
-            .filter { _, e in e.isAllDay && e.occurs(on: todayStart, calendar: calendar) }
-            .min { $0.element.start < $1.element.start }
-        if let allDayToday { return .allDayEvent(allDayToday.offset) }
+        if taskWaitsForTomorrow { return .task }
 
         return nil
+    }
+
+    /// All-day events, plus timed events that cover a whole day or more
+    /// (some calendars and workout apps save an "all-day" plan as a timed
+    /// event from midnight to midnight, with the all-day switch off).
+    static func isAllDayLike(_ event: Event, calendar: Calendar = .current) -> Bool {
+        if event.isAllDay { return true }
+        let startOfDay = calendar.startOfDay(for: event.start)
+        guard event.start == startOfDay else { return false }
+        guard let nextDay = calendar.date(byAdding: .day, value: 1, to: startOfDay) else { return false }
+        return event.end >= nextDay.addingTimeInterval(-60)
     }
 
     /// "2:00 – 2:50 PM" style range, plus "Starts in 25 min" when the event
@@ -118,16 +145,5 @@ enum HomeUpNext {
         if s.properties.isEmoji && s.value > 0x238C { return true }
         if (0x1F3FB...0x1F3FF).contains(s.value) { return true }
         return false
-    }
-}
-
-private extension HomeUpNext.Event {
-    /// All-day events: `end` is the inclusive last day. Timed: real end.
-    func occurs(on dayStart: Date, calendar: Calendar) -> Bool {
-        guard let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart) else { return false }
-        if isAllDay {
-            return calendar.startOfDay(for: start) < dayEnd && calendar.startOfDay(for: end) >= dayStart
-        }
-        return end > dayStart && start < dayEnd
     }
 }
