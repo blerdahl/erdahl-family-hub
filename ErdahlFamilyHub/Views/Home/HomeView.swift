@@ -700,7 +700,7 @@ struct HomeView: View {
     }
 
     var upNextItem: UpNextItem? {
-        let now = Date()
+        let now = HomeUpNext.qaNow()
         if schedule.access == .granted, schedule.hasLoaded, let choice = upNextChoice(now: now) {
             let events = schedule.comingUp
             switch choice {
@@ -758,7 +758,7 @@ struct HomeView: View {
     /// The event the Up next card shows, for the snapshot cache.
     private var nextEvent: CalendarEventItem? {
         guard schedule.access == .granted, schedule.hasLoaded else { return nil }
-        switch upNextChoice(now: Date()) {
+        switch upNextChoice(now: HomeUpNext.qaNow()) {
         case .timedEvent(let i), .tomorrowEvent(let i), .allDayEvent(let i):
             return schedule.comingUp[i]
         case .task, .none:
@@ -1133,7 +1133,7 @@ struct HomeView: View {
     var todayTimelineSection: some View {
         TodayTimelineSection(
             items: todayTimelineItems,
-            now: Date(),
+            now: HomeUpNext.qaNow(),
             onToggleReminder: toggleTask,
             onSelectEvent: { navigation.tab = .schedule },
             onSelectBaby: { navigation.tab = .kids },

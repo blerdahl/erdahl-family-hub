@@ -470,6 +470,43 @@ final class IPhoneQAScreenshotTests: XCTestCase {
         }
     }
 
+    /// CP-30: Home after the Up next fixes, light and dark.
+    /// - `evening`: clock pinned to 7 PM (`-SeedClockHour 19`), demo has
+    ///   to-dos due today and a timed event tomorrow. Up next should show
+    ///   tomorrow's event.
+    /// - `allday`: `-SeedUpNext timed` adds an all-day workout plus a timed
+    ///   event ~40 min out. Up next should show the timed event.
+    /// - `alldayonly`: `-SeedUpNext allday` leaves only the all-day workout
+    ///   and no due to-dos. Up next should not show an all-day card.
+    /// - `kids`: the default demo family, whose last feed is ~1 hr ago.
+    func testCP30HomeCaptures() {
+        let cases: [(String, [String])] = [
+            ("evening", ["-SeedClockHour", "19", "-SeedSkyPhase", "evening"]),
+            ("allday", ["-SeedUpNext", "timed"]),
+            ("alldayonly", ["-SeedUpNext", "allday"]),
+            ("kids", []),
+        ]
+        for (name, hooks) in cases {
+            for appearance in ["light", "dark"] {
+                let app = launchQA(self, scenario: "appStore", extra: ["-SeedAppearance", appearance] + hooks)
+                RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+                dismissSystemAlerts(wait: 3)
+                dismissAppAlerts(app, wait: 3)
+                RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+                dismissAppAlerts(app, wait: 0)
+                attach(app, "iphone-cp30-\(name)-\(appearance)-top")
+                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
+                let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.22))
+                for suffix in ["scrolled", "scrolled-2", "scrolled-3"] {
+                    start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+                    RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+                    attach(app, "iphone-cp30-\(name)-\(appearance)-\(suffix)")
+                }
+                app.terminate()
+            }
+        }
+    }
+
     /// CP-26 round 23: Home top for each pinned sky phase (morning/day are
     /// the pale skies where white text was hard to read), light and dark.
     func testHomeSkyPhaseCaptures() {
