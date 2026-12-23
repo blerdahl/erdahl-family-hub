@@ -683,4 +683,45 @@ final class CP31ScenarioTests: XCTestCase {
             XCTFail("unexpected \(command)")
         }
     }
+
+    // MARK: - Ask daily brief / instant answers
+
+    func testBriefDayLineEmptyDayIsNilAndFutureLastFeedDoesNotGoNegative() {
+        let c = cal("America/Chicago")
+        let now = date(c, 2026, 12, 23, 14)
+        XCTAssertNil(AskDailyBrief.dayLine(AskDailyBriefInput(now: now, calendar: c)))
+        let future = AskDailyBrief.dayLine(AskDailyBriefInput(now: now, calendar: c, kidName: "Nora", kidCount: 1, lastFeedDate: now.addingTimeInterval(1800)))
+        XCTAssertEqual(future, "Fed just now")
+    }
+
+    func testBriefSuggestionsForMultipleKidsWithoutSelectedNameAndZeroLimit() {
+        let c = cal("America/Chicago")
+        let input = AskDailyBriefInput(now: date(c, 2026, 12, 23, 9), calendar: c, kidCount: 2, groceryCount: 3)
+        XCTAssertTrue(AskDailyBrief.suggestions(input).contains("When did each kid last eat?"))
+        XCTAssertTrue(AskDailyBrief.suggestions(input, limit: 0).isEmpty)
+        XCTAssertLessThanOrEqual(AskDailyBrief.suggestions(input, limit: 2).count, 2)
+    }
+
+    func testBriefGreetingBoundariesAtNightAndEarlyMorning() {
+        let c = cal("America/Chicago")
+        let late = AskDailyBrief.greeting(for: date(c, 2026, 12, 31, 23, 30), calendar: c)
+        let early = AskDailyBrief.greeting(for: date(c, 2027, 1, 1, 3), calendar: c)
+        XCTAssertEqual(late, early)
+        XCTAssertNotEqual(AskDailyBrief.greeting(for: date(c, 2027, 1, 1, 6), calendar: c), early)
+    }
+
+    func testBriefHeadlineWithBlankNameHasNoComma() {
+        let c = cal("America/Chicago")
+        let text = AskDailyBrief.headline(AskDailyBriefInput(now: date(c, 2026, 12, 23, 9), calendar: c, userFirstName: "  "))
+        XCTAssertFalse(text.contains(","), text)
+    }
+
+    // MARK: - Voice
+
+    func testVoiceSpokenTextTruncatesVeryLongRepliesAndStripsMarkdown() {
+        let long = String(repeating: "This is a sentence. ", count: 300)
+        XCTAssertLessThanOrEqual(VoiceSpeech.spoken(from: long).count, long.count)
+        XCTAssertFalse(VoiceSpeech.spoken(from: "**Milk** and _eggs_").contains("*"))
+        XCTAssertEqual(VoiceSpeech.spoken(from: ""), "")
+    }
 }
