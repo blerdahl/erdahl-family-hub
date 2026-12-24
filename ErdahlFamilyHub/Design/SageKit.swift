@@ -37,11 +37,13 @@ enum SageMetrics {
 /// hero panels and grouped content blocks across the Sage-redesigned tabs.
 struct SageCardModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.hubFillCardHeight) private var fillCardHeight
     var radius: CGFloat = SageMetrics.cardRadius
     var fill: Color = HubColor.card
 
     func body(content: Content) -> some View {
         content
+            .frame(maxHeight: fillCardHeight ? .infinity : nil)
             .background(fill, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
             .overlay {
                 // Dark-only hairline so this card reads as a distinct
@@ -820,6 +822,7 @@ private struct SageHeroChip: View {
 /// Sage gradient hero panel — the "Predicted next feed" card on Kids, reusable for any
 /// single-headline-plus-accessory summary.
 struct SageHeroCard<Accessory: View>: View {
+    @Environment(\.hubFillCardHeight) private var fillCardHeight
     var eyebrow: String
     var headline: String
     var chips: [String]
@@ -849,7 +852,7 @@ struct SageHeroCard<Accessory: View>: View {
             accessory()
         }
         .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: fillCardHeight ? .infinity : nil, alignment: .leading)
         .background(
             LinearGradient(
                 colors: [HubColor.sageHeroStart, HubColor.sageHeroEnd],
@@ -1787,7 +1790,7 @@ struct SageAddFieldModifier: ViewModifier {
                     .allowsHitTesting(false)
             }
             .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.0 : 0.08), radius: 10, y: 3)
-            .padding(.horizontal, iPadWide ? 20 : 16)
+            .padding(.horizontal, iPadWide ? HubIPadMetrics.listPadding : 16)
             .padding(.top, 6)
             .padding(.bottom, 8)
     }

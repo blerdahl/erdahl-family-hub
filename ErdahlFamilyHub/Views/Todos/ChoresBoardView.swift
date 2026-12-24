@@ -69,6 +69,7 @@ struct ChoresBoardView: View {
         }
         .listStyle(.insetGrouped)
         .listSectionSpacing(14)
+        .hubIPadListInsets()
         .sageTabBarClearance()
         .hubCanvas()
         .hubReadableWidth()
@@ -431,7 +432,7 @@ struct TodosPanePicker: View {
             ],
             selection: $showsChores
         )
-        .padding(.horizontal, iPadWide ? 20 : 16)
+        .padding(.horizontal, iPadWide ? HubIPadMetrics.listPadding : 16)
         .padding(.top, 8)
         .padding(.bottom, showsChores ? 10 : 6)
         .accessibilityElement(children: .contain)

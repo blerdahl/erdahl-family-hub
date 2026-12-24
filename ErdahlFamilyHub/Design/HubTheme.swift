@@ -477,7 +477,12 @@ struct HubIPadWideReader: ViewModifier {
 /// leading and trailing edges line up.
 enum HubIPadMetrics {
     static let sideMargin: CGFloat = 12
-    static let contentMaxWidth: CGFloat = 820
+    /// Widest a list/schedule column may grow on iPad (keeps rows from
+    /// getting absurdly long on very wide displays).
+    static let contentMaxWidth: CGFloat = 1100
+    /// Horizontal inset of iPad list/schedule content from the detail
+    /// area's edges; matches the iPad Home/Kids dashboard padding.
+    static let listPadding: CGFloat = dashboardPadding
     static let dashboardPadding: CGFloat = 24
     static let gridGutter: CGFloat = 16
 }
@@ -503,11 +508,39 @@ struct HubReadableWidthModifier: ViewModifier {
     var maxWidth: CGFloat
 
     func body(content: Content) -> some View {
-        // Lists and forms keep a contained reading width on iPad (centered
-        // in the area beside the sidebar) instead of full-bleed rows.
-        content
-            .frame(maxWidth: horizontalSizeClass == .regular ? maxWidth : .infinity)
-            .frame(maxWidth: .infinity)
+        if iPadWide && maxWidth == HubIPadMetrics.contentMaxWidth {
+            // Full-width iPad: list screens use the same content width as
+            // Home/Kids — the detail area beside the sidebar minus Home's
+            // 24pt side padding — capped at `contentMaxWidth`. The padded
+            // container is centered, so on very wide displays the content
+            // stays at the cap.
+            // Content keeps its own `listPadding` horizontal inset, so the
+            // cap includes both insets.
+            content
+                .frame(maxWidth: maxWidth + 2 * HubIPadMetrics.listPadding)
+                .frame(maxWidth: .infinity)
+        } else {
+            // iPhone (including regular-width landscape) keeps its layout.
+            content
+                .frame(maxWidth: horizontalSizeClass == .regular ? maxWidth : .infinity)
+                .frame(maxWidth: .infinity)
+        }
+    }
+}
+
+/// iPad list side inset. Inset-grouped lists on iPad keep a system side
+/// margin of about 20pt; override it so rows line up with the 24pt-inset
+/// segmented switches and add bars (and with Home's edges). No-op off iPad.
+private struct HubIPadListInsetsModifier: ViewModifier {
+    @Environment(\.hubIPadWide) private var iPadWide
+    func body(content: Content) -> some View {
+        content.contentMargins(.horizontal, iPadWide ? HubIPadMetrics.listPadding : nil, for: .scrollContent)
+    }
+}
+
+extension View {
+    func hubIPadListInsets() -> some View {
+        modifier(HubIPadListInsetsModifier())
     }
 }
 

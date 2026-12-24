@@ -139,10 +139,10 @@ struct ScheduleView: View {
             } else {
                 VStack(spacing: 0) {
                     scheduleGlanceCard
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, iPadWide ? HubIPadMetrics.listPadding : 16)
                         .padding(.top, 8)
                         .padding(.bottom, 8)
-                        .frame(maxWidth: iPadWide ? HubIPadMetrics.contentMaxWidth : .infinity)
+                        .hubReadableWidth()
                         .frame(maxWidth: .infinity)
                     controlBar
                     if mode == .week {
@@ -227,11 +227,11 @@ struct ScheduleView: View {
             }
             .pickerStyle(.segmented)
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, iPadWide ? HubIPadMetrics.listPadding : 16)
         .padding(.top, 4)
         .padding(.bottom, 8)
         // iPad: keep the arrows near the date instead of at far screen edges.
-        .frame(maxWidth: iPadWide ? HubIPadMetrics.contentMaxWidth : .infinity)
+        .hubReadableWidth()
         .frame(maxWidth: .infinity)
     }
 
@@ -269,7 +269,7 @@ struct ScheduleView: View {
                 Divider()
                 dayAgenda
             }
-            .frame(maxWidth: iPadWide ? HubIPadMetrics.contentMaxWidth : .infinity)
+            .hubReadableWidth()
             .frame(maxWidth: .infinity)
         }
         }
@@ -291,7 +291,7 @@ struct ScheduleView: View {
                 }
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, iPadWide ? HubIPadMetrics.listPadding : 16)
         .padding(.top, 4)
         .padding(.bottom, 12)
         .accessibilityElement(children: .contain)
@@ -372,6 +372,9 @@ struct ScheduleView: View {
         }
         .listSectionSpacing(12)
         .hubCanvas()
+        // iPad: no list side margins, so event cards line up with the
+        // glance card and Week/Month switch (the column adds Home's inset).
+        .contentMargins(.horizontal, iPadWide ? 0 : nil, for: .scrollContent)
         .coachAnchor("schedule.agenda")
         .sageTabBarClearance()
     }
@@ -474,7 +477,7 @@ struct ScheduleView: View {
 
     private var weekMode: some View {
         dayAgenda
-            .frame(maxWidth: iPadWide ? HubIPadMetrics.contentMaxWidth : .infinity)
+            .hubReadableWidth()
             .frame(maxWidth: .infinity)
     }
 
@@ -510,6 +513,7 @@ struct ScheduleView: View {
         .buttonStyle(.plain)
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
+        .listRowInsets(iPadWide ? EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0) : nil)
         .accessibilityLabel("\(event.isAllDay ? "All day" : event.start.formatted(date: .omitted, time: .shortened)), \(event.displayTitle), Calendar: \(event.calendarLabel)")
         .accessibilityIdentifier("schedule.event.\(index)")
     }

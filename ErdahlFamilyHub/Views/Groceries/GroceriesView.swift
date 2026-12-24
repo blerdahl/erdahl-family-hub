@@ -49,7 +49,7 @@ struct GroceriesSegmentedBar: View {
 
     var body: some View {
         segmentedPicker
-            .padding(.horizontal, iPadWide ? 20 : 16)
+            .padding(.horizontal, iPadWide ? HubIPadMetrics.listPadding : 16)
             .padding(.vertical, 8)
             .hubReadableWidth()
             .sagePinnedBar()
@@ -321,6 +321,7 @@ private struct GroceryListView: View {
         }
         .listStyle(.insetGrouped)
         .listSectionSpacing(12)
+        .hubIPadListInsets()
         .hubCanvas()
         .sageTabBarClearance()
         .hubReadableWidth()

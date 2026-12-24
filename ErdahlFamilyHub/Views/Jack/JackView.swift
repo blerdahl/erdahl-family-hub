@@ -102,48 +102,28 @@ struct JackView: View {
                     SageKidSwitcher(kids: familyProfile.profile?.kids ?? [], selection: kidSelection)
                 }
                 standardNameHeader
-                HStack(alignment: .top, spacing: 20) {
-                    // Left column: predicted next feed, quick-log tiles, supplies.
-                    VStack(alignment: .leading, spacing: 14) {
-                        if let pregnancy = familyProfile.profile?.expectedBaby {
-                            PregnancyCard(pregnancy: pregnancy)
-                        }
-                        if let shift = onDutyShift.activeShift() {
-                            OnDutyShiftBanner(shift: shift) { showingOnDutyShift = true }
-                        }
-                        TimelineView(.periodic(from: .now, by: 30)) { context in
-                            heroCard(now: context.date)
-                        }
+                VStack(alignment: .leading, spacing: 14) {
+                            if let pregnancy = familyProfile.profile?.expectedBaby {
+                                PregnancyCard(pregnancy: pregnancy)
+                            }
+                            if let shift = onDutyShift.activeShift() {
+                                OnDutyShiftBanner(shift: shift) { showingOnDutyShift = true }
+                            }
+                // Two equal-width columns on a Grid. The top row pairs the
+                // predicted-next-feed card with the "Today so far" chart card;
+                // both get a section-header line above them and stretch to the
+                // same height, so the row below starts on one line in both columns.
+                Grid(alignment: .topLeading, horizontalSpacing: 20, verticalSpacing: 14) {
+                    GridRow {
                         VStack(alignment: .leading, spacing: 8) {
-                            SageSectionHeader("Latest")
+                            SageSectionHeader("Next feed")
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .accessibilityAddTraits(.isHeader)
-                            TimelineView(.periodic(from: .now, by: 30)) { context in
-                                HStack(spacing: 10) {
-                                    feedCard(now: context.date)
-                                    sleepCard(now: context.date)
-                                    diaperCard(now: context.date)
+                                TimelineView(.periodic(from: .now, by: 30)) { context in
+                                    heroCard(now: context.date)
                                 }
-                                .coachAnchor("kids.logTiles")
-                            }
-                            if nursingTimer.session != nil {
-                                NursingProgressChip { showingFeedAmountSheet = true }
-                            }
                         }
-                        if KidsSectionVisibility.showsFormulaSupply(hasSelectedKid: familyProfile.selectedKid != nil) {
-                            FormulaSupplyCard()
-                        }
-                        if KidsSectionVisibility.showsDiaperSupply(nudgesEnabled: settings.supplyNudgesEnabled, hasSelectedKid: familyProfile.selectedKid != nil) {
-                            DiaperSupplyCard()
-                        }
-                        if KidsSectionVisibility.showsNapWindow(estimatedWindowStart: napWindowStart) {
-                            NapWindowCard()
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
-
-                    // Right column: Today so far timeline, log, and sections.
-                    VStack(alignment: .leading, spacing: 14) {
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         VStack(alignment: .leading, spacing: 8) {
                             SageSectionHeader("Today so far")
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -151,73 +131,112 @@ struct JackView: View {
                             TimelineView(.periodic(from: .now, by: 60)) { context in
                                 todayCard(now: context.date)
                             }
-                            if !rows.isEmpty {
-                                VStack(spacing: 0) {
-                                    ForEach(rows) { row in
-                                        todayRowView(row)
-                                            .padding(.horizontal, 14)
-                                    }
-                                }
-                                .padding(.vertical, 4)
-                                .sageCard()
-                            }
                         }
-                        Button {
-                            showingHandoff = true
-                        } label: {
-                            kidsCardRowLabel(title: "Handoff", systemName: "arrow.left.arrow.right.circle.fill", tint: HubColor.amber)
-                        }
-                        .buttonStyle(.plain)
-                        .id("kids.handoff")
-
-                        VStack(spacing: 8) {
-                            kidsExpandableHeader(
-                                title: "Growth & health",
-                                systemName: "heart.text.square.fill",
-                                tint: HubColor.sage,
-                                isExpanded: $growthHealthExpanded,
-                                identifier: "disclosure-growth-health"
-                            )
-                            if growthHealthExpanded {
-                                kidsNestedRowsCard {
-                                    navRow(title: "Growth", systemName: "chart.line.uptrend.xyaxis", tint: HubColor.sage, subtitle: growthPreviewText, identifier: "nav-growth", showSeparator: false, section: .growth)
-                                    navRow(title: "Teeth", systemName: "mouth.fill", tint: HubColor.sage, section: .teeth)
-                                    navRow(title: "Vaccines", systemName: "syringe.fill", tint: HubColor.sage, section: .vaccines)
-                                    navRow(title: "Health", systemName: "pills.fill", tint: HubColor.sage, section: .health)
-                                    navRow(title: "Solids", systemName: "fork.knife", tint: HubColor.sage, section: .solids)
-                                    if hasSleepPatternData {
-                                        navRow(title: "Sleep patterns", systemName: "moon.zzz.fill", tint: HubColor.sage, section: .sleepPatterns)
-                                    }
-                                    navRow(title: "This week", systemName: "calendar", tint: HubColor.sage, section: .thisWeek)
-                                    if effectiveDashboard != nil {
-                                        navRow(title: "Weekly trends", systemName: "chart.bar.fill", tint: HubColor.sage, section: .weeklyTrends)
-                                    }
-                                }
-                                .transition(Motion.expand(reduceMotion))
-                            }
-                        }
-                        .id("kids.growthHealth")
-
-                        VStack(spacing: 8) {
-                            kidsExpandableHeader(
-                                title: "Memories",
-                                systemName: "sparkles",
-                                tint: HubColor.plum,
-                                isExpanded: $memoriesExpanded,
-                                identifier: "disclosure-memories"
-                            )
-                            if memoriesExpanded {
-                                kidsNestedRowsCard {
-                                    navRow(title: "Milestones", systemName: "star.fill", tint: HubColor.plum, subtitle: milestonesPreviewText, identifier: "nav-milestones", showSeparator: false, section: .milestones)
-                                    navRow(title: "Memories", systemName: "photo.on.rectangle.angled", tint: HubColor.plum, subtitle: memoriesPreviewText, identifier: "nav-memories", section: .memories)
-                                    navRow(title: "Monthly recap", systemName: "gift.fill", tint: HubColor.plum, section: .monthlyRecap)
-                                }
-                                .transition(Motion.expand(reduceMotion))
-                            }
-                        }
-                        .id("kids.memories")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     }
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                    .environment(\.hubFillCardHeight, true)
+
+                    GridRow {
+                        // Left column: quick-log tiles and supplies.
+                        VStack(alignment: .leading, spacing: 14) {
+                            VStack(alignment: .leading, spacing: 8) {
+                                SageSectionHeader("Latest")
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .accessibilityAddTraits(.isHeader)
+                                TimelineView(.periodic(from: .now, by: 30)) { context in
+                                    HStack(spacing: 10) {
+                                        feedCard(now: context.date)
+                                        sleepCard(now: context.date)
+                                        diaperCard(now: context.date)
+                                    }
+                                    .coachAnchor("kids.logTiles")
+                                }
+                                if nursingTimer.session != nil {
+                                    NursingProgressChip { showingFeedAmountSheet = true }
+                                }
+                            }
+                            if KidsSectionVisibility.showsFormulaSupply(hasSelectedKid: familyProfile.selectedKid != nil) {
+                                FormulaSupplyCard()
+                            }
+                            if KidsSectionVisibility.showsDiaperSupply(nudgesEnabled: settings.supplyNudgesEnabled, hasSelectedKid: familyProfile.selectedKid != nil) {
+                                DiaperSupplyCard()
+                            }
+                            if KidsSectionVisibility.showsNapWindow(estimatedWindowStart: napWindowStart) {
+                                NapWindowCard()
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+
+                        // Right column: today's log, handoff, and sections.
+                        VStack(alignment: .leading, spacing: 14) {
+                                if !rows.isEmpty {
+                                    VStack(spacing: 0) {
+                                        ForEach(rows) { row in
+                                            todayRowView(row)
+                                                .padding(.horizontal, 14)
+                                        }
+                                    }
+                                    .padding(.vertical, 4)
+                                    .sageCard()
+                                }
+                            Button {
+                                showingHandoff = true
+                            } label: {
+                                kidsCardRowLabel(title: "Handoff", systemName: "arrow.left.arrow.right.circle.fill", tint: HubColor.amber)
+                            }
+                            .buttonStyle(.plain)
+                            .id("kids.handoff")
+
+                            VStack(spacing: 8) {
+                                kidsExpandableHeader(
+                                    title: "Growth & health",
+                                    systemName: "heart.text.square.fill",
+                                    tint: HubColor.sage,
+                                    isExpanded: $growthHealthExpanded,
+                                    identifier: "disclosure-growth-health"
+                                )
+                                if growthHealthExpanded {
+                                    kidsNestedRowsCard {
+                                        navRow(title: "Growth", systemName: "chart.line.uptrend.xyaxis", tint: HubColor.sage, subtitle: growthPreviewText, identifier: "nav-growth", showSeparator: false, section: .growth)
+                                        navRow(title: "Teeth", systemName: "mouth.fill", tint: HubColor.sage, section: .teeth)
+                                        navRow(title: "Vaccines", systemName: "syringe.fill", tint: HubColor.sage, section: .vaccines)
+                                        navRow(title: "Health", systemName: "pills.fill", tint: HubColor.sage, section: .health)
+                                        navRow(title: "Solids", systemName: "fork.knife", tint: HubColor.sage, section: .solids)
+                                        if hasSleepPatternData {
+                                            navRow(title: "Sleep patterns", systemName: "moon.zzz.fill", tint: HubColor.sage, section: .sleepPatterns)
+                                        }
+                                        navRow(title: "This week", systemName: "calendar", tint: HubColor.sage, section: .thisWeek)
+                                        if effectiveDashboard != nil {
+                                            navRow(title: "Weekly trends", systemName: "chart.bar.fill", tint: HubColor.sage, section: .weeklyTrends)
+                                        }
+                                    }
+                                    .transition(Motion.expand(reduceMotion))
+                                }
+                            }
+                            .id("kids.growthHealth")
+
+                            VStack(spacing: 8) {
+                                kidsExpandableHeader(
+                                    title: "Memories",
+                                    systemName: "sparkles",
+                                    tint: HubColor.plum,
+                                    isExpanded: $memoriesExpanded,
+                                    identifier: "disclosure-memories"
+                                )
+                                if memoriesExpanded {
+                                    kidsNestedRowsCard {
+                                        navRow(title: "Milestones", systemName: "star.fill", tint: HubColor.plum, subtitle: milestonesPreviewText, identifier: "nav-milestones", showSeparator: false, section: .milestones)
+                                        navRow(title: "Memories", systemName: "photo.on.rectangle.angled", tint: HubColor.plum, subtitle: memoriesPreviewText, identifier: "nav-memories", section: .memories)
+                                        navRow(title: "Monthly recap", systemName: "gift.fill", tint: HubColor.plum, section: .monthlyRecap)
+                                    }
+                                    .transition(Motion.expand(reduceMotion))
+                                }
+                            }
+                            .id("kids.memories")
+                        }
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                    }
+                }
                 }
             }
             .padding(.horizontal, HubIPadMetrics.dashboardPadding)

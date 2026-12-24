@@ -430,6 +430,7 @@ struct TodosView: View {
         }
         .listStyle(.insetGrouped)
         .listSectionSpacing(14)
+        .hubIPadListInsets()
         // Replaces the old trailing `SageBottomSpacer` row: the floating
         // `SageTabBar`'s `safeAreaInset` (applied outside this view's own
         // `NavigationStack` in `RootTabView`) doesn't reliably reach this
@@ -897,7 +898,7 @@ struct TodosFilterBar: View {
                 personFilterMenu
             }
         }
-        .contentMargins(.horizontal, iPadWide ? 20 : 16, for: .scrollContent)
+        .contentMargins(.horizontal, iPadWide ? HubIPadMetrics.listPadding : 16, for: .scrollContent)
         .hubAnimation(Motion.standard, value: listFilter, fadeWhenReduced: true)
         // Keep the bar's height to the chips; a horizontal ScrollView can
         // otherwise stretch vertically inside the top safe-area inset.
