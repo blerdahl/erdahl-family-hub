@@ -292,25 +292,40 @@ extension HomeView {
     /// never grow past ~520 pt and size to their content.
     /// Upcoming timed events today after the primary Up Next item, so the
     /// iPad Up Next card shows a compact schedule preview instead of empty space.
-    private var iPadFollowingEvents: [CalendarEventItem] {
+    struct IPadLaterEntry: Identifiable {
+        let event: CalendarEventItem
+        let isTomorrow: Bool
+        var id: String { event.id }
+    }
+
+    /// Events after the Up Next item: the rest of today first, then
+    /// tomorrow's, so the iPad Up Next card lists real plans instead of
+    /// stretching into empty space beside the taller Today card.
+    private var iPadLaterEntries: [IPadLaterEntry] {
         let now = HomeUpNext.qaNow()
         let cal = Calendar.current
         let primaryTitle: String? = {
             if case .event(let title, _, _) = upNextItem { return title }
             return nil
         }()
-        let upcoming = weekEvents.filter { event in
+        let tomorrow = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: now)) ?? now
+        let sorted = weekEvents.sorted { $0.start < $1.start }
+        let today = sorted.filter { event in
             !event.isAllDay && cal.isDateInToday(event.start) && event.end > now
         }
+        let next = sorted.filter { event in
+            cal.isDate(event.start, inSameDayAs: tomorrow)
+        }
         var skippedPrimary = false
-        var rest: [CalendarEventItem] = []
-        for event in upcoming {
-            if !skippedPrimary, let primaryTitle, HomeUpNext.stripLeadingEmoji(event.displayTitle) == primaryTitle {
+        var rest: [IPadLaterEntry] = []
+        for (event, isTomorrow) in today.map({ ($0, false) }) + next.map({ ($0, true) }) {
+            if !skippedPrimary, !isTomorrow, let primaryTitle,
+               HomeUpNext.stripLeadingEmoji(event.displayTitle) == primaryTitle {
                 skippedPrimary = true
                 continue
             }
-            rest.append(event)
-            if rest.count == 3 { break }
+            rest.append(IPadLaterEntry(event: event, isTomorrow: isTomorrow))
+            if rest.count == 6 { break }
         }
         return rest
     }
@@ -511,7 +526,9 @@ extension HomeView {
                 case .task: return "checkmark.circle"
                 }
             }()
-            let following = iPadFollowingEvents
+            let following = iPadLaterEntries
+            let laterToday = following.filter { !$0.isTomorrow }
+            let laterTomorrow = following.filter { $0.isTomorrow }
             VStack(alignment: .leading, spacing: 10) {
                 SkySectionTitle("Up Next")
                 Button {
@@ -544,29 +561,20 @@ extension HomeView {
                                 .minimumScaleFactor(0.8)
                         }
 
-                        if !following.isEmpty {
+                        if !laterToday.isEmpty {
                             Rectangle()
                                 .fill(Color.white.opacity(0.20))
                                 .frame(height: 1)
-                            VStack(alignment: .leading, spacing: 10) {
-                                Text("LATER TODAY")
-                                    .font(.caption.weight(.semibold))
-                                    .tracking(0.8)
-                                    .opacity(0.78)
-                                ForEach(following) { event in
-                                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                                        Text(shortTime(event))
-                                            .font(.subheadline.weight(.medium))
-                                            .monospacedDigit()
-                                            .opacity(0.84)
-                                            .frame(width: 72, alignment: .leading)
-                                        Text(HomeUpNext.stripLeadingEmoji(event.displayTitle))
-                                            .font(.subheadline.weight(.semibold))
-                                            .lineLimit(1)
-                                        Spacer(minLength: 0)
-                                    }
-                                }
+                            iPadLaterList(title: "LATER TODAY", entries: laterToday)
+                        }
+
+                        if !laterTomorrow.isEmpty {
+                            if laterToday.isEmpty {
+                                Rectangle()
+                                    .fill(Color.white.opacity(0.20))
+                                    .frame(height: 1)
                             }
+                            iPadLaterList(title: "TOMORROW", entries: laterTomorrow)
                         }
 
                         Spacer(minLength: 0)
@@ -598,10 +606,37 @@ extension HomeView {
         }
     }
 
-    /// iPad Groceries card: shows up to 10 item chips and a footer link so it
-    /// pairs cleanly beside the Kids card without leaving an empty gap below.
+    private func iPadLaterList(title: String, entries: [IPadLaterEntry]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .tracking(0.8)
+                .opacity(0.78)
+            ForEach(entries) { entry in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(entry.event.isAllDay ? "All day" : shortTime(entry.event))
+                        .font(.subheadline.weight(.medium))
+                        .monospacedDigit()
+                        .opacity(0.84)
+                        .frame(width: 72, alignment: .leading)
+                    Text(HomeUpNext.stripLeadingEmoji(entry.event.displayTitle))
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+    }
+
+    /// iPad Groceries card: a compact list of up to 8 items (two columns in
+    /// the wide landscape card) and a footer link, so it pairs cleanly beside
+    /// the Kids card without leaving an empty gap below.
     private func iPadGroceryCard(_ summary: HomeGrocerySummary.Content) -> some View {
-        Button {
+        let names = Array(summary.previewNames.prefix(8))
+        let hidden = max(0, summary.neededCount - names.count)
+        let twoColumns = iPadSkyIsLandscape && names.count > 4
+        let split = (names.count + 1) / 2
+        return Button {
             navigation.tab = .groceries
         } label: {
             VStack(alignment: .leading, spacing: 12) {
@@ -614,30 +649,18 @@ extension HomeView {
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(HubColor.muted)
                 }
-                FlowChips(spacing: 8) {
-                    ForEach(summary.previewNames, id: \.self) { name in
-                        HStack(spacing: 6) {
-                            Image(systemName: GroceryGlyph.symbol(for: name))
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(HubColor.sageHeroStart)
-                            Text(name)
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(HubColor.ink)
-                                .lineLimit(1)
-                        }
-                        .padding(.horizontal, 11)
-                        .padding(.vertical, 7)
-                        .background(HubColor.sage.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(HubColor.sage.opacity(0.22), lineWidth: 0.75))
+                if twoColumns {
+                    HStack(alignment: .top, spacing: 16) {
+                        iPadGroceryList(Array(names.prefix(split)))
+                        iPadGroceryList(Array(names.dropFirst(split)))
                     }
-                    if summary.remainingCount > 0 {
-                        Text("+\(summary.remainingCount) more")
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(HubColor.muted)
-                            .padding(.horizontal, 11)
-                            .padding(.vertical, 7)
-                            .background(HubColor.ink.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    }
+                } else {
+                    iPadGroceryList(names)
+                }
+                if hidden > 0 {
+                    Text("+\(hidden) more")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(HubColor.muted)
                 }
                 Spacer(minLength: 8)
                 Divider()
@@ -655,6 +678,29 @@ extension HomeView {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(summary.accessibilityLabel)
+    }
+
+    private func iPadGroceryList(_ names: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(names.enumerated()), id: \.offset) { index, name in
+                if index > 0 {
+                    Divider().opacity(0.6)
+                }
+                HStack(spacing: 10) {
+                    Image(systemName: GroceryGlyph.symbol(for: name))
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(HubColor.sageHeroStart)
+                        .frame(width: 22)
+                    Text(name)
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(HubColor.ink)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .padding(.vertical, 9)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
     /// iPad hero: greeting and temperature on one line, chips beside them,
