@@ -687,6 +687,9 @@ struct SkyStatTile: View {
             let layout = horizontal
                 ? AnyLayout(HStackLayout(alignment: .center, spacing: 14))
                 : AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            // Group: modifiers below need one concrete view, not the
+            // if/else's conditional type.
+            Group {
             if horizontal && iPadWide {
                 // iPad: keep icon, number and label on one line when they fit;
                 // in a narrow tile (portrait, beside the sidebar) drop the
@@ -721,6 +724,7 @@ struct SkyStatTile: View {
                         .padding(.top, horizontal ? 0 : 4)
                     if horizontal { Spacer(minLength: 0) }
                 }
+            }
             }
             // Equal-height tiles in the row, even when one label wraps.
             .frame(maxWidth: .infinity, maxHeight: (horizontal || iPadWide) ? nil : .infinity, alignment: .topLeading)
