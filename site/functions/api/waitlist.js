@@ -119,7 +119,7 @@ export async function onRequestPost(context) {
   if (String(body.website || "").trim()) {
     return json(
       request,
-      { ok: true, message: "You're on the list. We'll email you when BrightDoor is on the App Store." },
+      { ok: true, message: "You're on the list. Your 50% off is saved for you." },
       200
     );
   }
@@ -156,7 +156,7 @@ export async function onRequestPost(context) {
   if (existing) {
     return json(
       request,
-      { ok: true, message: "You're already on the list. We'll email you when BrightDoor is on the App Store." },
+      { ok: true, message: "You're already on the list. Your 50% off is saved for you." },
       200
     );
   }
@@ -169,7 +169,7 @@ export async function onRequestPost(context) {
   await env.WAITLIST.put(key, JSON.stringify(record));
   return json(
     request,
-    { ok: true, message: "You're on the list. We'll email you when BrightDoor is on the App Store." },
+    { ok: true, message: "You're on the list. Your 50% off is saved for you." },
     200
   );
 }
