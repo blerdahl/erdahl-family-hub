@@ -157,7 +157,7 @@
         });
       }).then(function (result) {
         if (result.ok) {
-          setWaitlistStatus(form, result.data.message || "You're on the list. We'll email you when BrightDoor is on the App Store.", false);
+          setWaitlistStatus(form, result.data.message || "You're on the list. Your 50% off is saved for you.", false);
           form.reset();
         } else if (result.status === 429) {
           setWaitlistStatus(form, result.data.error || 'Please wait a bit before trying again.', true);
