@@ -125,6 +125,42 @@ final class IngredientLineParserTests: XCTestCase {
         XCTAssertEqual(IngredientLineParser.matchKey("2 cups flour."), IngredientLineParser.matchKey("2 cups flour"))
         XCTAssertNotEqual(IngredientLineParser.matchKey("almond milk"), IngredientLineParser.matchKey("milk"))
     }
+
+    func testIngredientsWrittenOnTheHeaderLineAreKept() {
+        let parsed = IngredientLineParser.parsePasted("Pancakes\nIngredients: 2 cups flour, 1 cup milk\nInstructions: mix")
+        XCTAssertEqual(parsed.name, "Pancakes")
+        XCTAssertEqual(parsed.ingredients, ["2 cups flour, 1 cup milk"])
+    }
+
+    func testHeaderAloneStillReadsTheLinesBelow() {
+        let parsed = IngredientLineParser.parsePasted("Ingredients:\n2 cups flour\n1 cup milk")
+        XCTAssertEqual(parsed.ingredients, ["2 cups flour", "1 cup milk"])
+    }
+
+    func testPhotoOfTwoColumnListSplitsItemsAtTheMiddleBullet() {
+        let text = """
+        Baked Ziti
+        Ingredients
+        • 2 Tbsp olive oil • 1 lb ziti
+        • 1 yellow onion, diced • 15 oz ricotta
+        • Salt and pepper, to taste
+        Steps
+        1 Preheat the oven.
+        """
+        let parsed = IngredientLineParser.parsePasted(text)
+        XCTAssertEqual(parsed.ingredients, [
+            "2 Tbsp olive oil",
+            "1 lb ziti",
+            "1 yellow onion, diced",
+            "15 oz ricotta",
+            "Salt and pepper, to taste"
+        ])
+    }
+
+    func testUnicodeLineSeparatorSplitsPhotoLines() {
+        let parsed = IngredientLineParser.parsePasted("Ingredients\u{2028}2 cups flour\u{2028}1 egg")
+        XCTAssertEqual(parsed.ingredients, ["2 cups flour", "1 egg"])
+    }
 }
 
 final class RecipeJSONLDTests: XCTestCase {

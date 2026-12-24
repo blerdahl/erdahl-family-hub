@@ -498,4 +498,61 @@ final class ScenarioOnboardingHomeTodosTests: XCTestCase {
         XCTAssertEqual(reminders.incompleteGroceryCount, 1000)
         XCTAssertEqual(reminders.groceryItems.count, 1000)
     }
+
+    // MARK: - Grocery add paths
+
+    @MainActor
+    func testRecipeBatchAddSavesEveryItemAndShowsThemAfterReload() async throws {
+        let harness = makeHarness()
+        let reminders = harness.reminders
+        await reminders.prepare()
+        let additions = [
+            GroceryAddition(title: "2 Tbsp olive oil", notes: "For: Baked Ziti"),
+            GroceryAddition(title: "1 lb ziti", notes: "For: Baked Ziti"),
+            GroceryAddition(title: "15 oz ricotta", notes: "For: Baked Ziti")
+        ]
+        let result = try await reminders.addGroceries(additions)
+        XCTAssertEqual(result.added, 3)
+        XCTAssertEqual(result.addedIDs.count, 3)
+        let wanted: Set<String> = ["2 Tbsp olive oil", "1 lb ziti", "15 oz ricotta"]
+        let shown = Set(reminders.groceryItems.filter { !$0.isCompleted }.map(\.title))
+        XCTAssertTrue(shown.isSuperset(of: wanted))
+        await reminders.refresh()
+        let reloaded = Set(reminders.groceryItems.filter { !$0.isCompleted }.map(\.title))
+        XCTAssertTrue(reloaded.isSuperset(of: wanted))
+        // A second store reading the same on-disk cache sees the batch too.
+        let stored = Set(HouseholdListStore(familySync: harness.familySync).freshItems.filter { $0.bucket == .groceries }.map(\.title))
+        XCTAssertTrue(stored.isSuperset(of: wanted))
+    }
+
+    @MainActor
+    func testRecipeBatchAddRightAfterTypingAnItemKeepsBothAndSkipsDuplicates() async throws {
+        let harness = makeHarness()
+        let reminders = harness.reminders
+        await reminders.prepare()
+        try await reminders.addGrocery(title: "Milk")
+        let result = try await reminders.addGroceries([
+            GroceryAddition(title: "2 cups milk", notes: ""),
+            GroceryAddition(title: "Eggs", notes: "")
+        ])
+        XCTAssertEqual(result.added, 1)
+        XCTAssertEqual(result.skipped, 1)
+        await reminders.refresh()
+        let shown = reminders.groceryItems.filter { !$0.isCompleted }.map(\.title)
+        XCTAssertTrue(shown.contains("Milk"))
+        XCTAssertTrue(shown.contains("Eggs"))
+        XCTAssertEqual(shown.filter { PantryName.matchKey($0) == "milk" }.count, 1)
+    }
+
+    @MainActor
+    func testTypedGroceryAddIsSavedToStorage() async throws {
+        let harness = makeHarness()
+        let reminders = harness.reminders
+        await reminders.prepare()
+        try await reminders.addGrocery(title: "Bananas")
+        await reminders.refresh()
+        XCTAssertTrue(reminders.groceryItems.contains { $0.title == "Bananas" && !$0.isCompleted })
+        let stored = HouseholdListStore(familySync: harness.familySync).freshItems
+        XCTAssertTrue(stored.contains { $0.bucket == .groceries && $0.title == "Bananas" })
+    }
 }
