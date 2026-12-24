@@ -20,6 +20,11 @@ struct HomeView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) var colorScheme
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
+    /// Full-width iPad layout (see `hubIPadWide`). Always false on iPhone.
+    @Environment(\.hubIPadWide) var iPadWide
+    /// Width of the iPad Home content, to pick the landscape arrangement.
+    @State var iPadSkyWidth: CGFloat = 0
+    @State var iPadSkyHeight: CGFloat = 0
     /// Width offered to the header, so we only stack weather in a very
     /// narrow column (around 320pt) rather than on every compact iPhone.
     @State private var headerAvailableWidth: CGFloat = .infinity
@@ -53,7 +58,7 @@ struct HomeView: View {
                     .environment(\.skyInkOnSky, skyUsesInk)
                     .environment(\.skyDuskGlass, skyUsesDuskGlass)
                     .padding(.bottom, 24)
-                    .hubReadableWidth()
+                    .hubReadableWidth(iPadWide && skyEnabled ? .infinity : 700)
                     .environment(\.homeWowType, true)
                     .environment(\.skyHome, true)
             } else if HomeVariant.current.isAlternative {
@@ -173,6 +178,20 @@ struct HomeView: View {
             // stacking on top of it.
             .sageTabBarClearance()
             .background(skyEnabled ? AnyView(HubBackground()) : AnyView(HomeVariantBackground(variant: HomeVariant.current)))
+            .background {
+                // iPad Home: visible size, to choose portrait or landscape columns.
+                GeometryReader { geo in
+                    Color.clear
+                        .preference(key: HomeSkyWidthKey.self, value: geo.size.width)
+                        .preference(key: HomeSkyHeightKey.self, value: geo.size.height)
+                }
+            }
+            .onPreferenceChange(HomeSkyWidthKey.self) { width in
+                if width > 0 { iPadSkyWidth = width }
+            }
+            .onPreferenceChange(HomeSkyHeightKey.self) { height in
+                if height > 0 { iPadSkyHeight = height }
+            }
             .modifier(SkyScrollTracker(scrolled: $skyScrolled, offset: $skyOffset))
             .environment(\.hubLightToolbar, true)
             .modifier(SkyHomeChrome(
@@ -1147,6 +1166,17 @@ struct HomeView: View {
     }
 
     // MARK: - This week outlook
+
+    /// Whether the Tonight card has anything to show. Lives here because
+    /// the calendar store is private to this file (the iPad layout in
+    /// HomeSkyContent.swift needs it to avoid an empty grid slot).
+    var tonightPlanAvailable: Bool {
+        !TonightPlanBuilder.make(
+            reminders: reminders,
+            schedule: schedule,
+            adults: familyProfile.profile?.adults ?? []
+        ).isEmpty
+    }
 
     /// Events through the next six days. `CalendarStore` already loads this horizon.
     var weekEvents: [CalendarEventItem] {

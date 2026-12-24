@@ -50,7 +50,7 @@ extension HomeView {
                     .padding(.top, 14)
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, iPadWide ? 28 : 16)
         .padding(.bottom, 26)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(alignment: .top) {
@@ -143,6 +143,9 @@ extension HomeView {
 struct SkyHourlyStrip: View {
     var items: [WeatherStore.HourlyItem]
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.hubIPadWide) private var iPadWide
+    /// iPad has room for more hours in the strip (the store keeps up to 12).
+    private var hourLimit: Int { iPadWide ? 12 : 6 }
 
     private func column(index: Int, item: WeatherStore.HourlyItem) -> some View {
         VStack(spacing: 6) {
@@ -180,7 +183,7 @@ struct SkyHourlyStrip: View {
                 }
             } else {
                 HStack(spacing: 0) {
-                    ForEach(Array(items.prefix(6).enumerated()), id: \.element.id) { index, item in
+                    ForEach(Array(items.prefix(hourLimit).enumerated()), id: \.element.id) { index, item in
                         column(index: index, item: item)
                             .frame(maxWidth: .infinity)
                     }
@@ -207,7 +210,16 @@ extension HomeView {
         return true
     }
 
+    @ViewBuilder
     var skyContent: some View {
+        if usesIPadColumns {
+            iPadSkyContent
+        } else {
+            phoneSkyContent
+        }
+    }
+
+    var phoneSkyContent: some View {
         VStack(alignment: .leading, spacing: 0) {
             skyHero
             VStack(alignment: .leading, spacing: 22) {
@@ -253,6 +265,572 @@ extension HomeView {
     }
 }
 
+// MARK: - iPad layout
+
+extension HomeView {
+    /// Full-width iPad (not a narrow Split View column, not accessibility
+    /// text sizes, where a single column stays easier to read).
+    var usesIPadColumns: Bool {
+        iPadWide && !dynamicTypeSize.isAccessibilitySize
+    }
+
+    /// Landscape iPad: wider than tall. Measured on the Home scroll view
+    /// (the visible window), not on the scrolling content. (A 13-inch iPad in portrait is
+    /// 1032 pt wide, so width alone can't tell portrait from landscape.)
+    var iPadSkyIsLandscape: Bool {
+        iPadSkyHeight > 0 && iPadSkyWidth > iPadSkyHeight
+    }
+
+    /// iPad Home: the sky hero spans the whole screen, then the sections
+    /// sit in two columns so the screen fills up instead of running as one
+    /// long phone-width list. In landscape (wide) the At a Glance tiles and
+    /// groceries share the left column with the day's cards on the right;
+    /// in portrait At a Glance runs full width above the two columns.
+    /// iPad Home dashboard: the sky hero across the top at a contained
+    /// height, At a Glance as one compact row, then a grid of right-sized
+    /// tiles (Up Next, Today, Groceries, Kids, Tonight, This week). Tiles
+    /// never grow past ~520 pt and size to their content.
+    /// Upcoming timed events today after the primary Up Next item, so the
+    /// iPad Up Next card shows a compact schedule preview instead of empty space.
+    struct IPadLaterEntry: Identifiable {
+        let event: CalendarEventItem
+        let isTomorrow: Bool
+        var id: String { event.id }
+    }
+
+    /// Events after the Up Next item: the rest of today first, then
+    /// tomorrow's, so the iPad Up Next card lists real plans instead of
+    /// stretching into empty space beside the taller Today card.
+    private var iPadLaterEntries: [IPadLaterEntry] {
+        let now = HomeUpNext.qaNow()
+        let cal = Calendar.current
+        let primaryTitle: String? = {
+            if case .event(let title, _, _) = upNextItem { return title }
+            return nil
+        }()
+        let tomorrow = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: now)) ?? now
+        let sorted = weekEvents.sorted { $0.start < $1.start }
+        let today = sorted.filter { event in
+            !event.isAllDay && cal.isDateInToday(event.start) && event.end > now
+        }
+        let next = sorted.filter { event in
+            cal.isDate(event.start, inSameDayAs: tomorrow)
+        }
+        var skippedPrimary = false
+        var rest: [IPadLaterEntry] = []
+        for (event, isTomorrow) in today.map({ ($0, false) }) + next.map({ ($0, true) }) {
+            if !skippedPrimary, !isTomorrow, let primaryTitle,
+               HomeUpNext.stripLeadingEmoji(event.displayTitle) == primaryTitle {
+                skippedPrimary = true
+                continue
+            }
+            rest.append(IPadLaterEntry(event: event, isTomorrow: isTomorrow))
+            if rest.count == 6 { break }
+        }
+        return rest
+    }
+
+    private var iPadHasTonightPlan: Bool {
+        tonightPlanAvailable
+    }
+
+    private var iPadHasKidsCard: Bool {
+        !(familyProfile.profile?.kids ?? []).isEmpty || jack.summary != nil
+    }
+
+    private var iPadGrocerySummary: HomeGrocerySummary.Content? {
+        guard reminders.access == .granted, reminders.hasLoaded else { return nil }
+        let summary = HomeGrocerySummary.make(
+            from: reminders.groceryItems.sortedForShopping(),
+            previewLimit: 10
+        )
+        return summary.previewNames.isEmpty ? nil : summary
+    }
+
+    /// iPad Home dashboard: sky hero across the top, then a row-based Grid
+    /// where every row's cards share the exact same top/bottom edges and
+    /// consistent 16 pt gutters, with zero empty grid slots.
+    var iPadSkyContent: some View {
+        let hasUpNext = upNextItem != nil
+        let hasToday = showsTodayTimeline
+        let iPadGroceries = iPadGrocerySummary
+        let hasKids = iPadHasKidsCard
+        let hasQuickAdd = reminders.access == .granted && reminders.hasLoaded
+        let hasTonight = iPadHasTonightPlan
+        let hasWeek = showDeferredSections && (!weekEvents.isEmpty || !weekTasksDue.isEmpty)
+
+        return VStack(alignment: .leading, spacing: 0) {
+            iPadSkyHero
+                .id("home-top")
+            VStack(alignment: .leading, spacing: 20) {
+                weatherStatusCard
+                onDutyBanner
+                if !statTiles.isEmpty {
+                    iPadGlanceRow
+                }
+
+                Grid(
+                    alignment: .topLeading,
+                    horizontalSpacing: HubIPadMetrics.gridGutter,
+                    verticalSpacing: 20
+                ) {
+                    // Row 2: Up Next beside Today, aligned headers & equal height.
+                    if hasUpNext && hasToday {
+                        GridRow {
+                            iPadUpNextSection
+                                .frame(maxWidth: .infinity, alignment: .topLeading)
+                            todayTimelineSection
+                                .frame(maxWidth: .infinity, alignment: .topLeading)
+                        }
+                    } else if hasUpNext {
+                        GridRow {
+                            iPadUpNextSection
+                                .frame(maxWidth: .infinity, alignment: .topLeading)
+                                .gridCellColumns(2)
+                        }
+                    } else if hasToday {
+                        GridRow {
+                            todayTimelineSection
+                                .frame(maxWidth: .infinity, alignment: .topLeading)
+                                .gridCellColumns(2)
+                        }
+                    }
+
+                    // Row 3: Groceries beside Kids card, equal height.
+                    if let iPadGroceries, hasKids {
+                        GridRow {
+                            iPadGroceryCard(iPadGroceries)
+                                .frame(maxWidth: .infinity, alignment: .topLeading)
+                            HearthNowCard()
+                                .coachAnchor("home.hero")
+                                .frame(maxWidth: .infinity, alignment: .topLeading)
+                        }
+                    } else if let iPadGroceries {
+                        GridRow {
+                            iPadGroceryCard(iPadGroceries)
+                                .frame(maxWidth: .infinity, alignment: .topLeading)
+                                .gridCellColumns(2)
+                        }
+                    } else if hasKids {
+                        GridRow {
+                            HearthNowCard()
+                                .coachAnchor("home.hero")
+                                .frame(maxWidth: .infinity, alignment: .topLeading)
+                                .gridCellColumns(2)
+                        }
+                    }
+
+                    // Row 4: Quick Add beside Tonight, aligned headers & equal height.
+                    if hasQuickAdd && hasTonight {
+                        GridRow {
+                            quickAddCard
+                                .frame(maxWidth: .infinity, alignment: .topLeading)
+                            TonightPlanCard()
+                                .frame(maxWidth: .infinity, alignment: .topLeading)
+                        }
+                    } else if hasQuickAdd {
+                        GridRow {
+                            quickAddCard
+                                .frame(maxWidth: .infinity, alignment: .topLeading)
+                                .gridCellColumns(2)
+                        }
+                    } else if hasTonight {
+                        GridRow {
+                            TonightPlanCard()
+                                .frame(maxWidth: .infinity, alignment: .topLeading)
+                                .gridCellColumns(2)
+                        }
+                    }
+
+                    if hasWeek {
+                        GridRow {
+                            weekOutlookCard
+                                .frame(maxWidth: .infinity, alignment: .topLeading)
+                                .gridCellColumns(2)
+                        }
+                    }
+
+                    if showDeferredSections {
+                        GridRow {
+                            MentalLoadBalanceCard()
+                                .frame(maxWidth: .infinity, alignment: .topLeading)
+                            WeeklyWinsCard()
+                                .frame(maxWidth: .infinity, alignment: .topLeading)
+                        }
+                    }
+                }
+                .environment(\.hubFillCardHeight, true)
+
+                skyPredictions
+                sundayDigestCard
+                if settings.sundayResetEnabled,
+                   SundayReset.shouldOfferOnHome(now: Date(), lastCompleted: settings.sundayResetLastCompleted, calendar: .current) {
+                    Button {
+                        navigation.showSundayReset = true
+                    } label: {
+                        Label("Start Sunday reset", systemImage: "arrow.triangle.2.circlepath")
+                    }
+                    .buttonStyle(.sageSecondary)
+                }
+                if settings.householdPerson == nil, !(familyProfile.profile?.adults ?? []).isEmpty {
+                    identityCard
+                }
+            }
+            .padding(.horizontal, HubIPadMetrics.dashboardPadding)
+            .padding(.top, 18)
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    /// At a Glance on iPad: 3 equal-width, equal-height tiles spanning the
+    /// full dashboard width (no empty 4th slot in landscape, no mismatched
+    /// heights in portrait).
+    private var iPadGlanceRow: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SkySectionTitle("At a Glance")
+            Grid(
+                alignment: .leading,
+                horizontalSpacing: HubIPadMetrics.gridGutter,
+                verticalSpacing: HubIPadMetrics.gridGutter
+            ) {
+                GridRow {
+                    ForEach(statTiles) { tile in
+                        SkyStatTile(tile: tile, horizontal: true) { tab in navigation.tab = tab }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+            .environment(\.hubFillCardHeight, true)
+        }
+    }
+
+    /// iPad Up Next section: shares the exact same outside section title as
+    /// Today beside it, uses a background gradient (never a greedy ZStack),
+    /// and lists the next few upcoming events so the card has zero empty void.
+    @ViewBuilder
+    private var iPadUpNextSection: some View {
+        if let item = upNextItem {
+            let (title, subtitle, kicker): (String, String, String) = {
+                switch item {
+                case .event(let t, let s, _): return (t, s, "Up next")
+                case .task(let t, let s, let overdue): return (t, s, overdue ? "Overdue" : "Due soon")
+                }
+            }()
+            let isAllDay: Bool = {
+                if case .event(_, _, let allDay) = item { return allDay }
+                return false
+            }()
+            let watermark: String = {
+                switch item {
+                case .event: return "calendar"
+                case .task: return "checkmark.circle"
+                }
+            }()
+            let following = iPadLaterEntries
+            let laterToday = following.filter { !$0.isTomorrow }
+            let laterTomorrow = following.filter { $0.isTomorrow }
+            VStack(alignment: .leading, spacing: 10) {
+                SkySectionTitle("Up Next")
+                Button {
+                    switch item {
+                    case .event: navigation.tab = .schedule
+                    case .task: navigation.tab = .todos
+                    }
+                } label: {
+                    VStack(alignment: .leading, spacing: 14) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: 6) {
+                                Image(systemName: "clock")
+                                    .font(.footnote.weight(.semibold))
+                                Text(kicker.uppercased())
+                                    .font(.footnote.weight(.semibold))
+                                    .tracking(0.8)
+                            }
+                            .opacity(0.86)
+                            Text(title)
+                                .font(.system(.title2, weight: .semibold))
+                                .tracking(-0.4)
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.8)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Text(subtitle)
+                                .font(.subheadline.weight(.medium))
+                                .opacity(isAllDay ? 0.8 : 0.92)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                        }
+
+                        if !laterToday.isEmpty {
+                            Rectangle()
+                                .fill(Color.white.opacity(0.20))
+                                .frame(height: 1)
+                            iPadLaterList(title: "LATER TODAY", entries: laterToday)
+                        }
+
+                        if !laterTomorrow.isEmpty {
+                            if laterToday.isEmpty {
+                                Rectangle()
+                                    .fill(Color.white.opacity(0.20))
+                                    .frame(height: 1)
+                            }
+                            iPadLaterList(title: "TOMORROW", entries: laterTomorrow)
+                        }
+
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(.white)
+                    .padding(20)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .background {
+                        LinearGradient(
+                            colors: [HubColor.skyDeepSage, HubColor.sageHeroStart, HubColor.sage],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    }
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: watermark)
+                            .font(.system(size: 88, weight: .ultraLight))
+                            .foregroundStyle(.white.opacity(isAllDay ? 0.08 : 0.13))
+                            .offset(x: 10, y: 16)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .shadow(color: HubColor.skyDeepSage.opacity(0.20), radius: 14, y: 8)
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    private func iPadLaterList(title: String, entries: [IPadLaterEntry]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .tracking(0.8)
+                .opacity(0.78)
+            ForEach(entries) { entry in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(entry.event.isAllDay ? "All day" : shortTime(entry.event))
+                        .font(.subheadline.weight(.medium))
+                        .monospacedDigit()
+                        .opacity(0.84)
+                        .frame(width: 72, alignment: .leading)
+                    Text(HomeUpNext.stripLeadingEmoji(entry.event.displayTitle))
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+    }
+
+    /// iPad Groceries card: a compact list of up to 8 items (two columns in
+    /// the wide landscape card) and a footer link, so it pairs cleanly beside
+    /// the Kids card without leaving an empty gap below.
+    private func iPadGroceryCard(_ summary: HomeGrocerySummary.Content) -> some View {
+        let names = Array(summary.previewNames.prefix(8))
+        let hidden = max(0, summary.neededCount - names.count)
+        let twoColumns = iPadSkyIsLandscape && names.count > 4
+        let split = (names.count + 1) / 2
+        return Button {
+            navigation.tab = .groceries
+        } label: {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text("Groceries to get")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(HubColor.ink)
+                    Spacer()
+                    Text("\(summary.neededCount) items")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(HubColor.muted)
+                }
+                if twoColumns {
+                    HStack(alignment: .top, spacing: 16) {
+                        iPadGroceryList(Array(names.prefix(split)))
+                        iPadGroceryList(Array(names.dropFirst(split)))
+                    }
+                } else {
+                    iPadGroceryList(names)
+                }
+                if hidden > 0 {
+                    Text("+\(hidden) more")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(HubColor.muted)
+                }
+                Spacer(minLength: 8)
+                Divider()
+                HStack {
+                    Text("Open Groceries")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HubColor.sageHeroStart)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(HubColor.muted)
+                }
+            }
+            .skyCard(padding: 18)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(summary.accessibilityLabel)
+    }
+
+    private func iPadGroceryList(_ names: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(names.enumerated()), id: \.offset) { index, name in
+                if index > 0 {
+                    Divider().opacity(0.6)
+                }
+                HStack(spacing: 10) {
+                    Image(systemName: GroceryGlyph.symbol(for: name))
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(HubColor.sageHeroStart)
+                        .frame(width: 22)
+                    Text(name)
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(HubColor.ink)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .padding(.vertical, 9)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
+    /// iPad hero: greeting and temperature on one line, chips beside them,
+    /// and the hourly strip underneath, so the sky stays a band across the
+    /// top instead of a tall phone hero.
+    private var iPadSkyHero: some View {
+        let snapshot = weather.snapshot
+        let condition = SkyCondition.from(symbolName: snapshot?.symbolName ?? "sun.max.fill")
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .center, spacing: 20) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(greeting.salutation + (greeting.firstName == nil ? "" : ","))
+                        .font(.title3.weight(.medium))
+                        .foregroundStyle(SkyInk.secondary(skyUsesInk, whiteOpacity: 0.9))
+                    if let name = greeting.firstName {
+                        Text(name)
+                            .font(.system(size: 38, weight: .bold))
+                            .tracking(-1)
+                            .foregroundStyle(SkyInk.primary(skyUsesInk))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(greeting.spoken)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("home-greeting")
+
+                if let snapshot {
+                    Rectangle()
+                        .fill(SkyInk.primary(skyUsesInk).opacity(0.25))
+                        .frame(width: 1, height: 56)
+                    HStack(alignment: .center, spacing: 14) {
+                        Text(snapshot.temperature)
+                            .font(.system(size: 60, weight: .light))
+                            .tracking(-2)
+                            .foregroundStyle(SkyInk.primary(skyUsesInk))
+                            .lineLimit(1)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(snapshot.conditionDisplay)
+                                .font(.headline)
+                                .foregroundStyle(SkyInk.primary(skyUsesInk))
+                            Text("H:\(snapshot.high)   L:\(snapshot.low)")
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(SkyInk.secondary(skyUsesInk, whiteOpacity: 0.88))
+                            Link("Weather", destination: weatherAttributionURL)
+                                .font(.footnote)
+                                .underline()
+                                .foregroundStyle(SkyInk.secondary(skyUsesInk, whiteOpacity: 0.85))
+                        }
+                        .lineLimit(1)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                Spacer(minLength: 8)
+                skyChips
+            }
+            .padding(.top, 8)
+
+            if !weather.hourly.isEmpty {
+                SkyHourlyStrip(items: weather.hourly)
+            }
+        }
+        .padding(.horizontal, 28)
+        .padding(.bottom, 22)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(alignment: .top) {
+            SkyBackdrop(phase: skyPhase, condition: condition)
+                .padding(.top, -160)
+                .padding(.bottom, -50)
+        }
+    }
+
+    private var iPadSkyLeftSections: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            onDutyBanner
+            HearthNowCard()
+                .coachAnchor("home.hero")
+            skyPredictions
+            if reminders.access == .granted && reminders.hasLoaded {
+                quickAddCard
+            }
+            if settings.householdPerson == nil, !(familyProfile.profile?.adults ?? []).isEmpty {
+                identityCard
+            }
+        }
+    }
+
+    private var iPadSkyRightSections: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            skyUpNext
+            if showsTodayTimeline {
+                todayTimelineSection
+            }
+            TonightPlanCard()
+            if showDeferredSections, !weekEvents.isEmpty || !weekTasksDue.isEmpty {
+                weekOutlookCard
+            }
+            sundayDigestCard
+            if settings.sundayResetEnabled,
+               SundayReset.shouldOfferOnHome(now: Date(), lastCompleted: settings.sundayResetLastCompleted, calendar: .current) {
+                Button {
+                    navigation.showSundayReset = true
+                } label: {
+                    Label("Start Sunday reset", systemImage: "arrow.triangle.2.circlepath")
+                }
+                .buttonStyle(.sageSecondary)
+            }
+            if showDeferredSections {
+                MentalLoadBalanceCard()
+                WeeklyWinsCard()
+            }
+        }
+    }
+}
+
+struct HomeSkyHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
+struct HomeSkyWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
 // MARK: Section chrome
 
 /// Mockup-style section title above content.
@@ -282,11 +860,13 @@ extension SkySectionTitle where Trailing == EmptyView {
 /// Soft white/charcoal card used by the Sky sections.
 struct SkyCardModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.hubFillCardHeight) private var fillCardHeight
     var padding: CGFloat = 18
+    var alignment: Alignment = .topLeading
     func body(content: Content) -> some View {
         content
             .padding(padding)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: fillCardHeight ? .infinity : nil, alignment: alignment)
             .background(HubColor.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
@@ -297,7 +877,9 @@ struct SkyCardModifier: ViewModifier {
 }
 
 extension View {
-    func skyCard(padding: CGFloat = 18) -> some View { modifier(SkyCardModifier(padding: padding)) }
+    func skyCard(padding: CGFloat = 18, alignment: Alignment = .topLeading) -> some View {
+        modifier(SkyCardModifier(padding: padding, alignment: alignment))
+    }
 }
 
 struct SkyIconWell: View {
@@ -409,6 +991,7 @@ struct SkyStatTile: View {
     var tile: HomeView.StatTileModel
     var horizontal: Bool
     var onSelect: (HubTab) -> Void
+    @Environment(\.hubIPadWide) private var iPadWide
 
     private var symbol: String {
         switch tile.id {
@@ -426,34 +1009,76 @@ struct SkyStatTile: View {
         }
     }
 
-    var body: some View {
-        Button {
-            onSelect(tile.destinationTab)
-        } label: {
-            let layout = horizontal
-                ? AnyLayout(HStackLayout(alignment: .center, spacing: 14))
-                : AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+    private var valueText: some View {
+        Text(tile.value)
+            .font(.system(size: 38, weight: .semibold))
+            .tracking(-1.2)
+            .monospacedDigit()
+            .foregroundStyle(HubColor.ink)
+            .redacted(reason: tile.isPlaceholder ? .placeholder : [])
+    }
+
+    private var labelText: some View {
+        Text(tile.label)
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(HubColor.muted)
+    }
+
+    /// The tile's icon, number and label. A separate opaque view property so
+    /// the frame and card modifiers apply to one concrete view type.
+    @ViewBuilder
+    private var tileLayout: some View {
+        let layout = horizontal
+            ? AnyLayout(HStackLayout(alignment: .center, spacing: 14))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+        // Group gives the if/else one concrete view type for the modifiers.
+        Group {
+        if horizontal && iPadWide {
+            // iPad: keep icon, number and label on one line when they fit;
+            // in a narrow tile (portrait, beside the sidebar) drop the
+            // label under the number instead of breaking it mid-word
+            // ("Gro-ceries...").
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: 14) {
+                    SkyIconWell(systemName: symbol, tint: tint)
+                    valueText
+                    Spacer(minLength: 4)
+                    labelText.lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                    Spacer(minLength: 0)
+                }
+                HStack(alignment: .center, spacing: 14) {
+                    SkyIconWell(systemName: symbol, tint: tint)
+                    VStack(alignment: .leading, spacing: 0) {
+                        valueText
+                        labelText.lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+        } else {
             layout {
                 SkyIconWell(systemName: symbol, tint: tint)
                 if !horizontal { Spacer().frame(height: 10) }
-                Text(tile.value)
-                    .font(.system(size: 38, weight: .semibold))
-                    .tracking(-1.2)
-                    .monospacedDigit()
-                    .foregroundStyle(HubColor.ink)
-                    .redacted(reason: tile.isPlaceholder ? .placeholder : [])
+                valueText
                 if horizontal { Spacer(minLength: 4) }
-                Text(tile.label)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(HubColor.muted)
+                labelText
                     .lineLimit(2, reservesSpace: !horizontal)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, horizontal ? 0 : 4)
                 if horizontal { Spacer(minLength: 0) }
             }
-            // Equal-height tiles in the row, even when one label wraps.
-            .frame(maxWidth: .infinity, maxHeight: horizontal ? nil : .infinity, alignment: .topLeading)
-            .skyCard(padding: 14)
+        }
+        }
+        // Equal-height tiles in the row, even when one label wraps.
+        .frame(maxWidth: .infinity, maxHeight: (horizontal || iPadWide) ? nil : .infinity, alignment: .topLeading)
+    }
+
+    var body: some View {
+        Button {
+            onSelect(tile.destinationTab)
+        } label: {
+            tileLayout
+                .skyCard(padding: 14, alignment: (horizontal && iPadWide) ? .leading : .topLeading)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(tile.accessibilityLabel ?? "\(tile.value) \(tile.label)")

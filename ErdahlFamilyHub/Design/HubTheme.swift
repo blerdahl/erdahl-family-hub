@@ -442,21 +442,128 @@ extension View {
     }
 }
 
-/// Centers content and caps its width on iPad/regular-width layouts so text and
-/// cards stay a comfortable reading width instead of stretching edge to edge.
+/// True on a full-width iPad (regular horizontal size class on an iPad).
+/// iPhones, including the larger ones in landscape that report a regular
+/// width, always return false so the phone layout never changes. A narrow
+/// iPad Split View / Slide Over window is compact, so it keeps the phone
+/// layout too.
+func hubIsIPadWide(_ horizontalSizeClass: UserInterfaceSizeClass?) -> Bool {
+    horizontalSizeClass == .regular && UIDevice.current.userInterfaceIdiom == .pad
+}
+
+private struct HubIPadWideKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// Set once near the root from the window's own size class, so sheets
+    /// (which report a compact width on iPad) still know they are on an iPad.
+    var hubIPadWide: Bool {
+        get { self[HubIPadWideKey.self] }
+        set { self[HubIPadWideKey.self] = newValue }
+    }
+}
+
+/// Reads the window's horizontal size class and publishes `hubIPadWide`.
+struct HubIPadWideReader: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    func body(content: Content) -> some View {
+        content.environment(\.hubIPadWide, hubIsIPadWide(horizontalSizeClass))
+    }
+}
+
+/// Shared layout metrics for full-width iPad screens. Every list, form,
+/// segmented control, and add bar on iPad uses `contentMaxWidth` so their
+/// leading and trailing edges line up.
+enum HubIPadMetrics {
+    static let sideMargin: CGFloat = 12
+    /// Widest a list/schedule column may grow on iPad (keeps rows from
+    /// getting absurdly long on very wide displays).
+    static let contentMaxWidth: CGFloat = 1100
+    /// Horizontal inset of iPad list/schedule content from the detail
+    /// area's edges; matches the iPad Home/Kids dashboard padding.
+    static let listPadding: CGFloat = dashboardPadding
+    static let dashboardPadding: CGFloat = 24
+    static let gridGutter: CGFloat = 16
+}
+
+private struct HubFillCardHeightKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// True inside an iPad dashboard `GridRow` so cards stretch to match the
+    /// tallest card in their row while keeping content top-aligned.
+    var hubFillCardHeight: Bool {
+        get { self[HubFillCardHeightKey.self] }
+        set { self[HubFillCardHeightKey.self] = newValue }
+    }
+}
+
+/// Caps content to a comfortable reading width on iPad / regular-width
+/// layouts so text and rows stay readable instead of stretching edge to
+/// edge. iPad Home opts out (see `hubIPadDashboardWidth`) and lays out a
+/// dashboard grid of right-sized tiles instead.
 struct HubReadableWidthModifier: ViewModifier {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.hubIPadWide) private var iPadWide
     var maxWidth: CGFloat
 
     func body(content: Content) -> some View {
-        content
-            .frame(maxWidth: horizontalSizeClass == .regular ? maxWidth : .infinity)
-            .frame(maxWidth: .infinity)
+        if iPadWide && maxWidth == HubIPadMetrics.contentMaxWidth {
+            // Full-width iPad: list screens use the same content width as
+            // Home/Kids — the detail area beside the sidebar minus Home's
+            // 24pt side padding — capped at `contentMaxWidth`. The padded
+            // container is centered, so on very wide displays the content
+            // stays at the cap.
+            // Content keeps its own `listPadding` horizontal inset, so the
+            // cap includes both insets.
+            content
+                .frame(maxWidth: maxWidth + 2 * HubIPadMetrics.listPadding)
+                .frame(maxWidth: .infinity)
+        } else {
+            // iPhone (including regular-width landscape) keeps its layout.
+            content
+                .frame(maxWidth: horizontalSizeClass == .regular ? maxWidth : .infinity)
+                .frame(maxWidth: .infinity)
+        }
+    }
+}
+
+/// iPad list side inset. Inset-grouped lists on iPad keep a system side
+/// margin of about 20pt; override it so rows line up with the 24pt-inset
+/// segmented switches and add bars (and with Home's edges). No-op off iPad.
+private struct HubIPadListInsetsModifier: ViewModifier {
+    @Environment(\.hubIPadWide) private var iPadWide
+    func body(content: Content) -> some View {
+        content.contentMargins(.horizontal, iPadWide ? HubIPadMetrics.listPadding : nil, for: .scrollContent)
     }
 }
 
 extension View {
-    func hubReadableWidth(_ maxWidth: CGFloat = 700) -> some View {
+    func hubIPadListInsets() -> some View {
+        modifier(HubIPadListInsetsModifier())
+    }
+}
+
+/// Side inset shared by iPad Schedule's glance card, date/Week-Month bar,
+/// month grid and (through hubIPadListInsets) its event lists, so their
+/// edges can't drift apart. 24pt on full-width iPad, the phone's 16pt
+/// elsewhere.
+private struct HubScheduleSideInsetModifier: ViewModifier {
+    @Environment(\.hubIPadWide) private var iPadWide
+    var edges: Edge.Set
+    func body(content: Content) -> some View {
+        content.padding(edges, iPadWide ? HubIPadMetrics.listPadding : 16)
+    }
+}
+
+extension View {
+    func hubScheduleSideInset(_ edges: Edge.Set = .horizontal) -> some View {
+        modifier(HubScheduleSideInsetModifier(edges: edges))
+    }
+}
+
+extension View {
+    func hubReadableWidth(_ maxWidth: CGFloat = HubIPadMetrics.contentMaxWidth) -> some View {
         modifier(HubReadableWidthModifier(maxWidth: maxWidth))
     }
 }
@@ -895,6 +1002,7 @@ struct HubSectionCard<Content: View>: View {
     @Environment(\.homeWowType) private var wow
     @Environment(\.skyHome) private var skyHome
     @Environment(\.homeVariant) private var variant
+    @Environment(\.hubFillCardHeight) private var fillCardHeight
     /// When set, on Home only (see `homeWowType`), the card title sits
     /// *above* the card on the canvas instead of inside it under an icon tile.
     var titleOutside: Bool = false
@@ -970,7 +1078,7 @@ struct HubSectionCard<Content: View>: View {
                 content()
             }
             .padding(18)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: fillCardHeight ? .infinity : nil, alignment: .topLeading)
             .hearthCard(cornerRadius: 24)
         }
     }

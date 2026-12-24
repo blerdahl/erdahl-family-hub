@@ -80,12 +80,14 @@ struct GroceriesView: View {
 /// fallback.
 struct GroceriesSegmentedBar: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.hubIPadWide) private var iPadWide
     @Binding var selection: GroceriesSection
 
     var body: some View {
         segmentedPicker
-            .padding(.horizontal, 16)
+            .padding(.horizontal, iPadWide ? HubIPadMetrics.listPadding : 16)
             .padding(.vertical, 8)
+            .hubReadableWidth()
             .sagePinnedBar()
     }
 
@@ -119,6 +121,7 @@ private struct GroceryListView: View {
     @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(MealPlanStore.self) private var mealPlanStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.hubIPadWide) private var iPadWide
 
     @State private var newItem = ""
     @State private var isAdding = false
@@ -299,7 +302,7 @@ private struct GroceryListView: View {
                     },
                     onInsights: { showingInsights = true }
                 )
-                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 6, trailing: 16))
+                .listRowInsets(EdgeInsets(top: 8, leading: iPadWide ? 0 : 16, bottom: 6, trailing: iPadWide ? 0 : 16))
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
                 MealPlanWeekCard(week: mealPlanStore.week(containing: Date())) {
@@ -307,7 +310,7 @@ private struct GroceryListView: View {
                 }
                 .padding(14)
                 .sageCard()
-                .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 8, trailing: 16))
+                .listRowInsets(EdgeInsets(top: 6, leading: iPadWide ? 0 : 16, bottom: 8, trailing: iPadWide ? 0 : 16))
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
             }
@@ -349,6 +352,7 @@ private struct GroceryListView: View {
         }
         .listStyle(.insetGrouped)
         .listSectionSpacing(12)
+        .hubIPadListInsets()
         .hubCanvas()
         .sageTabBarClearance()
         .hubReadableWidth()

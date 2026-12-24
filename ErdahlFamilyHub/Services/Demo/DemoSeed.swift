@@ -81,7 +81,7 @@ enum DemoSeed {
         applyDemoListMappings(seed.lists, to: graph.settings)
         graph.schedule.applyDemoEvents(seed.events)
         let demoHour = Calendar.current.dateInterval(of: .hour, for: Date())?.start ?? Date()
-        let demoTemps = ["68°", "66°", "64°", "62°", "60°", "58°"]
+        let demoTemps = ["68°", "66°", "64°", "62°", "60°", "58°", "57°", "56°", "55°", "55°", "54°", "54°"]
         graph.weather.applyDemoSnapshot(
             WeatherStore.Snapshot(symbolName: "sun.max.fill", temperature: "68°", high: "74°", low: "55°", conditionText: "Mostly Clear"),
             hourly: demoTemps.enumerated().map { index, temp in

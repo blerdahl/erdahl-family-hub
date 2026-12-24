@@ -39,6 +39,7 @@ struct TodosView: View {
                             TodosFilterBar(listFilter: $listFilter, assigneeFilter: $assigneeFilter)
                         }
                     }
+                    .hubReadableWidth()
                     .sagePinnedBar()
                 }
                 .sageBrandToolbar(title: showsChores ? "Chores" : "To-Dos")
@@ -284,8 +285,15 @@ struct TodosView: View {
     /// status, now that the nav bar's large "To-Dos" title is gone.
     private var todosSubtitle: String {
         let overdue = reminders.overdueCount
-        if overdue == 0 { return "All caught up" }
-        return overdue == 1 ? "1 overdue" : "\(overdue) overdue"
+        if overdue > 0 {
+            return overdue == 1 ? "1 overdue" : "\(overdue) overdue"
+        }
+        // Not overdue, but still due today: don't claim "All caught up".
+        let dueToday = dueTodayItems.count
+        if dueToday > 0 {
+            return dueToday == 1 ? "1 due today" : "\(dueToday) due today"
+        }
+        return "All caught up"
     }
 
     private var addField: some View {
@@ -429,6 +437,7 @@ struct TodosView: View {
         }
         .listStyle(.insetGrouped)
         .listSectionSpacing(14)
+        .hubIPadListInsets()
         // Replaces the old trailing `SageBottomSpacer` row: the floating
         // `SageTabBar`'s `safeAreaInset` (applied outside this view's own
         // `NavigationStack` in `RootTabView`) doesn't reliably reach this
@@ -881,6 +890,7 @@ struct TodosFilterBar: View {
     @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(ReminderStore.self) private var reminders
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.hubIPadWide) private var iPadWide
     @Namespace private var listFilterNamespace
     @Binding var listFilter: TodoListSelection
     @Binding var assigneeFilter: AssigneeFilter
@@ -895,7 +905,7 @@ struct TodosFilterBar: View {
                 personFilterMenu
             }
         }
-        .contentMargins(.horizontal, 16, for: .scrollContent)
+        .contentMargins(.horizontal, iPadWide ? HubIPadMetrics.listPadding : 16, for: .scrollContent)
         .hubAnimation(Motion.standard, value: listFilter, fadeWhenReduced: true)
         // Keep the bar's height to the chips; a horizontal ScrollView can
         // otherwise stretch vertically inside the top safe-area inset.

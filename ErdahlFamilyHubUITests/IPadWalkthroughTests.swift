@@ -64,11 +64,30 @@ final class IPadWalkthroughTests: XCTestCase {
             for tab in tabs {
                 ScenarioUI.tap(app, tab.id)
                 pause(0.9)
+                if tab.name == "home" && label == "landscape" {
+                    // Make sure Home is scrolled all the way to the top after rotating.
+                    let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.35))
+                    let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.85))
+                    start.press(forDuration: 0.05, thenDragTo: end)
+                    pause(0.6)
+                }
                 assertTabBarFits(app, label: "\(tab.name) \(label)")
                 let report = inspect(app)
                 XCTAssertGreaterThanOrEqual(report.visibleLabels, 5, "\(tab.name) looks blank in \(label)")
                 attach(app, "ipad-\(label)-\(tab.name)")
                 attachNote("ipad-\(label)-\(tab.name)-clipping", report.summary)
+            }
+            if label == "landscape" {
+                // Schedule opens in Week; switch to Month to show the iPad
+                // landscape layout with the month beside the day's agenda.
+                ScenarioUI.tap(app, "tab-schedule")
+                pause(0.9)
+                let month = app.buttons["Month"].firstMatch
+                if month.waitForExistence(timeout: 5) {
+                    month.tap()
+                    pause(1.0)
+                    attach(app, "ipad-landscape-schedule-month")
+                }
             }
         }
     }
@@ -79,10 +98,12 @@ final class IPadWalkthroughTests: XCTestCase {
         let home = ScenarioUI.element(app, "tab-home").frame
         let ask = ScenarioUI.element(app, "tab-ask").frame
         let barWidth = ask.maxX - home.minX
-        XCTAssertLessThanOrEqual(barWidth, 600, "Floating tab bar should not stretch across the iPad")
-        let leftGap = home.minX - window.minX
-        let rightGap = window.maxX - ask.maxX
-        XCTAssertEqual(leftGap, rightGap, accuracy: 40, "Tab bar should be centered")
+        // Full-width iPad uses a left sidebar instead of the bottom tab bar.
+        XCTAssertLessThanOrEqual(home.minX, 260, "Sidebar should sit on the left edge")
+        XCTAssertLessThanOrEqual(ask.maxX, 280, "Sidebar items should stay in the left sidebar")
+        XCTAssertGreaterThan(home.minY, window.height * 0.05, "Sidebar starts near the top")
+        XCTAssertLessThan(home.maxY, window.height * 0.6, "Sidebar items are listed from the top, not along the bottom")
+        _ = barWidth
     }
 
     // MARK: - Sheets
@@ -138,7 +159,10 @@ final class IPadWalkthroughTests: XCTestCase {
         ScenarioUI.tap(app, "tab-groceries")
         let groceryField = ScenarioUI.element(app, "grocery-add-field")
         XCTAssertTrue(groceryField.waitForExistence(timeout: 8), "Grocery add field missing on iPad")
-        XCTAssertLessThanOrEqual(groceryField.frame.width, 720, "Grocery add field should stay in the readable column")
+        // iPad now fills the screen instead of a centered phone-width column.
+        // Lists keep a contained reading width on iPad instead of full-bleed rows.
+        XCTAssertLessThanOrEqual(groceryField.frame.width, 860, "Grocery add field should stay a readable width on iPad")
+        XCTAssertGreaterThanOrEqual(groceryField.frame.width, 360, "Grocery add field should not be squeezed")
         groceryField.tap()
         groceryField.typeText("Pad pears\n")
         let pears = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "Pad pears")).firstMatch
@@ -176,7 +200,14 @@ final class IPadWalkthroughTests: XCTestCase {
         ScenarioUI.revealAndTap(app, "nav-kids-tracking", label: "Kids tracking")
         pause(0.8)
         attach(app, "ipad-flow-settings-kids-tracking")
-        let back = app.navigationBars.buttons.element(boundBy: 0)
+        // The iPad sidebar layout puts the Kids screen's Settings gear
+        // (nav-settings) in the navigation-bar button order, so "the first
+        // button" tapped the gear hidden behind the sheet instead of Back.
+        // Target the sheet's own Back button.
+        let trackingBar = app.navigationBars["Kids & Tracking"]
+        let back = trackingBar.buttons["BackButton"].exists
+            ? trackingBar.buttons["BackButton"]
+            : app.navigationBars.buttons["BackButton"].firstMatch
         if back.exists { back.tap() }
         pause(0.6)
         scrollSettingsToFeedbackAndAttach(app)
@@ -225,7 +256,10 @@ final class IPadWalkthroughTests: XCTestCase {
 
     private func attach(_ app: XCUIApplication, _ name: String) {
         dismissSystemAlerts(wait: 0)
-        let attachment = XCTAttachment(screenshot: app.screenshot())
+        // Capture the whole screen, not the app element: in iPad landscape
+        // app.screenshot() comes back as a rotated, square-cropped portrait
+        // frame with a black pad, which cuts off the right side.
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = "qa__\(name).png"
         attachment.lifetime = .keepAlways
         add(attachment)

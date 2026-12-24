@@ -31,6 +31,10 @@ struct ScheduleView: View {
     @State private var showingSmartAdd = false
     @State private var smartAddResult: EventDraft?
     @State private var smartAddRoute: SmartAddRoute?
+    /// Full-width iPad layout (always false on iPhone).
+    @Environment(\.hubIPadWide) private var iPadWide
+    @State private var iPadWidth: CGFloat = 0
+    @State private var iPadHeight: CGFloat = 0
 
     var body: some View {
         NavigationStack {
@@ -135,9 +139,11 @@ struct ScheduleView: View {
             } else {
                 VStack(spacing: 0) {
                     scheduleGlanceCard
-                        .padding(.horizontal, 16)
+                        .hubScheduleSideInset()
                         .padding(.top, 8)
                         .padding(.bottom, 8)
+                        .hubReadableWidth()
+                        .frame(maxWidth: .infinity)
                     controlBar
                     if mode == .week {
                         weekMode
@@ -146,7 +152,21 @@ struct ScheduleView: View {
                     }
                 }
                 .background(HubBackground())
-                .hubReadableWidth()
+                // iPad: the schedule uses the detail area; each pane inside
+                // keeps its own sensible width (see weekMode / monthMode).
+                .hubReadableWidth(iPadWide ? .infinity : 700)
+                .background {
+                    GeometryReader { geo in
+                        Color.clear.preference(key: HomeSkyWidthKey.self, value: geo.size.width)
+                            .preference(key: HomeSkyHeightKey.self, value: geo.size.height)
+                    }
+                }
+                .onPreferenceChange(HomeSkyWidthKey.self) { width in
+                    if width > 0 { iPadWidth = width }
+                }
+                .onPreferenceChange(HomeSkyHeightKey.self) { height in
+                    if height > 0 { iPadHeight = height }
+                }
                 .refreshable { schedule.load(containing: selectedDay) }
             }
         case .denied:
@@ -207,9 +227,12 @@ struct ScheduleView: View {
             }
             .pickerStyle(.segmented)
         }
-        .padding(.horizontal, 16)
+        .hubScheduleSideInset()
         .padding(.top, 4)
         .padding(.bottom, 8)
+        // iPad: keep the arrows near the date instead of at far screen edges.
+        .hubReadableWidth()
+        .frame(maxWidth: .infinity)
     }
 
     private func shiftButton(systemName: String, label: String, direction: Int) -> some View {
@@ -224,10 +247,40 @@ struct ScheduleView: View {
     }
 
     private var monthMode: some View {
-        VStack(spacing: 0) {
-            monthGrid
-            Divider()
-            dayAgenda
+        Group {
+        if iPadWide && iPadHeight > 0 && iPadWidth > iPadHeight {
+            // iPad landscape: the month sits beside the selected day's
+            // agenda instead of squeezing the agenda under a tall grid.
+            // No divider between the columns: the agenda sits on the same
+            // background as the month grid, like the other screens.
+            HStack(alignment: .top, spacing: 0) {
+                ScrollView {
+                    monthGrid
+                        .padding(.top, 8)
+                }
+                .frame(maxWidth: 520)
+                // The agenda list keeps the shared 24pt side inset. Its
+                // column ends at the glance card's right edge, so with that
+                // inset the cards would stop 24pt short of it. Let the list
+                // run on to the detail area's trailing edge instead, where
+                // the same 24pt inset lands exactly on the glance card's
+                // right edge. The leading padding keeps the columns (and the
+                // month grid) where the centered pair used to sit.
+                dayAgendaList(drawsBackground: false)
+                    .frame(maxWidth: 560 + HubIPadMetrics.listPadding)
+            }
+            .padding(.leading, HubIPadMetrics.listPadding)
+            .frame(maxWidth: 1104 + HubIPadMetrics.listPadding)
+            .frame(maxWidth: .infinity)
+        } else {
+            VStack(spacing: 0) {
+                monthGrid
+                Divider()
+                dayAgenda
+            }
+            .hubReadableWidth()
+            .frame(maxWidth: .infinity)
+        }
         }
     }
 
@@ -247,7 +300,7 @@ struct ScheduleView: View {
                 }
             }
         }
-        .padding(.horizontal, 16)
+        .hubScheduleSideInset()
         .padding(.top, 4)
         .padding(.bottom, 12)
         .accessibilityElement(children: .contain)
@@ -287,6 +340,10 @@ struct ScheduleView: View {
     }
 
     private var dayAgenda: some View {
+        dayAgendaList(drawsBackground: true)
+    }
+
+    private func dayAgendaList(drawsBackground: Bool) -> some View {
         let events = schedule.events(on: selectedDay)
         let allDay = events.filter(\.isAllDay)
         let timed = events.filter { !$0.isAllDay }
@@ -327,7 +384,17 @@ struct ScheduleView: View {
             }
         }
         .listSectionSpacing(12)
-        .hubCanvas()
+        // iPad landscape Month puts this list beside the month grid, which
+        // shows the screen's own background. Drawing HubBackground again
+        // inside the list restarts the gradient at the column's edge and
+        // leaves a faint vertical seam, so there the list stays transparent.
+        .scrollContentBackground(.hidden)
+        .background {
+            if drawsBackground { HubBackground() }
+        }
+        // iPad: Home-matching list side inset, so event cards line up with the
+        // glance card and Week/Month switch (the column adds Home's inset).
+        .hubIPadListInsets()
         .coachAnchor("schedule.agenda")
         .sageTabBarClearance()
     }
@@ -430,6 +497,8 @@ struct ScheduleView: View {
 
     private var weekMode: some View {
         dayAgenda
+            .hubReadableWidth()
+            .frame(maxWidth: .infinity)
     }
 
     private func eventRow(_ event: CalendarEventItem, index: Int) -> some View {
@@ -464,6 +533,7 @@ struct ScheduleView: View {
         .buttonStyle(.plain)
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
+        .listRowInsets(iPadWide ? EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0) : nil)
         .accessibilityLabel("\(event.isAllDay ? "All day" : event.start.formatted(date: .omitted, time: .shortened)), \(event.displayTitle), Calendar: \(event.calendarLabel)")
         .accessibilityIdentifier("schedule.event.\(index)")
     }
