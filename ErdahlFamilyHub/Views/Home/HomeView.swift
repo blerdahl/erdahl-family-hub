@@ -24,6 +24,7 @@ struct HomeView: View {
     @Environment(\.hubIPadWide) var iPadWide
     /// Width of the iPad Home content, to pick the landscape arrangement.
     @State var iPadSkyWidth: CGFloat = 0
+    @State var iPadSkyHeight: CGFloat = 0
     /// Width offered to the header, so we only stack weather in a very
     /// narrow column (around 320pt) rather than on every compact iPhone.
     @State private var headerAvailableWidth: CGFloat = .infinity
@@ -177,6 +178,20 @@ struct HomeView: View {
             // stacking on top of it.
             .sageTabBarClearance()
             .background(skyEnabled ? AnyView(HubBackground()) : AnyView(HomeVariantBackground(variant: HomeVariant.current)))
+            .background {
+                // iPad Home: visible size, to choose portrait or landscape columns.
+                GeometryReader { geo in
+                    Color.clear
+                        .preference(key: HomeSkyWidthKey.self, value: geo.size.width)
+                        .preference(key: HomeSkyHeightKey.self, value: geo.size.height)
+                }
+            }
+            .onPreferenceChange(HomeSkyWidthKey.self) { width in
+                if width > 0 { iPadSkyWidth = width }
+            }
+            .onPreferenceChange(HomeSkyHeightKey.self) { height in
+                if height > 0 { iPadSkyHeight = height }
+            }
             .modifier(SkyScrollTracker(scrolled: $skyScrolled, offset: $skyOffset))
             .environment(\.hubLightToolbar, true)
             .modifier(SkyHomeChrome(

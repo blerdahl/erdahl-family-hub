@@ -274,6 +274,13 @@ extension HomeView {
         iPadWide && !dynamicTypeSize.isAccessibilitySize
     }
 
+    /// Landscape iPad: wider than tall. Measured on the Home scroll view
+    /// (the visible window), not on the scrolling content. (A 13-inch iPad in portrait is
+    /// 1032 pt wide, so width alone can't tell portrait from landscape.)
+    var iPadSkyIsLandscape: Bool {
+        iPadSkyHeight > 0 && iPadSkyWidth > iPadSkyHeight
+    }
+
     /// iPad Home: the sky hero spans the whole screen, then the sections
     /// sit in two columns so the screen fills up instead of running as one
     /// long phone-width list. In landscape (wide) the At a Glance tiles and
@@ -283,7 +290,7 @@ extension HomeView {
         VStack(alignment: .leading, spacing: 0) {
             skyHero
             Group {
-                if iPadSkyWidth >= 1000 {
+                if iPadSkyIsLandscape {
                     HStack(alignment: .top, spacing: 24) {
                         VStack(alignment: .leading, spacing: 22) {
                             weatherStatusCard
@@ -313,14 +320,6 @@ extension HomeView {
             }
             .padding(.horizontal, 28)
             .padding(.top, 6)
-        }
-        .background {
-            GeometryReader { geo in
-                Color.clear.preference(key: HomeSkyWidthKey.self, value: geo.size.width)
-            }
-        }
-        .onPreferenceChange(HomeSkyWidthKey.self) { width in
-            if width > 0 { iPadSkyWidth = width }
         }
     }
 
@@ -364,6 +363,13 @@ extension HomeView {
                 WeeklyWinsCard()
             }
         }
+    }
+}
+
+struct HomeSkyHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
     }
 }
 
@@ -530,6 +536,7 @@ struct SkyStatTile: View {
     var tile: HomeView.StatTileModel
     var horizontal: Bool
     var onSelect: (HubTab) -> Void
+    @Environment(\.hubIPadWide) private var iPadWide
 
     private var symbol: String {
         switch tile.id {
@@ -573,7 +580,7 @@ struct SkyStatTile: View {
                 if horizontal { Spacer(minLength: 0) }
             }
             // Equal-height tiles in the row, even when one label wraps.
-            .frame(maxWidth: .infinity, maxHeight: horizontal ? nil : .infinity, alignment: .topLeading)
+            .frame(maxWidth: .infinity, maxHeight: (horizontal || iPadWide) ? nil : .infinity, alignment: .topLeading)
             .skyCard(padding: 14)
         }
         .buttonStyle(.plain)

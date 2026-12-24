@@ -34,6 +34,7 @@ struct ScheduleView: View {
     /// Full-width iPad layout (always false on iPhone).
     @Environment(\.hubIPadWide) private var iPadWide
     @State private var iPadWidth: CGFloat = 0
+    @State private var iPadHeight: CGFloat = 0
 
     var body: some View {
         NavigationStack {
@@ -153,10 +154,14 @@ struct ScheduleView: View {
                 .background {
                     GeometryReader { geo in
                         Color.clear.preference(key: HomeSkyWidthKey.self, value: geo.size.width)
+                            .preference(key: HomeSkyHeightKey.self, value: geo.size.height)
                     }
                 }
                 .onPreferenceChange(HomeSkyWidthKey.self) { width in
                     if width > 0 { iPadWidth = width }
+                }
+                .onPreferenceChange(HomeSkyHeightKey.self) { height in
+                    if height > 0 { iPadHeight = height }
                 }
                 .refreshable { schedule.load(containing: selectedDay) }
             }
@@ -236,7 +241,7 @@ struct ScheduleView: View {
 
     private var monthMode: some View {
         Group {
-        if iPadWide && iPadWidth >= 1000 {
+        if iPadWide && iPadHeight > 0 && iPadWidth > iPadHeight {
             // iPad landscape: the month sits beside the selected day's
             // agenda instead of squeezing the agenda under a tall grid.
             HStack(alignment: .top, spacing: 0) {
