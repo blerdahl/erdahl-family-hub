@@ -142,6 +142,8 @@ struct ScheduleView: View {
                         .padding(.horizontal, 16)
                         .padding(.top, 8)
                         .padding(.bottom, 8)
+                        .frame(maxWidth: iPadWide ? 760 : .infinity)
+                        .frame(maxWidth: .infinity)
                     controlBar
                     if mode == .week {
                         weekMode
@@ -150,7 +152,9 @@ struct ScheduleView: View {
                     }
                 }
                 .background(HubBackground())
-                .hubReadableWidth()
+                // iPad: the schedule uses the detail area; each pane inside
+                // keeps its own sensible width (see weekMode / monthMode).
+                .hubReadableWidth(iPadWide ? .infinity : 700)
                 .background {
                     GeometryReader { geo in
                         Color.clear.preference(key: HomeSkyWidthKey.self, value: geo.size.width)
@@ -226,6 +230,9 @@ struct ScheduleView: View {
         .padding(.horizontal, 16)
         .padding(.top, 4)
         .padding(.bottom, 8)
+        // iPad: keep the arrows near the date instead of at far screen edges.
+        .frame(maxWidth: iPadWide ? 760 : .infinity)
+        .frame(maxWidth: .infinity)
     }
 
     private func shiftButton(systemName: String, label: String, direction: Int) -> some View {
@@ -249,17 +256,21 @@ struct ScheduleView: View {
                     monthGrid
                         .padding(.top, 8)
                 }
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: 520)
                 Divider()
                 dayAgenda
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: 560)
             }
+            .frame(maxWidth: 1104)
+            .frame(maxWidth: .infinity)
         } else {
             VStack(spacing: 0) {
                 monthGrid
                 Divider()
                 dayAgenda
             }
+            .frame(maxWidth: iPadWide ? 760 : .infinity)
+            .frame(maxWidth: .infinity)
         }
         }
     }
@@ -463,6 +474,8 @@ struct ScheduleView: View {
 
     private var weekMode: some View {
         dayAgenda
+            .frame(maxWidth: iPadWide ? 760 : .infinity)
+            .frame(maxWidth: .infinity)
     }
 
     private func eventRow(_ event: CalendarEventItem, index: Int) -> some View {

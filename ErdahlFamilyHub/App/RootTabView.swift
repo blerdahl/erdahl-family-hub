@@ -27,11 +27,15 @@ struct RootTabView: View {
     /// Foreground fallback while silent push is not yet confirmed working
     /// — see `startForegroundSyncPollingIfNeeded()`.
     @State private var foregroundPollTask: Task<Void, Never>?
+    /// Full-width iPad: a sidebar replaces the floating bottom tab bar.
+    @Environment(\.hubIPadWide) private var iPadWide
 
     var body: some View {
         @Bindable var hub = navigation
         Group {
-            if #available(iOS 18.0, *) {
+            if iPadWide {
+                iPadSidebarLayout
+            } else if #available(iOS 18.0, *) {
                 TabView(selection: $hub.tab) {
                     tabs
                 }
@@ -595,3 +599,155 @@ extension RootTabView {
     }
 }
 
+
+// MARK: - iPad sidebar
+
+extension RootTabView {
+    /// iPad (regular width): a persistent sidebar on the left with the five
+    /// sections and the assistant button, and the selected section beside
+    /// it. Replaces the floating bottom tab bar, which is an iPhone pattern.
+    var iPadSidebarLayout: some View {
+        HStack(spacing: 0) {
+            IPadSidebar(onAsk: { showingAsk = true })
+                .frame(width: 248)
+            Divider()
+            iPadDetail
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .background(HubBackground())
+    }
+
+    @ViewBuilder
+    private var iPadDetail: some View {
+        switch navigation.tab {
+        case .home: HomeView()
+        case .groceries: GroceriesView()
+        case .todos: TodosView()
+        case .schedule: ScheduleView()
+        case .kids: JackView()
+        }
+    }
+}
+
+/// Left sidebar for the iPad layout. Uses the same `tab-*` accessibility
+/// identifiers as the iPhone tab bar so navigation works the same way.
+private struct IPadSidebar: View {
+    @Environment(HubNavigation.self) private var navigation
+    @Environment(ReminderStore.self) private var reminders
+    @Environment(\.colorScheme) private var colorScheme
+    var onAsk: () -> Void
+
+    private struct Item {
+        let tab: HubTab
+        let title: String
+        let systemImage: String
+        let identifier: String
+    }
+
+    private let items: [Item] = [
+        Item(tab: .home, title: "Home", systemImage: "house.fill", identifier: "tab-home"),
+        Item(tab: .groceries, title: "Groceries+", systemImage: "cart.fill", identifier: "tab-groceries"),
+        Item(tab: .todos, title: "To-Dos", systemImage: "checklist", identifier: "tab-todos"),
+        Item(tab: .schedule, title: "Schedule", systemImage: "calendar", identifier: "tab-schedule"),
+        Item(tab: .kids, title: "Kids", systemImage: "figure.and.child.holdinghands", identifier: "tab-kids")
+    ]
+
+    private func badge(for tab: HubTab) -> Int {
+        switch tab {
+        case .groceries: return reminders.incompleteGroceryCount
+        case .todos: return reminders.overdueCount
+        default: return 0
+        }
+    }
+
+    var body: some View {
+        @Bindable var hub = navigation
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 10) {
+                Image("BrightDoorLogo")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 34, height: 34)
+                    .clipShape(Circle())
+                    .accessibilityHidden(true)
+                Text("BrightDoor")
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(HubColor.ink)
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 18)
+            .padding(.bottom, 18)
+
+            ForEach(items, id: \.tab) { item in
+                sidebarRow(item, selection: $hub.tab)
+            }
+
+            Spacer(minLength: 12)
+
+            Button(action: onAsk) {
+                HStack(spacing: 12) {
+                    Image(systemName: "sparkles")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 34, height: 34)
+                        .background(HubColor.sage, in: Circle())
+                    Text("Ask BrightDoor")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(HubColor.ink)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .background(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(HubColor.sage.opacity(colorScheme == .dark ? 0.22 : 0.12))
+                )
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("tab-ask")
+            .accessibilityLabel("Ask BrightDoor")
+            .padding(.horizontal, 12)
+            .padding(.bottom, 18)
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(HubColor.sage.opacity(colorScheme == .dark ? 0.10 : 0.07))
+    }
+
+    private func sidebarRow(_ item: Item, selection: Binding<HubTab>) -> some View {
+        let selected = selection.wrappedValue == item.tab
+        let count = badge(for: item.tab)
+        return Button {
+            selection.wrappedValue = item.tab
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: item.systemImage)
+                    .font(.body.weight(.semibold))
+                    .frame(width: 28)
+                Text(item.title)
+                    .font(.body.weight(selected ? .semibold : .medium))
+                Spacer(minLength: 4)
+                if count > 0 {
+                    Text("\(count)")
+                        .font(.footnote.weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(selected ? HubColor.sage : .white)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(selected ? Color.white : HubColor.sage))
+                }
+            }
+            .foregroundStyle(selected ? Color.white : HubColor.ink)
+            .padding(.horizontal, 12)
+            .frame(height: 48)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(selected ? HubColor.sage : Color.clear)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 12)
+        .accessibilityIdentifier(item.identifier)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}

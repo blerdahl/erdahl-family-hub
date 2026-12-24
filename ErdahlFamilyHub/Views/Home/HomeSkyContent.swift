@@ -286,40 +286,151 @@ extension HomeView {
     /// long phone-width list. In landscape (wide) the At a Glance tiles and
     /// groceries share the left column with the day's cards on the right;
     /// in portrait At a Glance runs full width above the two columns.
+    /// iPad Home dashboard: the sky hero across the top at a contained
+    /// height, At a Glance as one compact row, then a grid of right-sized
+    /// tiles (Up Next, Today, Groceries, Kids, Tonight, This week). Tiles
+    /// never grow past ~520 pt and size to their content.
     var iPadSkyContent: some View {
         VStack(alignment: .leading, spacing: 0) {
-            skyHero
-            Group {
-                if iPadSkyIsLandscape {
-                    HStack(alignment: .top, spacing: 24) {
-                        VStack(alignment: .leading, spacing: 22) {
-                            weatherStatusCard
-                            if !statTiles.isEmpty {
-                                skyGlance
-                            }
-                            iPadSkyLeftSections
-                        }
-                        .frame(maxWidth: .infinity, alignment: .topLeading)
-                        iPadSkyRightSections
-                            .frame(maxWidth: .infinity, alignment: .topLeading)
+            iPadSkyHero
+            VStack(alignment: .leading, spacing: 20) {
+                weatherStatusCard
+                onDutyBanner
+                if !statTiles.isEmpty {
+                    iPadGlanceRow
+                }
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: 320, maximum: 520), spacing: 20, alignment: .top)],
+                    alignment: .center,
+                    spacing: 20
+                ) {
+                    skyUpNext
+                    if showsTodayTimeline {
+                        todayTimelineSection
                     }
-                } else {
-                    VStack(alignment: .leading, spacing: 22) {
-                        weatherStatusCard
-                        if !statTiles.isEmpty {
-                            skyGlance
+                    if let grocerySummary, !grocerySummary.previewNames.isEmpty {
+                        skyGroceryChips(grocerySummary)
+                    }
+                    HearthNowCard()
+                        .coachAnchor("home.hero")
+                    skyPredictions
+                    if reminders.access == .granted && reminders.hasLoaded {
+                        quickAddCard
+                    }
+                    TonightPlanCard()
+                    if showDeferredSections, !weekEvents.isEmpty || !weekTasksDue.isEmpty {
+                        weekOutlookCard
+                    }
+                    sundayDigestCard
+                    if settings.sundayResetEnabled,
+                       SundayReset.shouldOfferOnHome(now: Date(), lastCompleted: settings.sundayResetLastCompleted, calendar: .current) {
+                        Button {
+                            navigation.showSundayReset = true
+                        } label: {
+                            Label("Start Sunday reset", systemImage: "arrow.triangle.2.circlepath")
                         }
-                        HStack(alignment: .top, spacing: 24) {
-                            iPadSkyLeftSections
-                                .frame(maxWidth: .infinity, alignment: .topLeading)
-                            iPadSkyRightSections
-                                .frame(maxWidth: .infinity, alignment: .topLeading)
-                        }
+                        .buttonStyle(.sageSecondary)
+                    }
+                    if showDeferredSections {
+                        MentalLoadBalanceCard()
+                        WeeklyWinsCard()
+                    }
+                    if settings.householdPerson == nil, !(familyProfile.profile?.adults ?? []).isEmpty {
+                        identityCard
                     }
                 }
             }
-            .padding(.horizontal, 28)
-            .padding(.top, 6)
+            // At most three tiles of ~520 pt per row.
+            .frame(maxWidth: 3 * 520 + 2 * 20)
+            .padding(.horizontal, 24)
+            .padding(.top, 18)
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    /// At a Glance on iPad: one compact row of counts (icon, number, label
+    /// side by side), so the tiles never stretch into tall empty cards.
+    private var iPadGlanceRow: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SkySectionTitle("At a Glance")
+            HStack(alignment: .top, spacing: 12) {
+                ForEach(statTiles) { tile in
+                    SkyStatTile(tile: tile, horizontal: true) { tab in navigation.tab = tab }
+                        .frame(maxWidth: 300)
+                }
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    /// iPad hero: greeting and temperature on one line, chips beside them,
+    /// and the hourly strip underneath, so the sky stays a band across the
+    /// top instead of a tall phone hero.
+    private var iPadSkyHero: some View {
+        let snapshot = weather.snapshot
+        let condition = SkyCondition.from(symbolName: snapshot?.symbolName ?? "sun.max.fill")
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .center, spacing: 20) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(greeting.salutation + (greeting.firstName == nil ? "" : ","))
+                        .font(.title3.weight(.medium))
+                        .foregroundStyle(SkyInk.secondary(skyUsesInk, whiteOpacity: 0.9))
+                    if let name = greeting.firstName {
+                        Text(name)
+                            .font(.system(size: 38, weight: .bold))
+                            .tracking(-1)
+                            .foregroundStyle(SkyInk.primary(skyUsesInk))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(greeting.spoken)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("home-greeting")
+
+                if let snapshot {
+                    Rectangle()
+                        .fill(SkyInk.primary(skyUsesInk).opacity(0.25))
+                        .frame(width: 1, height: 56)
+                    HStack(alignment: .center, spacing: 14) {
+                        Text(snapshot.temperature)
+                            .font(.system(size: 60, weight: .light))
+                            .tracking(-2)
+                            .foregroundStyle(SkyInk.primary(skyUsesInk))
+                            .lineLimit(1)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(snapshot.conditionDisplay)
+                                .font(.headline)
+                                .foregroundStyle(SkyInk.primary(skyUsesInk))
+                            Text("H:\(snapshot.high)   L:\(snapshot.low)")
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(SkyInk.secondary(skyUsesInk, whiteOpacity: 0.88))
+                            Link("Weather", destination: weatherAttributionURL)
+                                .font(.footnote)
+                                .underline()
+                                .foregroundStyle(SkyInk.secondary(skyUsesInk, whiteOpacity: 0.85))
+                        }
+                        .lineLimit(1)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                Spacer(minLength: 8)
+                skyChips
+            }
+            .padding(.top, 8)
+
+            if !weather.hourly.isEmpty {
+                SkyHourlyStrip(items: weather.hourly)
+            }
+        }
+        .padding(.horizontal, 28)
+        .padding(.bottom, 22)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(alignment: .top) {
+            SkyBackdrop(phase: skyPhase, condition: condition)
+                .padding(.top, -160)
+                .padding(.bottom, -50)
         }
     }
 

@@ -477,24 +477,21 @@ enum HubIPadMetrics {
     static let sideMargin: CGFloat = 12
 }
 
-/// Used to cap content to a comfortable reading width on iPad. On a
-/// full-width iPad the content now fills the screen (with a slightly wider
-/// side margin) so the app no longer looks like an iPhone column in the
-/// middle of the screen. iPhone behavior is unchanged.
+/// Caps content to a comfortable reading width on iPad / regular-width
+/// layouts so text and rows stay readable instead of stretching edge to
+/// edge. iPad Home opts out (see `hubIPadDashboardWidth`) and lays out a
+/// dashboard grid of right-sized tiles instead.
 struct HubReadableWidthModifier: ViewModifier {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.hubIPadWide) private var iPadWide
     var maxWidth: CGFloat
 
     func body(content: Content) -> some View {
-        if iPadWide {
-            content
-                .frame(maxWidth: .infinity)
-        } else {
-            content
-                .frame(maxWidth: horizontalSizeClass == .regular ? maxWidth : .infinity)
-                .frame(maxWidth: .infinity)
-        }
+        // Lists and forms keep a contained reading width on iPad (centered
+        // in the area beside the sidebar) instead of full-bleed rows.
+        content
+            .frame(maxWidth: horizontalSizeClass == .regular ? maxWidth : .infinity)
+            .frame(maxWidth: .infinity)
     }
 }
 

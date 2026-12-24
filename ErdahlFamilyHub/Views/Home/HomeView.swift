@@ -58,7 +58,7 @@ struct HomeView: View {
                     .environment(\.skyInkOnSky, skyUsesInk)
                     .environment(\.skyDuskGlass, skyUsesDuskGlass)
                     .padding(.bottom, 24)
-                    .hubReadableWidth()
+                    .hubReadableWidth(iPadWide && skyEnabled ? .infinity : 700)
                     .environment(\.homeWowType, true)
                     .environment(\.skyHome, true)
             } else if HomeVariant.current.isAlternative {
