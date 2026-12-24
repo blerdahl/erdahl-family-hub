@@ -235,6 +235,7 @@ struct ScheduleView: View {
     }
 
     private var monthMode: some View {
+        Group {
         if iPadWide && iPadWidth >= 1000 {
             // iPad landscape: the month sits beside the selected day's
             // agenda instead of squeezing the agenda under a tall grid.
@@ -254,6 +255,7 @@ struct ScheduleView: View {
                 Divider()
                 dayAgenda
             }
+        }
         }
     }
 
