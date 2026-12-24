@@ -1167,6 +1167,17 @@ struct HomeView: View {
 
     // MARK: - This week outlook
 
+    /// Whether the Tonight card has anything to show. Lives here because
+    /// the calendar store is private to this file (the iPad layout in
+    /// HomeSkyContent.swift needs it to avoid an empty grid slot).
+    var tonightPlanAvailable: Bool {
+        !TonightPlanBuilder.make(
+            reminders: reminders,
+            schedule: schedule,
+            adults: familyProfile.profile?.adults ?? []
+        ).isEmpty
+    }
+
     /// Events through the next six days. `CalendarStore` already loads this horizon.
     var weekEvents: [CalendarEventItem] {
         guard schedule.access == .granted, schedule.hasLoaded else { return [] }

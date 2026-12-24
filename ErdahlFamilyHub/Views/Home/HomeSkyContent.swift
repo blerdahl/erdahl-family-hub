@@ -293,14 +293,13 @@ extension HomeView {
     /// Upcoming timed events today after the primary Up Next item, so the
     /// iPad Up Next card shows a compact schedule preview instead of empty space.
     private var iPadFollowingEvents: [CalendarEventItem] {
-        guard schedule.access == .granted, schedule.hasLoaded else { return [] }
         let now = HomeUpNext.qaNow()
         let cal = Calendar.current
         let primaryTitle: String? = {
             if case .event(let title, _, _) = upNextItem { return title }
             return nil
         }()
-        let upcoming = schedule.comingUp.filter { event in
+        let upcoming = weekEvents.filter { event in
             !event.isAllDay && cal.isDateInToday(event.start) && event.end > now
         }
         var skippedPrimary = false
@@ -317,11 +316,7 @@ extension HomeView {
     }
 
     private var iPadHasTonightPlan: Bool {
-        !TonightPlanBuilder.make(
-            reminders: reminders,
-            schedule: schedule,
-            adults: familyProfile.profile?.adults ?? []
-        ).isEmpty
+        tonightPlanAvailable
     }
 
     private var iPadHasKidsCard: Bool {
