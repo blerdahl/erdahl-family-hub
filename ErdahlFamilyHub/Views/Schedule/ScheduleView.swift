@@ -266,7 +266,7 @@ struct ScheduleView: View {
                 // the same 24pt inset lands exactly on the glance card's
                 // right edge. The leading padding keeps the columns (and the
                 // month grid) where the centered pair used to sit.
-                dayAgenda
+                dayAgendaList(drawsBackground: false)
                     .frame(maxWidth: 560 + HubIPadMetrics.listPadding)
             }
             .padding(.leading, HubIPadMetrics.listPadding)
@@ -340,6 +340,10 @@ struct ScheduleView: View {
     }
 
     private var dayAgenda: some View {
+        dayAgendaList(drawsBackground: true)
+    }
+
+    private func dayAgendaList(drawsBackground: Bool) -> some View {
         let events = schedule.events(on: selectedDay)
         let allDay = events.filter(\.isAllDay)
         let timed = events.filter { !$0.isAllDay }
@@ -380,7 +384,14 @@ struct ScheduleView: View {
             }
         }
         .listSectionSpacing(12)
-        .hubCanvas()
+        // iPad landscape Month puts this list beside the month grid, which
+        // shows the screen's own background. Drawing HubBackground again
+        // inside the list restarts the gradient at the column's edge and
+        // leaves a faint vertical seam, so there the list stays transparent.
+        .scrollContentBackground(.hidden)
+        .background {
+            if drawsBackground { HubBackground() }
+        }
         // iPad: Home-matching list side inset, so event cards line up with the
         // glance card and Week/Month switch (the column adds Home's inset).
         .hubIPadListInsets()
