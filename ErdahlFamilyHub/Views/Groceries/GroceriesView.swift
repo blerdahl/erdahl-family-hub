@@ -10,12 +10,17 @@ enum GroceriesSection: String {
 
 struct GroceriesView: View {
     @AppStorage("groceriesSectionSelection") private var selection: GroceriesSection = .groceries
+    /// Owned here, above the Groceries/Pantry switch, so rebuilding
+    /// `GroceryListView` can't close the recipe sheet.
+    @State private var showingRecipe = false
+    @State private var recipeSession = RecipeImportSession()
+    @State private var recipeMessage: String?
 
     var body: some View {
         NavigationStack {
             Group {
                 if selection == .groceries {
-                    GroceryListView()
+                    GroceryListView(showingRecipe: $showingRecipe, recipeMessage: $recipeMessage)
                 } else {
                     PantryView()
                 }
@@ -29,6 +34,13 @@ struct GroceriesView: View {
                 GroceriesSegmentedBar(selection: $selection)
             }
             .sageBrandToolbar(title: selection == .groceries ? "Groceries and household goods" : "Pantry")
+        }
+        .sheet(isPresented: $showingRecipe, onDismiss: {
+            recipeSession.draft = nil
+        }) {
+            RecipeImportSheet(session: recipeSession) { message in
+                recipeMessage = message
+            }
         }
     }
 
@@ -88,10 +100,8 @@ private struct GroceryListView: View {
     @State private var isAdding = false
     @State private var search = ""
     @State private var showCompleted = false
-    @State private var showingRecipe = false
-    /// Survives `RecipeImportSheet` being rebuilt while it is presented.
-    @State private var recipeSession = RecipeImportSession()
-    @State private var recipeMessage: String?
+    @Binding var showingRecipe: Bool
+    @Binding var recipeMessage: String?
     @State private var renameTarget: ReminderItem?
     @State private var renameText = ""
     @State private var confirmClear = false
@@ -144,17 +154,6 @@ private struct GroceryListView: View {
                 }
             }
             .hubSettings()
-            .sheet(isPresented: $showingRecipe, onDismiss: {
-                recipeSession.draft = nil
-                if let recipeMessage {
-                    infoMessage = recipeMessage
-                    self.recipeMessage = nil
-                }
-            }) {
-                RecipeImportSheet(session: recipeSession) { message in
-                    recipeMessage = message
-                }
-            }
             .fullScreenCover(isPresented: $showingStoreMode) {
                 StoreModeView()
             }
@@ -171,6 +170,11 @@ private struct GroceryListView: View {
             }
             .onAppear {
                 Task { await reminders.prepare() }
+            }
+            .onChange(of: recipeMessage) { _, message in
+                guard let message else { return }
+                infoMessage = message
+                recipeMessage = nil
             }
             .alert("Rename item", isPresented: renamePresented) {
                 TextField("Item", text: $renameText)

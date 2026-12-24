@@ -65,11 +65,16 @@ struct RecipeImportSheet: View {
 
     var body: some View {
         NavigationStack {
-            Group {
+            // Keep the source form (and its PhotosPicker) in the hierarchy
+            // while reviewing. Swapping it out right when the review appears
+            // can dismiss the whole sheet after a photo.
+            ZStack {
+                sourceForm
+                    .opacity(session.draft == nil ? 1 : 0)
+                    .allowsHitTesting(session.draft == nil)
+                    .accessibilityHidden(session.draft != nil)
                 if let draft = session.draft {
                     review(draft)
-                } else {
-                    sourceForm
                 }
             }
             .hubCanvas()
