@@ -39,7 +39,7 @@ When you take or pick a photo to add pantry items, BrightDoor shrinks the photo 
 
 ## Website waitlist
 
-If you join the waitlist on [brightdoorapp.com](https://brightdoorapp.com), we collect only the email address you type in. We use it only to send you launch notes and other BrightDoor updates, including how to get the Founding Family price when the app is on the App Store. We never sell it, and we do not use it for ads or tracking.
+If you join the waitlist on [brightdoorapp.com](https://brightdoorapp.com), we collect only the email address you type in. We use it only to send you launch notes and other BrightDoor updates, including how to get 50% off your first year of Premium when the app is on the App Store. We never sell it, and we do not use it for ads or tracking.
 
 The address is stored in BrightDoor's website database (a Cloudflare key-value store on the same account that hosts the site). It is not mixed with anything from the iPhone app, and it is not shared with other companies.
 
