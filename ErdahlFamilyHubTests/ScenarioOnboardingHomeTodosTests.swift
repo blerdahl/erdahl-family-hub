@@ -544,6 +544,13 @@ final class ScenarioOnboardingHomeTodosTests: XCTestCase {
         XCTAssertEqual(shown.filter { PantryName.matchKey($0) == "milk" }.count, 1)
     }
 
+    func testEmptyRecipeReadDoesNotReplaceAReviewThatAlreadyHasIngredients() {
+        XCTAssertFalse(RecipeReviewDraft.shouldReplace(currentIngredientCount: 8, incomingIngredientCount: 0))
+        XCTAssertTrue(RecipeReviewDraft.shouldReplace(currentIngredientCount: 0, incomingIngredientCount: 0))
+        XCTAssertTrue(RecipeReviewDraft.shouldReplace(currentIngredientCount: 8, incomingIngredientCount: 5))
+        XCTAssertTrue(RecipeReviewDraft.shouldReplace(currentIngredientCount: 0, incomingIngredientCount: 5))
+    }
+
     @MainActor
     func testTypedGroceryAddIsSavedToStorage() async throws {
         let harness = makeHarness()

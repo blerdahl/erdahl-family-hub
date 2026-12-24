@@ -2,13 +2,13 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
-private struct RecipeIngredientDraft: Identifiable, Equatable {
+struct RecipeIngredientDraft: Identifiable, Equatable {
     var id = UUID()
     var text: String
     var include = true
 }
 
-private struct RecipeImportDraft: Equatable {
+struct RecipeImportDraft: Equatable {
     var name: String
     var ingredients: [RecipeIngredientDraft]
 }
@@ -23,10 +23,35 @@ private enum RecipeSource: String, CaseIterable, Identifiable {
 
 /// Adds grocery reminders from a recipe page, pasted text, or a photo.
 /// Logging the items still goes through the shared Groceries list.
+/// Holds the review draft outside `RecipeImportSheet` so a rebuild of the
+/// sheet's content (returning from the photo picker or camera) can't wipe
+/// ingredients that are already on the Review ingredients screen.
+@Observable
+final class RecipeImportSession {
+    var draft: RecipeImportDraft?
+    /// Bumped for every photo/link/text read so an older read that finishes
+    /// late can't replace a newer review.
+    var readGeneration = 0
+
+    func beginRead() -> Int {
+        readGeneration += 1
+        return readGeneration
+    }
+}
+
+/// A later recognition pass must not replace a review that already has
+/// ingredients with an empty one.
+enum RecipeReviewDraft {
+    static func shouldReplace(currentIngredientCount: Int, incomingIngredientCount: Int) -> Bool {
+        !(incomingIngredientCount == 0 && currentIngredientCount > 0)
+    }
+}
+
 struct RecipeImportSheet: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(\.dismiss) private var dismiss
 
+    @Bindable var session: RecipeImportSession
     var onFinished: (String) -> Void
 
     @State private var source: RecipeSource = .link
@@ -36,28 +61,32 @@ struct RecipeImportSheet: View {
     @State private var showingCamera = false
     @State private var isWorking = false
     @State private var errorText: String?
-    @State private var draft: RecipeImportDraft?
     @State private var saveError: String?
 
     var body: some View {
         NavigationStack {
-            Group {
-                if let draft {
+            // Keep the source form (and its PhotosPicker) in the hierarchy
+            // while reviewing. Swapping it out right when the review appears
+            // can dismiss the whole sheet after a photo.
+            ZStack {
+                sourceForm
+                    .opacity(session.draft == nil ? 1 : 0)
+                    .allowsHitTesting(session.draft == nil)
+                    .accessibilityHidden(session.draft != nil)
+                if let draft = session.draft {
                     review(draft)
-                } else {
-                    sourceForm
                 }
             }
             .hubCanvas()
-            .navigationTitle(draft == nil ? "Add from recipe" : "Review ingredients")
+            .navigationTitle(session.draft == nil ? "Add from recipe" : "Review ingredients")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(draft == nil ? "Cancel" : "Back") {
-                        if draft == nil {
+                    Button(session.draft == nil ? "Cancel" : "Back") {
+                        if session.draft == nil {
                             dismiss()
                         } else {
-                            self.draft = nil
+                            session.draft = nil
                         }
                     }
                 }
@@ -178,7 +207,7 @@ struct RecipeImportSheet: View {
             }
 
             Section {
-                ForEach(draft.ingredients) { ingredient in
+                ForEach(session.draft.ingredients) { ingredient in
                     HStack(alignment: .center, spacing: 12) {
                         Button {
                             toggle(ingredient.id)
@@ -208,7 +237,7 @@ struct RecipeImportSheet: View {
                 }
             }
 
-            if readyCount == 0 && !draft.ingredients.isEmpty {
+            if readyCount == 0 && !session.draft.ingredients.isEmpty {
                 Section {
                     Text("Nothing is checked. Items already in your pantry or on the list start unchecked. Tap a circle to add one anyway.")
                         .font(.subheadline)
@@ -256,28 +285,28 @@ struct RecipeImportSheet: View {
 
     private var nameBinding: Binding<String> {
         Binding(
-            get: { draft?.name ?? "" },
-            set: { draft?.name = $0 }
+            get: { session.draft?.name ?? "" },
+            set: { session.draft?.name = $0 }
         )
     }
 
     private func textBinding(_ id: UUID) -> Binding<String> {
         Binding(
-            get: { draft?.ingredients.first { $0.id == id }?.text ?? "" },
+            get: { session.draft?.ingredients.first { $0.id == id }?.text ?? "" },
             set: { newValue in
-                guard let index = draft?.ingredients.firstIndex(where: { $0.id == id }) else { return }
-                draft?.ingredients[index].text = newValue
+                guard let index = session.draft?.ingredients.firstIndex(where: { $0.id == id }) else { return }
+                session.draft?.ingredients[index].text = newValue
             }
         )
     }
 
     private var allIncluded: Bool {
-        guard let draft, !draft.ingredients.isEmpty else { return false }
+        guard let draft = session.draft, !draft.ingredients.isEmpty else { return false }
         return draft.ingredients.allSatisfy(\.include)
     }
 
     private var readyCount: Int {
-        draft?.ingredients.filter {
+        session.draft?.ingredients.filter {
             $0.include && !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }.count ?? 0
     }
@@ -289,19 +318,20 @@ struct RecipeImportSheet: View {
     }
 
     private func toggle(_ id: UUID) {
-        guard let index = draft?.ingredients.firstIndex(where: { $0.id == id }) else { return }
-        draft?.ingredients[index].include.toggle()
+        guard let index = session.draft?.ingredients.firstIndex(where: { $0.id == id }) else { return }
+        session.draft?.ingredients[index].include.toggle()
     }
 
     private func setAll(_ included: Bool) {
-        guard var current = draft else { return }
+        guard var current = session.draft else { return }
         for index in current.ingredients.indices {
             current.ingredients[index].include = included
         }
-        draft = current
+        session.draft = current
     }
 
     private func loadURL() async {
+        let generation = session.beginRead()
         errorText = nil
         isWorking = true
         defer { isWorking = false }
@@ -313,23 +343,28 @@ struct RecipeImportSheet: View {
             guard let recipe = RecipeJSONLD.firstRecipe(in: html) else {
                 throw RecipeImportError.noRecipeOnPage
             }
+            guard generation == session.readGeneration else { return }
             show(name: recipe.name, ingredients: recipe.ingredients)
         } catch {
+            guard generation == session.readGeneration else { return }
             errorText = message(for: error)
         }
     }
 
     private func readPasted() {
+        let generation = session.beginRead()
         errorText = nil
         let parsed = IngredientLineParser.parsePasted(pasted)
         guard !parsed.ingredients.isEmpty else {
             errorText = RecipeImportError.noIngredients.localizedDescription
             return
         }
+        guard generation == session.readGeneration else { return }
         show(name: parsed.name, ingredients: parsed.ingredients)
     }
 
     private func loadPhoto(_ item: PhotosPickerItem) async {
+        let generation = session.beginRead()
         errorText = nil
         isWorking = true
         defer { isWorking = false }
@@ -340,13 +375,16 @@ struct RecipeImportSheet: View {
             let text = try await recognizedText(in: data)
             let parsed = IngredientLineParser.parsePasted(text)
             guard !parsed.ingredients.isEmpty else { throw RecipeImportError.noIngredients }
+            guard generation == session.readGeneration else { return }
             show(name: parsed.name, ingredients: parsed.ingredients)
         } catch {
+            guard generation == session.readGeneration else { return }
             errorText = message(for: error, fallback: .photoUnreadable)
         }
     }
 
     private func recognize(_ data: Data) async {
+        let generation = session.beginRead()
         errorText = nil
         isWorking = true
         defer { isWorking = false }
@@ -354,8 +392,10 @@ struct RecipeImportSheet: View {
             let text = try await recognizedText(in: data)
             let parsed = IngredientLineParser.parsePasted(text)
             guard !parsed.ingredients.isEmpty else { throw RecipeImportError.noIngredients }
+            guard generation == session.readGeneration else { return }
             show(name: parsed.name, ingredients: parsed.ingredients)
         } catch {
+            guard generation == session.readGeneration else { return }
             errorText = message(for: error, fallback: .photoUnreadable)
         }
     }
@@ -371,18 +411,23 @@ struct RecipeImportSheet: View {
         let pantry = reminders.pantryItems.filter { !$0.isCompleted }.map(\.title)
         let additions = ingredients.map { GroceryAddition(title: $0, notes: "") }
         let plan = GroceryIntake.plan(additions: additions, openGroceryTitles: open, pantryNames: pantry)
-        draft = RecipeImportDraft(
+        let incoming = RecipeImportDraft(
             name: name,
             ingredients: plan.map { line in
                 RecipeIngredientDraft(text: line.title, include: !line.inPantry && !line.alreadyOnList)
             }
         )
+        guard RecipeReviewDraft.shouldReplace(
+            currentIngredientCount: session.draft?.ingredients.count ?? 0,
+            incomingIngredientCount: incoming.ingredients.count
+        ) else { return }
+        session.draft = incoming
     }
 
     private func addSelected() async {
-        guard let draft else { return }
-        let note = recipeNote(draft.name)
-        let additions = draft.ingredients.compactMap { ingredient -> GroceryAddition? in
+        guard let draft = session.draft else { return }
+        let note = recipeNote(session.draft.name)
+        let additions = session.draft.ingredients.compactMap { ingredient -> GroceryAddition? in
             guard ingredient.include else { return nil }
             let title = ingredient.text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !title.isEmpty else { return nil }
@@ -400,8 +445,8 @@ struct RecipeImportSheet: View {
     }
 
     private func consume(onlyIncluded: Bool) async {
-        guard let draft else { return }
-        let usages = draft.ingredients.compactMap { ingredient -> PantryUsage? in
+        guard let draft = session.draft else { return }
+        let usages = session.draft.ingredients.compactMap { ingredient -> PantryUsage? in
             if onlyIncluded && ingredient.include == false {
                 return nil
             }
