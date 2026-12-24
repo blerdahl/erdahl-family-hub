@@ -680,55 +680,61 @@ struct SkyStatTile: View {
             .foregroundStyle(HubColor.muted)
     }
 
+    /// The tile's icon, number and label. A separate opaque view property so
+    /// the frame and card modifiers apply to one concrete view type.
+    @ViewBuilder
+    private var tileLayout: some View {
+        let layout = horizontal
+            ? AnyLayout(HStackLayout(alignment: .center, spacing: 14))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+        // Group gives the if/else one concrete view type for the modifiers.
+        Group {
+        if horizontal && iPadWide {
+            // iPad: keep icon, number and label on one line when they fit;
+            // in a narrow tile (portrait, beside the sidebar) drop the
+            // label under the number instead of breaking it mid-word
+            // ("Gro-ceries...").
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: 14) {
+                    SkyIconWell(systemName: symbol, tint: tint)
+                    valueText
+                    Spacer(minLength: 4)
+                    labelText.lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                    Spacer(minLength: 0)
+                }
+                HStack(alignment: .center, spacing: 14) {
+                    SkyIconWell(systemName: symbol, tint: tint)
+                    VStack(alignment: .leading, spacing: 0) {
+                        valueText
+                        labelText.lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+        } else {
+            layout {
+                SkyIconWell(systemName: symbol, tint: tint)
+                if !horizontal { Spacer().frame(height: 10) }
+                valueText
+                if horizontal { Spacer(minLength: 4) }
+                labelText
+                    .lineLimit(2, reservesSpace: !horizontal)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, horizontal ? 0 : 4)
+                if horizontal { Spacer(minLength: 0) }
+            }
+        }
+        }
+        // Equal-height tiles in the row, even when one label wraps.
+        .frame(maxWidth: .infinity, maxHeight: (horizontal || iPadWide) ? nil : .infinity, alignment: .topLeading)
+    }
+
     var body: some View {
         Button {
             onSelect(tile.destinationTab)
         } label: {
-            let layout = horizontal
-                ? AnyLayout(HStackLayout(alignment: .center, spacing: 14))
-                : AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
-            // Group: modifiers below need one concrete view, not the
-            // if/else's conditional type.
-            Group {
-            if horizontal && iPadWide {
-                // iPad: keep icon, number and label on one line when they fit;
-                // in a narrow tile (portrait, beside the sidebar) drop the
-                // label under the number instead of breaking it mid-word
-                // ("Gro-ceries...").
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .center, spacing: 14) {
-                        SkyIconWell(systemName: symbol, tint: tint)
-                        valueText
-                        Spacer(minLength: 4)
-                        labelText.lineLimit(1).fixedSize(horizontal: true, vertical: false)
-                        Spacer(minLength: 0)
-                    }
-                    HStack(alignment: .center, spacing: 14) {
-                        SkyIconWell(systemName: symbol, tint: tint)
-                        VStack(alignment: .leading, spacing: 0) {
-                            valueText
-                            labelText.lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                }
-            } else {
-                layout {
-                    SkyIconWell(systemName: symbol, tint: tint)
-                    if !horizontal { Spacer().frame(height: 10) }
-                    valueText
-                    if horizontal { Spacer(minLength: 4) }
-                    labelText
-                        .lineLimit(2, reservesSpace: !horizontal)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, horizontal ? 0 : 4)
-                    if horizontal { Spacer(minLength: 0) }
-                }
-            }
-            }
-            // Equal-height tiles in the row, even when one label wraps.
-            .frame(maxWidth: .infinity, maxHeight: (horizontal || iPadWide) ? nil : .infinity, alignment: .topLeading)
-            .skyCard(padding: 14)
+            tileLayout
+                .skyCard(padding: 14)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(tile.accessibilityLabel ?? "\(tile.value) \(tile.label)")

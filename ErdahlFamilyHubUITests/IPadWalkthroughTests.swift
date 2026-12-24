@@ -193,7 +193,14 @@ final class IPadWalkthroughTests: XCTestCase {
         ScenarioUI.revealAndTap(app, "nav-kids-tracking", label: "Kids tracking")
         pause(0.8)
         attach(app, "ipad-flow-settings-kids-tracking")
-        let back = app.navigationBars.buttons.element(boundBy: 0)
+        // The iPad sidebar layout puts the Kids screen's Settings gear
+        // (nav-settings) in the navigation-bar button order, so "the first
+        // button" tapped the gear hidden behind the sheet instead of Back.
+        // Target the sheet's own Back button.
+        let trackingBar = app.navigationBars["Kids & Tracking"]
+        let back = trackingBar.buttons["BackButton"].exists
+            ? trackingBar.buttons["BackButton"]
+            : app.navigationBars.buttons["BackButton"].firstMatch
         if back.exists { back.tap() }
         pause(0.6)
         scrollSettingsToFeedbackAndAttach(app)
