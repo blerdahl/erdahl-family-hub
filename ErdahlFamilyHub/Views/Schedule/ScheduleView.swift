@@ -31,6 +31,9 @@ struct ScheduleView: View {
     @State private var showingSmartAdd = false
     @State private var smartAddResult: EventDraft?
     @State private var smartAddRoute: SmartAddRoute?
+    /// Full-width iPad layout (always false on iPhone).
+    @Environment(\.hubIPadWide) private var iPadWide
+    @State private var iPadWidth: CGFloat = 0
 
     var body: some View {
         NavigationStack {
@@ -147,6 +150,14 @@ struct ScheduleView: View {
                 }
                 .background(HubBackground())
                 .hubReadableWidth()
+                .background {
+                    GeometryReader { geo in
+                        Color.clear.preference(key: HomeSkyWidthKey.self, value: geo.size.width)
+                    }
+                }
+                .onPreferenceChange(HomeSkyWidthKey.self) { width in
+                    if width > 0 { iPadWidth = width }
+                }
                 .refreshable { schedule.load(containing: selectedDay) }
             }
         case .denied:
@@ -224,10 +235,25 @@ struct ScheduleView: View {
     }
 
     private var monthMode: some View {
-        VStack(spacing: 0) {
-            monthGrid
-            Divider()
-            dayAgenda
+        if iPadWide && iPadWidth >= 1000 {
+            // iPad landscape: the month sits beside the selected day's
+            // agenda instead of squeezing the agenda under a tall grid.
+            HStack(alignment: .top, spacing: 0) {
+                ScrollView {
+                    monthGrid
+                        .padding(.top, 8)
+                }
+                .frame(maxWidth: .infinity)
+                Divider()
+                dayAgenda
+                    .frame(maxWidth: .infinity)
+            }
+        } else {
+            VStack(spacing: 0) {
+                monthGrid
+                Divider()
+                dayAgenda
+            }
         }
     }
 

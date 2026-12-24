@@ -50,7 +50,7 @@ extension HomeView {
                     .padding(.top, 14)
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, iPadWide ? 28 : 16)
         .padding(.bottom, 26)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(alignment: .top) {
@@ -143,6 +143,9 @@ extension HomeView {
 struct SkyHourlyStrip: View {
     var items: [WeatherStore.HourlyItem]
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.hubIPadWide) private var iPadWide
+    /// iPad has room for more hours in the strip (the store keeps up to 12).
+    private var hourLimit: Int { iPadWide ? 12 : 6 }
 
     private func column(index: Int, item: WeatherStore.HourlyItem) -> some View {
         VStack(spacing: 6) {
@@ -180,7 +183,7 @@ struct SkyHourlyStrip: View {
                 }
             } else {
                 HStack(spacing: 0) {
-                    ForEach(Array(items.prefix(6).enumerated()), id: \.element.id) { index, item in
+                    ForEach(Array(items.prefix(hourLimit).enumerated()), id: \.element.id) { index, item in
                         column(index: index, item: item)
                             .frame(maxWidth: .infinity)
                     }
@@ -207,7 +210,16 @@ extension HomeView {
         return true
     }
 
+    @ViewBuilder
     var skyContent: some View {
+        if usesIPadColumns {
+            iPadSkyContent
+        } else {
+            phoneSkyContent
+        }
+    }
+
+    var phoneSkyContent: some View {
         VStack(alignment: .leading, spacing: 0) {
             skyHero
             VStack(alignment: .leading, spacing: 22) {
@@ -250,6 +262,115 @@ extension HomeView {
             }
             .padding(.horizontal, 16)
         }
+    }
+}
+
+// MARK: - iPad layout
+
+extension HomeView {
+    /// Full-width iPad (not a narrow Split View column, not accessibility
+    /// text sizes, where a single column stays easier to read).
+    var usesIPadColumns: Bool {
+        iPadWide && !dynamicTypeSize.isAccessibilitySize
+    }
+
+    /// iPad Home: the sky hero spans the whole screen, then the sections
+    /// sit in two columns so the screen fills up instead of running as one
+    /// long phone-width list. In landscape (wide) the At a Glance tiles and
+    /// groceries share the left column with the day's cards on the right;
+    /// in portrait At a Glance runs full width above the two columns.
+    var iPadSkyContent: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            skyHero
+            Group {
+                if iPadSkyWidth >= 1000 {
+                    HStack(alignment: .top, spacing: 24) {
+                        VStack(alignment: .leading, spacing: 22) {
+                            weatherStatusCard
+                            if !statTiles.isEmpty {
+                                skyGlance
+                            }
+                            iPadSkyLeftSections
+                        }
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                        iPadSkyRightSections
+                            .frame(maxWidth: .infinity, alignment: .topLeading)
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 22) {
+                        weatherStatusCard
+                        if !statTiles.isEmpty {
+                            skyGlance
+                        }
+                        HStack(alignment: .top, spacing: 24) {
+                            iPadSkyLeftSections
+                                .frame(maxWidth: .infinity, alignment: .topLeading)
+                            iPadSkyRightSections
+                                .frame(maxWidth: .infinity, alignment: .topLeading)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 28)
+            .padding(.top, 6)
+        }
+        .background {
+            GeometryReader { geo in
+                Color.clear.preference(key: HomeSkyWidthKey.self, value: geo.size.width)
+            }
+        }
+        .onPreferenceChange(HomeSkyWidthKey.self) { width in
+            if width > 0 { iPadSkyWidth = width }
+        }
+    }
+
+    private var iPadSkyLeftSections: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            onDutyBanner
+            HearthNowCard()
+                .coachAnchor("home.hero")
+            skyPredictions
+            if reminders.access == .granted && reminders.hasLoaded {
+                quickAddCard
+            }
+            if settings.householdPerson == nil, !(familyProfile.profile?.adults ?? []).isEmpty {
+                identityCard
+            }
+        }
+    }
+
+    private var iPadSkyRightSections: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            skyUpNext
+            if showsTodayTimeline {
+                todayTimelineSection
+            }
+            TonightPlanCard()
+            if showDeferredSections, !weekEvents.isEmpty || !weekTasksDue.isEmpty {
+                weekOutlookCard
+            }
+            sundayDigestCard
+            if settings.sundayResetEnabled,
+               SundayReset.shouldOfferOnHome(now: Date(), lastCompleted: settings.sundayResetLastCompleted, calendar: .current) {
+                Button {
+                    navigation.showSundayReset = true
+                } label: {
+                    Label("Start Sunday reset", systemImage: "arrow.triangle.2.circlepath")
+                }
+                .buttonStyle(.sageSecondary)
+            }
+            if showDeferredSections {
+                MentalLoadBalanceCard()
+                WeeklyWinsCard()
+            }
+        }
+    }
+}
+
+struct HomeSkyWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
     }
 }
 

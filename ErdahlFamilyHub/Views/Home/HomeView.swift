@@ -20,6 +20,10 @@ struct HomeView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) var colorScheme
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
+    /// Full-width iPad layout (see `hubIPadWide`). Always false on iPhone.
+    @Environment(\.hubIPadWide) var iPadWide
+    /// Width of the iPad Home content, to pick the landscape arrangement.
+    @State var iPadSkyWidth: CGFloat = 0
     /// Width offered to the header, so we only stack weather in a very
     /// narrow column (around 320pt) rather than on every compact iPhone.
     @State private var headerAvailableWidth: CGFloat = .infinity

@@ -132,7 +132,8 @@ final class WeatherStore: NSObject {
             let hourStart = Date().addingTimeInterval(-30 * 60)
             let freshHourly = hourlyForecast.forecast
                 .filter { $0.date >= hourStart }
-                .prefix(6)
+                // iPhone shows 6; iPad shows up to 12 in its wider strip.
+                .prefix(12)
                 .map {
                     HourlyItem(
                         date: $0.date,

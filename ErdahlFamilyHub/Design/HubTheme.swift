@@ -442,16 +442,59 @@ extension View {
     }
 }
 
-/// Centers content and caps its width on iPad/regular-width layouts so text and
-/// cards stay a comfortable reading width instead of stretching edge to edge.
+/// True on a full-width iPad (regular horizontal size class on an iPad).
+/// iPhones, including the larger ones in landscape that report a regular
+/// width, always return false so the phone layout never changes. A narrow
+/// iPad Split View / Slide Over window is compact, so it keeps the phone
+/// layout too.
+func hubIsIPadWide(_ horizontalSizeClass: UserInterfaceSizeClass?) -> Bool {
+    horizontalSizeClass == .regular && UIDevice.current.userInterfaceIdiom == .pad
+}
+
+private struct HubIPadWideKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// Set once near the root from the window's own size class, so sheets
+    /// (which report a compact width on iPad) still know they are on an iPad.
+    var hubIPadWide: Bool {
+        get { self[HubIPadWideKey.self] }
+        set { self[HubIPadWideKey.self] = newValue }
+    }
+}
+
+/// Reads the window's horizontal size class and publishes `hubIPadWide`.
+struct HubIPadWideReader: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    func body(content: Content) -> some View {
+        content.environment(\.hubIPadWide, hubIsIPadWide(horizontalSizeClass))
+    }
+}
+
+/// iPad side margin for tab content that fills the screen.
+enum HubIPadMetrics {
+    static let sideMargin: CGFloat = 12
+}
+
+/// Used to cap content to a comfortable reading width on iPad. On a
+/// full-width iPad the content now fills the screen (with a slightly wider
+/// side margin) so the app no longer looks like an iPhone column in the
+/// middle of the screen. iPhone behavior is unchanged.
 struct HubReadableWidthModifier: ViewModifier {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.hubIPadWide) private var iPadWide
     var maxWidth: CGFloat
 
     func body(content: Content) -> some View {
-        content
-            .frame(maxWidth: horizontalSizeClass == .regular ? maxWidth : .infinity)
-            .frame(maxWidth: .infinity)
+        if iPadWide {
+            content
+                .frame(maxWidth: .infinity)
+        } else {
+            content
+                .frame(maxWidth: horizontalSizeClass == .regular ? maxWidth : .infinity)
+                .frame(maxWidth: .infinity)
+        }
     }
 }
 

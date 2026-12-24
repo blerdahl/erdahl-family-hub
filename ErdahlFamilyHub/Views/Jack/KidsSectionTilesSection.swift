@@ -18,10 +18,12 @@ struct KidsSectionTilesSection: View {
 
     @State private var showingMore = false
 
-    private let columns = [
-        GridItem(.flexible(), spacing: 12),
-        GridItem(.flexible(), spacing: 12)
-    ]
+    @Environment(\.hubIPadWide) private var iPadWide
+
+    /// Two tiles per row on iPhone; iPad fits three per row.
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 12), count: iPadWide ? 3 : 2)
+    }
 
     private var birthdate: Date? { familyProfile.kidBirthday ?? jack.birthdate }
 

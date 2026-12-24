@@ -176,6 +176,9 @@ struct RootView: View {
             RootTabView()
         }
         .modifier(SplitViewSimulation())
+        // After the narrow-window simulation so a simulated Split View
+        // column (compact) is treated like a phone, as before.
+        .modifier(HubIPadWideReader())
         .onOpenURL { url in
             // SwiftUI also delivers the launch URL here on a cold start.
             if let requested = BrightDoorDeepLink.parseKids(url) {

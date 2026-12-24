@@ -138,7 +138,8 @@ final class IPadWalkthroughTests: XCTestCase {
         ScenarioUI.tap(app, "tab-groceries")
         let groceryField = ScenarioUI.element(app, "grocery-add-field")
         XCTAssertTrue(groceryField.waitForExistence(timeout: 8), "Grocery add field missing on iPad")
-        XCTAssertLessThanOrEqual(groceryField.frame.width, 720, "Grocery add field should stay in the readable column")
+        // iPad now fills the screen instead of a centered phone-width column.
+        XCTAssertGreaterThanOrEqual(groceryField.frame.width, app.windows.firstMatch.frame.width * 0.6, "Grocery add field should fill the iPad width")
         groceryField.tap()
         groceryField.typeText("Pad pears\n")
         let pears = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "Pad pears")).firstMatch
