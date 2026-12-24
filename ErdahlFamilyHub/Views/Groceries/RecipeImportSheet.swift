@@ -223,7 +223,7 @@ struct RecipeImportSheet: View {
             }
 
             Section {
-                ForEach(session.draft.ingredients) { ingredient in
+                ForEach(draft.ingredients) { ingredient in
                     HStack(alignment: .center, spacing: 12) {
                         Button {
                             toggle(ingredient.id)
@@ -253,7 +253,7 @@ struct RecipeImportSheet: View {
                 }
             }
 
-            if readyCount == 0 && !session.draft.ingredients.isEmpty {
+            if readyCount == 0 && !draft.ingredients.isEmpty {
                 Section {
                     Text("Nothing is checked. Items already in your pantry or on the list start unchecked. Tap a circle to add one anyway.")
                         .font(.subheadline)
@@ -439,8 +439,8 @@ struct RecipeImportSheet: View {
 
     private func addSelected() async {
         guard let draft = session.draft else { return }
-        let note = recipeNote(session.draft.name)
-        let additions = session.draft.ingredients.compactMap { ingredient -> GroceryAddition? in
+        let note = recipeNote(draft.name)
+        let additions = draft.ingredients.compactMap { ingredient -> GroceryAddition? in
             guard ingredient.include else { return nil }
             let title = ingredient.text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !title.isEmpty else { return nil }
@@ -459,7 +459,7 @@ struct RecipeImportSheet: View {
 
     private func consume(onlyIncluded: Bool) async {
         guard let draft = session.draft else { return }
-        let usages = session.draft.ingredients.compactMap { ingredient -> PantryUsage? in
+        let usages = draft.ingredients.compactMap { ingredient -> PantryUsage? in
             if onlyIncluded && ingredient.include == false {
                 return nil
             }
