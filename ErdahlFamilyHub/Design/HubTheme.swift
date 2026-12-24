@@ -544,6 +544,24 @@ extension View {
     }
 }
 
+/// Side inset shared by iPad Schedule's glance card, date/Week-Month bar,
+/// month grid and (through hubIPadListInsets) its event lists, so their
+/// edges can't drift apart. 24pt on full-width iPad, the phone's 16pt
+/// elsewhere.
+private struct HubScheduleSideInsetModifier: ViewModifier {
+    @Environment(\.hubIPadWide) private var iPadWide
+    var edges: Edge.Set
+    func body(content: Content) -> some View {
+        content.padding(edges, iPadWide ? HubIPadMetrics.listPadding : 16)
+    }
+}
+
+extension View {
+    func hubScheduleSideInset(_ edges: Edge.Set = .horizontal) -> some View {
+        modifier(HubScheduleSideInsetModifier(edges: edges))
+    }
+}
+
 extension View {
     func hubReadableWidth(_ maxWidth: CGFloat = HubIPadMetrics.contentMaxWidth) -> some View {
         modifier(HubReadableWidthModifier(maxWidth: maxWidth))

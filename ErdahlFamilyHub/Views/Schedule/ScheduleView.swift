@@ -139,7 +139,7 @@ struct ScheduleView: View {
             } else {
                 VStack(spacing: 0) {
                     scheduleGlanceCard
-                        .padding(.horizontal, iPadWide ? HubIPadMetrics.listPadding : 16)
+                        .hubScheduleSideInset()
                         .padding(.top, 8)
                         .padding(.bottom, 8)
                         .hubReadableWidth()
@@ -227,7 +227,7 @@ struct ScheduleView: View {
             }
             .pickerStyle(.segmented)
         }
-        .padding(.horizontal, iPadWide ? HubIPadMetrics.listPadding : 16)
+        .hubScheduleSideInset()
         .padding(.top, 4)
         .padding(.bottom, 8)
         // iPad: keep the arrows near the date instead of at far screen edges.
@@ -251,17 +251,26 @@ struct ScheduleView: View {
         if iPadWide && iPadHeight > 0 && iPadWidth > iPadHeight {
             // iPad landscape: the month sits beside the selected day's
             // agenda instead of squeezing the agenda under a tall grid.
+            // No divider between the columns: the agenda sits on the same
+            // background as the month grid, like the other screens.
             HStack(alignment: .top, spacing: 0) {
                 ScrollView {
                     monthGrid
                         .padding(.top, 8)
                 }
                 .frame(maxWidth: 520)
-                Divider()
+                // The agenda list keeps the shared 24pt side inset. Its
+                // column ends at the glance card's right edge, so with that
+                // inset the cards would stop 24pt short of it. Let the list
+                // run on to the detail area's trailing edge instead, where
+                // the same 24pt inset lands exactly on the glance card's
+                // right edge. The leading padding keeps the columns (and the
+                // month grid) where the centered pair used to sit.
                 dayAgenda
-                    .frame(maxWidth: 560)
+                    .frame(maxWidth: 560 + HubIPadMetrics.listPadding)
             }
-            .frame(maxWidth: 1104)
+            .padding(.leading, HubIPadMetrics.listPadding)
+            .frame(maxWidth: 1104 + HubIPadMetrics.listPadding)
             .frame(maxWidth: .infinity)
         } else {
             VStack(spacing: 0) {
@@ -291,7 +300,7 @@ struct ScheduleView: View {
                 }
             }
         }
-        .padding(.horizontal, iPadWide ? HubIPadMetrics.listPadding : 16)
+        .hubScheduleSideInset()
         .padding(.top, 4)
         .padding(.bottom, 12)
         .accessibilityElement(children: .contain)

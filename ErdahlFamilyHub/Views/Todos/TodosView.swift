@@ -285,8 +285,15 @@ struct TodosView: View {
     /// status, now that the nav bar's large "To-Dos" title is gone.
     private var todosSubtitle: String {
         let overdue = reminders.overdueCount
-        if overdue == 0 { return "All caught up" }
-        return overdue == 1 ? "1 overdue" : "\(overdue) overdue"
+        if overdue > 0 {
+            return overdue == 1 ? "1 overdue" : "\(overdue) overdue"
+        }
+        // Not overdue, but still due today: don't claim "All caught up".
+        let dueToday = dueTodayItems.count
+        if dueToday > 0 {
+            return dueToday == 1 ? "1 due today" : "\(dueToday) due today"
+        }
+        return "All caught up"
     }
 
     private var addField: some View {
