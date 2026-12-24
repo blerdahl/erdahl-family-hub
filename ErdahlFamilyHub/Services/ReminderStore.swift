@@ -54,6 +54,11 @@ final class ReminderStore: HubErrorReporting {
     var errorMessage: String?
 
     private var reloadChain: Task<Void, Never>?
+    /// Batch-added groceries from this session. If a later sync drops one of
+    /// these keys entirely (a normal delete leaves a tombstone), the next
+    /// reload writes it back so a recipe/meal/Ask batch doesn't vanish
+    /// after it briefly appeared.
+    private var recentBatchAdds: [HouseholdListRecord] = []
 
     init(eventStore: EKEventStore, settings: HubSettings, familySync: FamilySyncStore, familyProfile: FamilyProfileStore) {
         self.eventStore = eventStore
@@ -363,6 +368,8 @@ final class ReminderStore: HubErrorReporting {
         guard !addedIDs.isEmpty else {
             throw HubError(message: "Couldn’t save to Groceries. Please try again.")
         }
+        let addedSet = Set(addedIDs)
+        recentBatchAdds.append(contentsOf: pending.filter { addedSet.contains($0.id) })
         return GroceryAddResult(added: addedIDs.count, skipped: skipped + (pending.count - addedIDs.count), addedIDs: addedIDs)
     }
 
@@ -871,6 +878,7 @@ final class ReminderStore: HubErrorReporting {
         }
 
         await household.fetchAll()
+        await restoreMissingBatchAdds()
         await runMigrationIfNeeded()
         await reconcileChores()
 
@@ -987,6 +995,18 @@ final class ReminderStore: HubErrorReporting {
 
     private static func appOwnedList(bucket: ReminderBucket, name: String) -> ReminderListInfo {
         ReminderListInfo(id: bucket.appListID, title: name, source: "BrightDoor", allowsModifications: true, tint: HubColor.sage)
+    }
+
+    /// Puts back batch-added groceries whose CloudKit key disappeared
+    /// without a tombstone. A user delete writes `deleted`, so those stay
+    /// gone.
+    private func restoreMissingBatchAdds() async {
+        guard !recentBatchAdds.isEmpty else { return }
+        let missing = recentBatchAdds.filter { household.isMissingFromStore(id: $0.id) }
+        guard !missing.isEmpty else { return }
+        for record in missing {
+            await household.save(record)
+        }
     }
 
     // MARK: - One-time Reminders migration (read-only on Reminders)

@@ -545,6 +545,42 @@ final class ScenarioOnboardingHomeTodosTests: XCTestCase {
     }
 
     @MainActor
+    func testBatchAddedGroceryStaysDeletedAfterTheUserDeletesIt() async throws {
+        let harness = makeHarness()
+        let reminders = harness.reminders
+        await reminders.prepare()
+        let result = try await reminders.addGroceries([
+            GroceryAddition(title: "Ricotta", notes: "For: Baked Ziti")
+        ])
+        XCTAssertEqual(result.added, 1)
+        guard let id = result.addedIDs.first else {
+            return XCTFail("expected an added id")
+        }
+        try await reminders.delete(id: id)
+        await reminders.refresh()
+        XCTAssertFalse(reminders.groceryItems.contains { $0.id == id })
+        let stored = HouseholdListStore(familySync: harness.familySync).freshItems
+        XCTAssertFalse(stored.contains { $0.id == id })
+    }
+
+    func testStaleOlderServerSnapshotDoesNotReplaceANewerGrocery() throws {
+        let item = HouseholdListRecord(bucket: .groceries, title: "1 lb ziti", notes: "For: Baked Ziti")
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let payload = String(data: try encoder.encode(item), encoding: .utf8)!
+        var stale = item
+        stale.title = "old ziti"
+        let stalePayload = String(data: try encoder.encode(stale), encoding: .utf8)!
+        let local = FamilyExtraRecord(key: "houselist:\(item.id)", payload: payload, updatedAt: Date(timeIntervalSince1970: 200))
+        let remote = FamilyExtraRecord(key: local.key, payload: stalePayload, updatedAt: Date(timeIntervalSince1970: 100))
+        let resolved = FamilyRecordMerge.resolve(local: local, remote: remote, basePayload: nil)
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let kept = try decoder.decode(HouseholdListRecord.self, from: Data(resolved.payload.utf8))
+        XCTAssertEqual(kept.title, "1 lb ziti")
+    }
+
+    @MainActor
     func testTypedGroceryAddIsSavedToStorage() async throws {
         let harness = makeHarness()
         let reminders = harness.reminders

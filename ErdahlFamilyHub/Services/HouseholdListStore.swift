@@ -222,17 +222,21 @@ final class HouseholdListStore {
         await familySync.save(key: Self.key(record.id), payload: payload)
     }
 
-    /// Saves every record, pushing to CloudKit concurrently rather than one
-    /// round trip at a time — used by batch writes like `addGroceries` and
-    /// pantry stock changes. Each local write still applies synchronously
-    /// (see `FamilySyncStore.save`), so `items` reflects the whole batch
-    /// immediately regardless of network latency.
+    /// Saves every record the same way `save(_:)` saves one typed item:
+    /// one write, and its CloudKit push, after another. Batch adds used to
+    /// push concurrently, which is the one storage difference between a
+    /// typed add and a recipe/meal/Ask batch add.
     func saveAll(_ records: [HouseholdListRecord]) async {
-        await withTaskGroup(of: Void.self) { group in
-            for record in records {
-                group.addTask { @MainActor in await self.save(record) }
-            }
+        for record in records {
+            await save(record)
         }
+    }
+
+    /// True when this item's key is gone from the synced store entirely.
+    /// A normal delete leaves a `deleted` tombstone, so a missing key means
+    /// something removed the record rather than the user deleting it.
+    func isMissingFromStore(id: String) -> Bool {
+        familySync.records[Self.key(id)] == nil
     }
 
     func delete(id: String) async {
