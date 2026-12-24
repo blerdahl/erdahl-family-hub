@@ -92,6 +92,7 @@ struct RootTabView: View {
             // Covers cold launch: `onChange(of: scenePhase)` below only
             // fires on a later transition into `.active`, not the initial
             // value a fresh launch already has.
+            consumePendingSharedRecipe()
             await jackNativeLog.drainPendingWidgetLogs()
             await jack.restoreIfNeeded()
             jackNativeLog.refreshWidgetSnapshots()
@@ -128,6 +129,7 @@ struct RootTabView: View {
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:
+                consumePendingSharedRecipe()
                 Task {
                     await jackNativeLog.drainPendingWidgetLogs()
                     jackNativeLog.refreshWidgetSnapshots()
@@ -267,6 +269,12 @@ struct RootTabView: View {
             childID: session.kidID,
             startedAt: session.startedAt
         )
+    }
+
+    private func consumePendingSharedRecipe() {
+        guard let pending = BrightDoorSharedRecipeStore.consume() else { return }
+        navigation.pendingSharedRecipe = pending
+        navigation.tab = .groceries
     }
 
     private func startForegroundSyncPollingIfNeeded() {

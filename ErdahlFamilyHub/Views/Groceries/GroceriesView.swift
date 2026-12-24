@@ -9,6 +9,7 @@ enum GroceriesSection: String {
 }
 
 struct GroceriesView: View {
+    @Environment(HubNavigation.self) private var navigation
     @AppStorage("groceriesSectionSelection") private var selection: GroceriesSection = .groceries
 
     var body: some View {
@@ -29,6 +30,16 @@ struct GroceriesView: View {
                 GroceriesSegmentedBar(selection: $selection)
             }
             .sageBrandToolbar(title: selection == .groceries ? "Groceries and household goods" : "Pantry")
+        }
+        .onAppear {
+            if navigation.pendingSharedRecipe != nil {
+                selection = .groceries
+            }
+        }
+        .onChange(of: navigation.pendingSharedRecipe) { _, pending in
+            if pending != nil {
+                selection = .groceries
+            }
         }
     }
 
@@ -82,6 +93,7 @@ private struct GroceryListView: View {
     @Environment(ReminderStore.self) private var reminders
     @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(MealPlanStore.self) private var mealPlanStore
+    @Environment(HubNavigation.self) private var navigation
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var newItem = ""
@@ -89,6 +101,7 @@ private struct GroceryListView: View {
     @State private var search = ""
     @State private var showCompleted = false
     @State private var showingRecipe = false
+    @State private var incomingRecipe: PendingSharedRecipe?
     @State private var recipeMessage: String?
     @State private var renameTarget: ReminderItem?
     @State private var renameText = ""
@@ -143,12 +156,13 @@ private struct GroceryListView: View {
             }
             .hubSettings()
             .sheet(isPresented: $showingRecipe, onDismiss: {
+                incomingRecipe = nil
                 if let recipeMessage {
                     infoMessage = recipeMessage
                     self.recipeMessage = nil
                 }
             }) {
-                RecipeImportSheet { message in
+                RecipeImportSheet(initialShared: incomingRecipe) { message in
                     recipeMessage = message
                 }
             }
@@ -168,6 +182,10 @@ private struct GroceryListView: View {
             }
             .onAppear {
                 Task { await reminders.prepare() }
+                openPendingSharedRecipeIfNeeded()
+            }
+            .onChange(of: navigation.pendingSharedRecipe) { _, _ in
+                openPendingSharedRecipeIfNeeded()
             }
             .alert("Rename item", isPresented: renamePresented) {
                 TextField("Item", text: $renameText)
@@ -475,6 +493,13 @@ private struct GroceryListView: View {
             .accessibilityIdentifier("grocery-add-button")
         }
         .sageAddField()
+    }
+
+    private func openPendingSharedRecipeIfNeeded() {
+        guard canEdit, let pending = navigation.pendingSharedRecipe else { return }
+        navigation.pendingSharedRecipe = nil
+        incomingRecipe = pending
+        showingRecipe = true
     }
 
     private var canEdit: Bool {
