@@ -30,6 +30,7 @@ struct JackView: View {
     @Environment(NursingTimerStore.self) private var nursingTimer
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.hubIPadWide) private var iPadWide
 
     @State private var showingHandoff = false
     @State private var growthHealthExpanded = false
@@ -53,6 +54,8 @@ struct JackView: View {
     /// Bumped once a minute so the nap-window section appears/disappears as
     /// the estimate does, without a data change.
     @State private var napWindowClock = Date()
+    @State private var iPadWidth: CGFloat = 0
+    @State private var iPadHeight: CGFloat = 0
 
     var body: some View {
         NavigationStack {
@@ -87,46 +90,186 @@ struct JackView: View {
     /// Memories used to inherit this screen's trailing toolbar items on
     /// top of their own (TestFlight 11501: duplicated export buttons on
     /// pushed Kids screens).
+    private var usesIPadLandscapeKids: Bool {
+        iPadWide && iPadHeight > 0 && iPadWidth > iPadHeight && !dynamicTypeSize.isAccessibilitySize
+    }
+
+    private var iPadLandscapeKidsContent: some View {
+        let rows = todayRows(now: Date())
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if (familyProfile.profile?.kids.count ?? 0) > 1 {
+                    SageKidSwitcher(kids: familyProfile.profile?.kids ?? [], selection: kidSelection)
+                }
+                standardNameHeader
+                HStack(alignment: .top, spacing: 20) {
+                    // Left column: predicted next feed, quick-log tiles, supplies.
+                    VStack(alignment: .leading, spacing: 14) {
+                        if let pregnancy = familyProfile.profile?.expectedBaby {
+                            PregnancyCard(pregnancy: pregnancy)
+                        }
+                        if let shift = onDutyShift.activeShift() {
+                            OnDutyShiftBanner(shift: shift) { showingOnDutyShift = true }
+                        }
+                        TimelineView(.periodic(from: .now, by: 30)) { context in
+                            heroCard(now: context.date)
+                        }
+                        VStack(alignment: .leading, spacing: 8) {
+                            SageSectionHeader("Latest")
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .accessibilityAddTraits(.isHeader)
+                            TimelineView(.periodic(from: .now, by: 30)) { context in
+                                HStack(spacing: 10) {
+                                    feedCard(now: context.date)
+                                    sleepCard(now: context.date)
+                                    diaperCard(now: context.date)
+                                }
+                                .coachAnchor("kids.logTiles")
+                            }
+                            if nursingTimer.session != nil {
+                                NursingProgressChip { showingFeedAmountSheet = true }
+                            }
+                        }
+                        if KidsSectionVisibility.showsFormulaSupply(hasSelectedKid: familyProfile.selectedKid != nil) {
+                            FormulaSupplyCard()
+                        }
+                        if KidsSectionVisibility.showsDiaperSupply(nudgesEnabled: settings.supplyNudgesEnabled, hasSelectedKid: familyProfile.selectedKid != nil) {
+                            DiaperSupplyCard()
+                        }
+                        if KidsSectionVisibility.showsNapWindow(estimatedWindowStart: napWindowStart) {
+                            NapWindowCard()
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+
+                    // Right column: Today so far timeline, log, and sections.
+                    VStack(alignment: .leading, spacing: 14) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            SageSectionHeader("Today so far")
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .accessibilityAddTraits(.isHeader)
+                            TimelineView(.periodic(from: .now, by: 60)) { context in
+                                todayCard(now: context.date)
+                            }
+                            if !rows.isEmpty {
+                                VStack(spacing: 0) {
+                                    ForEach(rows) { row in
+                                        todayRowView(row)
+                                            .padding(.horizontal, 14)
+                                    }
+                                }
+                                .padding(.vertical, 4)
+                                .sageCard()
+                            }
+                        }
+                        Button {
+                            showingHandoff = true
+                        } label: {
+                            kidsCardRowLabel(title: "Handoff", systemName: "arrow.left.arrow.right.circle.fill", tint: HubColor.amber)
+                        }
+                        .buttonStyle(.plain)
+                        .id("kids.handoff")
+
+                        VStack(spacing: 8) {
+                            kidsExpandableHeader(
+                                title: "Growth & health",
+                                systemName: "heart.text.square.fill",
+                                tint: HubColor.sage,
+                                isExpanded: $growthHealthExpanded,
+                                identifier: "disclosure-growth-health"
+                            )
+                            if growthHealthExpanded {
+                                kidsNestedRowsCard {
+                                    navRow(title: "Growth", systemName: "chart.line.uptrend.xyaxis", tint: HubColor.sage, subtitle: growthPreviewText, identifier: "nav-growth", showSeparator: false, section: .growth)
+                                    navRow(title: "Teeth", systemName: "mouth.fill", tint: HubColor.sage, section: .teeth)
+                                    navRow(title: "Vaccines", systemName: "syringe.fill", tint: HubColor.sage, section: .vaccines)
+                                    navRow(title: "Health", systemName: "pills.fill", tint: HubColor.sage, section: .health)
+                                    navRow(title: "Solids", systemName: "fork.knife", tint: HubColor.sage, section: .solids)
+                                    if hasSleepPatternData {
+                                        navRow(title: "Sleep patterns", systemName: "moon.zzz.fill", tint: HubColor.sage, section: .sleepPatterns)
+                                    }
+                                    navRow(title: "This week", systemName: "calendar", tint: HubColor.sage, section: .thisWeek)
+                                    if effectiveDashboard != nil {
+                                        navRow(title: "Weekly trends", systemName: "chart.bar.fill", tint: HubColor.sage, section: .weeklyTrends)
+                                    }
+                                }
+                                .transition(Motion.expand(reduceMotion))
+                            }
+                        }
+                        .id("kids.growthHealth")
+
+                        VStack(spacing: 8) {
+                            kidsExpandableHeader(
+                                title: "Memories",
+                                systemName: "sparkles",
+                                tint: HubColor.plum,
+                                isExpanded: $memoriesExpanded,
+                                identifier: "disclosure-memories"
+                            )
+                            if memoriesExpanded {
+                                kidsNestedRowsCard {
+                                    navRow(title: "Milestones", systemName: "star.fill", tint: HubColor.plum, subtitle: milestonesPreviewText, identifier: "nav-milestones", showSeparator: false, section: .milestones)
+                                    navRow(title: "Memories", systemName: "photo.on.rectangle.angled", tint: HubColor.plum, subtitle: memoriesPreviewText, identifier: "nav-memories", section: .memories)
+                                    navRow(title: "Monthly recap", systemName: "gift.fill", tint: HubColor.plum, section: .monthlyRecap)
+                                }
+                                .transition(Motion.expand(reduceMotion))
+                            }
+                        }
+                        .id("kids.memories")
+                    }
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                }
+            }
+            .padding(.horizontal, HubIPadMetrics.dashboardPadding)
+            .padding(.top, 12)
+            .padding(.bottom, 24)
+        }
+    }
+
     private var kidsRootContent: some View {
         ScrollViewReader { proxy in
-        List {
-            headerSection
-            pregnancySection
-            onDutySection
-            heroSection
-            rightNowSection
-            todaySection
-            if KidsSectionVisibility.showsFormulaSupply(hasSelectedKid: familyProfile.selectedKid != nil) {
-                formulaSupplySection
+        Group {
+            if usesIPadLandscapeKids {
+                iPadLandscapeKidsContent
+            } else {
+                List {
+                    headerSection
+                    pregnancySection
+                    onDutySection
+                    heroSection
+                    rightNowSection
+                    todaySection
+                    if KidsSectionVisibility.showsFormulaSupply(hasSelectedKid: familyProfile.selectedKid != nil) {
+                        formulaSupplySection
+                    }
+                    if KidsSectionVisibility.showsDiaperSupply(nudgesEnabled: settings.supplyNudgesEnabled, hasSelectedKid: familyProfile.selectedKid != nil) {
+                        diaperSupplySection
+                    }
+                    if KidsSectionVisibility.showsNapWindow(estimatedWindowStart: napWindowStart) {
+                        napWindowSection
+                    }
+                    handoffSection
+                    growthHealthSection
+                    memoriesSection
+                }
+                .listStyle(.plain)
+                .contentMargins(.top, 12, for: .scrollContent)
+                .hubReadableWidth()
             }
-            if KidsSectionVisibility.showsDiaperSupply(nudgesEnabled: settings.supplyNudgesEnabled, hasSelectedKid: familyProfile.selectedKid != nil) {
-                diaperSupplySection
-            }
-            if KidsSectionVisibility.showsNapWindow(estimatedWindowStart: napWindowStart) {
-                napWindowSection
-            }
-            handoffSection
-            growthHealthSection
-            memoriesSection
         }
-        .listStyle(.plain)
-        // Other Sage tabs use `.insetGrouped`, which gives the first
-        // row free breathing room under the nav bar; Kids needs
-        // `.plain` for its full-bleed hero/hills header, so without
-        // this the hills card sat flush against the bar and looked
-        // clipped the moment the list scrolled even slightly
-        // (TestFlight 8001). `.scrollContent` keeps the bar itself
-        // untouched — only the list's own content shifts down.
-        //
-        // The bottom margin replaces the old trailing `SageBottomSpacer`
-        // row: the floating `SageTabBar`'s `safeAreaInset` (applied
-        // outside this view's own `NavigationStack` in `RootTabView`)
-        // doesn't reliably reach this `List`'s viewport, so the Right
-        // Now tiles and the Handoff row still rendered underneath the
-        // bar on first paint, not just once scrolled to the end.
-        // Setting it directly on the `List` guarantees the clearance
-        // regardless of whether that ancestor inset propagates.
-        .contentMargins(.top, 12, for: .scrollContent)
+        .background {
+            GeometryReader { geo in
+                Color.clear
+                    .preference(key: HomeSkyWidthKey.self, value: geo.size.width)
+                    .preference(key: HomeSkyHeightKey.self, value: geo.size.height)
+            }
+        }
+        .onPreferenceChange(HomeSkyWidthKey.self) { width in
+            if width > 0 { iPadWidth = width }
+        }
+        .onPreferenceChange(HomeSkyHeightKey.self) { height in
+            if height > 0 { iPadHeight = height }
+        }
         .task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
@@ -151,9 +294,8 @@ struct JackView: View {
         }
         .sageBrandToolbar(title: familyProfile.kidName)
         .hubCanvas()
-        .hubReadableWidth()
-        // iPad: the readable-width cap leaves side margins; paint them with
-        // the app background instead of the NavigationStack's white.
+        // iPad: paint the full detail area with the app background so portrait
+        // readable-width margins never fall back to the NavigationStack's white.
         .background(HubBackground().ignoresSafeArea())
         .toolbar {
             // Export/overflow only here. The Settings gear comes from
@@ -474,7 +616,7 @@ struct JackView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(familyProfile.kidName)
                         .font(.title.weight(.bold))
-                        .fontDesign(.serif)
+                        .fontDesign(iPadWide ? .default : .serif)
                         .foregroundStyle(HubColor.ink)
                     if let kidAgeText {
                         Text(kidAgeText)
@@ -506,7 +648,7 @@ struct JackView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(familyProfile.kidName)
                         .font(.title.weight(.bold))
-                        .fontDesign(.serif)
+                        .fontDesign(iPadWide ? .default : .serif)
                         .foregroundStyle(HubColor.ink)
                     if let kidAgeText {
                         Text(kidAgeText)

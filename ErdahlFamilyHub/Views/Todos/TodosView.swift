@@ -39,6 +39,7 @@ struct TodosView: View {
                             TodosFilterBar(listFilter: $listFilter, assigneeFilter: $assigneeFilter)
                         }
                     }
+                    .hubReadableWidth()
                     .sagePinnedBar()
                 }
                 .sageBrandToolbar(title: showsChores ? "Chores" : "To-Dos")
@@ -881,6 +882,7 @@ struct TodosFilterBar: View {
     @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(ReminderStore.self) private var reminders
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.hubIPadWide) private var iPadWide
     @Namespace private var listFilterNamespace
     @Binding var listFilter: TodoListSelection
     @Binding var assigneeFilter: AssigneeFilter
@@ -895,7 +897,7 @@ struct TodosFilterBar: View {
                 personFilterMenu
             }
         }
-        .contentMargins(.horizontal, 16, for: .scrollContent)
+        .contentMargins(.horizontal, iPadWide ? 20 : 16, for: .scrollContent)
         .hubAnimation(Motion.standard, value: listFilter, fadeWhenReduced: true)
         // Keep the bar's height to the chips; a horizontal ScrollView can
         // otherwise stretch vertically inside the top safe-area inset.

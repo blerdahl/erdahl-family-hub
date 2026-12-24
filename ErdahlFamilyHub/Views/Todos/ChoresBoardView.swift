@@ -417,6 +417,7 @@ struct ChoresBoardView: View {
 /// To-Dos / Chores switch pinned at the top of the To-Dos tab. Chores is a
 /// pane here rather than its own tab so the tab bar stays uncrowded.
 struct TodosPanePicker: View {
+    @Environment(\.hubIPadWide) private var iPadWide
     @Binding var showsChores: Bool
     var choresOpenCount: Int
 
@@ -430,7 +431,7 @@ struct TodosPanePicker: View {
             ],
             selection: $showsChores
         )
-        .padding(.horizontal, 16)
+        .padding(.horizontal, iPadWide ? 20 : 16)
         .padding(.top, 8)
         .padding(.bottom, showsChores ? 10 : 6)
         .accessibilityElement(children: .contain)

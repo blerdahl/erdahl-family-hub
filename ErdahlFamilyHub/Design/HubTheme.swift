@@ -472,9 +472,25 @@ struct HubIPadWideReader: ViewModifier {
     }
 }
 
-/// iPad side margin for tab content that fills the screen.
+/// Shared layout metrics for full-width iPad screens. Every list, form,
+/// segmented control, and add bar on iPad uses `contentMaxWidth` so their
+/// leading and trailing edges line up.
 enum HubIPadMetrics {
     static let sideMargin: CGFloat = 12
+    static let contentMaxWidth: CGFloat = 820
+    static let dashboardPadding: CGFloat = 24
+    static let gridGutter: CGFloat = 16
+}
+
+private struct HubFillCardHeightKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// True inside an iPad dashboard `GridRow` so cards stretch to match the
+    /// tallest card in their row while keeping content top-aligned.
+    var hubFillCardHeight: Bool {
+        get { self[HubFillCardHeightKey.self] }
+        set { self[HubFillCardHeightKey.self] = newValue }
+    }
 }
 
 /// Caps content to a comfortable reading width on iPad / regular-width
@@ -496,7 +512,7 @@ struct HubReadableWidthModifier: ViewModifier {
 }
 
 extension View {
-    func hubReadableWidth(_ maxWidth: CGFloat = 700) -> some View {
+    func hubReadableWidth(_ maxWidth: CGFloat = HubIPadMetrics.contentMaxWidth) -> some View {
         modifier(HubReadableWidthModifier(maxWidth: maxWidth))
     }
 }
@@ -935,6 +951,7 @@ struct HubSectionCard<Content: View>: View {
     @Environment(\.homeWowType) private var wow
     @Environment(\.skyHome) private var skyHome
     @Environment(\.homeVariant) private var variant
+    @Environment(\.hubFillCardHeight) private var fillCardHeight
     /// When set, on Home only (see `homeWowType`), the card title sits
     /// *above* the card on the canvas instead of inside it under an icon tile.
     var titleOutside: Bool = false
@@ -1010,7 +1027,7 @@ struct HubSectionCard<Content: View>: View {
                 content()
             }
             .padding(18)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: fillCardHeight ? .infinity : nil, alignment: .topLeading)
             .hearthCard(cornerRadius: 24)
         }
     }

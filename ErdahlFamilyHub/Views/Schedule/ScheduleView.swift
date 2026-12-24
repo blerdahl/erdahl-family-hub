@@ -142,7 +142,7 @@ struct ScheduleView: View {
                         .padding(.horizontal, 16)
                         .padding(.top, 8)
                         .padding(.bottom, 8)
-                        .frame(maxWidth: iPadWide ? 760 : .infinity)
+                        .frame(maxWidth: iPadWide ? HubIPadMetrics.contentMaxWidth : .infinity)
                         .frame(maxWidth: .infinity)
                     controlBar
                     if mode == .week {
@@ -231,7 +231,7 @@ struct ScheduleView: View {
         .padding(.top, 4)
         .padding(.bottom, 8)
         // iPad: keep the arrows near the date instead of at far screen edges.
-        .frame(maxWidth: iPadWide ? 760 : .infinity)
+        .frame(maxWidth: iPadWide ? HubIPadMetrics.contentMaxWidth : .infinity)
         .frame(maxWidth: .infinity)
     }
 
@@ -269,7 +269,7 @@ struct ScheduleView: View {
                 Divider()
                 dayAgenda
             }
-            .frame(maxWidth: iPadWide ? 760 : .infinity)
+            .frame(maxWidth: iPadWide ? HubIPadMetrics.contentMaxWidth : .infinity)
             .frame(maxWidth: .infinity)
         }
         }
@@ -474,7 +474,7 @@ struct ScheduleView: View {
 
     private var weekMode: some View {
         dayAgenda
-            .frame(maxWidth: iPadWide ? 760 : .infinity)
+            .frame(maxWidth: iPadWide ? HubIPadMetrics.contentMaxWidth : .infinity)
             .frame(maxWidth: .infinity)
     }
 

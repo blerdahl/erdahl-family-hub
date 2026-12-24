@@ -1773,6 +1773,7 @@ struct SageListRowModifier: ViewModifier {
 /// above the tab bar like part of the screen instead of a grey bar.
 struct SageAddFieldModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.hubIPadWide) private var iPadWide
 
     func body(content: Content) -> some View {
         content
@@ -1786,7 +1787,7 @@ struct SageAddFieldModifier: ViewModifier {
                     .allowsHitTesting(false)
             }
             .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.0 : 0.08), radius: 10, y: 3)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, iPadWide ? 20 : 16)
             .padding(.top, 6)
             .padding(.bottom, 8)
     }

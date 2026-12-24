@@ -64,6 +64,13 @@ final class IPadWalkthroughTests: XCTestCase {
             for tab in tabs {
                 ScenarioUI.tap(app, tab.id)
                 pause(0.9)
+                if tab.name == "home" && label == "landscape" {
+                    // Make sure Home is scrolled all the way to the top after rotating.
+                    let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.35))
+                    let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.85))
+                    start.press(forDuration: 0.05, thenDragTo: end)
+                    pause(0.6)
+                }
                 assertTabBarFits(app, label: "\(tab.name) \(label)")
                 let report = inspect(app)
                 XCTAssertGreaterThanOrEqual(report.visibleLabels, 5, "\(tab.name) looks blank in \(label)")
@@ -154,7 +161,7 @@ final class IPadWalkthroughTests: XCTestCase {
         XCTAssertTrue(groceryField.waitForExistence(timeout: 8), "Grocery add field missing on iPad")
         // iPad now fills the screen instead of a centered phone-width column.
         // Lists keep a contained reading width on iPad instead of full-bleed rows.
-        XCTAssertLessThanOrEqual(groceryField.frame.width, 760, "Grocery add field should stay a readable width on iPad")
+        XCTAssertLessThanOrEqual(groceryField.frame.width, 860, "Grocery add field should stay a readable width on iPad")
         XCTAssertGreaterThanOrEqual(groceryField.frame.width, 360, "Grocery add field should not be squeezed")
         groceryField.tap()
         groceryField.typeText("Pad pears\n")
