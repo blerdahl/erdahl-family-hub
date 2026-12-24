@@ -9,12 +9,17 @@ enum GroceriesSection: String {
 }
 
 struct GroceriesView: View {
+    @Environment(HubNavigation.self) private var navigation
+    @Environment(ReminderStore.self) private var reminders
     @AppStorage("groceriesSectionSelection") private var selection: GroceriesSection = .groceries
     /// Owned here, above the Groceries/Pantry switch, so rebuilding
     /// `GroceryListView` can't close the recipe sheet.
     @State private var showingRecipe = false
     @State private var recipeSession = RecipeImportSession()
     @State private var recipeMessage: String?
+    /// Recipe link or text handed off by the Share Extension, passed to the
+    /// hosted `RecipeImportSheet` so it imports it once.
+    @State private var incomingRecipe: PendingSharedRecipe?
 
     var body: some View {
         NavigationStack {
@@ -36,12 +41,31 @@ struct GroceriesView: View {
             .sageBrandToolbar(title: selection == .groceries ? "Groceries and household goods" : "Pantry")
         }
         .sheet(isPresented: $showingRecipe, onDismiss: {
+            incomingRecipe = nil
             recipeSession.draft = nil
         }) {
-            RecipeImportSheet(session: recipeSession) { message in
+            RecipeImportSheet(session: recipeSession, initialShared: incomingRecipe) { message in
                 recipeMessage = message
             }
         }
+        .onAppear {
+            openPendingSharedRecipeIfNeeded()
+        }
+        .onChange(of: navigation.pendingSharedRecipe) { _, _ in
+            openPendingSharedRecipeIfNeeded()
+        }
+    }
+
+    /// Opens the recipe sheet hosted here (above the Groceries/Pantry
+    /// switch) with a recipe shared from another app.
+    private func openPendingSharedRecipeIfNeeded() {
+        guard navigation.pendingSharedRecipe != nil else { return }
+        selection = .groceries
+        guard reminders.resolvedGroceries?.allowsModifications == true,
+              let pending = navigation.pendingSharedRecipe else { return }
+        navigation.pendingSharedRecipe = nil
+        incomingRecipe = pending
+        showingRecipe = true
     }
 
 }

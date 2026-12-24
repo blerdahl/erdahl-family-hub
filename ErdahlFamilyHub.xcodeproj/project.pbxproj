@@ -321,6 +321,13 @@
 		EFBE70DDFDA7F9F0093E7CD6 /* BrightDoorStatusWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF9B85E50D76E85BDFFFEB3C /* BrightDoorStatusWidget.swift */; };
 		EFBF24AB99A96826AAAE8237 /* BrightDoorLiveActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF1DC3D552B572C1480B1801 /* BrightDoorLiveActivityWidget.swift */; };
 		EF43FF34872AC9BC6FEAE3E2 /* BrightDoorWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = EF441542A5012461DCA6C89D /* BrightDoorWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		EF5A00000000000000000002 /* RecipeSourceExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF5A00000000000000000001 /* RecipeSourceExtractor.swift */; };
+		EF5A00000000000000000004 /* BrightDoorSharedRecipe.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF5A00000000000000000003 /* BrightDoorSharedRecipe.swift */; };
+		EF5A00000000000000000005 /* BrightDoorSharedRecipe.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF5A00000000000000000003 /* BrightDoorSharedRecipe.swift */; };
+		EF5A00000000000000000007 /* RecipeSourceExtractorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF5A00000000000000000006 /* RecipeSourceExtractorTests.swift */; };
+		EF5A00000000000000000009 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF5A00000000000000000008 /* ShareViewController.swift */; };
+		EF5A0000000000000000000C /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = EF5A0000000000000000000B /* PrivacyInfo.xcprivacy */; };
+		EF5A0000000000000000000E /* BrightDoorShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = EF5A0000000000000000000D /* BrightDoorShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		EFW1000000000000000000002 /* BrightDoorSleepIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFW1000000000000000000001 /* BrightDoorSleepIntent.swift */; };
 		EFW1000000000000000000003 /* BrightDoorSleepIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFW1000000000000000000001 /* BrightDoorSleepIntent.swift */; };
 		EFW6000000000000000000002 /* BrightDoorChildEntity.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFW6000000000000000000001 /* BrightDoorChildEntity.swift */; };
@@ -688,6 +695,13 @@
 		EF1DC3D552B572C1480B1801 /* BrightDoorLiveActivityWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorLiveActivityWidget.swift; sourceTree = "<group>"; };
 		EF5FF42475CA4E1B2BD12A76 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		EF441542A5012461DCA6C89D /* BrightDoorWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = BrightDoorWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		EF5A00000000000000000001 /* RecipeSourceExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeSourceExtractor.swift; sourceTree = "<group>"; };
+		EF5A00000000000000000003 /* BrightDoorSharedRecipe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorSharedRecipe.swift; sourceTree = "<group>"; };
+		EF5A00000000000000000006 /* RecipeSourceExtractorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeSourceExtractorTests.swift; sourceTree = "<group>"; };
+		EF5A00000000000000000008 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
+		EF5A0000000000000000000A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		EF5A0000000000000000000B /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		EF5A0000000000000000000D /* BrightDoorShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = BrightDoorShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		EFW1000000000000000000001 /* BrightDoorSleepIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorSleepIntent.swift; sourceTree = "<group>"; };
 		EFW2000000000000000000001 /* BrightDoorQuickLogIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorQuickLogIntents.swift; sourceTree = "<group>"; };
 		EFW8000000000000000000001 /* BrightDoorLoggingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightDoorLoggingTests.swift; sourceTree = "<group>"; };
@@ -772,6 +786,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		EFDF0957F197EE585D909A65 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EF5A00000000000000000012 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -936,6 +957,7 @@
 				EFF600000000000000000001 /* JackMonthlyRecap.swift */,
 				EFD000000000000000000007 /* RecipeJSONLD.swift */,
 				EFD000000000000000000009 /* RecipePageClient.swift */,
+				EF5A00000000000000000001 /* RecipeSourceExtractor.swift */,
 				EFB000000000000000000018 /* ReminderStore.swift */,
 				C3C69F1B4E19CB2795668804 /* HouseholdListStore.swift */,
 				846A32C3BB81E3C29B621792 /* RemindersMirrorPlanner.swift */,
@@ -1192,6 +1214,7 @@
 				EFUI00000000000000000004 /* ErdahlFamilyHubUITests */,
 				EF19F0D5DA932DA1DE5C3A63 /* Shared */,
 				EFE1CBFAEF1F5EE9835DD33F /* BrightDoorWidgets */,
+				EF5A0000000000000000000F /* BrightDoorShareExtension */,
 				EFED00000000000000000015 /* BrightDoorWatch */,
 				EFB00000000000000000003E /* Products */,
 			);
@@ -1203,6 +1226,7 @@
 				EFB000000000000000000037 /* ErdahlFamilyHub.app */,
 				EFB000000000000000000071 /* ErdahlFamilyHubTests.xctest */,
 				EF441542A5012461DCA6C89D /* BrightDoorWidgets.appex */,
+				EF5A0000000000000000000D /* BrightDoorShareExtension.appex */,
 				EFUI00000000000000000003 /* ErdahlFamilyHubUITests.xctest */,
 				EFED00000000000000000016 /* BrightDoorWatch.app */,
 			);
@@ -1246,6 +1270,7 @@
 			isa = PBXGroup;
 			children = (
 				EF4481EBB9CDB790A8316B5A /* BrightDoorWidgetShared.swift */,
+				EF5A00000000000000000003 /* BrightDoorSharedRecipe.swift */,
 				EE942D81F5442C76936F7B7B /* BrightDoorTodaySummary.swift */,
 				EFW1000000000000000000001 /* BrightDoorSleepIntent.swift */,
 				EFW6000000000000000000001 /* BrightDoorChildEntity.swift */,
@@ -1273,12 +1298,23 @@
 			path = BrightDoorWidgets;
 			sourceTree = "<group>";
 		};
+		EF5A0000000000000000000F /* BrightDoorShareExtension */ = {
+			isa = PBXGroup;
+			children = (
+				EF5A00000000000000000008 /* ShareViewController.swift */,
+				EF5A0000000000000000000A /* Info.plist */,
+				EF5A0000000000000000000B /* PrivacyInfo.xcprivacy */,
+			);
+			path = BrightDoorShareExtension;
+			sourceTree = "<group>";
+		};
 		EFB000000000000000000089 /* ErdahlFamilyHubTests */ = {
 			isa = PBXGroup;
 			children = (
 				EFB000000000000000000072 /* JackSummaryTests.swift */,
 				EFC000000000000000000011 /* ScheduleMergeTests.swift */,
 				EFD000000000000000000018 /* HubParsingTests.swift */,
+				EF5A00000000000000000006 /* RecipeSourceExtractorTests.swift */,
 				EFE000000000000000000011 /* HouseholdFeatureTests.swift */,
 				EFF100000000000000000019 /* PantryFeatureTests.swift */,
 				EFPH00000000000000000003 /* PantryPhotoRelayTests.swift */,
@@ -1390,6 +1426,7 @@
 			);
 			dependencies = (
 				EFA4288DC83C869C1BE7F5C9 /* PBXTargetDependency */,
+				EF5A00000000000000000015 /* PBXTargetDependency */,
 				EFED0000000000000000001E /* PBXTargetDependency */,
 			);
 			name = ErdahlFamilyHub;
@@ -1412,6 +1449,23 @@
 			name = BrightDoorWidgets;
 			productName = BrightDoorWidgets;
 			productReference = EF441542A5012461DCA6C89D /* BrightDoorWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		EF5A00000000000000000010 /* BrightDoorShareExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EF5A00000000000000000018 /* Build configuration list for PBXNativeTarget "BrightDoorShareExtension" */;
+			buildPhases = (
+				EF5A00000000000000000011 /* Sources */,
+				EF5A00000000000000000012 /* Frameworks */,
+				EF5A00000000000000000013 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = BrightDoorShareExtension;
+			productName = BrightDoorShareExtension;
+			productReference = EF5A0000000000000000000D /* BrightDoorShareExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
 		EFB000000000000000000070 /* ErdahlFamilyHubTests */ = {
@@ -1489,6 +1543,10 @@
 						CreatedOnToolsVersion = 15.4;
 						ProvisioningStyle = Automatic;
 					};
+					EF5A00000000000000000010 = {
+						CreatedOnToolsVersion = 15.4;
+						ProvisioningStyle = Automatic;
+					};
 					EFUI00000000000000000005 = {
 						CreatedOnToolsVersion = 15.4;
 						ProvisioningStyle = Automatic;
@@ -1517,6 +1575,7 @@
 				EFB00000000000000000003B /* ErdahlFamilyHub */,
 				EFB000000000000000000070 /* ErdahlFamilyHubTests */,
 				EF12F52640B349E1D8158494 /* BrightDoorWidgets */,
+				EF5A00000000000000000010 /* BrightDoorShareExtension */,
 				EFUI00000000000000000005 /* ErdahlFamilyHubUITests */,
 				EFED00000000000000000017 /* BrightDoorWatch */,
 			);
@@ -1545,6 +1604,14 @@
 			buildActionMask = 2147483647;
 			files = (
 				EFB0000000000000000000A2 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EF5A00000000000000000013 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EF5A0000000000000000000C /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1612,6 +1679,8 @@
 				EFD000000000000000000006 /* IngredientParser.swift in Sources */,
 				EFD000000000000000000008 /* RecipeJSONLD.swift in Sources */,
 				EFD00000000000000000000A /* RecipePageClient.swift in Sources */,
+				EF5A00000000000000000002 /* RecipeSourceExtractor.swift in Sources */,
+				EF5A00000000000000000004 /* BrightDoorSharedRecipe.swift in Sources */,
 				EFD00000000000000000000C /* TaskNotificationPlan.swift in Sources */,
 				EFD00000000000000000000E /* TaskNotificationScheduler.swift in Sources */,
 				EFD000000000000000000010 /* JackDashboard.swift in Sources */,
@@ -1814,6 +1883,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		EF5A00000000000000000011 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EF5A00000000000000000005 /* BrightDoorSharedRecipe.swift in Sources */,
+				EF5A00000000000000000009 /* ShareViewController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		EFCC099A746EEDA8DC8FA795 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -1850,6 +1928,7 @@
 				EFC000000000000000000012 /* ScheduleMergeTests.swift in Sources */,
 				EFC000000000000000000014 /* ScheduleCalendarSettingsTests.swift in Sources */,
 				EFD000000000000000000019 /* HubParsingTests.swift in Sources */,
+				EF5A00000000000000000007 /* RecipeSourceExtractorTests.swift in Sources */,
 				EFE000000000000000000012 /* HouseholdFeatureTests.swift in Sources */,
 				EFF10000000000000000001A /* PantryFeatureTests.swift in Sources */,
 				EFPH00000000000000000004 /* PantryPhotoRelayTests.swift in Sources */,
@@ -1984,6 +2063,13 @@
 			remoteGlobalIDString = EF12F52640B349E1D8158494;
 			remoteInfo = BrightDoorWidgets;
 		};
+		EF5A00000000000000000014 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EFB00000000000000000003C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = EF5A00000000000000000010;
+			remoteInfo = BrightDoorShareExtension;
+		};
 		EFUI00000000000000000009 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = EFB00000000000000000003C /* Project object */;
@@ -2008,6 +2094,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				EF43FF34872AC9BC6FEAE3E2 /* BrightDoorWidgets.appex in Embed Foundation Extensions */,
+				EF5A0000000000000000000E /* BrightDoorShareExtension.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -2035,6 +2122,11 @@
 			isa = PBXTargetDependency;
 			target = EF12F52640B349E1D8158494 /* BrightDoorWidgets */;
 			targetProxy = EFC2A42AF822E0B163E518C9 /* PBXContainerItemProxy */;
+		};
+		EF5A00000000000000000015 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = EF5A00000000000000000010 /* BrightDoorShareExtension */;
+			targetProxy = EF5A00000000000000000014 /* PBXContainerItemProxy */;
 		};
 		EFED0000000000000000001E /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -2278,6 +2370,60 @@
 			};
 			name = Release;
 		};
+		EF5A00000000000000000016 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = R6WDL985SY;
+				CURRENT_PROJECT_VERSION = 1;
+				CODE_SIGN_ENTITLEMENTS = BrightDoorShareExtension/BrightDoorShareExtension.entitlements;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = BrightDoorShareExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "1.0.0";
+				PRODUCT_BUNDLE_IDENTIFIER = com.erdahl.familyhub.ShareExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		EF5A00000000000000000017 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = R6WDL985SY;
+				CURRENT_PROJECT_VERSION = 1;
+				CODE_SIGN_ENTITLEMENTS = BrightDoorShareExtension/BrightDoorShareExtension.entitlements;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = BrightDoorShareExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "1.0.0";
+				PRODUCT_BUNDLE_IDENTIFIER = com.erdahl.familyhub.ShareExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 		EF2E221829FB876E020A4FC5 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -2460,6 +2606,15 @@
 			buildConfigurations = (
 				EFB00000000000000000007B /* Debug */,
 				EFB00000000000000000007C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		EF5A00000000000000000018 /* Build configuration list for PBXNativeTarget "BrightDoorShareExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EF5A00000000000000000016 /* Debug */,
+				EF5A00000000000000000017 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

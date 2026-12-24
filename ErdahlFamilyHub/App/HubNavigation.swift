@@ -23,6 +23,9 @@ final class HubNavigation {
     /// widget); `JackView` opens the Kids tab's quick diaper picker when
     /// this flips to true, then flips it back.
     var openDiaperPicker = false
+    /// Recipe link or text handed off by the Share Extension (or deep link).
+    /// `GroceriesView` / `GroceryListView` consumes it and opens `RecipeImportSheet`.
+    var pendingSharedRecipe: PendingSharedRecipe?
     /// First-run and Settings replay of the how-to tour (`AppTourView`).
     var showAppTour = false
     /// Set by Home's mic button: opens Ask already listening. Ask consumes

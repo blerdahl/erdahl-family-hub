@@ -188,6 +188,17 @@ struct RootView: View {
                 graph.navigation.openDiaperPicker = true
             } else if BrightDoorDeepLink.parseGroceries(url) {
                 graph.navigation.tab = .groceries
+            } else if let sharedURL = BrightDoorDeepLink.parseImportRecipe(url) {
+                if let sharedURL, !sharedURL.isEmpty {
+                    graph.navigation.pendingSharedRecipe = PendingSharedRecipe(
+                        kind: .url,
+                        value: sharedURL,
+                        createdAt: Date()
+                    )
+                } else if let pending = BrightDoorSharedRecipeStore.consume() {
+                    graph.navigation.pendingSharedRecipe = pending
+                }
+                graph.navigation.tab = .groceries
             }
         }
         // Must sit ABOVE the .environment modifiers so OnboardingView

@@ -52,6 +52,7 @@ struct RecipeImportSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     @Bindable var session: RecipeImportSession
+    var initialShared: PendingSharedRecipe? = nil
     var onFinished: (String) -> Void
 
     @State private var source: RecipeSource = .link
@@ -62,6 +63,7 @@ struct RecipeImportSheet: View {
     @State private var isWorking = false
     @State private var errorText: String?
     @State private var saveError: String?
+    @State private var didApplyInitialShared = false
 
     var body: some View {
         NavigationStack {
@@ -93,6 +95,20 @@ struct RecipeImportSheet: View {
             }
         }
         .interactiveDismissDisabled(isWorking)
+        .task {
+            guard !didApplyInitialShared, let initialShared else { return }
+            didApplyInitialShared = true
+            switch initialShared.kind {
+            case .url:
+                source = .link
+                urlText = initialShared.value
+                await loadURL()
+            case .text:
+                source = .text
+                pasted = initialShared.value
+                readPasted()
+            }
+        }
         .fullScreenCover(isPresented: $showingCamera) {
             CameraPicker(isPresented: $showingCamera) { image in
                 guard let data = image.jpegData(compressionQuality: 0.85) else {
@@ -137,7 +153,7 @@ struct RecipeImportSheet: View {
                     }
                     .disabled(isWorking || urlText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 } footer: {
-                    Text("Needs a recipe page with an ingredient list.")
+                    Text("Works with recipe sites, Pinterest pins, and TikTok videos with ingredients in the caption.")
                 }
             case .text:
                 Section {
@@ -339,10 +355,7 @@ struct RecipeImportSheet: View {
             guard let url = RecipePageClient.normalizeURL(urlText) else {
                 throw RecipeImportError.invalidLink
             }
-            let html = try await RecipePageClient.fetchHTML(from: url)
-            guard let recipe = RecipeJSONLD.firstRecipe(in: html) else {
-                throw RecipeImportError.noRecipeOnPage
-            }
+            let recipe = try await RecipePageClient.importRecipe(from: url)
             guard generation == session.readGeneration else { return }
             show(name: recipe.name, ingredients: recipe.ingredients)
         } catch {

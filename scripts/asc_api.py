@@ -30,6 +30,8 @@ from typing import NoReturn
 BUNDLE_ID = "com.erdahl.familyhub"
 WIDGET_BUNDLE_ID = "com.erdahl.familyhub.widgets"
 WIDGET_BUNDLE_NAME = "BrightDoor Widgets"
+SHARE_BUNDLE_ID = "com.erdahl.familyhub.ShareExtension"
+SHARE_BUNDLE_NAME = "BrightDoor Share Extension"
 WATCH_BUNDLE_ID = "com.erdahl.familyhub.watchkitapp"
 WATCH_BUNDLE_NAME = "BrightDoor Watch"
 APP_GROUP_ID = "group.com.erdahl.familyhub"
@@ -373,12 +375,13 @@ def register_bundle_id() -> None:
     token = make_jwt(path, env["key_id"], env["issuer"])
     ensure_bundle_id(token, BUNDLE_ID, APP_STORE_NAME)
     ensure_bundle_id(token, WIDGET_BUNDLE_ID, WIDGET_BUNDLE_NAME)
+    ensure_bundle_id(token, SHARE_BUNDLE_ID, SHARE_BUNDLE_NAME)
     # Watch app IDs are registered as platform IOS, the same way as the
     # widget — that is how the App Store Connect API stores watchOS app IDs.
     ensure_bundle_id(token, WATCH_BUNDLE_ID, WATCH_BUNDLE_NAME)
     # App Groups stay on the iOS app and the widget only. The watch app
     # talks over WatchConnectivity and has no App Groups entitlement.
-    for identifier in (BUNDLE_ID, WIDGET_BUNDLE_ID):
+    for identifier in (BUNDLE_ID, WIDGET_BUNDLE_ID, SHARE_BUNDLE_ID):
         enable_app_groups(token, identifier)
     print(
         "App Store Connect app record to create under Apps → Add Apps: "
@@ -441,10 +444,12 @@ def revoke_distribution_certs() -> None:
 PROFILE_NAME = "Erdahl Family Hub App Store"
 PROFILE_TYPE = "IOS_APP_STORE"
 WIDGET_PROFILE_NAME = "Erdahl Family Hub Widgets App Store"
+SHARE_PROFILE_NAME = "Erdahl Family Hub Share Extension App Store"
 WATCH_PROFILE_NAME = "Erdahl Family Hub Watch App Store"
 PROFILES = {
     BUNDLE_ID: PROFILE_NAME,
     WIDGET_BUNDLE_ID: WIDGET_PROFILE_NAME,
+    SHARE_BUNDLE_ID: SHARE_PROFILE_NAME,
     WATCH_BUNDLE_ID: WATCH_PROFILE_NAME,
 }
 WWDR_URLS = (
@@ -745,7 +750,7 @@ def assert_profile_has_no_devices(
     groups = entitlements.get("com.apple.security.application-groups") or []
     # The watch app talks over WatchConnectivity and has no App Groups
     # entitlement. Only the iOS app and the widget must carry the group.
-    if bundle_id in (BUNDLE_ID, WIDGET_BUNDLE_ID) and APP_GROUP_ID not in groups:
+    if bundle_id in (BUNDLE_ID, WIDGET_BUNDLE_ID, SHARE_BUNDLE_ID) and APP_GROUP_ID not in groups:
         die(
             f"The {bundle_id} profile does not include {APP_GROUP_ID}, so signing would fail. "
             "Open developer.apple.com > Certificates, Identifiers & Profiles > Identifiers > "
@@ -920,6 +925,8 @@ def self_test() -> None:
         die("ci/ExportOptions.plist should name the App Store profile for the app bundle ID.")
     if profiles.get(WIDGET_BUNDLE_ID) != WIDGET_PROFILE_NAME:
         die("ci/ExportOptions.plist should name the App Store profile for the widget bundle ID.")
+    if profiles.get(SHARE_BUNDLE_ID) != SHARE_PROFILE_NAME:
+        die("ci/ExportOptions.plist should name the App Store profile for the share extension bundle ID.")
     if profiles.get(WATCH_BUNDLE_ID) != WATCH_PROFILE_NAME:
         die("ci/ExportOptions.plist should name the App Store profile for the watch bundle ID.")
 
@@ -1265,12 +1272,14 @@ def self_test() -> None:
             keychain=tmp_path / "signing.keychain-db",
         )
         pinned = sample.read_text()
-        if "ProvisioningStyle = Automatic" in pinned or pinned.count("CODE_SIGN_STYLE = Manual") != 6:
-            die("Manual signing was not applied to the app, widget, and watch targets.")
+        if "ProvisioningStyle = Automatic" in pinned or pinned.count("CODE_SIGN_STYLE = Manual") != 8:
+            die("Manual signing was not applied to the app, widget, share extension, and watch targets.")
         if "CODE_SIGN_STYLE = Automatic" not in pinned:
             die("Manual signing should leave the test target on automatic signing.")
         if "Erdahl Family Hub App Store" not in pinned:
             die("The app target was not pointed at the App Store profile.")
+        if pinned.count(f'PROVISIONING_PROFILE_SPECIFIER = "{SHARE_PROFILE_NAME}";') != 2:
+            die("Manual signing did not write the share extension profile into both configurations.")
         if pinned.count(f'PROVISIONING_PROFILE_SPECIFIER = "{WIDGET_PROFILE_NAME}";') != 2:
             die("The widget target was not pointed at its App Store profile.")
         if pinned.count(f'PROVISIONING_PROFILE_SPECIFIER = "{WATCH_PROFILE_NAME}";') != 2:
@@ -1356,7 +1365,7 @@ def report_store_setup() -> None:
             for offer in (offers.get("data") if isinstance(offers, dict) else None) or []:
                 oattrs = offer.get("attributes") or {}
                 print(f"    Intro offer: {oattrs.get('offerMode', '')} for {oattrs.get('duration', '')}")
-    for identifier in (BUNDLE_ID, WIDGET_BUNDLE_ID, WATCH_BUNDLE_ID):
+    for identifier in (BUNDLE_ID, WIDGET_BUNDLE_ID, SHARE_BUNDLE_ID, WATCH_BUNDLE_ID):
         query = urllib.parse.urlencode({"filter[identifier]": identifier, "limit": "5"})
         status, payload = request("GET", f"{API_ROOT}/v1/bundleIds?{query}", token)
         data = payload.get("data") if isinstance(payload, dict) else None

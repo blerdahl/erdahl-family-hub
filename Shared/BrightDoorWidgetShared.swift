@@ -408,6 +408,26 @@ enum BrightDoorDeepLink {
         parse(url, host: "groceries") != nil
     }
 
+    static func importRecipeURL(urlString: String?) -> URL? {
+        var components = URLComponents()
+        components.scheme = scheme
+        components.host = "import-recipe"
+        if let urlString, !urlString.isEmpty {
+            components.queryItems = [URLQueryItem(name: "url", value: urlString)]
+        }
+        return components.url
+    }
+
+    /// Returns nil when `url` is not a `brightdoor://import-recipe` deep link.
+    /// The inner optional is the `url` query parameter, if provided.
+    static func parseImportRecipe(_ url: URL) -> String?? {
+        guard url.scheme?.lowercased() == scheme,
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              components.host?.lowercased() == "import-recipe" else { return nil }
+        let shared = components.queryItems?.first(where: { $0.name == "url" })?.value
+        return .some(shared)
+    }
+
     private static func parse(_ url: URL, host: String) -> String?? {
         guard url.scheme?.lowercased() == scheme,
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
