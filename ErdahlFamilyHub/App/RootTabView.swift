@@ -650,11 +650,13 @@ private struct IPadSidebar: View {
         let title: String
         let systemImage: String
         let identifier: String
+        /// Spoken label when the short title abbreviates the full name.
+        var accessibilityTitle: String? = nil
     }
 
     private let items: [Item] = [
         Item(tab: .home, title: "Home", systemImage: "house.fill", identifier: "tab-home"),
-        Item(tab: .groceries, title: "Groceries+", systemImage: "cart.fill", identifier: "tab-groceries"),
+        Item(tab: .groceries, title: "Groceries+", systemImage: "cart.fill", identifier: "tab-groceries", accessibilityTitle: "Groceries and household goods"),
         Item(tab: .todos, title: "To-Dos", systemImage: "checklist", identifier: "tab-todos"),
         Item(tab: .schedule, title: "Schedule", systemImage: "calendar", identifier: "tab-schedule"),
         Item(tab: .kids, title: "Kids", systemImage: "figure.and.child.holdinghands", identifier: "tab-kids")
@@ -755,6 +757,8 @@ private struct IPadSidebar: View {
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 12)
+        .accessibilityLabel(item.accessibilityTitle ?? item.title)
+        .accessibilityValue(count > 0 ? "\(count)" : "")
         .accessibilityIdentifier(item.identifier)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
