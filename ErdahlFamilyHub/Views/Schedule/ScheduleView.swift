@@ -372,9 +372,9 @@ struct ScheduleView: View {
         }
         .listSectionSpacing(12)
         .hubCanvas()
-        // iPad: no list side margins, so event cards line up with the
+        // iPad: Home-matching list side inset, so event cards line up with the
         // glance card and Week/Month switch (the column adds Home's inset).
-        .contentMargins(.horizontal, iPadWide ? 0 : nil, for: .scrollContent)
+        .hubIPadListInsets()
         .coachAnchor("schedule.agenda")
         .sageTabBarClearance()
     }
