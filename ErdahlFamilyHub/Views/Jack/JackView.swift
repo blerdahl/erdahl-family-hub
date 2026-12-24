@@ -152,6 +152,9 @@ struct JackView: View {
         .sageBrandToolbar(title: familyProfile.kidName)
         .hubCanvas()
         .hubReadableWidth()
+        // iPad: the readable-width cap leaves side margins; paint them with
+        // the app background instead of the NavigationStack's white.
+        .background(HubBackground().ignoresSafeArea())
         .toolbar {
             // Export/overflow only here. The Settings gear comes from
             // `.hubSettings(isPresented:)` below so it is the rightmost
