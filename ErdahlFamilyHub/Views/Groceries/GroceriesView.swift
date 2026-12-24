@@ -89,6 +89,8 @@ private struct GroceryListView: View {
     @State private var search = ""
     @State private var showCompleted = false
     @State private var showingRecipe = false
+    /// Survives `RecipeImportSheet` being rebuilt while it is presented.
+    @State private var recipeSession = RecipeImportSession()
     @State private var recipeMessage: String?
     @State private var renameTarget: ReminderItem?
     @State private var renameText = ""
@@ -143,12 +145,13 @@ private struct GroceryListView: View {
             }
             .hubSettings()
             .sheet(isPresented: $showingRecipe, onDismiss: {
+                recipeSession.draft = nil
                 if let recipeMessage {
                     infoMessage = recipeMessage
                     self.recipeMessage = nil
                 }
             }) {
-                RecipeImportSheet { message in
+                RecipeImportSheet(session: recipeSession) { message in
                     recipeMessage = message
                 }
             }
