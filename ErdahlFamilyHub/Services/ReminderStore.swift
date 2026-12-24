@@ -316,9 +316,16 @@ final class ReminderStore: HubErrorReporting {
     }
 
     /// Adds grocery items, skipping titles that match an open item or an earlier line in this batch.
+    /// Duplicate checks read straight from storage (`freshItems`), the same
+    /// source `addGrocery(title:)` uses, rather than the published
+    /// `groceryItems`, which can lag a write made moments earlier.
     func addGroceries(_ additions: [GroceryAddition]) async throws -> GroceryAddResult {
-        var seen = Set(groceryItems.filter { !$0.isCompleted }.compactMap { item -> String? in
-            let key = PantryName.matchKey(item.title)
+        let storedOpenTitles = household.freshItems
+            .filter { $0.bucket == .groceries && !$0.isCompleted }
+            .map(\.title)
+        let shownOpenTitles = groceryItems.filter { !$0.isCompleted }.map(\.title)
+        var seen = Set((storedOpenTitles + shownOpenTitles).compactMap { title -> String? in
+            let key = PantryName.matchKey(title)
             return key.isEmpty ? nil : key
         })
         var pending: [HouseholdListRecord] = []
@@ -338,9 +345,25 @@ final class ReminderStore: HubErrorReporting {
         guard !pending.isEmpty else {
             return GroceryAddResult(added: 0, skipped: skipped)
         }
-        await household.saveAll(pending)
-        await refresh()
-        return GroceryAddResult(added: pending.count, skipped: skipped, addedIDs: pending.map(\.id))
+        try await mutate {
+            await household.saveAll(pending)
+        }
+        // Confirm every item actually landed in storage before reporting it
+        // as added; rewrite any that didn't, and say so if it still fails
+        // instead of closing the recipe review as if it worked.
+        var savedIDs = Set(household.freshItems.map(\.id))
+        let missing = pending.filter { !savedIDs.contains($0.id) }
+        if !missing.isEmpty {
+            try await mutate {
+                await household.saveAll(missing)
+            }
+            savedIDs = Set(household.freshItems.map(\.id))
+        }
+        let addedIDs = pending.map(\.id).filter { savedIDs.contains($0) }
+        guard !addedIDs.isEmpty else {
+            throw HubError(message: "Couldn’t save to Groceries. Please try again.")
+        }
+        return GroceryAddResult(added: addedIDs.count, skipped: skipped + (pending.count - addedIDs.count), addedIDs: addedIDs)
     }
 
     func clearCompletedGroceries() async throws {

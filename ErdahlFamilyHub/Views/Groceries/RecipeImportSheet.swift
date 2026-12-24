@@ -142,6 +142,8 @@ struct RecipeImportSheet: View {
                     .disabled(isWorking)
                     .onChange(of: photoItem) { _, item in
                         guard let item else { return }
+                        // Cleared so picking the same photo again still reads it.
+                        photoItem = nil
                         Task { await loadPhoto(item) }
                     }
                     if isWorking {
@@ -203,6 +205,14 @@ struct RecipeImportSheet: View {
                         setAll(!allIncluded)
                     }
                     .font(.subheadline.weight(.semibold))
+                }
+            }
+
+            if readyCount == 0 && !draft.ingredients.isEmpty {
+                Section {
+                    Text("Nothing is checked. Items already in your pantry or on the list start unchecked. Tap a circle to add one anyway.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                 }
             }
 

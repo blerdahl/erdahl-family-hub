@@ -71,27 +71,35 @@ enum IngredientLineParser {
         let rawLines = text
             .replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n")
+            .replacingOccurrences(of: "\u{2028}", with: "\n")
+            .replacingOccurrences(of: "\u{2029}", with: "\n")
             .components(separatedBy: "\n")
+            .flatMap { splitSideBySideColumns($0) }
             .map { $0.trimmingCharacters(in: .whitespaces) }
 
         let headerIndex = rawLines.firstIndex(where: isIngredientHeader)
         let title: String
-        let source: ArraySlice<String>
+        var source: [String]
         var skipFirstContentLine = false
         if let headerIndex {
             title = titleBefore(headerIndex, in: rawLines)
-            source = rawLines[(headerIndex + 1)...]
+            source = Array(rawLines[(headerIndex + 1)...])
+            // "Ingredients: 2 cups flour, 1 cup milk" keeps the ingredients
+            // that share the header's line (common in photo text).
+            if let inline = inlineIngredientsOnHeader(rawLines[headerIndex]) {
+                source.insert(inline, at: 0)
+            }
         } else {
             let content = rawLines.filter { !$0.isEmpty }
             if let first = content.first,
                !startsWithQuantity(normalizeLine(first) ?? first),
                content.dropFirst().contains(where: { startsWithQuantity(normalizeLine($0) ?? $0) }) {
                 title = cleanTitle(first)
-                source = rawLines[...]
+                source = Array(rawLines[...])
                 skipFirstContentLine = true
             } else {
                 title = ""
-                source = rawLines[...]
+                source = Array(rawLines[...])
             }
         }
 
@@ -193,6 +201,45 @@ enum IngredientLineParser {
         if first.isNumber { return true }
         let fractions: Set<Character> = ["½", "⅓", "⅔", "¼", "¾", "⅛", "⅜", "⅝", "⅞"]
         return fractions.contains(first)
+    }
+
+    /// Photos of two-column ingredient lists often come back from text
+    /// recognition as one line per row, with a bullet between the left and
+    /// right item: "2 Tbsp olive oil • 1 lb ziti". Splits those back into
+    /// one item per piece. A single leading bullet is left for `stripBullet`.
+    static func splitSideBySideColumns(_ raw: String) -> [String] {
+        let bullets: Set<Character> = ["•", "●", "▪"]
+        guard raw.contains(where: { bullets.contains($0) }) else { return [raw] }
+        var pieces: [String] = []
+        var current = ""
+        for character in raw {
+            if bullets.contains(character) {
+                pieces.append(current)
+                current = ""
+            } else {
+                current.append(character)
+            }
+        }
+        pieces.append(current)
+        let kept = pieces
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        return kept.isEmpty ? [raw] : kept
+    }
+
+    /// The ingredient text written on the same line as an "Ingredients:"
+    /// header, or nil when the header stands alone.
+    private static func inlineIngredientsOnHeader(_ line: String) -> String? {
+        let decoded = HTMLText.decode(line)
+        if let colon = decoded.firstIndex(where: { $0 == ":" }) {
+            let rest = decoded[decoded.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+            return rest.isEmpty ? nil : rest
+        }
+        // "Ingredients 2 cups flour, 1 cup milk": text after the header word.
+        let words = decoded.split(whereSeparator: \.isWhitespace)
+        guard words.count > 1 else { return nil }
+        let rest = words.dropFirst().joined(separator: " ")
+        return startsWithQuantity(rest) ? rest : nil
     }
 
     private static func isIngredientHeader(_ line: String) -> Bool {

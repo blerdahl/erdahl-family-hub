@@ -31,6 +31,11 @@ final class FamilyCloudAppDelegate: NSObject, UIApplicationDelegate {
     /// milestone photos too — see `RootTabView`'s `.active` case, which
     /// fetches both on its own foreground catch-up.
     @MainActor static var sharedMilestonePhotos: MilestonePhotoStore?
+    /// The running app's reminder store. Siri and Shortcuts add through this
+    /// when it exists, so their writes land in the same in-memory store the
+    /// screens read, instead of a second store whose disk write the app's
+    /// own store could later overwrite from its older in-memory copy.
+    @MainActor static var sharedReminders: ReminderStore?
     @MainActor var familyCloud: FamilyCloud? { Self.sharedFamilyCloud }
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {

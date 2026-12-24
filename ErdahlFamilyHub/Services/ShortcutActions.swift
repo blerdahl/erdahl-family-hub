@@ -17,7 +17,7 @@ enum ShortcutActions {
         guard !title.isEmpty else {
             return "Say the grocery item to add."
         }
-        let reminders = makeReminderStore()
+        let reminders = FamilyCloudAppDelegate.sharedReminders ?? makeReminderStore()
         await reminders.refresh()
         let key = PantryName.matchKey(title)
         if !key.isEmpty, reminders.groceryItems.contains(where: { !$0.isCompleted && PantryName.matchKey($0.title) == key }) {
