@@ -119,6 +119,36 @@
     });
   }
 
+  // Where this visitor came from, for waitlist signup source tracking.
+  // Keeps the first ?utm_source= / ?src= and the outside site that linked here,
+  // so it still counts if they move to another page before signing up.
+  var signupSource = (function () {
+    var info = { utm_source: '', src: '', referrer: '' };
+    try {
+      var saved = JSON.parse(sessionStorage.getItem('bd-signup-source') || 'null');
+      if (saved && typeof saved === 'object') {
+        info.utm_source = saved.utm_source || '';
+        info.src = saved.src || '';
+        info.referrer = saved.referrer || '';
+      }
+    } catch (e) {}
+    try {
+      var params = new URLSearchParams(window.location.search);
+      var utm = (params.get('utm_source') || '').trim();
+      var src = (params.get('src') || '').trim();
+      if (utm) info.utm_source = utm.slice(0, 100);
+      if (src) info.src = src.slice(0, 100);
+    } catch (e) {}
+    try {
+      var ref = document.referrer || '';
+      if (ref && new URL(ref).hostname !== window.location.hostname && !info.referrer) {
+        info.referrer = ref.slice(0, 500);
+      }
+    } catch (e) {}
+    try { sessionStorage.setItem('bd-signup-source', JSON.stringify(info)); } catch (e) {}
+    return info;
+  })();
+
   // Waitlist sign-up (no third-party scripts)
   function setWaitlistStatus(form, message, isError) {
     var status = form.querySelector('.waitlist-status');
@@ -147,7 +177,10 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: email,
-          website: honeypot ? honeypot.value : ''
+          website: honeypot ? honeypot.value : '',
+          utm_source: signupSource.utm_source,
+          src: signupSource.src,
+          referrer: signupSource.referrer
         })
       }).then(function (response) {
         return response.json().then(function (data) {

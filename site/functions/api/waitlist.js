@@ -2,7 +2,15 @@
  * POST /api/waitlist
  * Stores a waitlist email in the WAITLIST KV namespace on the free plan.
  * No third-party services or trackers.
+ *
+ * Records where the signup came from (tiktok, instagram, x, or website):
+ * utm_source, then ?src=, then the page the visitor arrived from (referrer).
+ *
+ * New signups can get a beta invite email. That is switched off in
+ * ../_lib/beta-email.js until Ben approves the copy.
  */
+
+import { maybeSendBetaEmail } from "../_lib/beta-email.js";
 
 const EMAIL_RE = /^[A-Z0-9._%+'!-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i;
 const MAX_EMAIL = 254;
@@ -62,18 +70,125 @@ async function readBody(request) {
   const ctype = request.headers.get("Content-Type") || "";
   if (ctype.includes("application/json")) {
     const data = await request.json();
-    return { email: data.email, website: data.website || data.company || "" };
+    return {
+      email: data.email,
+      website: data.website || data.company || "",
+      utm_source: data.utm_source || "",
+      src: data.src || "",
+      referrer: data.referrer || "",
+    };
   }
   if (ctype.includes("application/x-www-form-urlencoded") || ctype.includes("multipart/form-data")) {
     const form = await request.formData();
-    return { email: form.get("email"), website: form.get("website") || form.get("company") || "" };
+    return {
+      email: form.get("email"),
+      website: form.get("website") || form.get("company") || "",
+      utm_source: form.get("utm_source") || "",
+      src: form.get("src") || "",
+      referrer: form.get("referrer") || "",
+    };
   }
   try {
     const data = await request.json();
-    return { email: data.email, website: data.website || "" };
+    return { email: data.email, website: data.website || "", utm_source: "", src: "", referrer: "" };
   } catch (_err) {
-    return { email: "", website: "" };
+    return { email: "", website: "", utm_source: "", src: "", referrer: "" };
   }
+}
+
+
+const SOURCE_ALIASES = {
+  tiktok: "tiktok",
+  tt: "tiktok",
+  "tiktok.com": "tiktok",
+  instagram: "instagram",
+  ig: "instagram",
+  insta: "instagram",
+  "instagram.com": "instagram",
+  x: "x",
+  twitter: "x",
+  "x.com": "x",
+  "twitter.com": "x",
+};
+
+function cleanTag(value) {
+  return String(value || "").trim().toLowerCase().slice(0, 100);
+}
+
+function sourceFromTag(value) {
+  const tag = cleanTag(value);
+  if (!tag) return "";
+  if (SOURCE_ALIASES[tag]) return SOURCE_ALIASES[tag];
+  if (tag.includes("tiktok")) return "tiktok";
+  if (tag.includes("instagram")) return "instagram";
+  return "";
+}
+
+function hostOf(url) {
+  try {
+    return new URL(String(url)).hostname.toLowerCase().replace(/^www\./, "");
+  } catch (_err) {
+    return "";
+  }
+}
+
+function sourceFromReferrer(referrer) {
+  const host = hostOf(referrer);
+  if (!host) return "";
+  if (host === "tiktok.com" || host.endsWith(".tiktok.com")) return "tiktok";
+  if (host === "instagram.com" || host.endsWith(".instagram.com")) return "instagram";
+  if (
+    host === "x.com" || host.endsWith(".x.com") ||
+    host === "twitter.com" || host.endsWith(".twitter.com") ||
+    host === "t.co"
+  ) return "x";
+  return "";
+}
+
+// The page that posted the form. Its query string still has ?src= / ?utm_source=
+// even if the browser script didn't send them.
+function pageParams(request) {
+  const ref = request.headers.get("Referer") || "";
+  try {
+    const url = new URL(ref);
+    if (!isAllowedHost(url.hostname)) return { utm_source: "", src: "" };
+    return {
+      utm_source: url.searchParams.get("utm_source") || "",
+      src: url.searchParams.get("src") || "",
+    };
+  } catch (_err) {
+    return { utm_source: "", src: "" };
+  }
+}
+
+function classifySource(request, body) {
+  const page = pageParams(request);
+  const utm = cleanTag(body.utm_source) || cleanTag(page.utm_source);
+  const src = cleanTag(body.src) || cleanTag(page.src);
+  let referrer = String(body.referrer || "").trim().slice(0, 500);
+  // Ignore a referrer that is our own site (moving between our pages).
+  if (referrer && isAllowedHost(hostOf(referrer))) referrer = "";
+
+  let source = sourceFromTag(utm);
+  let via = source ? "utm_source" : "";
+  if (!source) {
+    source = sourceFromTag(src);
+    if (source) via = "src";
+  }
+  if (!source) {
+    source = sourceFromReferrer(referrer);
+    if (source) via = "referrer";
+  }
+  if (!source) {
+    source = "website";
+    via = utm || src ? "other_tag" : referrer ? "other_referrer" : "direct";
+  }
+  return {
+    source,
+    sourceVia: via,
+    sourceTag: utm || src || "",
+    referrer,
+  };
 }
 
 function clientIp(request) {
@@ -161,11 +276,16 @@ export async function onRequestPost(context) {
     );
   }
 
+  const attribution = classifySource(request, body);
   const record = {
     email,
     createdAt: new Date().toISOString(),
-    source: "brightdoorapp.com",
+    source: attribution.source,
+    sourceVia: attribution.sourceVia,
+    sourceTag: attribution.sourceTag,
+    referrer: attribution.referrer,
   };
+  record.betaEmail = await maybeSendBetaEmail(env, email);
   await env.WAITLIST.put(key, JSON.stringify(record));
   return json(
     request,
