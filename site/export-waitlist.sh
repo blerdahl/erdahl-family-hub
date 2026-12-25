@@ -68,11 +68,18 @@ while True:
             email = rec.get("email") or key.split(":", 1)[-1]
             created = rec.get("createdAt") or ""
             source = rec.get("source") or ""
+            if source == "brightdoorapp.com":
+                source = "website"
+            via = rec.get("sourceVia") or ""
+            tag = rec.get("sourceTag") or ""
+            referrer = rec.get("referrer") or ""
+            beta = rec.get("betaEmail") or ""
         except json.JSONDecodeError:
             email = key.split(":", 1)[-1]
             created = raw
-            source = ""
-        rows.append((email, created, source))
+            source = "website"
+            via = tag = referrer = beta = ""
+        rows.append((email, created, source, via, tag, referrer, beta))
     cursor = (data.get("result_info") or {}).get("cursor")
     if not cursor:
         break
@@ -81,7 +88,7 @@ rows.sort(key=lambda r: (r[1], r[0]))
 os.makedirs(os.path.dirname(os.path.abspath(out_path)) or ".", exist_ok=True)
 with open(out_path, "w", newline="", encoding="utf-8") as fh:
     writer = csv.writer(fh)
-    writer.writerow(["email", "created_at", "source"])
+    writer.writerow(["email", "created_at", "source", "source_via", "source_tag", "referrer", "beta_email"])
     writer.writerows(rows)
 
 print(f"Wrote {len(rows)} sign-up(s) to {out_path}")
