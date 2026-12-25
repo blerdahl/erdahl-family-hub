@@ -45,7 +45,7 @@ export const WAITLIST_FULL_EMAIL = {
 
 Thanks for joining the BrightDoor waitlist.
 
-The beta spots have all been handed out for now, so you're on the waitlist. We'll email you when there's more to share, including how to get 50% off your first year.
+We've already sent out the beta invites, so you're on the waitlist for now. We'll email you when there's more to share, including how to get 50% off your first year.
 
 BrightDoor
 
