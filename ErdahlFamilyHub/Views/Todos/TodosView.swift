@@ -2,6 +2,7 @@ import SwiftUI
 
 struct TodosView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.hubIPadWide) private var iPadWide
     @Environment(ReminderStore.self) private var reminders
     @Environment(FamilyProfileStore.self) private var familyProfile
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -42,7 +43,7 @@ struct TodosView: View {
                     .hubReadableWidth()
                     .sagePinnedBar()
                 }
-                .sageBrandToolbar(title: showsChores ? "Chores" : "To-Dos")
+                .sageScreenTitleToolbar(title: showsChores ? "Chores" : "To-Dos")
                 .searchable(text: $search, prompt: "Search")
                 .refreshable { await reminders.refresh() }
                 .infoAlert($infoMessage)
@@ -284,16 +285,43 @@ struct TodosView: View {
     /// (`reminders.overdueCount`) — read here too for a one-line header
     /// status, now that the nav bar's large "To-Dos" title is gone.
     private var todosSubtitle: String {
-        let overdue = reminders.overdueCount
-        if overdue > 0 {
-            return overdue == 1 ? "1 overdue" : "\(overdue) overdue"
+        TodosSummaryLine.headline(overdue: reminders.overdueCount, dueToday: dueTodayItems.count)
+    }
+
+    /// Direction B compact single-line status summary for iPhone — drops the
+    /// painted hills banner and repeated count pills while keeping the Bug 1
+    /// fix ("3 due today · 3 upcoming · nothing overdue", never "All caught up"
+    /// when items are due today or overdue).
+    private var compactSummaryLine: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { _ in
+            let summary = TodosSummaryLine.parts(
+                overdue: overdueItems.count,
+                dueToday: dueTodayItems.count,
+                upcoming: upcomingItems.count
+            )
+            HStack(spacing: 6) {
+                HStack(spacing: 0) {
+                    Text(summary.primary)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HubColor.ink)
+                    if !summary.trailing.isEmpty {
+                        Text(" · " + summary.trailing.joined(separator: " · "))
+                            .font(.subheadline)
+                            .foregroundStyle(HubColor.muted)
+                    }
+                }
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 4)
+                if statusFilter != nil {
+                    SageClearFilterChip { statusFilter = nil }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 2)
+            .accessibilityIdentifier("todos.summary")
         }
-        // Not overdue, but still due today: don't claim "All caught up".
-        let dueToday = dueTodayItems.count
-        if dueToday > 0 {
-            return dueToday == 1 ? "1 due today" : "\(dueToday) due today"
-        }
-        return "All caught up"
     }
 
     private var addField: some View {
@@ -339,17 +367,21 @@ struct TodosView: View {
     private var todoList: some View {
         let completedItems = completed
         return List {
-            // One compact hero: hills, the headline, and the tappable
-            // Overdue/Due today/Upcoming chips together, so the lists start
-            // higher on the screen (TestFlight 29901 feedback).
-            SageCompactHero(headline: todosSubtitle) {
-                if !allOpenTodos.isEmpty {
-                    statusSummaryRow
+            if iPadWide {
+                SageCompactHero(headline: todosSubtitle) {
+                    if !allOpenTodos.isEmpty {
+                        statusSummaryRow
+                    }
                 }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+            } else {
+                compactSummaryLine
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
             }
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
 
             if visibleLists.isEmpty {
                 Section {
@@ -640,7 +672,13 @@ struct TodosView: View {
     /// due now.
     @ViewBuilder
     private func dueChip(_ text: String, item: ReminderItem) -> some View {
-        if item.isOverdue || (item.dueDate.map { Calendar.current.isDateInToday($0) } == true) {
+        let isUrgent = item.isOverdue || (item.dueDate.map { Calendar.current.isDateInToday($0) } == true)
+        if isUrgent && !iPadWide {
+            // Direction B: warm clay/amber text directly under the title, no pill box.
+            Text(text)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(HubColor.amber.readableOnLight(scheme: colorScheme))
+        } else if isUrgent {
             Text(text)
                 .font(.caption2.weight(.bold))
                 .padding(.horizontal, 7)
