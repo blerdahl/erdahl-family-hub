@@ -242,6 +242,113 @@ extension View {
 
 /// Occupies the principal toolbar slot so the inline title string isn't
 /// drawn; an `EmptyView` here can let UIKit fall back to showing the title.
+/// Direction B ("Warm & Clear") leading screen title for iPhone list/schedule
+/// tabs. On iPad (`hubIPadWide`) this falls back to `SageBrandMark()` so the
+/// iPad chrome stays unchanged.
+struct SageLeadingScreenTitle: View {
+    @Environment(\.hubIPadWide) private var iPadWide
+    var displayTitle: String
+
+    var body: some View {
+        if iPadWide {
+            SageBrandMark()
+        } else {
+            Text(displayTitle)
+                .font(.system(size: 30, weight: .bold))
+                .tracking(-0.6)
+                .foregroundStyle(HubColor.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .fixedSize()
+                .layoutPriority(1)
+                .accessibilityAddTraits(.isHeader)
+        }
+    }
+}
+
+/// Direction B leading slot that swaps `SageBrandMark()` on iPad for a custom
+/// leading view (such as the compact kid switcher pill) on iPhone.
+struct SageLeadingOrBrand<Content: View>: View {
+    @Environment(\.hubIPadWide) private var iPadWide
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        if iPadWide {
+            SageBrandMark()
+        } else {
+            content()
+        }
+    }
+}
+
+extension View {
+    /// Clean Direction B screen-title toolbar on iPhone (large bold tab name
+    /// in the leading slot instead of the BrightDoor logo), preserving
+    /// `SageBrandMark` on iPad.
+    @ViewBuilder
+    func sageScreenTitleToolbar(title: String, displayTitle: String? = nil) -> some View {
+        let shown = displayTitle ?? title
+        if #available(iOS 26, *) {
+            self
+                .navigationTitle(title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        SageLeadingScreenTitle(displayTitle: shown)
+                    }
+                    .sharedBackgroundVisibility(.hidden)
+                    ToolbarItem(placement: .principal) {
+                        SageHiddenPrincipalTitle()
+                    }
+                }
+        } else {
+            self
+                .navigationTitle(title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        SageLeadingScreenTitle(displayTitle: shown)
+                    }
+                    ToolbarItem(placement: .principal) {
+                        SageHiddenPrincipalTitle()
+                    }
+                }
+        }
+    }
+
+    /// Custom leading toolbar content on iPhone (e.g. Kids switcher pill),
+    /// preserving `SageBrandMark` on iPad.
+    @ViewBuilder
+    func sageCustomLeadingToolbar<Leading: View>(title: String, @ViewBuilder leading: @escaping () -> Leading) -> some View {
+        if #available(iOS 26, *) {
+            self
+                .navigationTitle(title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        SageLeadingOrBrand(content: leading)
+                    }
+                    .sharedBackgroundVisibility(.hidden)
+                    ToolbarItem(placement: .principal) {
+                        SageHiddenPrincipalTitle()
+                    }
+                }
+        } else {
+            self
+                .navigationTitle(title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        SageLeadingOrBrand(content: leading)
+                    }
+                    ToolbarItem(placement: .principal) {
+                        SageHiddenPrincipalTitle()
+                    }
+                }
+        }
+    }
+}
+
 private struct SageHiddenPrincipalTitle: View {
     var body: some View {
         Color.clear
@@ -1652,6 +1759,7 @@ struct SageChipBackground: View {
 /// a count badge, an optional status line, and an optional trailing
 /// control (for example an add button or an options menu).
 struct SageListSectionHeader<Trailing: View>: View {
+    @Environment(\.hubIPadWide) private var iPadWide
     var systemImage: String
     var title: String
     var count: Int? = nil
@@ -1661,30 +1769,63 @@ struct SageListSectionHeader<Trailing: View>: View {
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
-        HStack(spacing: 10) {
-            SageRowIcon(systemImage: systemImage, tint: tint, size: 28)
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 8) {
-                    Text(title)
-                        .font(.headline)
-                        .foregroundStyle(HubColor.ink)
-                        .lineLimit(1)
-                    if let count {
-                        SageCountBadge(count: count)
+        if iPadWide {
+            HStack(spacing: 10) {
+                SageRowIcon(systemImage: systemImage, tint: tint, size: 28)
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 8) {
+                        Text(title)
+                            .font(.headline)
+                            .foregroundStyle(HubColor.ink)
+                            .lineLimit(1)
+                        if let count {
+                            SageCountBadge(count: count)
+                        }
+                    }
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(subtitleTint)
+                            .lineLimit(1)
                     }
                 }
-                if let subtitle {
-                    Text(subtitle)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(subtitleTint)
-                        .lineLimit(1)
-                }
+                Spacer(minLength: 8)
+                trailing()
             }
-            Spacer(minLength: 8)
-            trailing()
+            .frame(minHeight: 44)
+            .textCase(nil)
+        } else {
+            // Direction B "Warm & Clear": subtle inline icon + title + plain muted count.
+            HStack(spacing: 7) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(tint)
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 6) {
+                        Text(title)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(HubColor.muted)
+                            .lineLimit(1)
+                        if let count {
+                            Text("\(count)")
+                                .font(.subheadline.weight(.medium))
+                                .monospacedDigit()
+                                .foregroundStyle(HubColor.textSecondary)
+                        }
+                    }
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(subtitleTint)
+                            .lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 8)
+                trailing()
+            }
+            .frame(minHeight: 34)
+            .textCase(nil)
         }
-        .frame(minHeight: 44)
-        .textCase(nil)
     }
 }
 
@@ -1779,17 +1920,18 @@ struct SageAddFieldModifier: ViewModifier {
     @Environment(\.hubIPadWide) private var iPadWide
 
     func body(content: Content) -> some View {
+        let radius: CGFloat = iPadWide ? 16 : 26
         content
-            .padding(.leading, 16)
-            .padding(.trailing, 4)
-            .frame(minHeight: 50)
-            .background(HubColor.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .padding(.leading, iPadWide ? 16 : 18)
+            .padding(.trailing, iPadWide ? 4 : 6)
+            .frame(minHeight: iPadWide ? 50 : 52)
+            .background(HubColor.card, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
                     .strokeBorder(colorScheme == .dark ? HubColor.cardStroke : HubColor.hairline, lineWidth: 1)
                     .allowsHitTesting(false)
             }
-            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.0 : 0.08), radius: 10, y: 3)
+            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.0 : 0.07), radius: 10, y: 3)
             .padding(.horizontal, iPadWide ? HubIPadMetrics.listPadding : 16)
             .padding(.top, 6)
             .padding(.bottom, 8)
@@ -1836,12 +1978,24 @@ extension View {
 /// Shared add button for the floating add fields: a sage plus with a
 /// 44pt target.
 struct SageAddButtonLabel: View {
+    @Environment(\.hubIPadWide) private var iPadWide
+
     var body: some View {
-        Image(systemName: "plus.circle.fill")
-            .font(.title2)
-            .symbolRenderingMode(.hierarchical)
-            .foregroundStyle(HubColor.sage)
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(Rectangle())
+        if iPadWide {
+            Image(systemName: "plus.circle.fill")
+                .font(.title2)
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(HubColor.sage)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        } else {
+            Image(systemName: "plus")
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 36, height: 36)
+                .background(HubColor.sage, in: Circle())
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
     }
 }

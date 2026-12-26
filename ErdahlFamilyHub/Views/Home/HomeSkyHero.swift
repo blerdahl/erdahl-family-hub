@@ -6,6 +6,9 @@ import SwiftUI
 struct SkyBackdrop: View {
     var phase: SkyPhase
     var condition: SkyCondition
+    /// Places the moon/sun cleanly in the upper-right sky with a smaller
+    /// footprint so it never overlaps the iPhone Home Hero greeting name.
+    var compactMoonPlacement: Bool = false
     @Environment(\.colorScheme) private var colorScheme
 
     private var stops: [Color] {
@@ -87,34 +90,36 @@ struct SkyBackdrop: View {
                     }
                 }
                 // Sun / moon with a soft glow.
-                let orbX = w * 0.74
-                let orbY = h * 0.30
+                let orbX = w * (compactMoonPlacement ? 0.87 : 0.74)
+                let orbY = h * (compactMoonPlacement ? 0.44 : 0.30)
+                let glowSize: CGFloat = compactMoonPlacement ? 140 : 240
                 Circle()
                     .fill(
                         RadialGradient(
-                            colors: [Color(hex: 0xFFE6BC).opacity(0.9 * orbDim), Color(hex: 0xFFD2A0).opacity(0.4 * orbDim), .clear],
-                            center: .center, startRadius: 4, endRadius: 120
+                            colors: [Color(hex: 0xFFE6BC).opacity(0.75 * orbDim), Color(hex: 0xFFD2A0).opacity(0.3 * orbDim), .clear],
+                            center: .center, startRadius: 4, endRadius: glowSize / 2
                         )
                     )
-                    .frame(width: 240, height: 240)
+                    .frame(width: glowSize, height: glowSize)
                     .position(x: orbX, y: orbY)
                 if showsMoon && phase == .night {
                     Image(systemName: "moon.fill")
-                        .font(.system(size: 58, weight: .regular))
+                        .font(.system(size: compactMoonPlacement ? 42 : 58, weight: .regular))
                         .foregroundStyle(
                             LinearGradient(colors: [Color(hex: 0xFFF8E6), Color(hex: 0xF2D6A2)], startPoint: .topLeading, endPoint: .bottomTrailing)
                         )
                         .opacity(orbDim)
                         .position(x: orbX, y: orbY)
                 } else {
+                    let sunSize: CGFloat = compactMoonPlacement ? 48 : 68
                     Circle()
                         .fill(
                             RadialGradient(
                                 colors: [Color(hex: 0xFFF6DF), Color(hex: 0xFFC98A)],
-                                center: UnitPoint(x: 0.4, y: 0.35), startRadius: 2, endRadius: 44
+                                center: UnitPoint(x: 0.4, y: 0.35), startRadius: 2, endRadius: sunSize * 0.65
                             )
                         )
-                        .frame(width: 68, height: 68)
+                        .frame(width: sunSize, height: sunSize)
                         .opacity(orbDim)
                         .position(x: orbX, y: orbY)
                 }

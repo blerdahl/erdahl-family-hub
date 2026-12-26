@@ -483,7 +483,16 @@ struct JackSummary: Equatable, Sendable {
         }
         guard !gaps.isEmpty else { return nil }
 
-        let estimate = lastFeed.start.addingTimeInterval(median(of: gaps))
+        let interval = median(of: gaps)
+        guard interval > 0 else { return nil }
+        var estimate = lastFeed.start.addingTimeInterval(interval)
+        // Roll forward by the child's typical gap so a passed prediction
+        // (e.g. "4:49 AM" shown later in the morning) never displays a stale past time.
+        if estimate <= now {
+            let elapsed = now.timeIntervalSince(estimate)
+            let steps = floor(elapsed / interval) + 1
+            estimate = estimate.addingTimeInterval(steps * interval)
+        }
         let remaining = estimate.timeIntervalSince(now)
         return JackNextFeedEstimate(
             time: estimate,

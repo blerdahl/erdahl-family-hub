@@ -219,30 +219,21 @@ extension HomeView {
         }
     }
 
+    /// Home "Hero" redesign for iPhone (`home-v2-hero.png`):
+    /// Night-sky greeting + date + weather pill (with moon clear of the name),
+    /// sage green "Now" hero card with countdown & next event, horizontal
+    /// "Today" event strip, kid card with Wren/Theo switch and 1-tap buttons,
+    /// and bottom 2-column To-dos today + Ask cards.
     var phoneSkyContent: some View {
         VStack(alignment: .leading, spacing: 0) {
-            skyHero
-            VStack(alignment: .leading, spacing: 22) {
-                weatherStatusCard
-                if !statTiles.isEmpty {
-                    skyGlance
-                }
+            phoneHeroSkyHeader
+            VStack(alignment: .leading, spacing: 14) {
+                phoneNowHeroCard
+                phoneTodayStripCard
                 onDutyBanner
                 HearthNowCard()
                     .coachAnchor("home.hero")
-                skyPredictions
-                skyUpNext
-                if showsTodayTimeline {
-                    todayTimelineSection
-                }
-                if reminders.access == .granted && reminders.hasLoaded {
-                    quickAddCard
-                }
-                TonightPlanCard()
-                if showDeferredSections, !weekEvents.isEmpty || !weekTasksDue.isEmpty {
-                    weekOutlookCard
-                }
-                sundayDigestCard
+                phoneBottomRow
                 if settings.sundayResetEnabled,
                    SundayReset.shouldOfferOnHome(now: Date(), lastCompleted: settings.sundayResetLastCompleted, calendar: .current) {
                     Button {
@@ -252,16 +243,397 @@ extension HomeView {
                     }
                     .buttonStyle(.sageSecondary)
                 }
-                if showDeferredSections {
-                    MentalLoadBalanceCard()
-                    WeeklyWinsCard()
-                }
                 if settings.householdPerson == nil, !(familyProfile.profile?.adults ?? []).isEmpty {
                     identityCard
                 }
             }
             .padding(.horizontal, 16)
         }
+    }
+
+    private var phoneHeroSkyHeader: some View {
+        let snapshot = weather.snapshot
+        let condition = SkyCondition.from(symbolName: snapshot?.symbolName ?? "sun.max.fill")
+        let dateText = HomeUpNext.qaNow().formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
+        return VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(dateText)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(SkyInk.secondary(skyUsesInk, whiteOpacity: 0.82))
+                Text(greeting.spoken)
+                    .font(.system(size: 30, weight: .bold))
+                    .tracking(-0.6)
+                    .foregroundStyle(SkyInk.primary(skyUsesInk))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.75)
+            }
+            // Reserve space on the right so the crescent moon in SkyBackdrop
+            // never overlaps the greeting name.
+            .padding(.trailing, 72)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(greeting.spoken)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("home-greeting")
+
+            if let snapshot {
+                HStack(spacing: 6) {
+                    Image(systemName: snapshot.symbolName)
+                        .font(.caption.weight(.semibold))
+                    Text("\(snapshot.temperature)  \(snapshot.conditionDisplay) · H \(snapshot.high) L \(snapshot.low)")
+                        .font(.caption.weight(.medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+                .foregroundStyle(SkyInk.primary(skyUsesInk))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(
+                    skyUsesDuskGlass ? SkyInk.duskGlass : SkyInk.fill(skyUsesInk),
+                    in: Capsule()
+                )
+                .overlay(
+                    Capsule()
+                        .strokeBorder(SkyInk.stroke(skyUsesInk, whiteOpacity: 0.22), lineWidth: 0.75)
+                )
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 4)
+        .padding(.bottom, 18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(alignment: .top) {
+            SkyBackdrop(phase: skyPhase, condition: condition, compactMoonPlacement: true)
+                .padding(.top, -160)
+                // Extend slightly behind the green "Now" card so the card sits
+                // across the sky-to-cream horizon just like home-v2-hero.png.
+                .padding(.bottom, -100)
+        }
+    }
+
+    private var phoneNowHeroCard: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            let now = HomeUpNext.qaNow(context.date)
+            let timedToday = todayEvents
+                .filter { !$0.isAllDay }
+                .sorted { $0.start < $1.start }
+            let current = timedToday.first { $0.start <= now && $0.end > now }
+            let upcomingToday = timedToday.filter { $0.start > now }
+            let primary = current ?? upcomingToday.first
+            let secondary = current != nil ? upcomingToday.first : upcomingToday.dropFirst().first
+
+            Button {
+                navigation.tab = .schedule
+            } label: {
+                VStack(alignment: .leading, spacing: 10) {
+                    if let primary {
+                        let isNow = current != nil
+                        let countdownSeconds = isNow
+                            ? primary.end.timeIntervalSince(now)
+                            : primary.start.timeIntervalSince(now)
+                        let countdownLabel = isNow
+                            ? "Ends in \(phoneHeroDuration(countdownSeconds))"
+                            : "in \(phoneHeroDuration(countdownSeconds))"
+
+                        HStack {
+                            HStack(spacing: 6) {
+                                Circle()
+                                    .fill(Color(hex: 0xF3D08A))
+                                    .frame(width: 7, height: 7)
+                                Text(isNow ? "Now" : "Up next")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.white)
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(Color.white.opacity(0.18), in: Capsule())
+
+                            Spacer(minLength: 8)
+
+                            Text(countdownLabel)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.white.opacity(0.92))
+                        }
+
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(primary.displayTitle)
+                                .font(.title2.weight(.bold))
+                                .foregroundStyle(.white)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                            Text("\(phoneHeroTimeRange(primary)) · \(primary.calendarLabel)")
+                                .font(.subheadline)
+                                .foregroundStyle(.white.opacity(0.84))
+                                .lineLimit(1)
+                        }
+
+                        if let secondary {
+                            Rectangle()
+                                .fill(Color.white.opacity(0.18))
+                                .frame(height: 1)
+                                .padding(.vertical, 2)
+
+                            HStack(spacing: 6) {
+                                Image(systemName: "clock")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.white.opacity(0.75))
+                                Text("Next")
+                                    .font(.caption)
+                                    .foregroundStyle(.white.opacity(0.78))
+                                Text(secondary.displayTitle)
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.white)
+                                    .lineLimit(1)
+                                Spacer(minLength: 4)
+                                let nextIn = phoneHeroDuration(secondary.start.timeIntervalSince(now))
+                                Text("\(secondary.start.formatted(date: .omitted, time: .shortened)) · in \(nextIn)")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(Color(hex: 0xF5E0A8))
+                                    .lineLimit(1)
+                            }
+                        }
+                    } else {
+                        HStack(spacing: 6) {
+                            Circle()
+                                .fill(Color(hex: 0xF3D08A))
+                                .frame(width: 7, height: 7)
+                            Text("Today")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.white)
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Color.white.opacity(0.18), in: Capsule())
+
+                        Text("Clear rest of today")
+                            .font(.title3.weight(.bold))
+                            .foregroundStyle(.white)
+                        Text("No more events on the calendar")
+                            .font(.subheadline)
+                            .foregroundStyle(.white.opacity(0.82))
+                    }
+                }
+                .padding(18)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    LinearGradient(
+                        colors: [Color(hex: 0x5B7B5C), Color(hex: 0x3D5B45)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    in: RoundedRectangle(cornerRadius: 22, style: .continuous)
+                )
+                .shadow(color: Color.black.opacity(0.14), radius: 12, y: 5)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("home.hero.now")
+        }
+    }
+
+    private var phoneTodayStripCard: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            let now = HomeUpNext.qaNow(context.date)
+            let cal = Calendar.current
+            let timedToday = todayEvents
+                .filter { !$0.isAllDay }
+                .sorted { $0.start < $1.start }
+
+            Button {
+                navigation.tab = .schedule
+            } label: {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("Today")
+                            .font(.headline.weight(.bold))
+                            .foregroundStyle(HubColor.ink)
+                        Spacer()
+                        Text(timedToday.count == 1 ? "1 event" : "\(timedToday.count) events")
+                            .font(.subheadline)
+                            .foregroundStyle(HubColor.muted)
+                    }
+
+                    GeometryReader { geo in
+                        let w = max(geo.size.width, 1)
+                        let startHour: Double = 7.0
+                        let endHour: Double = 21.0
+                        let span = endHour - startHour
+                        let nowHour = Double(cal.component(.hour, from: now)) + Double(cal.component(.minute, from: now)) / 60.0
+                        let nowFrac = min(max((nowHour - startHour) / span, 0), 1)
+                        let trackY: CGFloat = 24
+
+                        ZStack(alignment: .topLeading) {
+                            Capsule()
+                                .fill(HubColor.ink.opacity(colorScheme == .dark ? 0.14 : 0.08))
+                                .frame(width: w, height: 6)
+                                .offset(y: trackY)
+
+                            Capsule()
+                                .fill(HubColor.sage)
+                                .frame(width: max(6, w * nowFrac), height: 6)
+                                .offset(y: trackY)
+
+                            ForEach(Array(timedToday.prefix(6).enumerated()), id: \.element.id) { _, event in
+                                let h = Double(cal.component(.hour, from: event.start)) + Double(cal.component(.minute, from: event.start)) / 60.0
+                                let frac = min(max((h - startHour) / span, 0.03), 0.97)
+                                let x = w * frac
+                                Text(phoneHeroShortHour(event.start, calendar: cal))
+                                    .font(.caption2.weight(.medium))
+                                    .foregroundStyle(HubColor.muted)
+                                    .position(x: min(max(x, 18), w - 18), y: 8)
+                                Circle()
+                                    .fill(HubColor.sage)
+                                    .frame(width: 11, height: 11)
+                                    .overlay(Circle().strokeBorder(HubColor.card, lineWidth: 1.5))
+                                    .position(x: x, y: trackY + 3)
+                            }
+
+                            // Current-time warm clay/terracotta marker
+                            Circle()
+                                .fill(HubColor.terracotta)
+                                .frame(width: 15, height: 15)
+                                .overlay(Circle().strokeBorder(HubColor.card, lineWidth: 2.5))
+                                .position(x: min(max(w * nowFrac, 8), w - 8), y: trackY + 3)
+                        }
+                    }
+                    .frame(height: 36)
+                    .accessibilityHidden(true)
+
+                    HStack {
+                        Text("7 AM")
+                        Spacer()
+                        Text("Noon")
+                        Spacer()
+                        Text("5 PM")
+                        Spacer()
+                        Text("9 PM")
+                    }
+                    .font(.caption2)
+                    .foregroundStyle(HubColor.muted)
+                }
+                .skyCard(padding: 16)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("home.hero.todayStrip")
+        }
+    }
+
+    private var phoneBottomRow: some View {
+        let urgentTodos = openTodos.filter { $0.isOverdue || isDueToday($0) }
+        let previewTodos = Array((urgentTodos.isEmpty ? openTodos : urgentTodos).prefix(2))
+        let leftCount = urgentTodos.isEmpty ? openTodos.count : urgentTodos.count
+        let askFill = colorScheme == .dark ? HubColor.card : Color(hex: 0xF7ECD8)
+
+        return HStack(alignment: .top, spacing: 12) {
+            // Left card: To-dos today preview
+            VStack(alignment: .leading, spacing: 10) {
+                Button {
+                    navigation.tab = .todos
+                } label: {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("To-dos today")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(HubColor.ink)
+                            .lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text(leftCount == 0 ? "Done" : "\(leftCount) left")
+                            .font(.caption)
+                            .foregroundStyle(HubColor.muted)
+                    }
+                }
+                .buttonStyle(.plain)
+
+                if previewTodos.isEmpty {
+                    Text("All caught up")
+                        .font(.caption)
+                        .foregroundStyle(HubColor.muted)
+                } else {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(previewTodos) { item in
+                            HStack(spacing: 8) {
+                                Button {
+                                    Haptics.tap()
+                                    Task {
+                                        try? await reminders.setCompleted(true, id: item.id)
+                                    }
+                                } label: {
+                                    Circle()
+                                        .strokeBorder(HubColor.muted.opacity(0.55), lineWidth: 1.5)
+                                        .frame(width: 18, height: 18)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Mark \(item.displayTitle) done")
+
+                                Button {
+                                    navigation.tab = .todos
+                                } label: {
+                                    Text(item.displayTitle)
+                                        .font(.caption.weight(.medium))
+                                        .foregroundStyle(HubColor.ink)
+                                        .lineLimit(1)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+            }
+            .skyCard(padding: 14)
+            .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
+
+            // Right card: Ask prompt
+            Button {
+                navigation.showAsk = true
+            } label: {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "sparkles")
+                            .font(.caption.weight(.bold))
+                        Text("Ask")
+                            .font(.subheadline.weight(.bold))
+                    }
+                    .foregroundStyle(HubColor.amber.readableOnLight(scheme: colorScheme))
+
+                    Text("What's for dinner tonight?")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HubColor.ink)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
+                .background(askFill, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .strokeBorder(colorScheme == .dark ? HubColor.cardStroke : HubColor.ink.opacity(0.05), lineWidth: 0.75)
+                )
+            }
+            .buttonStyle(.plain)
+            .frame(width: 142)
+            .accessibilityIdentifier("home.hero.ask")
+        }
+    }
+
+    private func phoneHeroDuration(_ seconds: TimeInterval) -> String {
+        let totalMinutes = max(1, Int((seconds / 60).rounded()))
+        let hours = totalMinutes / 60
+        let minutes = totalMinutes % 60
+        if hours == 0 { return "\(minutes) min" }
+        if minutes == 0 { return "\(hours) hr" }
+        return "\(hours) hr \(minutes) min"
+    }
+
+    private func phoneHeroTimeRange(_ event: CalendarEventItem) -> String {
+        let start = event.start.formatted(date: .omitted, time: .shortened)
+        let end = event.end.formatted(date: .omitted, time: .shortened)
+        return "\(start) – \(end)"
+    }
+
+    private func phoneHeroShortHour(_ date: Date, calendar: Calendar) -> String {
+        let h24 = calendar.component(.hour, from: date)
+        let m = calendar.component(.minute, from: date)
+        let h12 = h24 % 12 == 0 ? 12 : h24 % 12
+        return String(format: "%d:%02d", h12, m)
     }
 }
 

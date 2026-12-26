@@ -8,6 +8,8 @@ import SwiftUI
 struct HearthNowCard: View {
     @Environment(\.homeVariant) private var variant
     @Environment(\.skyHome) private var skyHome
+    @Environment(\.hubIPadWide) private var iPadWide
+    @Environment(\.colorScheme) private var colorScheme
     private var variantIcon: Color { variant == .b ? HVColor.bSecondary : (variant.isAlternative ? HVColor.secondary : HubColor.amber) }
     private func variantIconColor(_ classic: Color) -> Color {
         variant == .b ? HVColor.bSecondary : (variant.isAlternative ? HVColor.secondary : classic)
@@ -36,7 +38,11 @@ struct HearthNowCard: View {
     private func card(for kid: FamilyKidProfile) -> some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
           if skyHome {
-            skyCard(for: kid, now: context.date)
+            if iPadWide {
+                skyCard(for: kid, now: context.date)
+            } else {
+                phoneHeroKidCard(for: kid, now: context.date)
+            }
           } else {
             HubSectionCard(icon: "heart.fill", title: "\(displayName(kid))", tint: HubColor.sage, titleOutside: true) {
                 VStack(alignment: .leading, spacing: 12) {
@@ -765,6 +771,204 @@ struct QuickFeedAmountSheet: View {
 // MARK: - r18 Sky child card
 
 extension HearthNowCard {
+    /// Home Hero kid card for iPhone (`home-v2-hero.png`): terracotta avatar,
+    /// name/age, compact Wren/Theo pill switch, 3 soft-tinted stat tiles
+    /// (Last fed, Diaper, Awake/Asleep since), and 3 one-tap pill buttons
+    /// (+ Feed, + Sleep, + Diaper).
+    func phoneHeroKidCard(for kid: FamilyKidProfile, now: Date) -> some View {
+        let name = displayName(kid)
+        let lastFeed = feedEvents(for: kid).max(by: { $0.start < $1.start })
+        let feedValue = lastFeed.map { JackSummary.shortTimeSince(from: $0.start, to: now) } ?? "None yet"
+        let diaperValue = skyDiaperValue(kid, now: now)
+        let isAsleep = nativeLog.activeSleep(forKidID: kid.id) != nil
+        let sleepTitle = isAsleep ? "Asleep since" : "Awake since"
+        let sleepValue = skySleepValue(kid)
+
+        let feedFill = colorScheme == .dark ? HubColor.card : Color(hex: 0xFAF3E6)
+        let diaperFill = colorScheme == .dark ? HubColor.card : Color(hex: 0xF6EFF5)
+        let sleepFill = colorScheme == .dark ? HubColor.card : Color(hex: 0xEDF3F8)
+        let btnFill = HubColor.ink.opacity(colorScheme == .dark ? 0.14 : 0.06)
+
+        return VStack(alignment: .leading, spacing: 12) {
+            // Header row: avatar + name/age + compact kid switcher
+            HStack(alignment: .center, spacing: 12) {
+                Button {
+                    openKidDetail(kid)
+                } label: {
+                    HStack(spacing: 12) {
+                        Text(String(name.prefix(1)).uppercased())
+                            .font(.title3.weight(.bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 44, height: 44)
+                            .background(HubColor.terracotta, in: Circle())
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(name)
+                                .font(.headline.weight(.bold))
+                                .foregroundStyle(HubColor.ink)
+                            if let birthday = kid.birthday, let age = HearthAgeStamp.text(birthday: birthday, now: now, calendar: jack.calendar) {
+                                Text(age)
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(HubColor.muted)
+                            }
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+
+                Spacer(minLength: 6)
+
+                if eligibleKids.count > 1 {
+                    HStack(spacing: 2) {
+                        ForEach(eligibleKids) { item in
+                            let selected = item.id == kid.id
+                            Button {
+                                selectChild(id: item.id)
+                            } label: {
+                                Text(displayName(item))
+                                    .font(.caption.weight(.semibold))
+                                    .lineLimit(1)
+                                    .padding(.horizontal, 11)
+                                    .padding(.vertical, 6)
+                                    .background(selected ? HubColor.sage : Color.clear, in: Capsule())
+                                    .foregroundStyle(selected ? Color.white : HubColor.ink)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(3)
+                    .background(HubColor.ink.opacity(colorScheme == .dark ? 0.16 : 0.06), in: Capsule())
+                    .accessibilityIdentifier("kid-switcher")
+                }
+            }
+
+            // 3 soft-tinted stat tiles
+            Button {
+                openKidDetail(kid)
+            } label: {
+                HStack(spacing: 8) {
+                    heroKidStatTile(
+                        icon: "waterbottle",
+                        iconTint: HubColor.amber,
+                        label: "Last fed",
+                        value: feedValue,
+                        fill: feedFill
+                    )
+                    heroKidStatTile(
+                        icon: "drop",
+                        iconTint: HubColor.plum,
+                        label: "Diaper",
+                        value: diaperValue,
+                        fill: diaperFill
+                    )
+                    heroKidStatTile(
+                        icon: isAsleep ? "moon.zzz" : "sun.max",
+                        iconTint: HubColor.dustyBlue,
+                        label: sleepTitle,
+                        value: sleepValue,
+                        fill: sleepFill
+                    )
+                }
+            }
+            .buttonStyle(.plain)
+
+            // 3 one-tap quick-log pill buttons
+            HStack(spacing: 8) {
+                Button {
+                    selectChild(id: kid.id)
+                    showingFeedAmountSheet = true
+                } label: {
+                    heroQuickButtonLabel("Feed", fill: btnFill)
+                }
+                .buttonStyle(.plain)
+                .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in
+                    selectChild(id: kid.id)
+                    showingFeedSheet = true
+                })
+                .accessibilityIdentifier("home-log-feed")
+
+                Button {
+                    toggleSleep(kid)
+                } label: {
+                    heroQuickButtonLabel("Sleep", fill: btnFill)
+                }
+                .buttonStyle(.plain)
+                .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in
+                    selectChild(id: kid.id)
+                    showingSleepSheet = true
+                })
+                .accessibilityIdentifier("home-log-sleep")
+
+                Button {
+                    showingDiaperChoice = true
+                } label: {
+                    heroQuickButtonLabel("Diaper", fill: btnFill)
+                }
+                .buttonStyle(.plain)
+                .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in
+                    selectChild(id: kid.id)
+                    diaperEditorLaunch = DiaperEditorLaunch(startDetailsExpanded: true)
+                })
+                .confirmationDialog("Log diaper", isPresented: $showingDiaperChoice, titleVisibility: .visible) {
+                    Button("Wet") { quickLogDiaper(kid, kind: .pee) }
+                    Button("Dirty") { quickLogDiaper(kid, kind: .poo) }
+                    Button("Wet & dirty") { quickLogDiaper(kid, kind: .both) }
+                    Button("Add details…") {
+                        selectChild(id: kid.id)
+                        diaperEditorLaunch = DiaperEditorLaunch(startDetailsExpanded: true)
+                    }
+                    Button("Cancel", role: .cancel) {}
+                }
+                .accessibilityIdentifier("home-log-diaper")
+            }
+
+            if nursingTimer.session != nil {
+                NursingProgressChip { showingFeedAmountSheet = true }
+            }
+            if let pendingUndo {
+                QuickLogUndoBar(undo: pendingUndo, onUndo: undo)
+            }
+        }
+        .skyCard(padding: 14)
+    }
+
+    private func heroKidStatTile(icon: String, iconTint: Color, label: String, value: String, fill: Color) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(iconTint)
+                Text(label)
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(HubColor.muted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            Text(value)
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(HubColor.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(fill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private func heroQuickButtonLabel(_ title: String, fill: Color) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: "plus")
+                .font(.caption.weight(.bold))
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+        }
+        .foregroundStyle(HubColor.ink)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 10)
+        .background(fill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
     func skyCard(for kid: FamilyKidProfile, now: Date) -> some View {
         let name = displayName(kid)
         return VStack(alignment: .leading, spacing: 12) {

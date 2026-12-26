@@ -791,7 +791,7 @@ struct HomeView: View {
         return candidates.sortedForTodos().first
     }
 
-    private func isDueToday(_ item: ReminderItem) -> Bool {
+    func isDueToday(_ item: ReminderItem) -> Bool {
         guard let due = item.dueDate else { return false }
         return Calendar.current.isDateInToday(due)
     }
@@ -864,7 +864,7 @@ struct HomeView: View {
         return tiles
     }
 
-    private var openTodos: [ReminderItem] {
+    var openTodos: [ReminderItem] {
         reminders.todos.filter { !$0.isCompleted }
     }
 
@@ -1100,7 +1100,7 @@ struct HomeView: View {
         }
     }
 
-    private var todayEvents: [CalendarEventItem] {
+    var todayEvents: [CalendarEventItem] {
         guard schedule.access == .granted, schedule.hasLoaded else { return [] }
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())

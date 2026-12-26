@@ -31,6 +31,8 @@ final class HubNavigation {
     /// Set by Home's mic button: opens Ask already listening. Ask consumes
     /// it (sets it back to false) once it has started voice mode.
     var requestAskListening = false
+    /// Opens Ask sheet directly (e.g. from Home Hero's Ask card).
+    var showAsk = false
     /// Set once by `CoachMarksOverlay.finish()` the first time the tab
     /// coach marks finish, so `RootTabView` presents `TrialOfferView`.
     var showTrialOffer = false

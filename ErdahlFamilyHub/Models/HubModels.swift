@@ -642,3 +642,45 @@ enum MonthCalendar {
         return DateInterval(start: first, end: end)
     }
 }
+
+
+/// Compact status copy for the To-Dos header (Direction B "Warm & Clear").
+/// Never reports "All caught up" when to-dos are due today or overdue.
+enum TodosSummaryLine {
+    /// Leading emphasized segment + trailing muted segments (joined with " · ").
+    struct Parts: Equatable, Sendable {
+        var primary: String
+        var trailing: [String]
+    }
+
+    static func headline(overdue: Int, dueToday: Int) -> String {
+        if overdue > 0 {
+            return overdue == 1 ? "1 overdue" : "\(overdue) overdue"
+        }
+        if dueToday > 0 {
+            return dueToday == 1 ? "1 due today" : "\(dueToday) due today"
+        }
+        return "All caught up"
+    }
+
+    static func parts(overdue: Int, dueToday: Int, upcoming: Int) -> Parts {
+        if overdue > 0 {
+            let primary = overdue == 1 ? "1 overdue" : "\(overdue) overdue"
+            var rest: [String] = []
+            if dueToday > 0 { rest.append("\(dueToday) due today") }
+            if upcoming > 0 { rest.append("\(upcoming) upcoming") }
+            return Parts(primary: primary, trailing: rest)
+        }
+        if dueToday > 0 {
+            let primary = dueToday == 1 ? "1 due today" : "\(dueToday) due today"
+            var rest: [String] = []
+            if upcoming > 0 { rest.append("\(upcoming) upcoming") }
+            rest.append("nothing overdue")
+            return Parts(primary: primary, trailing: rest)
+        }
+        if upcoming > 0 {
+            return Parts(primary: "\(upcoming) upcoming", trailing: ["nothing overdue"])
+        }
+        return Parts(primary: "All caught up", trailing: [])
+    }
+}

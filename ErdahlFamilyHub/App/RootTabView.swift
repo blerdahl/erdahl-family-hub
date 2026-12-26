@@ -76,6 +76,12 @@ struct RootTabView: View {
         .onChange(of: navigation.requestAskListening) { _, requested in
             if requested { showingAsk = true }
         }
+        .onChange(of: navigation.showAsk) { _, requested in
+            if requested {
+                navigation.showAsk = false
+                showingAsk = true
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
             // Travel with the app open: "today", ages, and counts follow the
             // phone's new time zone right away.

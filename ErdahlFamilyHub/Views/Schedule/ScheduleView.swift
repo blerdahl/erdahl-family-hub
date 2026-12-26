@@ -39,7 +39,7 @@ struct ScheduleView: View {
     var body: some View {
         NavigationStack {
             content
-                .sageBrandToolbar(title: "Schedule")
+                .sageScreenTitleToolbar(title: "Schedule")
                 .toolbar {
                     if schedule.access == .granted {
                         // `.topBarTrailing`, not `.primaryAction` — matches
@@ -138,13 +138,17 @@ struct ScheduleView: View {
                 )
             } else {
                 VStack(spacing: 0) {
-                    scheduleGlanceCard
-                        .hubScheduleSideInset()
-                        .padding(.top, 8)
-                        .padding(.bottom, 8)
-                        .hubReadableWidth()
-                        .frame(maxWidth: .infinity)
-                    controlBar
+                    if iPadWide {
+                        scheduleGlanceCard
+                            .hubScheduleSideInset()
+                            .padding(.top, 8)
+                            .padding(.bottom, 8)
+                            .hubReadableWidth()
+                            .frame(maxWidth: .infinity)
+                        controlBar
+                    } else {
+                        phoneScheduleHeader
+                    }
                     if mode == .week {
                         weekMode
                     } else {
@@ -194,6 +198,95 @@ struct ScheduleView: View {
                 request: {}
             )
         }
+    }
+
+    /// Direction B ("Warm & Clear") unboxed Schedule header for iPhone:
+    /// date row with inline Today pill, clean 7-day strip with subtle event
+    /// dots, and Week/Month segmented control directly on the warm cream canvas.
+    private var phoneScheduleHeader: some View {
+        let counts = weekDays.map { schedule.events(on: $0).count }
+        return VStack(spacing: 10) {
+            HStack {
+                shiftButton(systemName: "chevron.left", label: mode == .week ? "Previous week" : "Previous month", direction: -1)
+                    .foregroundStyle(HubColor.sage)
+                Spacer()
+                HStack(spacing: 8) {
+                    Text(headerDateText)
+                        .font(.headline.weight(.semibold))
+                        .foregroundStyle(HubColor.ink)
+                    if Calendar.current.isDateInToday(selectedDay) {
+                        Text("Today")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(HubColor.sage)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 3)
+                            .background(HubColor.sage.opacity(0.14), in: Capsule())
+                    } else {
+                        Button("Today") { selectedDay = Date() }
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(HubColor.sage)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 3)
+                            .background(HubColor.sage.opacity(0.14), in: Capsule())
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                Spacer()
+                shiftButton(systemName: "chevron.right", label: mode == .week ? "Next week" : "Next month", direction: 1)
+                    .foregroundStyle(HubColor.sage)
+            }
+
+            if mode == .week {
+                HStack(alignment: .top, spacing: 0) {
+                    ForEach(Array(zip(weekDays, counts)), id: \.0) { day, count in
+                        phoneWeekDayCell(day, count: count)
+                    }
+                }
+                .hubAnimation(Motion.snappy, value: selectedDay)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("schedule.ribbon")
+            }
+
+            Picker("Calendar view", selection: $mode) {
+                ForEach(ScheduleMode.allCases) { item in
+                    Text(item.rawValue).tag(item)
+                }
+            }
+            .pickerStyle(.segmented)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 2)
+        .padding(.bottom, 10)
+    }
+
+    private func phoneWeekDayCell(_ day: Date, count: Int) -> some View {
+        let events = schedule.events(on: day)
+        return Button {
+            selectedDay = day
+        } label: {
+            VStack(spacing: 6) {
+                Text(day.formatted(.dateTime.weekday(.narrow)))
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(HubColor.muted)
+                Text(day.formatted(.dateTime.day()))
+                    .font(.body.weight(isSelected(day) ? .bold : .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .frame(width: 34, height: 34)
+                    .background(dayBackground(day), in: Circle())
+                    .foregroundStyle(dayForeground(day))
+                Circle()
+                    .fill(count > 0 ? HubColor.sage.opacity(0.7) : Color.clear)
+                    .frame(width: 5, height: 5)
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 2)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("schedule.day.\(Self.dayIdentifierFormatter.string(from: day))")
+        .accessibilityLabel(dayAccessibilityLabel(day, events: events))
+        .accessibilityAddTraits(isSelected(day) ? .isSelected : [])
     }
 
     private var controlBar: some View {
@@ -363,22 +456,35 @@ struct ScheduleView: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("schedule.empty")
             } else {
-                if !allDay.isEmpty {
-                    Section {
-                        ForEach(Array(allDay.enumerated()), id: \.element.id) { offset, event in
-                            eventRow(event, index: offset)
+                if iPadWide {
+                    if !allDay.isEmpty {
+                        Section {
+                            ForEach(Array(allDay.enumerated()), id: \.element.id) { offset, event in
+                                eventRow(event, index: offset)
+                            }
+                        } header: {
+                            SageSectionHeader("All day")
                         }
-                    } header: {
-                        SageSectionHeader("All day")
                     }
-                }
-                if !timed.isEmpty {
+                    if !timed.isEmpty {
+                        Section {
+                            ForEach(Array(timed.enumerated()), id: \.element.id) { offset, event in
+                                eventRow(event, index: allDay.count + offset)
+                            }
+                        } header: {
+                            SageSectionHeader("Scheduled")
+                        }
+                    }
+                } else {
                     Section {
-                        ForEach(Array(timed.enumerated()), id: \.element.id) { offset, event in
-                            eventRow(event, index: allDay.count + offset)
+                        ForEach(Array((allDay + timed).enumerated()), id: \.element.id) { offset, event in
+                            phoneEventRow(event, index: offset)
                         }
                     } header: {
-                        SageSectionHeader("Scheduled")
+                        Text(events.count == 1 ? "1 event" : "\(events.count) events")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(HubColor.muted)
+                            .textCase(nil)
                     }
                 }
             }
@@ -499,6 +605,45 @@ struct ScheduleView: View {
         dayAgenda
             .hubReadableWidth()
             .frame(maxWidth: .infinity)
+    }
+
+    /// Direction B unified-card event row for iPhone: time column on left,
+    /// vertical sage accent bar, event title + calendar on right, separated by
+    /// subtle hairlines inside a single rounded white/cream card.
+    private func phoneEventRow(_ event: CalendarEventItem, index: Int) -> some View {
+        Button {
+            editingRoute = EventRoute(event)
+        } label: {
+            HStack(alignment: .center, spacing: 12) {
+                eventTimeColumn(event)
+                calendarStripes(event)
+                    .frame(width: max(3, stripeWidth(event)), height: 34)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(event.displayTitle)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(HubColor.ink)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(2)
+                    if let location = event.location.nilIfBlank {
+                        Label(location, systemImage: "mappin.and.ellipse")
+                            .font(.caption)
+                            .foregroundStyle(HubColor.muted)
+                            .lineLimit(1)
+                    }
+                    calendarNames(event)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.vertical, 8)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(HubColor.card)
+        .listRowSeparatorTint(HubColor.hairline)
+        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+        .accessibilityLabel("\(event.isAllDay ? "All day" : event.start.formatted(date: .omitted, time: .shortened)), \(event.displayTitle), Calendar: \(event.calendarLabel)")
+        .accessibilityIdentifier("schedule.event.\(index)")
     }
 
     private func eventRow(_ event: CalendarEventItem, index: Int) -> some View {

@@ -38,7 +38,10 @@ struct GroceriesView: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 GroceriesSegmentedBar(selection: $selection)
             }
-            .sageBrandToolbar(title: selection == .groceries ? "Groceries and household goods" : "Pantry")
+            .sageScreenTitleToolbar(
+                title: selection == .groceries ? "Groceries and household goods" : "Pantry",
+                displayTitle: selection == .groceries ? "Groceries" : "Pantry"
+            )
         }
         .sheet(isPresented: $showingRecipe, onDismiss: {
             incomingRecipe = nil
@@ -291,28 +294,39 @@ private struct GroceryListView: View {
             // (plus the old hills-header leftover space) used to read as a
             // ~60pt gap here.
             Section {
-                GroceryGlanceCard(
-                    summary: GroceryTripSummary.make(from: reminders.groceryItems),
-                    selectedAisle: categoryFilter,
-                    onSelectAisle: toggleCategoryFilter,
-                    onClearFilter: {
-                        hubWithAnimation(Motion.standard, reduceMotion: reduceMotion) {
-                            categoryFilter = nil
-                        }
-                    },
-                    onInsights: { showingInsights = true }
-                )
-                .listRowInsets(EdgeInsets(top: 8, leading: iPadWide ? 0 : 16, bottom: 6, trailing: iPadWide ? 0 : 16))
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-                MealPlanWeekCard(week: mealPlanStore.week(containing: Date())) {
-                    showingMealPlanner = true
+                if iPadWide {
+                    GroceryGlanceCard(
+                        summary: GroceryTripSummary.make(from: reminders.groceryItems),
+                        selectedAisle: categoryFilter,
+                        onSelectAisle: toggleCategoryFilter,
+                        onClearFilter: {
+                            hubWithAnimation(Motion.standard, reduceMotion: reduceMotion) {
+                                categoryFilter = nil
+                            }
+                        },
+                        onInsights: { showingInsights = true }
+                    )
+                    .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 6, trailing: 0))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    MealPlanWeekCard(week: mealPlanStore.week(containing: Date())) {
+                        showingMealPlanner = true
+                    }
+                    .padding(14)
+                    .sageCard()
+                    .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 8, trailing: 0))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                } else {
+                    compactProgressHeader(summary: GroceryTripSummary.make(from: reminders.groceryItems))
+                        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                    compactMealPlanPill(week: mealPlanStore.week(containing: Date()))
+                        .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 4, trailing: 16))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                 }
-                .padding(14)
-                .sageCard()
-                .listRowInsets(EdgeInsets(top: 6, leading: iPadWide ? 0 : 16, bottom: 8, trailing: iPadWide ? 0 : 16))
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
             }
 
             if reminders.resolvedGroceries?.allowsModifications == false {
@@ -400,6 +414,111 @@ private struct GroceryListView: View {
                     .sageListRow()
             }
         }
+    }
+
+    /// Direction B compact grocery progress header for iPhone:
+    /// "11 to get  1 of 12 checked   Trip details >" + thin sage progress bar.
+    private func compactProgressHeader(summary: GroceryTripSummary.Content) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(summary.totalCount == 0 ? "Nothing on the list" : (summary.remainingCount == 0 ? "All stocked up" : "\(summary.remainingCount) to get"))
+                    .font(.title3.weight(.bold))
+                    .monospacedDigit()
+                    .foregroundStyle(HubColor.ink)
+                if let progressLabel = summary.progressLabel {
+                    Text(progressLabel)
+                        .font(.subheadline)
+                        .foregroundStyle(HubColor.muted)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 6)
+                Button {
+                    showingInsights = true
+                } label: {
+                    HStack(spacing: 3) {
+                        Text("Trip details")
+                            .font(.subheadline.weight(.medium))
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .foregroundStyle(HubColor.sage)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("groceries.tripDetails")
+            }
+            if summary.totalCount > 0 {
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(HubColor.ink.opacity(0.08))
+                        Capsule()
+                            .fill(HubColor.sage)
+                            .frame(width: max(summary.checkedCount > 0 ? 18 : 0, geo.size.width * summary.progress))
+                    }
+                }
+                .frame(height: 5)
+                .accessibilityHidden(true)
+            }
+            if let activeAisle = categoryFilter {
+                HStack(spacing: 8) {
+                    Text("Filtered: \(activeAisle.title)")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(HubColor.muted)
+                    SageClearFilterChip {
+                        hubWithAnimation(Motion.standard, reduceMotion: reduceMotion) {
+                            categoryFilter = nil
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Direction B compact dinner-tonight pill for iPhone — single calm row
+    /// above the first aisle section, properly clipped/truncated so it never
+    /// overflows the pill edges.
+    private func compactMealPlanPill(week: MealPlanWeek) -> some View {
+        let calendar = Calendar.current
+        let todayDinner = week.days.first(where: { calendar.isDateInToday($0.date) })?.dinner?.title.nilIfBlank
+        let plannedCount = week.days.filter { $0.dinner?.title.nilIfBlank != nil }.count
+        return Button {
+            showingMealPlanner = true
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "fork.knife")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(HubColor.sage)
+                if let todayDinner {
+                    HStack(spacing: 0) {
+                        Text("Dinner tonight")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(HubColor.ink)
+                        Text(" · \(todayDinner)")
+                            .font(.subheadline)
+                            .foregroundStyle(HubColor.muted)
+                    }
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                } else if plannedCount > 0 {
+                    Text("This week's dinners · \(plannedCount) planned")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(HubColor.ink)
+                        .lineLimit(1)
+                } else {
+                    Text("Plan this week's dinners")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(HubColor.ink)
+                        .lineLimit(1)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(HubColor.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .shadow(color: Color.black.opacity(0.04), radius: 3, y: 1)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("groceries.mealPlan")
     }
 
     private func aisleHeader(_ group: AisleGroup) -> some View {

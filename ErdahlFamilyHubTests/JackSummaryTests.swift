@@ -429,4 +429,35 @@ final class JackSummaryTests: XCTestCase {
         components.minute = minute
         return components.date!
     }
+
+    func testNextFeedEstimateRollsForwardWhenEstimateHasPassed() {
+        // Feeds at 12:00 AM and 2:24 AM -> 2h 24m gap -> raw estimate 4:48 AM.
+        // At 9:41 AM, that 4:48 AM prediction has passed and must roll forward
+        // past now (4:48 + 2*2h24m = 9:36 still past -> + 3*2h24m = 12:00 PM).
+        let nowLateMorning = chicago(2026, 10, 27, 9, 41)
+        let feeds = [
+            bottle("a", at: chicago(2026, 10, 27, 0, 0), amount: 3.5, units: "oz"),
+            bottle("b", at: chicago(2026, 10, 27, 2, 24), amount: 3.5, units: "oz")
+        ]
+        let estimate = JackSummary.nextFeedEstimate(feeds: feeds, now: nowLateMorning, calendar: calendar)
+        XCTAssertNotNil(estimate)
+        XCTAssertGreaterThan(estimate!.time, nowLateMorning)
+        XCTAssertEqual(estimate?.timeText, "12:00 PM")
+        XCTAssertNotNil(estimate?.countdownText)
+    }
+
+    func testTodosSummaryLineNeverSaysAllCaughtUpWhenDueTodayOrOverdue() {
+        XCTAssertEqual(TodosSummaryLine.headline(overdue: 0, dueToday: 3), "3 due today")
+        XCTAssertEqual(TodosSummaryLine.headline(overdue: 0, dueToday: 1), "1 due today")
+        XCTAssertEqual(TodosSummaryLine.headline(overdue: 2, dueToday: 3), "2 overdue")
+        XCTAssertEqual(TodosSummaryLine.headline(overdue: 0, dueToday: 0), "All caught up")
+
+        let dueParts = TodosSummaryLine.parts(overdue: 0, dueToday: 3, upcoming: 3)
+        XCTAssertEqual(dueParts.primary, "3 due today")
+        XCTAssertEqual(dueParts.trailing, ["3 upcoming", "nothing overdue"])
+
+        let clearParts = TodosSummaryLine.parts(overdue: 0, dueToday: 0, upcoming: 0)
+        XCTAssertEqual(clearParts.primary, "All caught up")
+        XCTAssertTrue(clearParts.trailing.isEmpty)
+    }
 }
