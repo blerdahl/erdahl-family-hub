@@ -311,7 +311,9 @@ struct JackView: View {
                     .padding(.bottom, 8)
             }
         }
-        .sageBrandToolbar(title: familyProfile.kidName)
+        .sageCustomLeadingToolbar(title: familyProfile.kidName) {
+            phoneKidsLeadingToolbar
+        }
         .hubCanvas()
         // iPad: paint the full detail area with the app background so portrait
         // readable-width margins never fall back to the NavigationStack's white.
@@ -609,20 +611,98 @@ struct JackView: View {
     /// row, visible only with more than one kid) leaves the sun with
     /// nothing but the avatar/name/age band beneath it, same as the app
     /// icon (sun above hills), for both the one-kid and multi-kid cases.
+    /// Compact Wren/Theo segmented pill in the leading toolbar on iPhone
+    /// (Direction B). Keeps individual `Button`s inside `kid-switcher` so
+    /// existing UI tests can tap each kid.
+    @ViewBuilder
+    private var phoneKidsLeadingToolbar: some View {
+        let kids = familyProfile.profile?.kids ?? []
+        if kids.count > 1 {
+            HStack(spacing: 2) {
+                ForEach(kids) { kid in
+                    let isSelected = kid.id == familyProfile.selectedKid?.id
+                    Button {
+                        familyProfile.selectKid(kid.id)
+                    } label: {
+                        Text(kid.name)
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 7)
+                            .background(isSelected ? HubColor.sage : Color.clear, in: Capsule())
+                            .foregroundStyle(isSelected ? Color.white : HubColor.ink)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(3)
+            .background(HubColor.ink.opacity(colorScheme == .dark ? 0.16 : 0.06), in: Capsule())
+            .fixedSize()
+            .layoutPriority(1)
+            .accessibilityIdentifier("kid-switcher")
+        } else {
+            Text("Kids")
+                .font(.system(size: 30, weight: .bold))
+                .tracking(-0.6)
+                .foregroundStyle(HubColor.ink)
+                .fixedSize()
+                .layoutPriority(1)
+                .accessibilityAddTraits(.isHeader)
+        }
+    }
+
     private var headerSection: some View {
         Section {
-            if (familyProfile.profile?.kids.count ?? 0) > 1 {
-                SageKidSwitcher(kids: familyProfile.profile?.kids ?? [], selection: kidSelection)
-                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 4, trailing: 16))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-            }
-            if dynamicTypeSize.isAccessibilitySize {
-                accessibleNameHeader
+            if iPadWide {
+                if (familyProfile.profile?.kids.count ?? 0) > 1 {
+                    SageKidSwitcher(kids: familyProfile.profile?.kids ?? [], selection: kidSelection)
+                        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 4, trailing: 16))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                }
+                if dynamicTypeSize.isAccessibilitySize {
+                    accessibleNameHeader
+                } else {
+                    standardNameHeader
+                }
             } else {
-                standardNameHeader
+                phoneNameHeader
             }
         }
+    }
+
+    /// Direction B clean kid identity row on iPhone: terracotta/clay avatar
+    /// circle (or photo) + bold name + muted age directly on the warm cream canvas.
+    private var phoneNameHeader: some View {
+        HStack(spacing: 14) {
+            if let kidThumbnail {
+                Image(uiImage: kidThumbnail)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 52, height: 52)
+                    .clipShape(Circle())
+            } else {
+                Text(String(familyProfile.kidName.prefix(1)).uppercased())
+                    .font(.title2.weight(.bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 52, height: 52)
+                    .background(HubColor.terracotta, in: Circle())
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(familyProfile.kidName)
+                    .font(.title.weight(.bold))
+                    .foregroundStyle(HubColor.ink)
+                if let kidAgeText {
+                    Text(kidAgeText)
+                        .font(.subheadline)
+                        .foregroundStyle(HubColor.muted)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
     }
 
     /// Avatar + name/age overlaid on the hills/sun band, used below the
@@ -750,25 +830,106 @@ struct JackView: View {
     /// The Kids hero is one-tap logging, same as the Feed tile (and the
     /// Feed tile on Home's kid card): tapping it opens the quick feed
     /// sheet. The Premium-locked variant keeps opening the paywall instead.
+    /// Computes the next-feed prediction fresh against `now` inside the
+    /// periodic `TimelineView`, so it rolls forward as minutes pass and
+    /// never stays frozen on a past time.
+    private func liveNextFeed(now: Date) -> JackNextFeedEstimate? {
+        JackSummary.nextFeedEstimate(feeds: allFeeds, now: now, calendar: jack.calendar)
+    }
+
     @ViewBuilder
     private func heroCard(now: Date) -> some View {
-        if usesFirstKidData, jack.summary?.nextFeed != nil, lastFeed != nil, !entitlements.isUnlocked(.predictions) {
-            heroCardContent(now: now)
-        } else {
+        let nextFeed = liveNextFeed(now: now)
+        if usesFirstKidData, nextFeed != nil, lastFeed != nil, !entitlements.isUnlocked(.predictions) {
+            heroCardContent(now: now, nextFeed: nextFeed)
+        } else if iPadWide {
             Button {
                 showingFeedAmountSheet = true
             } label: {
-                heroCardContent(now: now)
+                heroCardContent(now: now, nextFeed: nextFeed)
                     .contentShape(RoundedRectangle(cornerRadius: SageMetrics.cardRadius, style: .continuous))
             }
             .buttonStyle(.plain)
             .accessibilityHint("Logs a feed")
+        } else {
+            phoneHeroCard(now: now, nextFeed: nextFeed)
         }
     }
 
+    /// Direction B sage hero card for iPhone: eyebrow, large predicted time,
+    /// bottle subtitle, and crisp white "+ Log feed" pill button on the right.
     @ViewBuilder
-    private func heroCardContent(now: Date) -> some View {
-        if usesFirstKidData, let nextFeed = jack.summary?.nextFeed, entitlements.isUnlocked(.predictions) {
+    private func phoneHeroCard(now: Date, nextFeed: JackNextFeedEstimate?) -> some View {
+        let subtitle: String? = {
+            if let lastFeed {
+                return heroChips(lastFeed).first
+            }
+            return nil
+        }()
+        let eyebrow: String
+        let headline: String
+        if let nextFeed, entitlements.isUnlocked(.predictions) {
+            eyebrow = "Predicted next feed"
+            headline = "~\(nextFeed.timeText)"
+        } else if let lastFeed {
+            eyebrow = "Last feed"
+            headline = JackSummary.timeSince(from: lastFeed.start, to: now)
+        } else {
+            eyebrow = "Feeding"
+            headline = "No feeds yet"
+        }
+
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(eyebrow)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.84))
+                Text(headline)
+                    .font(.system(size: 32, weight: .bold))
+                    .tracking(-0.5)
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.86))
+                }
+            }
+            Spacer(minLength: 8)
+            Button {
+                showingFeedAmountSheet = true
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "plus")
+                        .font(.caption.weight(.bold))
+                    Text("Log feed")
+                        .font(.subheadline.weight(.semibold))
+                }
+                .foregroundStyle(Color(hex: 0x2B2622))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 11)
+                .background(Color.white, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("kids.hero.logFeed")
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            LinearGradient(
+                colors: [HubColor.sageHeroStart, HubColor.sageHeroEnd],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            ),
+            in: RoundedRectangle(cornerRadius: 22, style: .continuous)
+        )
+    }
+
+    @ViewBuilder
+    private func heroCardContent(now: Date, nextFeed: JackNextFeedEstimate?) -> some View {
+        if usesFirstKidData, let nextFeed, entitlements.isUnlocked(.predictions) {
             SageHeroCard(
                 eyebrow: "Predicted next feed",
                 headline: "~\(nextFeed.timeText)",
@@ -779,7 +940,7 @@ struct JackView: View {
                     centerText: nextFeed.countdownText ?? ""
                 )
             }
-        } else if usesFirstKidData, jack.summary?.nextFeed != nil, let lastFeed {
+        } else if usesFirstKidData, nextFeed != nil, let lastFeed {
             Button {
                 showPredictionsPaywall = true
             } label: {
@@ -865,16 +1026,23 @@ struct JackView: View {
 
     private var rightNowSection: some View {
         Section {
-            kidsSectionTitle("Latest")
-            TimelineView(.periodic(from: .now, by: 30)) { context in
-                HStack(spacing: 10) {
-                    feedCard(now: context.date)
-                    sleepCard(now: context.date)
-                    diaperCard(now: context.date)
-                }
-                .coachAnchor("kids.logTiles")
+            if iPadWide {
+                kidsSectionTitle("Latest")
             }
-            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+            TimelineView(.periodic(from: .now, by: 30)) { context in
+                if iPadWide {
+                    HStack(spacing: 10) {
+                        feedCard(now: context.date)
+                        sleepCard(now: context.date)
+                        diaperCard(now: context.date)
+                    }
+                    .coachAnchor("kids.logTiles")
+                } else {
+                    phoneStatTilesRow(now: context.date)
+                        .coachAnchor("kids.logTiles")
+                }
+            }
+            .listRowInsets(EdgeInsets(top: iPadWide ? 8 : 4, leading: 16, bottom: 8, trailing: 16))
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
             if nursingTimer.session != nil {
@@ -882,6 +1050,135 @@ struct JackView: View {
                     .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
+            }
+        }
+    }
+
+    /// Direction B 3-column soft-tinted Feed / Sleep / Diaper stat cards with
+    /// inline "+ Log" buttons for iPhone.
+    private func phoneStatTilesRow(now: Date) -> some View {
+        let feedFill = colorScheme == .dark ? HubColor.card : Color(hex: 0xFAF3E6)
+        let sleepFill = colorScheme == .dark ? HubColor.card : Color(hex: 0xEDF3F8)
+        let diaperFill = colorScheme == .dark ? HubColor.card : Color(hex: 0xF6EFF5)
+
+        let feedPrimary = lastFeed.map { JackSummary.shortTimeSince(from: $0.start, to: now) } ?? "None yet"
+        let feedSub = lastFeed.flatMap { feedAmountText($0) } ?? " "
+
+        let sleepSub: String = {
+            if let activeSleep {
+                return JackSummary.timeSince(from: activeSleep.start, to: now)
+            }
+            if let lastSleepEnd {
+                return "Woke \(JackSummary.shortTimeSince(from: lastSleepEnd, to: now).lowercased())"
+            }
+            return " "
+        }()
+
+        let diaperPrimary = lastDiaper.map { diaperLabel($0.kind) } ?? "None yet"
+        let diaperSub = lastDiaper.map { JackSummary.shortTimeSince(from: $0.start, to: now) } ?? " "
+
+        return HStack(spacing: 10) {
+            phoneStatTile(
+                icon: "fork.knife",
+                iconTint: HubColor.amber,
+                label: "Feed",
+                primary: feedPrimary,
+                secondary: feedSub,
+                fill: feedFill,
+                action: { showingFeedAmountSheet = true }
+            )
+            .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in showingFeedEditor = true })
+            .accessibilityIdentifier("log-feed")
+
+            phoneStatTile(
+                icon: activeSleep == nil ? "sun.max" : "moon.zzz",
+                iconTint: HubColor.dustyBlue,
+                label: "Sleep",
+                primary: sleepLine1,
+                secondary: sleepSub,
+                fill: sleepFill,
+                action: toggleSleep
+            )
+            .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in showingSleepEditor = true })
+            .accessibilityIdentifier("log-sleep")
+
+            phoneStatTile(
+                icon: "drop",
+                iconTint: HubColor.plum,
+                label: "Diaper",
+                primary: diaperPrimary,
+                secondary: diaperSub,
+                fill: diaperFill,
+                action: { showingDiaperChoice = true }
+            )
+            .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in
+                diaperEditorLaunch = DiaperEditorLaunch(startDetailsExpanded: true)
+            })
+            .confirmationDialog("Log diaper", isPresented: $showingDiaperChoice, titleVisibility: .visible) {
+                Button("Wet") { quickLogDiaper(.pee) }
+                Button("Dirty") { quickLogDiaper(.poo) }
+                Button("Wet & dirty") { quickLogDiaper(.both) }
+                Button("Add details…") {
+                    diaperEditorLaunch = DiaperEditorLaunch(startDetailsExpanded: true)
+                }
+                Button("Cancel", role: .cancel) {}
+            }
+            .coachAnchor("kids.diaperLog")
+            .accessibilityIdentifier("log-diaper")
+        }
+    }
+
+    private func phoneStatTile(
+        icon: String,
+        iconTint: Color,
+        label: String,
+        primary: String,
+        secondary: String,
+        fill: Color,
+        action: @escaping () -> Void
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 5) {
+                Image(systemName: icon)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(iconTint)
+                Text(label)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(HubColor.muted)
+                    .lineLimit(1)
+            }
+            Text(primary)
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(HubColor.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+            Text(secondary)
+                .font(.caption)
+                .foregroundStyle(HubColor.muted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+            Spacer(minLength: 4)
+            Button(action: action) {
+                HStack(spacing: 3) {
+                    Image(systemName: "plus")
+                        .font(.caption2.weight(.bold))
+                    Text("Log")
+                        .font(.caption.weight(.semibold))
+                }
+                .foregroundStyle(HubColor.sage)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 7)
+                .background(HubColor.ink.opacity(colorScheme == .dark ? 0.14 : 0.06), in: Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, minHeight: 132, alignment: .topLeading)
+        .background(fill, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay {
+            if colorScheme == .dark {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .strokeBorder(HubColor.cardStroke, lineWidth: 1)
             }
         }
     }
@@ -1293,7 +1590,7 @@ struct JackView: View {
                     .foregroundStyle(HubColor.muted)
                     .frame(maxWidth: .infinity, minHeight: 70, alignment: .center)
                     .multilineTextAlignment(.center)
-            } else {
+            } else if iPadWide {
                 SageTodayTimelineChart(
                     sleepSpans: todaySleepSpans(now: now),
                     feedHours: todayFeedHours(now: now),
@@ -1303,6 +1600,8 @@ struct JackView: View {
                     diaperColor: HubColor.plum
                 )
                 .frame(height: 70)
+            } else {
+                phoneTodayStrip(now: now)
             }
             HStack(spacing: 8) {
                 SageStatPill(systemImage: "fork.knife", value: feedsStatText(now: now), tint: HubColor.amber)
@@ -1318,6 +1617,85 @@ struct JackView: View {
     /// Today's sleeps as real hour-of-day spans (0...24 since local
     /// midnight), clamped to today so a nap that started yesterday or is
     /// still running past midnight never draws outside the chart.
+    /// Direction B 24-hour visual day strip for iPhone: sleep blocks in soft
+    /// blue, feed triangles above in amber, diaper dots below in plum, and a
+    /// dashed vertical "Now" marker.
+    private func phoneTodayStrip(now: Date) -> some View {
+        let dayStart = jack.calendar.startOfDay(for: now)
+        let nowHour = min(max(JackSummary.hourOfDay(now, dayStart: dayStart, calendar: jack.calendar), 0), 24)
+        let sleeps = todaySleepSpans(now: now)
+        let feeds = todayFeedHours(now: now)
+        let diapers = todayDiaperHours(now: now)
+
+        return VStack(spacing: 6) {
+            GeometryReader { geo in
+                let w = geo.size.width
+                let trackY: CGFloat = 14
+                let trackH: CGFloat = 28
+                ZStack(alignment: .topLeading) {
+                    // Base 24h track
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(HubColor.ink.opacity(colorScheme == .dark ? 0.14 : 0.06))
+                        .frame(width: w, height: trackH)
+                        .offset(y: trackY)
+
+                    // Sleep blocks
+                    ForEach(sleeps) { span in
+                        let startX = CGFloat(span.startHour / 24.0) * w
+                        let endX = CGFloat(span.endHour / 24.0) * w
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(HubColor.dustyBlue.opacity(0.62))
+                            .frame(width: max(6, endX - startX), height: trackH - 4)
+                            .offset(x: startX, y: trackY + 2)
+                    }
+
+                    // Feed markers (amber triangles above track)
+                    ForEach(Array(feeds.enumerated()), id: \.offset) { _, hour in
+                        let x = CGFloat(hour / 24.0) * w
+                        Image(systemName: "arrowtriangle.up.fill")
+                            .font(.system(size: 8))
+                            .foregroundStyle(HubColor.amber)
+                            .position(x: min(max(x, 6), w - 6), y: 6)
+                    }
+
+                    // Diaper markers (plum dots below track)
+                    ForEach(Array(diapers.enumerated()), id: \.offset) { _, hour in
+                        let x = CGFloat(hour / 24.0) * w
+                        Circle()
+                            .fill(HubColor.plum)
+                            .frame(width: 6, height: 6)
+                            .position(x: min(max(x, 6), w - 6), y: trackY + trackH + 7)
+                    }
+
+                    // Dashed "Now" line
+                    let nowX = CGFloat(nowHour / 24.0) * w
+                    Path { path in
+                        path.move(to: CGPoint(x: nowX, y: trackY - 4))
+                        path.addLine(to: CGPoint(x: nowX, y: trackY + trackH + 4))
+                    }
+                    .stroke(style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                    .foregroundStyle(HubColor.muted)
+                }
+            }
+            .frame(height: 54)
+            .accessibilityHidden(true)
+
+            HStack {
+                Text("12a")
+                Spacer()
+                Text("6a")
+                Spacer()
+                Text("12p")
+                Spacer()
+                Text("6p")
+                Spacer()
+                Text("Now")
+            }
+            .font(.caption2)
+            .foregroundStyle(HubColor.muted)
+        }
+    }
+
     private func todaySleepSpans(now: Date) -> [SageTodaySleepSpan] {
         let dayStart = jack.calendar.startOfDay(for: now)
         guard let dayEnd = jack.calendar.date(byAdding: .day, value: 1, to: dayStart) else { return [] }
